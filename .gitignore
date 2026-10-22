@@ -1,0 +1,26 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies & builds (stack TBD)
+node_modules/
+dist/
+build/
+out/
+.next/
+coverage/
+target/
+*.log
+
+# Office lock files
+~$*
