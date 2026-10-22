@@ -4,7 +4,13 @@
 
 Gearlivo helps independent laptop rental operators run each device from booking to return — including approvals, service, vendors, evidence and money — through one simple action-oriented system, with AI handling routine interpretation and follow-up instead of replacing operational controls.
 
-> Status: **pre-build**. Product direction is set; architecture is being decided. Demand and pricing are not yet validated. "Gearlivo" is a provisional working name.
+> Status: **pre-build**. Product direction and architecture are set. Demand and pricing are not yet validated. "Gearlivo" is a provisional working name.
+
+## Stack
+
+Hono · PostgreSQL (self-hosted) · PowerSync · React 19 · React Native CLI · Valkey · Cloudflare R2 · Better Auth · pg-boss · Resend · Turborepo
+
+See [TECH-STACK.md](docs/architecture/TECH-STACK.md) for the stack, and [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) for the full design.
 
 ## The five questions an operator should answer in one place
 
@@ -30,6 +36,8 @@ docs/
     PRD.md            Product strategy & detailed PRD (source of truth for scope)
     source/           Original .docx
   architecture/
+    ARCHITECTURE.md   Full system design
+    TECH-STACK.md     Stack at a glance, with reasons and rejected options
     README.md         Architecture decision log — what's decided, what's open
     adr/              Architecture Decision Records (one file per decision)
 AGENTS.md             Rules for AI coding agents working in this repo
@@ -38,6 +46,8 @@ AGENTS.md             Rules for AI coding agents working in this repo
 ## Docs
 
 - [Product PRD](docs/product/PRD.md)
+- [Architecture](docs/architecture/ARCHITECTURE.md)
+- [Tech stack](docs/architecture/TECH-STACK.md)
 - [Architecture decisions](docs/architecture/README.md)
 - [ADR template](docs/architecture/adr/0000-template.md)
 
