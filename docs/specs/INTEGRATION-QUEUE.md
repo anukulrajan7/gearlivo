@@ -1,0 +1,16 @@
+# Integration queue (Wave 5)
+
+Cross-spec changes requested by one spec writer for a spec they don't own. The integrator applies them in Wave 5, or earlier if they block something. Each row cites the requesting spec section.
+
+| # | Target spec / file | Change | Requested by | Status |
+|---|---|---|---|---|
+| 1 | smart-actions, Appendix C (EXTEND eligibility) | Include `partially_returned` rentals, not only `active` | extensions §5.z | Open |
+| 2 | smart-actions, SA-003 (`requested → proposed`) | Allow the operator to narrow lines and adjust the date when proposing from a customer request | extensions §5.z | Open |
+| 3 | commands-and-sync §5.1 | Register `rental.amendDates.propose`, `rental.amendDates.approve` (thin alias of `action.approve`), `extension.decline` (online) and `extension.request` (link-api) | extensions §5.x | Open |
+| 4 | app-shell (link bundle) | Load the `exn.link.` copy namespace in the external link bundle | extensions §5.z | Open |
+| 5 | _vocabulary.md | Outcome `dates_shortened`; cancel reason `declined`; `extension.decline_reason` (`unit_unavailable`, `not_approved`, `return_required`) | extensions §5.z | Open |
+| 6 | commands-and-sync §5.2 | Add `UPLOAD_EXPIRED`, `TERMS_TEMPLATE_MISSING`, `ACCESSORY_UNRESOLVED`, plus the WSP / CAT / CUR / LNK / SA error codes listed in their §5.x | Wave 2 specs §5.x | Open |
+| 7 | commands-and-sync §5.1 | Add the Wave 2 commands from WSP, CAT, CUR, LNK, SA, GP (`contract.render`, `handover.acknowledgeOnDevice`) and EVD (`evidence.abortUpload`, `vendor.evidence.presignParts`) | Wave 2 specs §5.x | Open |
+| 8 | smart-actions | Confirm DELIVER completes when the last line's handover completes (per-line `handover.complete`) | rental-golden-path §5.z | Open |
+| 9 | app-shell | Uploads: fold the entry into "Unsynced changes" or deep-link to it | evidence-video-ai §5.z | Open |
+| 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |

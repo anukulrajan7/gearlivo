@@ -35,7 +35,7 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | 9 | [rental-golden-path](rental-golden-path/spec.md) | `GP` / `GPT` | 2 ✓ | Draft |
 | 10 | [evidence-video-ai](evidence-video-ai/spec.md) | `EVD` / `EVT`, `AIC` / `AIT` | 2 ✓ | Draft |
 | 11 | service-and-replacement | `SVC` / `SVT` | 3 | Planned |
-| 12 | extensions | `EXN` / `EXT` | 3 | Planned |
+| 12 | [extensions](extensions/spec.md) | `EXN` / `EXT` | 3 ✓ | Draft |
 | 13 | vendors | `VEN` / `VET` | 3 | Planned |
 | 14 | rental-finance | `RF` / `RFT` | 3 | Planned |
 | 15 | ai-intake | `ITK` / `ITT` | 3 | Planned |
