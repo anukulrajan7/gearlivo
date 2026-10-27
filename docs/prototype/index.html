@@ -719,7 +719,7 @@ add({ch:'Smart Actions',t:'Approval review',id:'approval',spec:'smart-actions',i
 add({ch:'Service & replacement',t:'Report a problem (customer QR)',id:'report',spec:'service-and-replacement',ids:'SRV-01 · H-12 · H-13 · SVC (planned)',
  notes:['The employee scans the sticker on their laptop — no app, no login.','Typed categories + text + photo. NOT a ticket or chat: there is no conversation.','Not the registered user? Still accepted, flagged "unverified", shown no customer data (H-13).'],
  render:()=>linkp({purpose:'Report a problem with your laptop',body:
-  '<h2>What\'s wrong with GL-000207?</h2><p class="small muted">MacBook Air M2 · rented by Zephyr Labs</p>'
+  '<h2>What\'s wrong with this laptop?</h2><p class="small muted">MacBook Air M2 · an Acme Rentals device</p><div class="banner info">'+ic('shield')+'<div>For privacy, this page shows no customer or rental details (H-13).</div></div>'
   +'<div class="col">'+['Won\'t charge','Screen problem','Keyboard / trackpad','Won\'t turn on','Damage','Something else'].map((c,k)=>'<label class="check '+(k===0?'done':'')+'" style="cursor:pointer"><span class="box">'+(k===0?ic('check'):'')+'</span>'+c+'</label>').join('')+'</div>'
   +'<div><label class="lbl">Tell us more (optional)</label><div class="input" style="height:72px;padding-top:10px;font-size:14px">Laptop not charging since morning, light doesn\'t come on</div></div>'
   +'<button class="btn btn-s">'+ic('cam')+'Add photo</button><button class="btn btn-p btn-lg" data-go="ai-intake">Send report</button>'})});
