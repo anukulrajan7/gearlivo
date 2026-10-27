@@ -28,7 +28,7 @@
 | 17 | UI stack and token pipeline (shadcn/ui + RN Reusables, DTCG tokens) | §3.4, §9.4 accessibility | PROPOSED (spike `spikes/rn-reusables-cli/`) | [0015](adr/0015-ui-stack-and-tokens.md) |
 | 18 | i18n and content (i18next + ICU, org timezone, INR); 7 languages (amended 2026-10-28) | §3.4, §2.2 market entry | PROPOSED | [0016](adr/0016-i18n-and-content.md) |
 | 19 | Multilingual AI: understanding, speech, translation (`LanguageService`) | AI-01..05, AI-07, COM-08 | PROPOSED (spike `spikes/indic-language-eval/`) | [0018](adr/0018-multilingual-ai-speech-and-text.md) |
-| 20 | AI intake orchestration (ADR-0017 reserved; provider/model) | AI-01..04 | OPEN | — |
+| 20 | AI intake orchestration: staged pipeline (detect → extract → validate against DB → propose); provider/model stays decision #12 | AI-01..04 | PROPOSED (spike `spikes/ai-intake-eval/`) | [0017](adr/0017-ai-intake-orchestration.md) |
 
 ## Non-negotiable invariants (from PRD §5.1)
 

@@ -38,7 +38,7 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | 12 | [extensions](extensions/spec.md) | `EXN` / `EXT` | 3 ✓ | Draft |
 | 13 | [vendors](vendors/spec.md) | `VEN` / `VET` | 3 ✓ | Draft |
 | 14 | [rental-finance](rental-finance/spec.md) | `RF` / `RFT` | 3 ✓ | Draft |
-| 15 | ai-intake | `ITK` / `ITT` | 3 | Planned |
+| 15 | [ai-intake](ai-intake/spec.md) | `ITK` / `ITT` | 3 ✓ | Draft |
 | 16 | [notifications](notifications/spec.md) | `NTF` / `NTT` | 3 ✓ | Draft |
 | 17 | [search-and-history](search-and-history/spec.md) | `SRH` / `SRT` | 3 ✓ | Draft |
 | 18 | home-and-reports | `HOM` / `HMT` | 4 | Planned |

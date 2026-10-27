@@ -40,4 +40,6 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 35 | workspace-and-team / customers | Org default locale in `org.settings.update`; `preferred_locale` per contact (also #12) | notifications §5.z | Open |
 | 36 | secure-links | Use `preference.optOut` (not `notice.preference.optOut`) | notifications §5.x | Open |
 | 37 | _vocabulary.md / CMD / Appendix A | Notice types `contact_changed`, `link_issued`, `member_invite`; status `suppressed`; `suppression_reason`, `failure_reason`; NTF commands, 3 errors, 4 permission keys | notifications §5.x | Open |
+| 38 | service-and-replacement SVC-050 | Allow up to 2 fixed, optional in-form clarifier questions (ITK) | ai-intake §5.z | Open |
+| 39 | _vocabulary.md / CMD / Appendix A | ITK commands (`ai.intake.create`, `.retry`, `ai.proposal.accept` with optional `edits`, `.reject`), 5 errors, `ai.proposal.review` + `ai.intake.create` (owner and operations), 6 display enums | ai-intake §5.x | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |
