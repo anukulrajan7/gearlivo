@@ -64,6 +64,13 @@ This spec defines **mechanisms**. Each command's permission is declared in the f
 
 Custom roles (CFG-02) map to the same sync streams through their permission set.
 
+**Additional streams (Wave 5, from search-and-history):**
+- **Per-role history projection:** history events for records already inside the role's scope, with PII masked per role (SRH).
+- **`actor_directory`:** display names of actors, including former members.
+- **`history_meta`:** per-record history window and cursor.
+
+These follow the same rule: no row reaches a device outside the role's scope.
+
 UI-level rules (all roles): every signed-in user sees their own outbox. Only `owner` may discard commands held for another user (CMD-020, CMD-046). Hidden buttons are not permission checks; the server re-checks every command (CMD-021).
 
 ## 4. Requirements (EARS)

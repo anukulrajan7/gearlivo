@@ -10,7 +10,7 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 2 | smart-actions, SA-003 (`requested → proposed`) | Allow the operator to narrow lines and adjust the date when proposing from a customer request | extensions §5.z | **Done** (Wave 5) |
 | 3 | commands-and-sync §5.1 | Register `rental.amendDates.propose`, `rental.amendDates.approve` (thin alias of `action.approve`), `extension.decline` (online) and `extension.request` (link-api) | extensions §5.x | **Done** (Wave 5) |
 | 4 | app-shell (link bundle) | Load the `exn.link.` copy namespace in the external link bundle | extensions §5.z | **Done** (Wave 5) |
-| 5 | _vocabulary.md | Outcome `dates_shortened`; cancel reason `declined`; `extension.decline_reason` (`unit_unavailable`, `not_approved`, `return_required`) | extensions §5.z | **Partly done**: permissions + vocabulary (Wave 5) |
+| 5 | _vocabulary.md | Outcome `dates_shortened`; cancel reason `declined`; `extension.decline_reason` (`unit_unavailable`, `not_approved`, `return_required`) | extensions §5.z | **Done** (Wave 5) |
 | 6 | commands-and-sync §5.2 | Add `UPLOAD_EXPIRED`, `TERMS_TEMPLATE_MISSING`, `ACCESSORY_UNRESOLVED`, plus the WSP / CAT / CUR / LNK / SA error codes listed in their §5.x | Wave 2 specs §5.x | **Done** (Wave 5) |
 | 7 | commands-and-sync §5.1 | Add the Wave 2 commands from WSP, CAT, CUR, LNK, SA, GP (`contract.render`, `handover.acknowledgeOnDevice`) and EVD (`evidence.abortUpload`, `vendor.evidence.presignParts`) | Wave 2 specs §5.x | **Done** (Wave 5) |
 | 8 | smart-actions | Confirm DELIVER completes when the last line's handover completes (per-line `handover.complete`) | rental-golden-path §5.z | **Done** (Wave 5) |
@@ -18,7 +18,7 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 11 | rental-golden-path | `rental.reserve` carries a `preview_hash` and handles `PRICE_CHANGED` (re-preview, then show the delta) | rental-finance §5.z | **Done** (Wave 5) |
 | 12 | customers | Add `preferred_locale` to contacts (also needed for H-24 notices) | rental-finance §5.z | **Done** (Wave 5) |
 | 13 | extensions | Call `postExtensionDelta` when an extension is approved | rental-finance §5.z | **Done** (Wave 5) |
-| 14 | workspace-and-team Appendix A | Add `pricePolicy.manage`, `charge.propose`, `charge.approve`, `charge.reject`, `charge.reverse`, `payment.reverse`, `invoice.manage`, `invoiceTemplate.manage` | rental-finance §5.x | **Partly done**: permissions + vocabulary (Wave 5) |
+| 14 | workspace-and-team Appendix A | Add `pricePolicy.manage`, `charge.propose`, `charge.approve`, `charge.reject`, `charge.reverse`, `payment.reverse`, `invoice.manage`, `invoiceTemplate.manage` | rental-finance §5.x | **Done** (Wave 5) |
 | 15 | commands-and-sync §5.1/§5.2 | RF commands, incl. `charge.reverse` and `invoiceTemplate.update`; 10 RF error codes | rental-finance §5.x | **Done** (Wave 5) |
 | 16 | _vocabulary.md §3 vs asset-catalog | Decide where a vendor-held unit sits: `repair` with custodian `vendor` (vendors' choice) or `out`. Align the vocabulary wording and the CAT transitions | vendors §5.z, VEN-OQ-02 | **Done** (Wave 5) |
 | 17 | smart-actions §5.z | Vendor cost approval uses `vendorAssignment.cost.*` on the shared approval function (SA-032), because `action.amend` is blocked while `executing` (SA-029) | vendors §5.z | **Done** (Wave 5) |
@@ -28,8 +28,8 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 21 | rental-golden-path | `swap_id` on custody movements; an add-replacement-line function; a mark-ready blocker for open repair | service-and-replacement §5.z | **Done** (Wave 5) |
 | 22 | workspace-and-team Appendix A / CMD registries | SVC commands (incl. `issue.report` via `public_code`), 4 errors, 7 permission keys | service-and-replacement §5.x | **Done** (Wave 5) |
 | 23 | app-shell | Add a Search icon to mobile headers (Home, Assets, Actions) | search-and-history §5.z | **Done** (Wave 5) |
-| 24 | commands-and-sync §3 sync rules | Per-role history projection, `actor_directory` and `history_meta` streams | search-and-history §5.x | Open |
-| 25 | workspace-and-team Appendix A | `history.export`, `audit.read` (owner only) | search-and-history §5.x | **Partly done**: permissions + vocabulary (Wave 5) |
+| 24 | commands-and-sync §3 sync rules | Per-role history projection, `actor_directory` and `history_meta` streams | search-and-history §5.x | **Done** (Wave 5) |
+| 25 | workspace-and-team Appendix A | `history.export`, `audit.read` (owner only) | search-and-history §5.x | **Done** (Wave 5) |
 | 26 | prototype | ⌘K palette: results are records only. Drop the "History" group, or keep it only if SRH-OQ (history searchable) becomes yes | search-and-history | **Done** (History group removed from prototype palette) |
 | 27 | design-system DS-043 lint | Scoped exception for `MessageList` and `MessageDraft`, valid ONLY inside rental-messaging (H-23) | rental-messaging §5.y | **Done** (Wave 5) |
 | 28 | secure-links LNK-043 | "No message box" gets an exception for `link.purpose = conversation` only | rental-messaging §5.z | **Done** (Wave 5) |
