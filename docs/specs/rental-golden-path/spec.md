@@ -183,7 +183,7 @@ Server-side checks: every command row in §5 is checked by `can()` (CMD-008). A 
 |---|---|---|---|
 | GP-043 | When the same handover is completed twice, whether by replay of one `command_id` or by two devices sending different `command_id`s for the same line, the system shall produce **exactly one** custody movement and one asset transition to `out`. A replay of the same `command_id` shall return the original result. A second command for the same line with identical facts (same unit, same actor) shall return the original result and create no discrepancy. A second command with different facts shall be rejected with `INVALID_TRANSITION` and create a `custody_fact_rejected` discrepancy (CMD-022). | unwanted | HND-01, AST-06, §5.2 #2 |
 | GP-044 | While a batch of units (up to 100, tested at 20) is being scanned, the SDK shall persist each accepted scan to the local queue before it gives feedback. If the app is killed or the phone restarts, then on reopening the stepper shall resume on the same action and step with every accepted scan restored, and shall not ask for any unit to be scanned again. | state | HND-01, AST-04, §9.2 |
-| GP-045 | When a DELIVER covers several lines, the SDK shall submit `handover.complete` as one command per line. If one line is rejected, then the other lines shall still commit, the rejected line shall show its reason and a "Review" action, and the DELIVER action shall stay `executing` until every line is acknowledged or released. | unwanted | HND-01, RNT-05, ACT-01 |
+| GP-045 | When a DELIVER covers several lines, the SDK shall submit `handover.complete` as one command per line. If one line is rejected, then the other lines shall still commit, the rejected line shall show its reason and a "Review" action, and the DELIVER action shall stay `executing` until every line is acknowledged or released. When the last line's handover completes, the DELIVER completes (SA-063). | unwanted | HND-01, RNT-05, ACT-01 |
 | GP-046 | When a scan is checked, the scan UI shall report the result by text **and** by haptic (mobile) **and** by sound where enabled, and shall never rely on colour alone. A mismatch shall use a distinct haptic pattern and tone, and its text shall name the scanned and expected unit. | event | HND-01, §5.2 #3 |
 | GP-047 | The acknowledgement step shall offer a drawn signature and a typed-name alternative as equal methods, reachable without drawing, both producing the signer's full name and the movement method `signature`. | ubiquitous | HND-03, §3.4 |
 | GP-048 | While a handover or acknowledgement command is `queued`, the UI shall show the unit's last server-confirmed custody and state plus the marker "Handover queued: saved on this device" (CMD-016), and shall not show it as handed over, `out`, or acknowledged until `synced`. | state | HND-03, CMD-016 |
@@ -200,6 +200,17 @@ Server-side checks: every command row in §5 is checked by `can()` (CMD-008). A 
 | GP-054 | While an asset is in `inspection`, "Mark ready" shall be disabled with a visible list of blockers (failed or missing inspection, open discrepancies, undecided findings). Any AI-generated flag shall appear only in the separate "AI suggestion" panel (DS-023) and shall never count as a decision. | state | HND-05, HND-06, AI-guardrail |
 | GP-055 | The deposit panel shall show held, released and adjusted amounts per line with `MoneyAmount`. While an adjustment is pending, it shall show an `ApprovalBanner` "Waiting for approval by another user", and the proposer shall see no approve control, with the reason visible as text. | state | FIN-03, ACT-04 |
 
+### 4.14 Wave 5 additions
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| GP-056 | Where the web preview was shown to the operator, `rental.reserve` shall carry its `preview_hash` (RF-015). If the hash no longer matches a fresh computation, then the system shall reserve nothing, respond `409 PRICE_CHANGED` with the new preview and delta, keep everything the operator entered, show a persistent alert that nothing was reserved (`rf.error.priceChanged`) and let the operator re-send with the new hash and a new `command_id`. On success the command shall store the price snapshot and ask rental-finance to post rent charges for the contract start date (RF-016, RF-018). | unwanted | RNT-01, RNT-03, FIN-01 |
+| GP-057 | The system shall accept an optional `swap_id` on a custody movement, set only by the service-and-replacement swap flow, so the old and new units of one swap can be linked (SVC-035). The movement stays insert-only (GP-019). | optional | AST-06, SRV-03 |
+| GP-058 | The system shall expose a domain function that adds a replacement rental line (`replaces_line_id`) to an `active` or `partially_returned` rental, using the same reservation insert and exclusion constraint as `rental.reserve` (GP-004, GP-005). If the unit overlaps another reservation, then it shall respond `409 RESERVATION_CONFLICT` and change nothing. | event | RNT-02, SRV-03 |
+| GP-059 | While an open REPAIR or REPLACE exists for an asset, `inspection.markReady` shall reject with `INVALID_TRANSITION` and list the blocker "open service action" with the others of GP-027. "Mark ready" shall show the same blocker as text (GP-054). | unwanted | HND-06, SRV-03 |
+| GP-060 | Where a rental, line, reservation or movement is flagged `voided` by `import.revert` (ONB-040), the system shall exclude it from lists, search, availability, the due list (GP-020), status derivation (GP-008) and counts, shall free its reservation, shall never reuse its business ID and shall delete nothing. Voiding appends compensating events. | state | RNT-02, FND-04 |
+| GP-061 | The system shall post no rent at `rental.reserve` and none at `handover.complete`. Rent is owed from the contract start date and is posted by rental-finance from that date (RF-016, H-25). Cancelling a `reserved` rental before its start date therefore posts nothing and needs no reversal. A handover earlier or later than the start date does not move rent. | ubiquitous | FIN-01, RNT-04, H-25 |
+
 ## 5. Commands
 
 All commands follow [Commands & sync](../commands-and-sync/spec.md). The **Path** column uses its terms.
@@ -207,8 +218,8 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). The **Path*
 | Command | Path | Permission | Success effect | Error codes | Requirements |
 |---|---|---|---|---|---|
 | `rental.createDraft` | online-only | `rental.createDraft` | Draft + preview | `VALIDATION_FAILED` | GP-001..003, GP-038 |
-| `rental.reserve` | online-only | `rental.reserve` | Reservations held, rental `reserved`, terms version pinned | `RESERVATION_CONFLICT`, `INVALID_TRANSITION`, `VALIDATION_FAILED` | GP-004..006, GP-036, GP-041, GP-042 |
-| `rental.cancel` | online-only | `rental.cancel` | Rental `cancelled`, reservations released | `INVALID_TRANSITION` | GP-007 |
+| `rental.reserve` | online-only | `rental.reserve` | Reservations held, rental `reserved`, terms version pinned | `RESERVATION_CONFLICT`, `PRICE_CHANGED`, `INVALID_TRANSITION`, `VALIDATION_FAILED` | GP-004..006, GP-036, GP-041, GP-042, GP-056, GP-061 |
+| `rental.cancel` | online-only | `rental.cancel` | Rental `cancelled`, reservations released. Posted rent (only after the start date) is reversed by rental-finance | `INVALID_TRANSITION` | GP-007, GP-061 |
 | `contract.render` | online-only | `contract.render` | Immutable PDF revision stored on the rental | `INVALID_TRANSITION` (rental still `draft`), `TERMS_TEMPLATE_MISSING`, `FORBIDDEN` | GP-035..037 |
 | `action.propose` (DELIVER/COLLECT/RETURN) | online-only | `action.propose` | Action `approved` (approver `system`) | `INVALID_TRANSITION` | GP-009, GP-021, GP-049 |
 | `action.assign` | online-only | `action.assign` | Action `assigned` | `FORBIDDEN` | GP-009, GP-021 |
@@ -257,7 +268,7 @@ New codes registered in the Commands & sync registry earlier: `SERIAL_MISMATCH`,
 | # | Ask | To |
 |---|---|---|
 | 1 | Register `contract.render` and `handover.acknowledgeOnDevice`, and the two new error codes, as in §5.x | commands-and-sync |
-| 2 | State that DELIVER completes when the **last line** is acknowledged or released, not on the first acknowledgement (GP-045 leaves the action `executing` while any line is open). `rental.cancel` calls the system-cancel with reason `rental_cancelled` for open DELIVER actions of released lines | smart-actions |
+| 2 | State that DELIVER completes when the **last line** is acknowledged or released, not on the first acknowledgement (GP-045 leaves the action `executing` while any line is open). *Done in Wave 5 (#8): SA-063.* `rental.cancel` calls the system-cancel with reason `rental_cancelled` for open DELIVER actions of released lines | smart-actions |
 | 3 | Confirm `handover_ack` links are one per handover (= per line) and that the page content in GP-052 is the purpose page for LNK-022. Answer LNK-OQ-03 as "No" (consistent with Appendix A) | secure-links |
 | 4 | Provide the route and the `rental.amendDates.propose` entry that GP-050 links to | extensions (*Planned*) |
 | 5 | Provide `pricing.preview` as an online read returning per-line rationale and the expected deposit in paise (RNT-03, FIN-01) | rental-finance (*Planned*) |
@@ -853,6 +864,11 @@ A revoked permission while commands are queued: the queued item is rejected with
 | GPT-060 | visual | **Given** each screen in §6.4 **when** snapshots are taken for loading, empty, populated, offline, queued, rejected, conflict and disabled-with-reason states (web xl/md/sm; mobile compact/regular; link 360) **then** they match the approved baselines. | GP-038, GP-041, GP-048, GP-054, GP-055 |
 | GPT-061 | e2e-mobile | **Given** a warehouse user with a handover completed offline **when** an owner changes their role to technician before upload **then** the queued commands are rejected `FORBIDDEN` (CMD-021), remain visible in the outbox, and a discrepancy is kept where CMD-022 applies. **Given** the same user offline with the role unchanged **then** scan, accessories, condition and signature all work, and Reserve does not exist anywhere. | GP-015, GP-048 |
 | GPT-062 | e2e-mobile | **Given** a COLLECT for 2 of a rental's 3 lines, one unit without its charger **when** the units are scanned in and accessories recorded **then** each unit shows "moved to inspection", the missing charger shows as an `accessory_missing` discrepancy with "Nothing is charged", the footer shows "2 of 2 returned" for this action, line 3 is untouched, and no ledger entry exists. | GP-022, GP-023, GP-024 |
+| GPT-063 | integration | **Given** a draft preview with hash H **when** a policy changes and `rental.reserve` is sent with H **then** `409 PRICE_CHANGED` with the new preview and delta, no reservation, no ledger entry. Re-sent with the new hash it reserves and stores the snapshot. | GP-056 |
+| GPT-064 | integration | **Given** a movement written with `swap_id` **when** the movement log is read **then** both swap movements carry it and no earlier movement is changed. **Given** an `active` rental **when** the add-replacement-line function runs for a free unit **then** a line with `replaces_line_id` and a reservation exist, and for a reserved unit it returns `RESERVATION_CONFLICT` and adds nothing. | GP-057, GP-058 |
+| GPT-065 | integration | **Given** an asset with an open REPAIR **when** `inspection.markReady` is sent after a passing inspection **then** `INVALID_TRANSITION` lists "open service action". After the REPAIR completes it succeeds. | GP-059, GP-027 |
+| GPT-066 | integration | **Given** records flagged `voided` by an import revert **when** lists, availability, the due list, status derivation and counts run **then** none include them, the reservation is free, and a new rental never reuses their IDs. | GP-060 |
+| GPT-067 | integration | **Given** a rental with start date 10 days ahead **when** it is reserved and a handover is completed early **then** no rent ledger entry exists. **When** it is cancelled before the start date **then** the ledger still has no entry and no reversal. | GP-061 |
 
 Coverage notes:
 - Happy paths and failure paths: GPT-001…035 (domain), GPT-036…062 (contract, UI, handover robustness).
@@ -886,6 +902,6 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y), P
 
 ## 9. Traceability
 
-All 55 requirements (GP-001…055) are proven by at least one test (GPT-001…062). The §3 permission table is proven by GPT-034, GPT-041 and GPT-061. Tenant isolation is proven by GPT-035, GPT-038 and GPT-056. UI states in §6.4 are covered by the tests listed under §7. Every test proves at least one requirement; no orphan tests. Every screen (GP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 61 requirements (GP-001…061) are proven by at least one test (GPT-001…067). The §3 permission table is proven by GPT-034, GPT-041 and GPT-061. Tenant isolation is proven by GPT-035, GPT-038 and GPT-056. UI states in §6.4 are covered by the tests listed under §7. Every test proves at least one requirement; no orphan tests. Every screen (GP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
 
 Requirements verified by design review: none. GP-053 is proven by an a11y test (GPT-057).

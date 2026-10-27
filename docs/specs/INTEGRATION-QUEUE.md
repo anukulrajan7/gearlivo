@@ -6,26 +6,26 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 
 | # | Target spec / file | Change | Requested by | Status |
 |---|---|---|---|---|
-| 1 | smart-actions, Appendix C (EXTEND eligibility) | Include `partially_returned` rentals, not only `active` | extensions §5.z | Open |
-| 2 | smart-actions, SA-003 (`requested → proposed`) | Allow the operator to narrow lines and adjust the date when proposing from a customer request | extensions §5.z | Open |
+| 1 | smart-actions, Appendix C (EXTEND eligibility) | Include `partially_returned` rentals, not only `active` | extensions §5.z | **Done** (Wave 5) |
+| 2 | smart-actions, SA-003 (`requested → proposed`) | Allow the operator to narrow lines and adjust the date when proposing from a customer request | extensions §5.z | **Done** (Wave 5) |
 | 3 | commands-and-sync §5.1 | Register `rental.amendDates.propose`, `rental.amendDates.approve` (thin alias of `action.approve`), `extension.decline` (online) and `extension.request` (link-api) | extensions §5.x | Open |
 | 4 | app-shell (link bundle) | Load the `exn.link.` copy namespace in the external link bundle | extensions §5.z | **Done** (Wave 5) |
 | 5 | _vocabulary.md | Outcome `dates_shortened`; cancel reason `declined`; `extension.decline_reason` (`unit_unavailable`, `not_approved`, `return_required`) | extensions §5.z | **Partly done**: permissions + vocabulary (Wave 5) |
 | 6 | commands-and-sync §5.2 | Add `UPLOAD_EXPIRED`, `TERMS_TEMPLATE_MISSING`, `ACCESSORY_UNRESOLVED`, plus the WSP / CAT / CUR / LNK / SA error codes listed in their §5.x | Wave 2 specs §5.x | Open |
 | 7 | commands-and-sync §5.1 | Add the Wave 2 commands from WSP, CAT, CUR, LNK, SA, GP (`contract.render`, `handover.acknowledgeOnDevice`) and EVD (`evidence.abortUpload`, `vendor.evidence.presignParts`) | Wave 2 specs §5.x | Open |
-| 8 | smart-actions | Confirm DELIVER completes when the last line's handover completes (per-line `handover.complete`) | rental-golden-path §5.z | Open |
+| 8 | smart-actions | Confirm DELIVER completes when the last line's handover completes (per-line `handover.complete`) | rental-golden-path §5.z | **Done** (Wave 5) |
 | 9 | app-shell | Uploads: fold the entry into "Unsynced changes" or deep-link to it | evidence-video-ai §5.z | **Done** (Wave 5) |
-| 11 | rental-golden-path | `rental.reserve` carries a `preview_hash` and handles `PRICE_CHANGED` (re-preview, then show the delta) | rental-finance §5.z | Open |
+| 11 | rental-golden-path | `rental.reserve` carries a `preview_hash` and handles `PRICE_CHANGED` (re-preview, then show the delta) | rental-finance §5.z | **Done** (Wave 5) |
 | 12 | customers | Add `preferred_locale` to contacts (also needed for H-24 notices) | rental-finance §5.z | **Done** (Wave 5) |
-| 13 | extensions | Call `postExtensionDelta` when an extension is approved | rental-finance §5.z | Open |
+| 13 | extensions | Call `postExtensionDelta` when an extension is approved | rental-finance §5.z | **Done** (Wave 5) |
 | 14 | workspace-and-team Appendix A | Add `pricePolicy.manage`, `charge.propose`, `charge.approve`, `charge.reject`, `charge.reverse`, `payment.reverse`, `invoice.manage`, `invoiceTemplate.manage` | rental-finance §5.x | **Partly done**: permissions + vocabulary (Wave 5) |
 | 15 | commands-and-sync §5.1/§5.2 | RF commands, incl. `charge.reverse` and `invoiceTemplate.update`; 10 RF error codes | rental-finance §5.x | Open |
 | 16 | _vocabulary.md §3 vs asset-catalog | Decide where a vendor-held unit sits: `repair` with custodian `vendor` (vendors' choice) or `out`. Align the vocabulary wording and the CAT transitions | vendors §5.z, VEN-OQ-02 | **Done** (Wave 5) |
-| 17 | smart-actions §5.z | Vendor cost approval uses `vendorAssignment.cost.*` on the shared approval function (SA-032), because `action.amend` is blocked while `executing` (SA-029) | vendors §5.z | Open |
+| 17 | smart-actions §5.z | Vendor cost approval uses `vendorAssignment.cost.*` on the shared approval function (SA-032), because `action.amend` is blocked while `executing` (SA-029) | vendors §5.z | **Done** (Wave 5) |
 | 18 | customers | Extend contact verification to vendor contacts | vendors §5.z | **Done** (Wave 5) |
 | 19 | workspace-and-team Appendix A / CMD registries | VEN permission keys (`vendor.manage`, `vendorAssignment.manage`, `.verify`, `.cost.approve`, `vendor.handoff`, `vendor.receiveBack`); VEN commands and errors | vendors §5.x | **Partly done**: permissions + vocabulary (Wave 5) |
-| 20 | smart-actions | `action.propose` accepts `supersedes_action_id` (REPAIR → REPLACE); rename proposed completion commands to `repair.recordResult`, `repair.verify`, `replacement.complete` | service-and-replacement §5.z | Open |
-| 21 | rental-golden-path | `swap_id` on custody movements; an add-replacement-line function; a mark-ready blocker for open repair | service-and-replacement §5.z | Open |
+| 20 | smart-actions | `action.propose` accepts `supersedes_action_id` (REPAIR → REPLACE); rename proposed completion commands to `repair.recordResult`, `repair.verify`, `replacement.complete` | service-and-replacement §5.z | **Done** (Wave 5) |
+| 21 | rental-golden-path | `swap_id` on custody movements; an add-replacement-line function; a mark-ready blocker for open repair | service-and-replacement §5.z | **Done** (Wave 5) |
 | 22 | workspace-and-team Appendix A / CMD registries | SVC commands (incl. `issue.report` via `public_code`), 4 errors, 7 permission keys | service-and-replacement §5.x | **Partly done**: permissions + vocabulary (Wave 5) |
 | 23 | app-shell | Add a Search icon to mobile headers (Home, Assets, Actions) | search-and-history §5.z | **Done** (Wave 5) |
 | 24 | commands-and-sync §3 sync rules | Per-role history projection, `actor_directory` and `history_meta` streams | search-and-history §5.x | Open |
@@ -42,15 +42,15 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 35 | workspace-and-team / customers | Org default locale in `org.settings.update`; `preferred_locale` per contact (also #12) | notifications §5.z | **Done** (Wave 5) |
 | 36 | secure-links | Use `preference.optOut` (not `notice.preference.optOut`) | notifications §5.x | **Done** (Wave 5) |
 | 37 | _vocabulary.md / CMD / Appendix A | Notice types `contact_changed`, `link_issued`, `member_invite`; status `suppressed`; `suppression_reason`, `failure_reason`; NTF commands, 3 errors, 4 permission keys | notifications §5.x | **Partly done**: permissions + vocabulary (Wave 5) |
-| 38 | service-and-replacement SVC-050 | Allow up to 2 fixed, optional in-form clarifier questions (ITK) | ai-intake §5.z | Open |
+| 38 | service-and-replacement SVC-050 | Allow up to 2 fixed, optional in-form clarifier questions (ITK) | ai-intake §5.z | **Done** (Wave 5) |
 | 39 | _vocabulary.md / CMD / Appendix A | ITK commands (`ai.intake.create`, `.retry`, `ai.proposal.accept` with optional `edits`, `.reject`), 5 errors, `ai.proposal.review` + `ai.intake.create` (owner and operations), 6 display enums | ai-intake §5.x | **Partly done**: permissions + vocabulary (Wave 5) |
 | 40 | COVERAGE | Consider moving CFG-04 (extra categories) from ALA to asset-catalog; FND-07 extends P0 `export.request` (RPT-03), not a replacement | outlines O1–O7 | Open (founder review) |
 | 41 | _vocabulary.md | Future notice types `pickup_reminder`, `invoice_due`, `vendor_promise_overdue`, `appointment_confirmed`; evidence kind `voice_note` (add when promoted) | outlines O8–O13 | Deferred to promotion |
 | 42 | COVERAGE note | COM-06 branding extends the P0 sender identity rules (NTF-039/040); ownership unchanged | reminders-and-channels | Noted |
-| 43 | asset-catalog, customers, rental-golden-path | Honour a `voided` flag set by `import.revert` (compensating events, no deletes) | onboarding-and-import §5.z | **Partly done**: B-group parts done; registry/A-group pending |
+| 43 | asset-catalog, customers, rental-golden-path | Honour a `voided` flag set by `import.revert` (compensating events, no deletes) | onboarding-and-import §5.z | **Done** (Wave 5) |
 | 44 | design-system / CMD / Appendix A / vocabulary | Composites `WizardSteps`, `FileDropzone`; 7 ONB commands, 9 errors; `import.run`, `import.revert`, `demo.manage`; import/org enums | onboarding-and-import §5.x | **Partly done**: B-group parts done; registry/A-group pending |
 | 45 | PLAN H-15 vs CAT-011 | H-15 lists retired units as importable; CAT-011 excludes retired from uniqueness. ONB skips retired rows: align H-15 wording | onboarding-and-import | **Done** (H-15 amended) |
-| 46 | rental-messaging | MST-005 conflicts with MSG-006: reword the test | home-and-reports §5.z | Open |
-| 47 | asset-catalog, rental-finance, others | Expose the Home exception selectors (X07, X09, X02 charges…) per Appendix A | home-and-reports §5.z | **Partly done**: B-group parts done; registry/A-group pending |
+| 46 | rental-messaging | MST-005 conflicts with MSG-006: reword the test | home-and-reports §5.z | **Done** (Wave 5) |
+| 47 | asset-catalog, rental-finance, others | Expose the Home exception selectors (X07, X09, X02 charges…) per Appendix A | home-and-reports §5.z | **Done** (Wave 5) |
 | 48 | design-system / CMD / Appendix A / vocabulary | `homeSeverity` badge group, web inline `RecordList`, `CountTile` caption/derived slots; `export.request`; `EXPORT_EXPIRED`, `EXPORT_NOT_READY`; export/home enums | home-and-reports §5.x | **Partly done**: B-group parts done; registry/A-group pending |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |

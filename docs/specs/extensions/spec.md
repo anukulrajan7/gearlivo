@@ -96,7 +96,7 @@ Notes:
 | EXN-011 | When the user changes lines or the new end date, the system shall call `pricing.preview` (read) and show, per line and in total, the **delta** = price for the new period minus price for the current period, each computed in **whole billable periods** (H-17) under the price policy pinned at the rental start (GP-001). Amounts shall be integer paise, qualified `estimated`. A zero delta shall read "No price change". A shorten shall read as a reduction. Without `finance.read`, the amounts shall be hidden, not shown as zero (SA-054). | event | RNT-06, FIN-02, H-17 |
 | EXN-012 | While the preview is out of date for the current inputs, the system shall mark the figures as stale and keep "Propose" or "Apply" disabled until the preview matches (same rule as GP-040). | state | RNT-06, FIN-02 |
 | EXN-013 | When a line is already overdue (its end date is before today), the system shall show the preview in two parts: the rental periods added, and the change to **estimated** late charges (H-18). The extension turns the days between the old end date and the new end date into ordinary rental periods and shall remove the estimated late charge for those days; late days after the new end date still accrue as estimated. A late charge already posted shall stay untouched and shall be shown as a note; its reversal belongs to `rental-finance` (EXN-OQ-03). | event | RNT-06, H-18 |
-| EXN-014 | The system shall keep the pinned terms version unchanged when dates change (GP-036), shall not ask the customer to accept again, shall post no ledger entry and shall not change the deposit. It shall show a line "Deposit is not changed here" with a link to the rental's deposit. Deposit effects of a shorten are owned by rental-golden-path and `rental-finance`. | ubiquitous | RNT-06, RNT-09, FIN-02 |
+| EXN-014 | The system shall keep the pinned terms version unchanged when dates change (GP-036), shall not ask the customer to accept again, shall post no ledger entry other than the extension delta of EXN-042, and shall not change the deposit. It shall show a line "Deposit is not changed here" with a link to the rental's deposit. Deposit effects of a shorten are owned by rental-golden-path and `rental-finance`. | ubiquitous | RNT-06, RNT-09, FIN-02 |
 
 ### 4.4 Effect, conflict and concurrency
 
@@ -147,8 +147,9 @@ Notes:
 | EXN-037 | The extend sheet shall show the selectable `out` lines, one new end date, the price delta (EXN-011), the approval preview ("Will be applied now" or "Needs approval (policy version N)"), and the overdue split when it applies. It shall have one primary action. A shorten shall use `ConfirmDangerous` with the consequence text before it is submitted. On `RESERVATION_CONFLICT` it shall keep all inputs, state that no dates were changed and show `ConflictAlternatives` per line. | ubiquitous | RNT-06, §3.4 |
 | EXN-038 | While offline, the system shall disable propose, approve, decline and apply with `common.offline.needsConnection`; the mobile app still shows the rental's dates and the history. These commands are online-only (CMD-004) and are never queued. | state | §3.4, ADR-0004 |
 | EXN-039 | The approval review (SA-S04) for an EXTEND shall show, with `FieldDiff`, the previous and new end date per line, the delta, the policy reason and, when present, the "Different from the request" marker. Changed fields are marked by icon and text. | ubiquitous | RNT-06, ACT-04 |
-| EXN-040 | The open-requests panel (EXN-S03) shall list only `requested` and `proposed` EXTEND actions of that rental (or, on Home, a count), computed from action state. It shall offer "Review" and "Decline" only; it shall have no assign, snooze, priority or notes. | ubiquitous | RNT-06, RNT-08 |
+| EXN-040 | The open-requests panel (EXN-S03) shall list only `requested` and `proposed` EXTEND actions of that rental (on Home, one row per open request, X03), computed from action state. It shall offer "Review" and "Decline" only; it shall have no assign, snooze, priority or notes. | ubiquitous | RNT-06, RNT-08 |
 | EXN-041 | The request page shall fit 360–480px in one column, with controls of at least 44px, a visible state for each request (EXN-S02), and the status labels "Extension requested, waiting for approval", "Extended to {date}" and "Not approved" (LNK-042). Every state change shall be announced in a polite live region. | ubiquitous | CUS-04, §9.4 |
+| EXN-042 | When the EXTEND effect runs (on `action.approve`, `rental.amendDates.approve` or an auto-approved creation), the system shall call rental-finance `postExtensionDelta` in the same transaction with the per-line delta of EXN-009. A positive delta posts a `charge_posted` entry of kind `extension`. A negative delta (a shorten) posts a partial `reversal` of the rent entry and never edits it. The posting takes effect from the **new period's start**, that is the day after the old end date (H-25, RF-018). A zero delta posts nothing. If the posting fails, the dates, the amendment record and the approval all roll back and the action stays `proposed`. | event | RNT-06, FIN-02, H-25 |
 
 ## 5. Commands
 
@@ -195,7 +196,7 @@ Reads used: `pricing.preview` (rental-finance, online), `useAction`, `useRental`
   - For EXTEND with origin `link_request`, SA-025 must not treat the link as a proposer (EXN-010).
 - **rental-golden-path:** GP-050 and GPT-053: the route to register is `/rentals/:rentalId/extend`. GP-020 rows for overdue lines should show a "Request pending" badge computed from open EXTEND actions. Confirm that a changed end date appears in the due list immediately (GP-051). Consider a new contract-PDF revision after a date change (EXN-OQ-09).
 - **secure-links:** load the `exn.link.` namespace in the link bundle (today only `lnk.`, `shl.link.` and `common.`). Add `extension.request` payload (`line_ids[]`, `new_end_date` per group) to the purpose table. Show the extension status label "Extended to {date}" and "Not approved" as fixed statuses (LNK-042).
-- **rental-finance:** `pricing.preview` must accept `{rental_id, line_ids, new_end_date}` and return per-line before and after, whole periods (H-17), the overdue split (H-18) and the `estimated` qualifier. Own the reversal of a posted late charge after an extension, and the deposit effect of a shorten.
+- **rental-finance:** *(Wave 5, #13: EXN-042 calls `postExtensionDelta` on approval; deltas post from the new period's start, H-25.)* `pricing.preview` must accept `{rental_id, line_ids, new_end_date}` and return per-line before and after, whole periods (H-17), the overdue split (H-18) and the `estimated` qualifier. Own the reversal of a posted late charge after an extension, and the deposit effect of a shorten.
 - **service-and-replacement:** REPLACE accepts a preset replacement unit and an optional "reserve until" end date, so that a swap on an extension conflict can be proposed (EXN-018).
 - **notifications:** add an `action_status_changed` template for extension decisions (typed fields, 7 locales); resolve recipient at send time (CUR-020).
 - **customers:** the contact version must carry `preferred_locale` for notice language, or the notices spec resolves it (vocabulary §14).
@@ -470,8 +471,8 @@ Tools: Vitest, Testcontainers (Postgres with `btree_gist`), Playwright (web), Ma
 | EXT-010 | integration | **Given** Ravi proposed (or converted the customer request) **when** Ravi approves **then** `FORBIDDEN` with reason `separation_of_duties`. **When** Priya approves **then** it succeeds. **Given** the origin is `link_request` and no operator converted it, **then** no user is blocked as proposer. | EXN-010 |
 | EXT-011 | unit | **Given** a weekly policy of ₹1,000 per unit per week, a rental of 2 units ending 31 Jan **when** extended to 4 Feb and then to 10 Feb **then** the deltas use whole periods as `pricing.preview` returns, in paise, qualified `estimated`; a zero delta shows `exn.sheet.delta.none`. **Given** a user without `finance.read` **then** amounts are hidden, not 0. | EXN-011 |
 | EXT-012 | e2e-web | **Given** the sheet is open **when** the user changes the date **then** the old figures are marked stale and "Propose" is disabled until the new preview returns. | EXN-012 |
-| EXT-013 | integration | **Given** a line overdue by 3 days with an estimated late charge **when** extended to a date after today **then** the preview shows rental periods added and the estimated late charge reduced for the 3 days; **and** an already posted late charge is untouched and no ledger entry is written. | EXN-013, EXN-014 |
-| EXT-014 | integration | **Given** a rental pinned to terms v3 while v4 is active **when** dates change **then** the pinned terms version is still v3, no acceptance is requested, no ledger entry and no deposit change occur. | EXN-014 |
+| EXT-013 | integration | **Given** a line overdue by 3 days with an estimated late charge **when** extended to a date after today **then** the preview shows rental periods added and the estimated late charge reduced for the 3 days; **and** an already posted late charge is untouched and no reversal of it is written; the only new ledger entry is the extension delta (EXN-042). | EXN-013, EXN-014 |
+| EXT-014 | integration | **Given** a rental pinned to terms v3 while v4 is active **when** dates change **then** the pinned terms version is still v3, no acceptance is requested, no ledger entry other than the extension delta (EXN-042) and no deposit change occur. | EXN-014 |
 | EXT-015 | integration | **Given** 3 selected lines where the third overlaps another reservation **when** the effect runs **then** no line changes (all or none) and the response is `RESERVATION_CONFLICT`. | EXN-015 |
 | EXT-016 | integration | **Given** unit U is `held` for R-1051 from 15 Feb **when** R-1042's line on U is extended to 28 Feb **then** Postgres raises `23P01`, the API returns `409 RESERVATION_CONFLICT` with the conflicting line and up to 5 alternative units, and staff see the rental ID and dates but a customer-facing response contains no other-renter data. | EXN-016, §5.2 #9 |
 | EXT-017 | integration | **Given** the same conflict at approval **when** `action.approve` runs **then** the action stays `proposed`, no dates changed, no ledger entry, and the UI shows "No dates were changed". | EXN-017 |
@@ -508,6 +509,8 @@ Tools: Vitest, Testcontainers (Postgres with `btree_gist`), Playwright (web), Ma
 | EXT-048 | integration | **Given** a shorten where the new end is before today **when** proposed **then** `VALIDATION_FAILED`; **given** a valid shorten with approval required **when** approved **then** the period shrinks and the notice says "changed", not "extended". | EXN-019, EXN-030 |
 | EXT-049 | integration | **Given** scenario #9 sequence: A extends line to 28 Feb at the same instant B reserves the same unit for 15 Feb **when** replayed 100 times with random ordering **then** never are two overlapping `held` or `active` reservations present afterwards. | EXN-016, EXN-020, §5.2 #9 |
 | EXT-050 | integration | **Given** an extension command replayed with the same `command_id` **when** run twice **then** one effect, one amendment record, one notice; with a different payload **then** `IDEMPOTENCY_KEY_REUSED`. | EXN-004, EXN-021 |
+| EXT-051 | integration | **Given** a rental line ending 31 Jan **when** an extension to 7 Feb is approved **then** in the same transaction `postExtensionDelta` posts one `charge_posted` kind `extension` per line with effect date 1 Feb (the new period's start), equal to the delta of the approval snapshot. **Given** a zero delta **then** no entry. **Given** the posting fails **then** the dates do not change, no amendment record exists and the action stays `proposed`. | EXN-042, EXN-014 |
+| EXT-052 | integration | **Given** a shorten from 28 Feb to 10 Feb that is approved **when** it commits **then** a partial `reversal` of the rent entry is posted for the removed periods, the original entry is unchanged, and replaying the same `command_id` posts nothing new. | EXN-042, EXN-019 |
 
 Coverage of the required areas: the happy path (EXT-004, EXT-007, EXT-025), every failure path (EXT-002, EXT-009, EXT-010, EXT-016, EXT-021, EXT-027, EXT-028, EXT-029), offline (EXT-042), a revoked permission (EXT-037), tenant isolation (EXT-038), scenario #9 (EXT-016, EXT-020, EXT-023, EXT-024, EXT-049) and the UI states (EXT-047).
 
@@ -545,12 +548,12 @@ Every requirement below has at least one test (§7). Every test cites an existin
 | EXN-011 | EXT-011 |
 | EXN-012 | EXT-012 |
 | EXN-013 | EXT-013 |
-| EXN-014 | EXT-013, EXT-014 |
+| EXN-014 | EXT-013, EXT-014, EXT-051 |
 | EXN-015 | EXT-015 |
 | EXN-016 | EXT-016, EXT-024, EXT-049 |
 | EXN-017 | EXT-007, EXT-017, EXT-023, EXT-024 |
 | EXN-018 | EXT-018 |
-| EXN-019 | EXT-019, EXT-048 |
+| EXN-019 | EXT-019, EXT-048, EXT-052 |
 | EXN-020 | EXT-020, EXT-021, EXT-049 |
 | EXN-021 | EXT-022, EXT-050 |
 | EXN-022 | EXT-025 |
@@ -573,3 +576,4 @@ Every requirement below has at least one test (§7). Every test cites an existin
 | EXN-039 | EXT-043 |
 | EXN-040 | EXT-044, EXT-047 |
 | EXN-041 | EXT-035, EXT-045, EXT-046 |
+| EXN-042 | EXT-051, EXT-052 |

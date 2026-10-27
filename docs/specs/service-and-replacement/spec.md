@@ -55,7 +55,7 @@ This spec sits next to customer-support software, so the reshapes below are mand
 |---|---|
 | The report becomes a ticket with a status and a thread | The report is immutable intake with no status. The reporter sees one fixed label derived from the attached action. No thread, no reply, no "add a comment" (SVC-001, SVC-014, SVC-052) |
 | "Needs triage" grows into an inbox with unread counts and assignment | It is a filter on the existing Actions table. No counter on a tab, no unread state, no "assign to me" outside `action.assign` (SVC-052) |
-| Clarifying questions to the reporter | Not built. Ambiguity is flagged to the operator, who phones the recipient. Written two-way messaging is `rental-messaging` (IP-gated) |
+| Clarifying questions to the reporter | At most 2 fixed, optional in-form questions inside the report form (ITK-006, Appendix A of ai-intake); none after submit. Other ambiguity is flagged to the operator, who phones the recipient. Written two-way messaging is `rental-messaging` (IP-gated) |
 | Custom categories, forms and priority | Eight fixed fault codes in code; no priority field. Urgency is a due time on a typed action (SA-016) |
 | Repair "work order" with checklists, SLA and escalation | Typed diagnosis, typed cost lines, typed result. No SLA timers (SA-055) |
 | Swap as a free-form exchange record | Typed REPLACE with approval, a reservation under the exclusion constraint, and two normal Smart Actions (DELIVER, COLLECT) (SVC-026…036) |
@@ -157,7 +157,7 @@ Notes:
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
 | SVC-049 | Where ai-intake is available for the reporter's locale, the system shall show its proposal (suggested type, `fault.category`, device match, missing facts) on the triage sheet as a "Possible …, needs your review" `AIProposalCard`, and a human shall accept, edit or reject it through `ai.proposal.accept` / `ai.proposal.reject`. No code path shall take an AI result to `approved`, reserve a unit, promise a date or write liability (SA-021). | optional | AI-01, §6 |
-| SVC-050 | If the locale's AI status is `below_threshold`, or the AI service is down, then the system shall show "Not available in this language yet" or the manual path, and triage shall work in full from the category, the original text and the photos. Ambiguity shall be shown to the operator as "Needs confirmation"; this spec sends no clarifying question to the reporter. | unwanted | AI-01, H-24 |
+| SVC-050 | If the locale's AI status is `below_threshold`, or the AI service is down, then the system shall show "Not available in this language yet" or the manual path, and triage shall work in full from the category, the original text and the photos. Ambiguity shall be shown to the operator as "Needs confirmation". The report form may carry up to 2 fixed, optional in-form clarifier questions from the ai-intake catalogue (ITK-006, ITK-049), each skippable with "Not sure" and never blocking submit. This spec sends no question or message to the reporter after submit. | unwanted | AI-01, H-24 |
 
 ### 4.7 Authorization, isolation, offline
 
@@ -178,6 +178,7 @@ Notes:
 | SVC-058 | The replacement planner shall show the new-unit chain and the old-unit chain side by side (stacked on narrow screens), each with unit, `StateBadge` for the asset state, custodian, linked action and its state, using icon plus text for every state, and keep both visible while the swap is open. | ubiquitous | SRV-06, §5.2 #6 |
 | SVC-059 | Dismiss, cancel a swap, record `not_repairable` and mark the old unit lost shall use `ConfirmDangerous` with the consequence text in §6.5 and a reason code. | event | §3.4 |
 | SVC-060 | The service history section on asset detail shall list, newest first, the unit's reports, repairs (diagnosis, cost for permitted roles, result) and swaps as typed rows linked to their actions, with no note composer. | ubiquitous | SRV-04, SRV-06 |
+| SVC-061 | While a unit is at a repair vendor, the system shall hold it in state `repair` with custodian type `vendor`, never `out`. `out` means with a customer, a recipient or delivering staff only (H-26). A vendor hand-off moves `available`/`inspection → repair`, and receipt moves `repair → inspection`, through the vendors commands. A diagnosis or result recorded on a unit still `out` stays rejected with `REPAIR_ASSET_OUT` (SVC-041). | state | SRV-03, SRV-04, H-26 |
 
 ## 5. Commands
 
@@ -237,7 +238,7 @@ All commands follow [commands-and-sync](../commands-and-sync/spec.md) (`CMD-`): 
 - **customers:** add `preferred_locale` per recipient (one of the seven locales) so notices and the device page open in it; expose a server-side "verified contact email matches" check for SVC-011 without returning the email.
 - **secure-links:** (1) Show `issue.report` on the device page and use the `svc.status.*` label map for LNK-042. (2) Allow `issue.report` through the public `public_code` path in addition to a token, with the limits of SVC-013. (3) Show a "To be returned" fixed label on the old unit of an open swap (LNK-044). (4) Add a language switch slot (§5.y).
 - **evidence-video-ai:** accept direct photo ingestion for `issue_report` from the link API (up to 3, server re-encode, metadata strip) with `evidence.step = issue_report`; no video in P0 (SVC-012).
-- **ai-intake:** consume the report as input (original text, locale, category, photos) and return a proposal with suggested type, `fault.category` and device match; mark `below_threshold` locales; never ask the reporter a question (SVC-049, SVC-050).
+- **ai-intake:** *(Wave 5, #38: SVC-050 now allows up to 2 fixed in-form clarifier questions.)* consume the report as input (original text, locale, category, photos) and return a proposal with suggested type, `fault.category` and device match; mark `below_threshold` locales; ask the reporter nothing after submit (SVC-049, SVC-050).
 - **vendors:** vendor-route REPAIR: `vendor.reportDone` only adds an event; `repair.verify` then `repair.recordResult` complete it (SVC-046).
 - **notifications:** send `action_status_changed` for report-related actions using the fixed label map, in the reporter's or recipient's locale, never a date before SVC-031; remind on an overdue swap COLLECT.
 - **home-and-reports:** consume the "swap awaiting collection" and "At risk reservations" selectors from this spec.
@@ -743,6 +744,8 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | SVT-063 | e2e-mobile | **Given** an asset with a report, a repair and a swap **when** the service history section opens offline **then** rows are newest first, cost is shown only with scope, rows open their actions, there is no composer, and Show older is disabled. | SVC-060 |
 | SVT-064 | integration | **Given** a revoked permission (an operations user loses `replacement.reserve` during the session) **when** a queued or live call arrives **then** it is rejected with `FORBIDDEN` and audited; the UI disables the control with `DisabledReason`. | SVC-051, SVC-057 |
 | SVT-065 | e2e-web | **Given** a customer-visible page and notice for a REPLACE **when** read in all seven locales **then** every customer-facing key under `svc.report.*`, `svc.status.*` and `svc.notice.*` exists in all seven files, none contains a date before SVC-031, and the original reporter text is never shown translated in place of the original. | SVC-006, SVC-007, SVC-031 |
+| SVT-066 | e2e-web | **Given** the report form with the clarifier group (at most 2 fields) **when** the reporter skips both, or answers one, or answers "Not sure" **then** submit succeeds in each case, answers are stored as structured facts on the report, no free-text answer is accepted, and no question or message is sent after submit. | SVC-050 |
+| SVT-067 | integration | **Given** a vendor-route REPAIR **when** the unit is handed to the vendor **then** the asset state is `repair` and the custodian type is `vendor`, never `out`; on receipt it becomes `inspection`. A diagnosis on a unit that is `out` returns `REPAIR_ASSET_OUT`. | SVC-061, SVC-041 |
 
 ## 8. Open questions
 
@@ -798,7 +801,7 @@ The workspace-and-team [Appendix A](../workspace-and-team/spec.md#appendix-a-def
 | `available` | Removed on confirmation (preselected) | `service.quarantine`: `available → inspection`; first diagnosis later: `inspection → repair` |
 | `out` | Already outside the pool. No state change | On `return.scanIn`: `out → inspection`; `inspection.markReady` blocked while an open service action exists |
 | `inspection` | Already outside the pool | First diagnosis: `inspection → repair` |
-| `repair` | Already outside the pool | Report attaches to the open REPAIR |
+| `repair` | Already outside the pool, including while the unit is at a vendor (custodian `vendor`, SVC-061) | Report attaches to the open REPAIR |
 | `retired`, `lost` | Reports refused with the neutral page; staff proposals rejected (SA-018) | none |
 
 ## Appendix C: Reporter status labels
