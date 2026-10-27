@@ -1,6 +1,6 @@
 # Scope and guardrails
 
-- **Status:** Accepted, 2026-10-27
+- **Status:** Accepted, 2026-10-27 · amended 2026-10-28 (§2.4 founder decision H-23, §5 languages H-24)
 - **Applies to:** every PRD feature, spec, ADR and line of code in this repo
 - **Extends:** [PRD.md](PRD.md) §1.3–1.4 and §4.13
 
@@ -34,7 +34,8 @@ The founder works at a company that builds task, ticket and messaging software. 
 | A generic **task** object, task lists, to-dos, task boards, kanban, free-form "assign anything to anyone", project or checklist builders not tied to a device | Task-management overlap |
 | **Comment threads** or discussion feeds on records | Turns records into tickets or chats |
 | **Email features**: an inbox, email threads, email-to-request intake, email parsing or classification, shared mailboxes, email templates as a product feature | Email-product overlap |
-| **Chat** between staff, or between staff and customers or vendors | Messaging overlap (PRD §1.4) |
+| **Internal team chat**: staff-to-staff messaging, channels, groups, @mentions, DMs | Messaging overlap (PRD §1.4) |
+| **General-purpose inbox**: any conversation not bound to one rental, asset or action | Becomes a helpdesk inbox |
 
 ### 2.2 Allowed, with these exact limits
 
@@ -53,6 +54,19 @@ Ask three questions. If any answer is "yes", the idea must be **RESHAPED** into 
 1. Could this object exist without a specific asset or rental? → it's probably a task or ticket.
 2. Does this feature let people send free-form messages to each other? → it's probably chat or email.
 3. Would this feature look at home in a generic project or helpdesk tool? → it's overlap.
+
+Exception: the two features in §2.4 pass because they are bound to a rental and IP-gated.
+
+### 2.4 Founder decision 2026-10-28 (H-23): un-parked, **IP-gated**
+
+The founder decided to build these two features, which were previously parked or dropped. They are **allowed by founder decision**, and **no code may be written for either until the employment/IP agreement check passes** (the blocking item in the architecture decision log).
+
+| Feature | PRD | Shape that keeps it as narrow as possible |
+|---|---|---|
+| **Rental conversations** (two-way customer messaging) | COM-08 (was PARKED-DROP) | **Bound to one rental, asset or Smart Action:** the conversation lives on that record. No general inbox, folders or assignment queue. **Participants:** staff ↔ that rental's verified customer contacts, recipients, or the assigned vendor. **No staff-to-staff chat.** **Channels:** the secure link page, plus WhatsApp Business (approved templates, recorded consent, DLT registration). **AI** may summarise messages and **propose** Smart Actions; a message never changes rental, custody or money state by itself. **Not email:** email intake stays banned (§2.1). |
+| **AI phone receptionist** | AI-07 (was PARKED) | PRD §6.2 limits apply in full. Intake and FAQs only. It states that it is an AI, verifies the caller's identity, and hands off to a human on request or when unsure. It never commits money, dates or inventory. It writes **proposals** only, and speaks the caller's language (§5). |
+
+Specs: [`rental-messaging`](../specs/rental-messaging/spec.md) and [`ai-voice-receptionist`](../specs/ai-voice-receptionist/spec.md), both future full specs, status **Blocked (IP gate)**.
 
 ## 3. Data platform direction
 
@@ -81,3 +95,38 @@ Until then, client code reaches sync only through the SDK's `SyncAdapter` bounda
   - **AI checks** (a) that the required evidence was actually uploaded and complete, (b) that it shows the right device (serial label), (c) that it's usable (not blurred or dark), and (d) whether *after* differs from *before*: new damage, missing parts or accessories ([ADR-0014](../architecture/adr/0014-ai-condition-comparison.md)).
 - **Guardrail:** AI only **flags** differences for human review. Humans decide cause, liability and charges (PRD HND-05, §6.3). AI never adjusts a deposit.
 - **Spec:** [Evidence, video upload & AI condition comparison](../specs/evidence-video-ai/spec.md).
+
+## 5. Languages (H-24): people use Gearlivo in their own language
+
+Gearlivo supports **English plus six Indian languages**: Hindi, Telugu, Tamil, Kannada, Marathi and Bengali.
+
+| Locale | Language | Script |
+|---|---|---|
+| `en-IN` | English | Latin |
+| `hi-IN` | Hindi | Devanagari |
+| `te-IN` | Telugu | Telugu |
+| `ta-IN` | Tamil | Tamil |
+| `kn-IN` | Kannada | Kannada |
+| `mr-IN` | Marathi | Devanagari |
+| `bn-IN` | Bengali | Bengali |
+
+**Where language applies (everywhere):**
+
+| Surface | Behaviour |
+|---|---|
+| Staff app UI (web and mobile) | Each user picks their language; the org sets a default. |
+| Customer, recipient and vendor link pages | Open in the recipient's preferred language, with a language switch on the page. |
+| System notices (email, WhatsApp templates) | Sent in the recipient's preferred language, using the approved template for that locale. |
+| AI text intake (forms, link reports, messages) | Understands all 7 languages, including **code-mixed** text (Hinglish, Tanglish and so on) and romanised input. |
+| AI voice (voice notes, phone receptionist) | Speech-to-text and text-to-speech in all 7 languages. |
+| AI summaries for staff | Written in the **staff member's** language; the original message is always kept and shown. |
+
+**Rules that never bend:**
+1. **Stored meaning is language-neutral.** Contracts, amounts, dates, serials and states are stored once. Language changes only how they are shown (PRD §3.4).
+2. **Numbers stay unambiguous.** Serials, amounts and IDs are shown in Latin digits in every language, and money uses `en-IN` grouping.
+3. **Critical facts are confirmed.** When AI extracts a date, amount, address or serial from a local-language message or call, a human confirms it before anything is committed.
+4. **No machine translation of legal text.** Contract terms in each language are human-reviewed translations, versioned per locale (GP terms versioning).
+5. **The original is always kept.** Translations and summaries never replace the source message or recording.
+6. **Accessible in every script.** Fonts cover every script (Noto Sans family), line heights are tuned per script, and layouts allow about 40% text expansion.
+
+Architecture: [ADR-0016](../architecture/adr/0016-i18n-and-content.md) (UI and content) and [ADR-0018](../architecture/adr/0018-multilingual-ai-speech-and-text.md) (AI understanding, speech and translation).
