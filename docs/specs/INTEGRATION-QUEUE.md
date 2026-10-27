@@ -13,4 +13,9 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 7 | commands-and-sync §5.1 | Add the Wave 2 commands from WSP, CAT, CUR, LNK, SA, GP (`contract.render`, `handover.acknowledgeOnDevice`) and EVD (`evidence.abortUpload`, `vendor.evidence.presignParts`) | Wave 2 specs §5.x | Open |
 | 8 | smart-actions | Confirm DELIVER completes when the last line's handover completes (per-line `handover.complete`) | rental-golden-path §5.z | Open |
 | 9 | app-shell | Uploads: fold the entry into "Unsynced changes" or deep-link to it | evidence-video-ai §5.z | Open |
+| 11 | rental-golden-path | `rental.reserve` carries a `preview_hash` and handles `PRICE_CHANGED` (re-preview, then show the delta) | rental-finance §5.z | Open |
+| 12 | customers | Add `preferred_locale` to contacts (also needed for H-24 notices) | rental-finance §5.z | Open |
+| 13 | extensions | Call `postExtensionDelta` when an extension is approved | rental-finance §5.z | Open |
+| 14 | workspace-and-team Appendix A | Add `pricePolicy.manage`, `charge.propose`, `charge.approve`, `charge.reject`, `charge.reverse`, `payment.reverse`, `invoice.manage`, `invoiceTemplate.manage` | rental-finance §5.x | Open |
+| 15 | commands-and-sync §5.1/§5.2 | RF commands, incl. `charge.reverse` and `invoiceTemplate.update`; 10 RF error codes | rental-finance §5.x | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |
