@@ -625,12 +625,16 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 
 | Permission | owner | operations | warehouse | technician | Owner spec |
 |---|---|---|---|---|---|
-| `action.propose` | yes | yes | no | no | smart-actions (*Planned*) |
-| `action.approve` | yes | scoped: approval policy, not proposer | no | no | smart-actions (*Planned*) |
-| `action.assign` | yes | yes | no | no | smart-actions (*Planned*) |
-| `action.cancel` | yes | yes | no | no | smart-actions (*Planned*) |
-| `action.start` | yes | yes | scoped: assigned to them | scoped: assigned to them | smart-actions (*Planned*) |
-| `action.addObservation` | yes | yes | scoped: assigned to them | scoped: assigned to them | smart-actions (*Planned*) |
+| `action.propose` | yes | yes | no | no | smart-actions |
+| `action.approve` | yes | scoped: approval policy, not proposer | no | no | smart-actions |
+| `action.assign` | yes | yes | no | no | smart-actions |
+| `action.cancel` | yes | yes | no | no | smart-actions |
+| `action.start` | yes | yes | scoped: assigned to them | scoped: assigned to them | smart-actions |
+| `action.addObservation` | yes | yes | scoped: assigned to them | scoped: assigned to them | smart-actions |
+| `action.reject` | yes | scoped: approval policy, not proposer | no | no | smart-actions |
+| `action.block` | yes | yes | scoped: assigned to them | scoped: assigned to them | smart-actions |
+| `action.unblock` | yes | yes | scoped: assigned to them | scoped: assigned to them | smart-actions |
+| `action.amend` | yes | yes | no | no | smart-actions |
 
 ### A.5 Money
 
@@ -646,9 +650,31 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 
 | Permission | owner | operations | warehouse | technician | Owner spec |
 |---|---|---|---|---|---|
-| `link.issue` | yes | yes | no | no | secure-links (*Planned*) / rental-golden-path |
-| `link.revoke` | yes | yes | no | no | secure-links (*Planned*) / rental-golden-path |
+| `link.issue` | yes | yes | no | no | secure-links / rental-golden-path |
+| `link.revoke` | yes | yes | no | no | secure-links / rental-golden-path |
 | `evidence.capture` | yes | yes | scoped: their handover/return actions | scoped: their INSPECT/REPAIR actions | evidence-video-ai |
 | `ai.finding.review` | yes | yes | no | scoped: their INSPECT/REPAIR actions | evidence-video-ai |
+| `link.read` | yes | yes | no | no | secure-links |
 
-Keys for specs not yet written (customers, vendors, service, extensions, finance, notifications, import, reports) are added to this appendix by the integrator as each spec lands.
+### A.7 Assets and catalog
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `model.manage` | yes | yes | no | no | asset-catalog |
+| `asset.create` | yes | yes | no | no | asset-catalog |
+| `asset.update` | yes | yes | no | no | asset-catalog |
+| `asset.retire` | yes | no | no | no | asset-catalog |
+| `asset.markLost` | yes | yes | no | no | asset-catalog |
+| `asset.markFound` | yes | yes | no | no | asset-catalog |
+| `asset.cost.read` | yes | no | no | no | asset-catalog |
+| `label.print` | yes | yes | yes | no | asset-catalog |
+
+### A.8 Customers
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `customer.manage` | yes | yes | no | no | customers |
+| `recipient.manage` | yes | yes | no | no | customers |
+| `contact.change` | yes | yes | no | no | customers |
+
+Keys for specs not yet written (vendors, service, extensions, finance, notifications, import, reports) are added to this appendix by the integrator as each spec lands.

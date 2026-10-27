@@ -28,10 +28,10 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | 2 | [design-system](design-system/spec.md) | `DS` / `DST` | 1 ✓ | Draft (blocked: ADR-0015/0016, spike) |
 | 3 | [app-shell](app-shell/spec.md) | `SHL` / `SHT` | 1 ✓ | Draft |
 | 4 | [workspace-and-team](workspace-and-team/spec.md) | `WSP` / `WST` | 2 ✓ | Draft |
-| 5 | asset-catalog | `CAT` / `CTT` | 2 | Planned |
-| 6 | customers | `CUR` / `CUT` | 2 | Planned |
-| 7 | secure-links | `LNK` / `LNT` | 2 | Planned |
-| 8 | smart-actions | `SA` / `SAT` | 2 | Planned |
+| 5 | [asset-catalog](asset-catalog/spec.md) | `CAT` / `CTT` | 2 ✓ | Draft |
+| 6 | [customers](customers/spec.md) | `CUR` / `CUT` | 2 ✓ | Draft |
+| 7 | [secure-links](secure-links/spec.md) | `LNK` / `LNT` | 2 ✓ | Draft |
+| 8 | [smart-actions](smart-actions/spec.md) | `SA` / `SAT` | 2 ✓ | Draft |
 | 9 | [rental-golden-path](rental-golden-path/spec.md) | `GP` / `GPT` | 2 (UI depth) | Draft |
 | 10 | [evidence-video-ai](evidence-video-ai/spec.md) | `EVD` / `EVT`, `AIC` / `AIT` | 2 (UI depth) | Draft |
 | 11 | service-and-replacement | `SVC` / `SVT` | 3 | Planned |
