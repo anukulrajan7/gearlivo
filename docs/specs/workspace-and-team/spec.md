@@ -571,7 +571,7 @@ Legend:
 - `yes`: allowed.
 - `no`: denied.
 - `scoped: <rule>`: allowed only under the attribute rule, checked in `can()`.
-- **Owner spec**: where the command or read scope is defined. *Planned* means the spec isn't written yet, so the row is provisional.
+- **Owner spec**: where the command or read scope is defined.
 
 Separation of duties applies to every `*.approve` key: the proposer can never approve their own proposal (WSP-024).
 
@@ -609,8 +609,8 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `rental.createDraft` | yes | yes | no | no | rental-golden-path |
 | `rental.reserve` | yes | yes | no | no | rental-golden-path |
 | `rental.cancel` | yes | yes | no | no | rental-golden-path |
-| `rental.amendDates.propose` | yes | yes | no | no | extensions (*Planned*) |
-| `rental.amendDates.approve` | yes | scoped: approval policy, not proposer | no | no | extensions (*Planned*) |
+| `rental.amendDates.propose` | yes | yes | no | no | extensions (also covers `extension.decline`) |
+| `rental.amendDates.approve` | scoped: not proposer | scoped: approval policy, not proposer | no | no | extensions |
 | `contract.render` | yes | yes | no | no | rental-golden-path |
 | `handover.scanOut` | yes | yes | yes | no | rental-golden-path |
 | `handover.recordCondition` | yes | yes | yes | no | rental-golden-path |
@@ -626,7 +626,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | Permission | owner | operations | warehouse | technician | Owner spec |
 |---|---|---|---|---|---|
 | `action.propose` | yes | yes | no | no | smart-actions |
-| `action.approve` | yes | scoped: approval policy, not proposer | no | no | smart-actions |
+| `action.approve` | scoped: not proposer | scoped: approval policy, not proposer | no | no | smart-actions |
 | `action.assign` | yes | yes | no | no | smart-actions |
 | `action.cancel` | yes | yes | no | no | smart-actions |
 | `action.start` | yes | yes | scoped: assigned to them | scoped: assigned to them | smart-actions |
@@ -644,7 +644,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `deposit.release` | yes | yes | no | no | rental-golden-path |
 | `deposit.adjust.propose` | yes | yes | no | no | rental-golden-path |
 | `deposit.adjust.approve` | scoped: not proposer | no | no | no | rental-golden-path |
-| `payment.record` | yes | yes | no | no | rental-finance (*Planned*) |
+| `payment.record` | yes | scoped: must name a rental | no | no | rental-finance |
 
 ### A.6 Links, evidence, AI
 
@@ -677,4 +677,126 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `recipient.manage` | yes | yes | no | no | customers |
 | `contact.change` | yes | yes | no | no | customers |
 
-Keys for specs not yet written (vendors, service, extensions, finance, notifications, import, reports) are added to this appendix by the integrator as each spec lands.
+### A.9 Vendors
+
+`vendor.read` is in A.1. Warehouse and technician see the vendor name, trade and assignment status on their own REPAIR action only (scoped view), never contacts, notes, estimates or costs.
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `vendor.manage` (create, update, deactivate) | yes | yes | no | no | vendors |
+| `vendorAssignment.manage` (create, withdraw, cost propose) | yes | yes | no | no | vendors |
+| `vendorAssignment.verify` (verify, reopen) | yes | yes | no | scoped: REPAIR assigned to them | vendors |
+| `vendorAssignment.cost.approve` (approve, reject) | scoped: not proposer | scoped: approval policy, not proposer | no | no | vendors |
+| `vendor.handoff` | yes | yes | scoped: REPAIR assigned to them | scoped: REPAIR assigned to them | vendors |
+| `vendor.receiveBack` | yes | yes | scoped: REPAIR assigned to them | scoped: REPAIR assigned to them | vendors |
+
+### A.10 Service and replacement
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `service.quarantine` | yes | yes | yes | scoped: assets on actions assigned to them | service-and-replacement |
+| `replacement.reserve` | yes | yes | no | no | service-and-replacement |
+| `replacement.complete` | yes | yes | no | no | service-and-replacement |
+| `repair.recordDiagnosis` | yes | yes | no | scoped: REPAIR assigned to them | service-and-replacement |
+| `repair.recordResult` | yes | yes | no | scoped: REPAIR assigned to them | service-and-replacement |
+| `repair.recordCost` (amounts follow `finance.read`) | yes | yes | no | no | service-and-replacement |
+| `repair.verify` (vendor route; an internal user) | yes | yes | no | no | service-and-replacement |
+
+`issue.report` has no role: a capability link or the public code authorizes it. "Assigned to them" is evaluated at the recorded event time for offline commands.
+
+### A.11 Finance
+
+`finance.read` is in A.1 and `payment.record` in A.5. Extension pricing is posted through `rental.amendDates.approve` (A.3).
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `payment.reverse` | yes | no | no | no | rental-finance |
+| `pricePolicy.manage` | yes | no | no | no | rental-finance |
+| `charge.propose` | yes | yes | no | no | rental-finance |
+| `charge.approve` | scoped: not proposer | no | no | no | rental-finance |
+| `charge.reject` | scoped: not proposer (the proposer may withdraw) | scoped: own proposal only (withdraw) | no | no | rental-finance |
+| `charge.reverse` | yes | no | no | no | rental-finance |
+| `invoice.manage` | yes | scoped: one rental | no | no | rental-finance |
+| `invoiceTemplate.manage` | yes | no | no | no | rental-finance |
+
+### A.12 AI intake
+
+`ai.settings.manage` (A.2) also turns intake on or off. Accepting a proposal also needs `action.propose`; the accepting user cannot approve the resulting action (WSP-024).
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `ai.proposal.review` (read, accept, edit and accept, reject, retry) | yes | yes | no | no | ai-intake |
+| `ai.intake.create` (staff note) | yes | yes | no | no | ai-intake |
+
+### A.13 Notifications
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `notice.read` | yes | yes | no | no | notifications |
+| `notice.retry` | yes | yes | no | no | notifications |
+| `notificationPreference.manage` | yes | yes | no | no | notifications |
+| `orgContact.manage` (sender identity) | yes | no | no | no | notifications |
+
+`preference.optOut` is authorized by a `preference_opt_out` link, not a role.
+
+### A.14 History and audit
+
+Reading history needs no key of its own: it uses the read key of the record, and the server decides each role's projection (SRH-032).
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `history.export` | yes | no | no | no | search-and-history |
+| `audit.read` | yes | no | no | no | search-and-history |
+
+### A.15 Home and export
+
+`report.read` is in A.1.
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `export.request` (money columns also need `finance.read`; operations get rental-level amounts only) | yes | yes | no | no | home-and-reports |
+
+### A.16 Onboarding and import
+
+An import needs `import.run` **and** the permission of each thing it creates (`asset.create`, `customer.manage`, `recipient.manage`, `model.manage`), ONB-041.
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `import.run` | yes | yes | no | no | onboarding-and-import |
+| `import.revert` | yes | no | no | no | onboarding-and-import |
+| `demo.manage` | yes | no | no | no | onboarding-and-import |
+
+### A.17 Conversations (IP-gated, H-23)
+
+Rows are inert while the IP gate is closed.
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `conversation.read` | yes | scoped: within the subject's read scope | no | no | rental-messaging |
+| `conversation.open` | yes | yes | no | no | rental-messaging |
+| `conversation.close` | yes | yes | no | no | rental-messaging |
+| `message.send` (also the translation preview) | yes | yes | no | no | rental-messaging |
+| `message.redact` | yes | no | no | no | rental-messaging |
+| `messagingConsent.revoke` | yes | yes | no | no | rental-messaging |
+| `messaging.manage` | yes | no | no | no | rental-messaging |
+
+### A.18 Receptionist (IP-gated, H-23)
+
+Rows are inert while the IP gate is closed.
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `receptionist.manage` | yes | no | no | no | ai-voice-receptionist |
+| `call.read` | yes | yes | no | no | ai-voice-receptionist |
+| `call.recording.play` | yes | yes | no | no | ai-voice-receptionist |
+| `call.review` | scoped: not the proposer of an action it approves | scoped: same | no | no | ai-voice-receptionist |
+
+### Resolutions
+
+- **Separation of duties on owner rows.** smart-actions and extensions listed `action.approve` and `rental.amendDates.approve` as plain `yes` for the owner, while vendors, finance and deposits say "not proposer". The stricter form applies to every `*.approve` key, so the owner rows read `scoped: not proposer`. The rest of the matrix is unchanged.
+- **`payment.record` for operations.** The earlier matrix said `yes`; rental-finance says it must name a rental. The stricter `scoped: must name a rental` applies.
+- **`charge.reject` for operations.** Operations may only withdraw their own proposal; the matrix keeps that scope.
+- **`vendorAssignment.verify` vs `repair.verify`.** Technicians may verify only a vendor job on their own REPAIR action through `vendorAssignment.verify`; `repair.verify` stays owner and operations. Both keys stay as proposed because they gate different commands.
+- **`conversation.read` for warehouse.** Stays `no` (MSG-OQ-05) until decided.
+- **Other keys** (`ai.settings.manage`, `asset.retire`, `asset.cost.read`, `link.issue` for warehouse) match across specs; no conflict was found.
+- **Keys of outline-only specs** (`parts.adjust`, `role.manage`) are not listed. They enter when their spec is promoted.
