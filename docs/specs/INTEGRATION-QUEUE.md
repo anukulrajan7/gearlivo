@@ -25,4 +25,8 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 20 | smart-actions | `action.propose` accepts `supersedes_action_id` (REPAIR → REPLACE); rename proposed completion commands to `repair.recordResult`, `repair.verify`, `replacement.complete` | service-and-replacement §5.z | Open |
 | 21 | rental-golden-path | `swap_id` on custody movements; an add-replacement-line function; a mark-ready blocker for open repair | service-and-replacement §5.z | Open |
 | 22 | workspace-and-team Appendix A / CMD registries | SVC commands (incl. `issue.report` via `public_code`), 4 errors, 7 permission keys | service-and-replacement §5.x | Open |
+| 23 | app-shell | Add a Search icon to mobile headers (Home, Assets, Actions) | search-and-history §5.z | Open |
+| 24 | commands-and-sync §3 sync rules | Per-role history projection, `actor_directory` and `history_meta` streams | search-and-history §5.x | Open |
+| 25 | workspace-and-team Appendix A | `history.export`, `audit.read` (owner only) | search-and-history §5.x | Open |
+| 26 | prototype | ⌘K palette: results are records only. Drop the "History" group, or keep it only if SRH-OQ (history searchable) becomes yes | search-and-history | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |

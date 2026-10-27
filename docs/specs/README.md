@@ -40,7 +40,7 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | 14 | [rental-finance](rental-finance/spec.md) | `RF` / `RFT` | 3 ✓ | Draft |
 | 15 | ai-intake | `ITK` / `ITT` | 3 | Planned |
 | 16 | notifications | `NTF` / `NTT` | 3 | Planned |
-| 17 | search-and-history | `SRH` / `SRT` | 3 | Planned |
+| 17 | [search-and-history](search-and-history/spec.md) | `SRH` / `SRT` | 3 ✓ | Draft |
 | 18 | home-and-reports | `HOM` / `HMT` | 4 | Planned |
 | 19 | onboarding-and-import | `ONB` / `ONT` | 4 | Planned |
 
