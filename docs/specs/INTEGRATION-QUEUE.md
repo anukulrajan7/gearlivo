@@ -37,4 +37,7 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 32 | customers | Phone verification (OTP to phone, needs DLT for SMS), needed by the receptionist (AVR-OQ-05) and WhatsApp consent (rental-messaging) | ai-voice-receptionist + rental-messaging §5.z | Open |
 | 33 | design-system | Composites `TranscriptView`, `AudioPlayer`, `UsageMeter` | ai-voice-receptionist §5.y | Open |
 | 34 | _vocabulary.md / CMD / Appendix A | AVR enums (identity level, outcome, flag, handoff reason, callback status and reason), `ai.proposal.source = voice`; 7 commands + `telephony.event.ingest`; 6 errors incl. `IP_GATE_CLOSED`; 4 permission keys | ai-voice-receptionist §5.x | Open |
+| 35 | workspace-and-team / customers | Org default locale in `org.settings.update`; `preferred_locale` per contact (also #12) | notifications §5.z | Open |
+| 36 | secure-links | Use `preference.optOut` (not `notice.preference.optOut`) | notifications §5.x | Open |
+| 37 | _vocabulary.md / CMD / Appendix A | Notice types `contact_changed`, `link_issued`, `member_invite`; status `suppressed`; `suppression_reason`, `failure_reason`; NTF commands, 3 errors, 4 permission keys | notifications §5.x | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |
