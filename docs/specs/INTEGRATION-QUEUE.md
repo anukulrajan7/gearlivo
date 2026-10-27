@@ -22,4 +22,7 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 17 | smart-actions §5.z | Vendor cost approval uses `vendorAssignment.cost.*` on the shared approval function (SA-032), because `action.amend` is blocked while `executing` (SA-029) | vendors §5.z | Open |
 | 18 | customers | Extend contact verification to vendor contacts | vendors §5.z | Open |
 | 19 | workspace-and-team Appendix A / CMD registries | VEN permission keys (`vendor.manage`, `vendorAssignment.manage`, `.verify`, `.cost.approve`, `vendor.handoff`, `vendor.receiveBack`); VEN commands and errors | vendors §5.x | Open |
+| 20 | smart-actions | `action.propose` accepts `supersedes_action_id` (REPAIR → REPLACE); rename proposed completion commands to `repair.recordResult`, `repair.verify`, `replacement.complete` | service-and-replacement §5.z | Open |
+| 21 | rental-golden-path | `swap_id` on custody movements; an add-replacement-line function; a mark-ready blocker for open repair | service-and-replacement §5.z | Open |
+| 22 | workspace-and-team Appendix A / CMD registries | SVC commands (incl. `issue.report` via `public_code`), 4 errors, 7 permission keys | service-and-replacement §5.x | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |

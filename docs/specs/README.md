@@ -34,7 +34,7 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | 8 | [smart-actions](smart-actions/spec.md) | `SA` / `SAT` | 2 ✓ | Draft |
 | 9 | [rental-golden-path](rental-golden-path/spec.md) | `GP` / `GPT` | 2 ✓ | Draft |
 | 10 | [evidence-video-ai](evidence-video-ai/spec.md) | `EVD` / `EVT`, `AIC` / `AIT` | 2 ✓ | Draft |
-| 11 | service-and-replacement | `SVC` / `SVT` | 3 | Planned |
+| 11 | [service-and-replacement](service-and-replacement/spec.md) | `SVC` / `SVT` | 3 ✓ | Draft |
 | 12 | [extensions](extensions/spec.md) | `EXN` / `EXT` | 3 ✓ | Draft |
 | 13 | [vendors](vendors/spec.md) | `VEN` / `VET` | 3 ✓ | Draft |
 | 14 | [rental-finance](rental-finance/spec.md) | `RF` / `RFT` | 3 ✓ | Draft |
