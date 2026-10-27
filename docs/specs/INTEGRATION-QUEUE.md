@@ -18,4 +18,8 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 13 | extensions | Call `postExtensionDelta` when an extension is approved | rental-finance §5.z | Open |
 | 14 | workspace-and-team Appendix A | Add `pricePolicy.manage`, `charge.propose`, `charge.approve`, `charge.reject`, `charge.reverse`, `payment.reverse`, `invoice.manage`, `invoiceTemplate.manage` | rental-finance §5.x | Open |
 | 15 | commands-and-sync §5.1/§5.2 | RF commands, incl. `charge.reverse` and `invoiceTemplate.update`; 10 RF error codes | rental-finance §5.x | Open |
+| 16 | _vocabulary.md §3 vs asset-catalog | Decide where a vendor-held unit sits: `repair` with custodian `vendor` (vendors' choice) or `out`. Align the vocabulary wording and the CAT transitions | vendors §5.z, VEN-OQ-02 | Open |
+| 17 | smart-actions §5.z | Vendor cost approval uses `vendorAssignment.cost.*` on the shared approval function (SA-032), because `action.amend` is blocked while `executing` (SA-029) | vendors §5.z | Open |
+| 18 | customers | Extend contact verification to vendor contacts | vendors §5.z | Open |
+| 19 | workspace-and-team Appendix A / CMD registries | VEN permission keys (`vendor.manage`, `vendorAssignment.manage`, `.verify`, `.cost.approve`, `vendor.handoff`, `vendor.receiveBack`); VEN commands and errors | vendors §5.x | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |

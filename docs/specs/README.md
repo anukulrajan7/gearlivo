@@ -36,7 +36,7 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | 10 | [evidence-video-ai](evidence-video-ai/spec.md) | `EVD` / `EVT`, `AIC` / `AIT` | 2 ✓ | Draft |
 | 11 | service-and-replacement | `SVC` / `SVT` | 3 | Planned |
 | 12 | [extensions](extensions/spec.md) | `EXN` / `EXT` | 3 ✓ | Draft |
-| 13 | vendors | `VEN` / `VET` | 3 | Planned |
+| 13 | [vendors](vendors/spec.md) | `VEN` / `VET` | 3 ✓ | Draft |
 | 14 | [rental-finance](rental-finance/spec.md) | `RF` / `RFT` | 3 ✓ | Draft |
 | 15 | ai-intake | `ITK` / `ITT` | 3 | Planned |
 | 16 | notifications | `NTF` / `NTT` | 3 | Planned |
