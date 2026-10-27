@@ -48,4 +48,7 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 43 | asset-catalog, customers, rental-golden-path | Honour a `voided` flag set by `import.revert` (compensating events, no deletes) | onboarding-and-import §5.z | Open |
 | 44 | design-system / CMD / Appendix A / vocabulary | Composites `WizardSteps`, `FileDropzone`; 7 ONB commands, 9 errors; `import.run`, `import.revert`, `demo.manage`; import/org enums | onboarding-and-import §5.x | Open |
 | 45 | PLAN H-15 vs CAT-011 | H-15 lists retired units as importable; CAT-011 excludes retired from uniqueness. ONB skips retired rows: align H-15 wording | onboarding-and-import | Open |
+| 46 | rental-messaging | MST-005 conflicts with MSG-006: reword the test | home-and-reports §5.z | Open |
+| 47 | asset-catalog, rental-finance, others | Expose the Home exception selectors (X07, X09, X02 charges…) per Appendix A | home-and-reports §5.z | Open |
+| 48 | design-system / CMD / Appendix A / vocabulary | `homeSeverity` badge group, web inline `RecordList`, `CountTile` caption/derived slots; `export.request`; `EXPORT_EXPIRED`, `EXPORT_NOT_READY`; export/home enums | home-and-reports §5.x | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |

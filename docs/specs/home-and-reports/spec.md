@@ -1,0 +1,673 @@
+# Home & reports — spec
+
+- **Kind:** Full
+- **Status:** Draft
+- **Date:** 2026-10-28
+- **PRD IDs owned:** RPT-01, RPT-02, RPT-03
+- **PRD IDs contributed:** ACT-03 (Home surfacing of overdue, blocked and unassigned actions)
+- **§5.2 scenarios tested:** #6 (replacement dispatched, faulty unit not collected: the follow-up stays visible until both chains complete). Contributed; [service-and-replacement](../service-and-replacement/spec.md) owns it (SVT-045).
+- **Research:** [`docs/research/home-and-reports.md`](../../research/home-and-reports.md), non-overlap verdict CLEAR
+- **ADRs:** [0004 sync and write paths](../../architecture/adr/0004-sync-powersync-and-write-paths.md) · [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) · [0009 object storage](../../architecture/adr/0009-object-storage-r2.md) · [0010 jobs, outbox, email](../../architecture/adr/0010-jobs-outbox-email.md) · [0016 i18n](../../architecture/adr/0016-i18n-and-content.md) (Proposed)
+- **Depends on specs:** [commands-and-sync](../commands-and-sync/spec.md), [design-system](../design-system/spec.md), [app-shell](../app-shell/spec.md), [workspace-and-team](../workspace-and-team/spec.md). Reads from every domain spec; it owns none of their data.
+- **Platforms:**
+  - Mobile (RN CLI): Home, Needs you, Today's queue.
+  - Web admin: all of that, plus Reports and the operational export.
+- **Prefixes:** requirements `HOM-` · tests `HMT-` · screens `HOM-S` · open questions `HOM-OQ-` · copy namespace `hom.`
+- **Design system version:** design-system Draft 2026-10-27
+
+Vocabulary: [_vocabulary.md](../_vocabulary.md). Home owns **no data**. Every number and row is derived at read time from records owned by other specs. This spec is the single writer of the **exception catalogue** ([Appendix A](#appendix-a-exception-catalogue)) and the **export columns** ([Appendix B](#appendix-b-export-columns)).
+
+## 1. Job to be done
+
+At 8:30 the owner of a 300-laptop rental business opens Home on her laptop. She needs three answers without clicking: how many units are out, available and late; what is waiting for her decision; and what has quietly gone wrong (a bounced reminder, a replacement whose old unit never came back).
+
+The warehouse lead opens the same Home on his phone at the counter. He needs today's dispatches, returns and inspections, nothing else. A technician needs only his own repair and inspection work.
+
+At month end the owner exports every rental for one customer, or every rental of one laptop, into a spreadsheet. Today this is a hand-built sheet that is out of date by lunchtime.
+
+## 2. Scope
+
+| In | Out (and where it goes) |
+|---|---|
+| Fleet count tiles: available, out, reserved (next 7 days), overdue, in inspection or repair (RPT-01) | Utilization by unit or model, repair turnaround, aged receivables → outline `insights-and-analytics` (RPT-04..06, P1) |
+| "Needs you": derived exception rows from every domain spec, one primary action each (RPT-02) | A notification bell, inbox, unread count or push → never ([app-shell](../app-shell/spec.md) SHL-016) |
+| "Due back this week" panel from the due list | The due list itself and "Create COLLECT" → [rental-golden-path](../rental-golden-path/spec.md) (GP-020, GP-S06) |
+| Per-role Home for owner, operations, warehouse, technician | Role matrix and sync scope → [workspace-and-team](../workspace-and-team/spec.md), [commands-and-sync](../commands-and-sync/spec.md) |
+| Today's queue (dispatch, returns, inspections, repairs, waiting for parts) | Doing the work (handover, return, inspection, repair) → the owning specs |
+| Operational CSV export of rental lines by customer, asset and rental date range, as a background job (RPT-03) | Workspace-wide backup and bulk export (FND-07) and accounting exports (FIN-08) → outline `data-export-and-integrations` (P1) |
+| Export history list with 7-day download | Export of one record's history → [search-and-history](../search-and-history/spec.md) (`history.export`) |
+| Freshness, offline, org-timezone midnight and 7-locale behaviour of all of the above | Scheduled or emailed reports, saved reports, custom dashboards, widget builders → not planned |
+
+### 2.1 Non-overlap check
+
+| Question | Answer |
+|---|---|
+| Could any object here exist without a specific asset or rental? | No stored object exists at all. Tiles count assets. Every row is derived from an asset, rental, action, vendor job or notice that is bound to one. The only things this spec stores are export jobs (a filter and a file) and their audit entries. |
+| Can people send free-form messages to each other here? | No. Rows have fixed, templated wording. There is no comment, note or mention on a row. The "Customer wrote back" row lists a rental and carries no message text. |
+| Would this look at home in a generic project or helpdesk tool? | A dashboard with a "needs attention" list would. What keeps it safe: rows are **derived** (they vanish when the condition resolves), nobody can assign, snooze, dismiss, star or mark them read, and Home shows no total count and no badge. |
+
+| Drift risk | Reshape that keeps it safe |
+|---|---|
+| "Needs you" becomes an inbox: read/unread, dismiss, snooze, assign, comment | Rows are computed from current state. No table stores them (HOM-008). The only way a row leaves is that its condition stops being true (HOM-009). |
+| Home becomes an activity feed ("Priya approved…", "Arjun scanned…") | No event list on Home (HOM-017). History is read on the record ([search-and-history](../search-and-history/spec.md)). |
+| A count badge on the Home tab or a "12 things need you" header | None. The only badge in the tab bar is the sync count on More (SHL-011). Home shows no total (HOM-012, HOM-017). |
+| Messaging aggregates ("3 customers replied") | One derived row per rental, asset or action, no number, no text (HOM-018). |
+| Dashboard builder: custom widgets, saved views, drag to reorder | Fixed tiles per role. No customization (HOM-007). |
+| Export becomes a report builder: scheduled, emailed, pivot, saved | One dataset (rental lines), three filters, one file format. No schedule, no email (HOM-034, HOM-040). |
+
+## 3. Roles and permissions
+
+| Role | Permissions (`can()` keys) in this spec | Cannot |
+|---|---|---|
+| `owner` | `report.read`, `export.request`, `finance.read` (full ledger columns in export) | — |
+| `operations` | `report.read`, `export.request`, `finance.read` scoped to rental-level amounts | Ledger-level money columns (charges and payments totals) in an export |
+| `warehouse` | Home work queue from `action.read` (DELIVER, COLLECT, RETURN, INSPECT) | Fleet tiles, Needs you, Reports, export, any money |
+| `technician` | Home work queue from `action.read` scoped to INSPECT and REPAIR assigned to them | Fleet tiles, Needs you, Reports, export, any money |
+
+Each exception row also needs the **source** permission in [Appendix A](#appendix-a-exception-catalogue) (for example `notice.read` for a failed notice). A role without it never sees the row, and never sees that it exists. Server-side checks are in §4. A hidden tile is not a permission check.
+
+## 4. Requirements (EARS)
+
+### 4.1 Fleet tiles (RPT-01)
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| HOM-001 | The system shall show five fleet tiles: **Available**, **Out**, **Reserved, next 7 days**, **Overdue**, and **In inspection or repair**, each with a number and a label. A tile with zero shall show `0`, never disappear. | ubiquitous | RPT-01 |
+| HOM-002 | The system shall place every unit in exactly one stored-state bucket: `available`, `out`, `inspection`, `repair`, `retired` or `lost` (H-6). The Available, Out and In inspection or repair tiles plus a "not in fleet" line (retired and lost) shall add up to the total number of units, and the line shall show that total. | ubiquitous | RPT-01, AST-03 |
+| HOM-003 | The system shall label **Reserved** and **Overdue** as derived subsets: Reserved as "Part of Available" and Overdue as "Part of Out", with the text "Derived" and an icon. They shall never be added to the stored buckets. | ubiquitous | RPT-01, AST-03 |
+| HOM-004 | The system shall count **Reserved** as units that are `available` and have a `held` reservation starting from today through the 7th day counting today (HOM-OQ-02), and **Overdue** as units that are `out` whose rental line end date is before today in the org timezone and which are not returned (_vocabulary §3). Both shall count **units**, not rentals or lines. | ubiquitous | RPT-01, §5.1 #8 |
+| HOM-005 | The system shall count units in `inspection` and `repair` in one tile, with a split "N in inspection · M in repair" and a second line "K with a vendor" for units whose custodian type is `vendor`. A vendor-held unit shall be counted by its **stored** `asset.state`, with no special case; the proposed default is that this is `repair` (HOM-OQ-01). | ubiquitous | RPT-01 |
+| HOM-006 | The system shall make each tile a link to the asset list with the filters that define it, and the asset list's result count shall equal the tile number. Tiles and the asset list shall use one shared predicate in `packages/domain`, so they cannot drift. | ubiquitous | RPT-01 |
+| HOM-007 | The system shall show the fleet tiles only to users with `report.read`, as fixed tiles with no customization. The Overdue tile shall use the `attention` variant (icon and text) when its count is above zero. | ubiquitous | RPT-01 |
+
+### 4.2 Needs you (RPT-02)
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| HOM-008 | The system shall compute every "Needs you" row from current records at read time. It shall store no exception, row or dismissal, and it shall offer no read/unread state, assignment, snooze, dismiss, star, comment or note on a row. | ubiquitous | RPT-02, guardrails §2 |
+| HOM-009 | When the condition behind a row stops being true, the system shall remove the row on the next evaluation of the synced data, with no user action. While the user's own command about that subject is pending or queued, the row shall carry its status label (CMD-014) instead of disappearing early. | event | RPT-02 |
+| HOM-010 | The system shall give each row exactly one primary action, defined in [Appendix A](#appendix-a-exception-catalogue). The action shall navigate to the owning spec's screen or sheet; Home itself shall send no command. | ubiquitous | RPT-02 |
+| HOM-011 | The system shall build rows only from the catalogue types in Appendix A, with templated wording that states verified facts. AI-sourced rows shall use "Possible …, needs your review". | ubiquitous | RPT-02, §3.4 |
+| HOM-012 | The system shall order rows by severity (attention, warning, info) and then by how long the condition has held, oldest first. Home shall show at most 6 rows and a "Show all" link to the full list (HOM-S03). Neither shall show a count of rows. | ubiquitous | RPT-02 |
+| HOM-013 | The system shall list an approval row only to a user who may approve that item: the approval policy allows their role and they are not the proposer (WSP-024, SA-049). | ubiquitous | RPT-02, ACT-04 |
+| HOM-014 | The system shall show one row for one condition. A COLLECT or RETURN overdue for a line already shown as an overdue return (X01) shall not also appear as an overdue action (X04), and a vendor job shall appear once, under its most severe vendor row type. | ubiquitous | RPT-02 |
+| HOM-015 | If a row's source record is no longer in the user's sync scope (reassigned, role changed, record removed or erased), then the system shall not render the row and shall leave no placeholder. A stale deep link shall open the 404 variant (SHL-019) and reveal no identifier. | unwanted | §9.2 |
+| HOM-016 | The system shall show a "Due back this week" panel of the next rentals with units due through the 7th day counting today, computed from the due list (GP-020, GP-051), at most 5 rows, with "Open due list" (GP-S06). The panel is a plain list, not exceptions. | ubiquitous | RPT-02, RNT-08 |
+| HOM-017 | The system shall show on Home no bell, inbox, unread count, tab badge, total row count or list of events, and shall keep the sync count on More as the only badge in the tab bar (SHL-011, SHL-016). | ubiquitous | guardrails §2 |
+| HOM-018 | Where rental-messaging is enabled for the organization, the system shall show X20 as one row per rental, asset or action whose latest message is inbound with no later outbound message (MSG-006). It shall carry no message text, preview, sender or number. Where the feature is not enabled, the row type shall not exist. The same rule applies to X21 (callbacks) for the voice receptionist. | optional | RPT-02, COM-08 |
+| HOM-019 | When no row applies, the system shall show "Nothing needs you right now" with the last-updated time. When the organization has no assets, Home shall instead show a first-run `EmptyState` with one action to add or import assets. | state | RPT-02 |
+
+### 4.3 Per-role Home
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| HOM-020 | While the user is `owner`, Home shall show, in order: the fleet tiles, Needs you, and Due back this week. | state | RPT-01, RPT-02 |
+| HOM-021 | While the user is `operations`, Home shall show, in order: a Today strip (Dispatches today, Returns today, from HOM-024), Needs you limited to what they may act on, Due back this week, and the fleet tiles. | state | RPT-01, RPT-02 |
+| HOM-022 | While the user is `warehouse`, Home shall show the Today tiles Dispatches today, Returns today and In inspection (a read-only queue of INSPECT actions), then a "Next" list with their own assigned work first. It shall show no money, no customer contact and no approval. | state | RPT-02 |
+| HOM-023 | While the user is `technician`, Home shall show the tiles Inspections, Repairs and Waiting for parts, then a "Next up" list, covering only INSPECT and REPAIR actions assigned to them. | state | RPT-02 |
+| HOM-024 | The system shall define the queue segments as: **Dispatches today** = open DELIVER due today or earlier (org timezone); **Returns today** = open COLLECT or RETURN due today or earlier; **Inspections** = open INSPECT; **Repairs** = open REPAIR; **Waiting for parts** = open actions blocked with reason `awaiting_parts`. Each tile shall link to HOM-S04 and its number shall equal the number of rows in that segment. Overdue items shall be marked, not hidden. | ubiquitous | RPT-02, ACT-03 |
+| HOM-025 | While the user's sync scope is narrower than the organization, the system shall say so explicitly next to the counts. A technician sees "Counts cover only the work assigned to you." Counts shall never be extended with data the device does not hold. | state | §9.2 |
+| HOM-026 | The system shall mount its content in the Home slot of the shell (SHL-021) from the user's permissions, at `/` (web) and the Home tab (mobile), plus `/needs-you`, `/queue` and `/reports` (web) and `Home/NeedsYou` and `Home/Queue` (mobile). The shell shall hold no role-specific Home markup. | ubiquitous | SHL-021 |
+
+### 4.4 Freshness, time and language
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| HOM-027 | The system shall compute tiles, rows and queue counts as parameterized SQL on the local replica on both platforms, not in JavaScript, and render Home within 300 ms at the 95th percentile with 5,000 units and 500 open actions on the reference mid-range Android device. | ubiquitous | RPT-01, FND-05 |
+| HOM-028 | While sync is behind or the device is offline, the system shall keep showing the last synced numbers with a `StaleLabel` ("Updated {time}") and the `OfflineBanner`. It shall never replace numbers with zero or hide them. | state | §3.4 |
+| HOM-029 | While the first sync of this device has not reached its first full checkpoint, the system shall show `LoadingSkeleton` instead of numbers. It shall not show partial totals as if they were final. | state | §9.2 |
+| HOM-030 | While the device is offline, the system shall omit rows whose source is online-only (X07, X19, and the web notice rows X12, X13; see Appendix A) and show one line "Some items need a connection: {list}". | state | §3.4 |
+| HOM-031 | The system shall evaluate "today" in the organization timezone. It shall re-evaluate overdue, due-today and due-this-week at the next midnight in that timezone while the app is open, when the app returns to the foreground, and on each sync. A unit whose rental line ends today shall become overdue at 00:00 org time the next day. | ubiquitous | CFG-01, §5.1 #8 |
+| HOM-032 | When the organization timezone changes (WSP-021), the system shall re-evaluate every derived number and row, and shall change no stored date. The device's own timezone shall have no effect on any Home number. | event | CFG-01 |
+| HOM-033 | The system shall render every `hom.` label in the 7 locales (H-24) with ICU plurals, show counts and serials in Latin digits, group money in `en-IN` style, and survive 40% text expansion. | ubiquitous | H-24 |
+
+### 4.5 Operational export (RPT-03)
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| HOM-034 | When a user with `export.request` submits an export, the system shall create a background job (`export.request`, online-only) and return its `export_id` and status at once. Each user shall have at most 2 active exports and may request at most 10 an hour; beyond that the system shall respond `429 RATE_LIMITED`. | event | RPT-03, §9.4 |
+| HOM-035 | The system shall accept an export of rental lines filtered by a required rental date range (org calendar dates, rentals overlapping the range), an optional customer and an optional asset. A customer or asset of another organization shall give `404 NOT_FOUND`; a missing, inverted or over-5-year range shall give `VALIDATION_FAILED`. | event | RPT-03, §9.2 |
+| HOM-036 | The system shall include the base columns of Appendix B for every export. It shall add money columns only when the user chose them and holds `finance.read`: the rental-level group for `operations`, and also the ledger group for `owner`. The server shall check every requested column, and a column outside the user's allowlist shall be rejected `FORBIDDEN`, not silently dropped. Money columns shall default to off. | event | RPT-03, FIN-05 |
+| HOM-037 | The system shall show an estimated row count before the request, and shall refuse a request above 200,000 rows (HOM-OQ-03) with `422 EXPORT_TOO_LARGE`, both at the estimate and at the request. | unwanted | RPT-03 |
+| HOM-038 | The job shall read in keyset batches under one consistent snapshot taken at start, stream to object storage without holding the file in memory, be idempotent by `export_id`, and resume after a worker crash without duplicate or missing rows. A 100,000-row export shall complete as a job with visible progress. If the job fails, the status shall be `failed`, no partial file shall be downloadable, and a retry shall be a new request. | ubiquitous | RPT-03 |
+| HOM-039 | The file shall be UTF-8 with a byte-order mark, RFC 4180 CSV, ISO 8601 dates, timestamps with the org timezone offset, money as plain rupees with two decimals computed from paise by integer arithmetic, and Latin digits in every locale. Any cell that starts with `=`, `+`, `-`, `@`, tab or carriage return shall be neutralized against spreadsheet formula injection. Column headers shall be in the user's language, or English if chosen (HOM-OQ-04). | ubiquitous | RPT-03, H-24 |
+| HOM-040 | The system shall store the file under the organization's key prefix, offer it by a presigned URL valid for 5 minutes, delete it after 7 days (status `expired`), and send no email, notice, push or attachment about it. | ubiquitous | RPT-03, §9.2 |
+| HOM-041 | The system shall write an audit event for each export request, each download and each denied attempt, with the filters and column groups but no row content. | ubiquitous | FND-06, §9.4 |
+| HOM-042 | When a file is downloaded, the system shall check the requester's active membership and the permissions the file was built under. If either was lost, it shall respond `FORBIDDEN`; if the file is not ready, `409 EXPORT_NOT_READY`; if expired, `410 EXPORT_EXPIRED`; for another organization's export, `404 NOT_FOUND`. | unwanted | RPT-03, §9.2 |
+| HOM-043 | The export dialog and Reports shall be web only, and "Prepare export" shall show "Needs connection" while offline (CMD-005). | state | RPT-03 |
+
+### 4.6 Isolation and authorization
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| HOM-044 | The system shall scope every Home read, export job and file to the session's active organization (forced row-level security and org-prefixed storage), and shall add no sync stream of its own. A request that names another organization's record shall respond `404 NOT_FOUND`. | ubiquitous | §9.2 |
+| HOM-045 | When a user's role or membership changes (WSP-014, WSP-015), the system shall drop the tiles and rows that role may not read as soon as the new sync scope arrives, and shall reject their export commands from their next request. | event | §9.2, FND-02 |
+
+## 5. Commands
+
+All commands follow [Commands & sync](../commands-and-sync/spec.md). Everything on Home is a **read** from the local replica; the only command is `export.request`.
+
+| Command | Path (online-only / offline-capable / link-api) | Permission | Success effect | Error codes | Requirements |
+|---|---|---|---|---|---|
+| `export.request` | online-only (reserved name, _vocabulary §13) | `export.request`, plus `finance.read` for any money column | Export job created (`queued`); audit | `FORBIDDEN`, `VALIDATION_FAILED`, `NOT_FOUND`, `EXPORT_TOO_LARGE`, `RATE_LIMITED` | HOM-034..039, HOM-041 |
+
+Reads (not commands):
+
+| Read | Source | Permission | Returns | Requirements |
+|---|---|---|---|---|
+| `home.tiles` | local replica (SQL) | `report.read` | Bucket counts, derived subsets, not-in-fleet line | HOM-001..007, HOM-027 |
+| `home.needsYou` | local replica; online reads for X07, X12, X13, X19 | per row type (Appendix A) | Ordered rows (type, subject, severity, since, primary action) | HOM-008..015, HOM-018 |
+| `home.dueSoon` | local replica | `rental.read` | Rentals with units due through day 7 | HOM-016 |
+| `home.queue(segment)` | local replica | `action.read` (scoped) | Segment counts and rows | HOM-022..025 |
+| `export.estimate` | online | `export.request` | Row count, allowed column groups | HOM-036, HOM-037 |
+| `export.list` / `export.status` | online | `export.request` (own exports) | Status, filters, row count, expiry | HOM-038, HOM-040 |
+| `export.download` | online | `export.request` (own exports) | Presigned URL, audit | HOM-040..042 |
+
+### 5.x Registry additions (for the integrator)
+
+| Registry | Addition |
+|---|---|
+| CMD §5.1, online-only | `export.request` (already a reserved name). Reads: `export.estimate`, `export.list`, `export.download` |
+| CMD §5.2 errors | Reuse `422 EXPORT_TOO_LARGE` (registered by search-and-history), with a second copy key `hom.error.exportTooLarge` because the advice differs (narrow the date range). New: `410 EXPORT_EXPIRED` (`hom.error.exportExpired`) · `409 EXPORT_NOT_READY` (`hom.error.exportNotReady`). Reuse `FORBIDDEN`, `VALIDATION_FAILED`, `NOT_FOUND`, `RATE_LIMITED` |
+| Permission keys | `export.request`: owner yes, operations yes, warehouse no, technician no. `report.read` already exists (A.1) |
+| `_vocabulary.md` | `export.status`: `queued` · `running` · `ready` · `failed` · `expired`. `export.dataset`: `rental_lines`. Home read-model enums: `home.row_type` (X01…X21, Appendix A) and `home.severity` (`attention` · `warning` · `info`) |
+| Sync | No new stream. Confirm the owner and operations streams include `held` reservations (for Reserved), and the warehouse stream includes open INSPECT actions |
+
+### 5.y Design-system requests
+
+- **`StateBadge` group `homeSeverity`:** `attention` (danger role, icon and "Needs attention"), `warning` (warning role), `info` (info role). Icon and text, never colour alone.
+- **`RecordList` web variant `inline`:** a non-tabular list of at most 8 rows in a `Card`, with `.Leading` (severity), `.Title`, `.Context`, `.Action`. It is the web form of the mobile `RecordList`, so the Needs you rows look the same on both. If the design-system prefers, name it `ExceptionRow`; no other new composite is needed.
+- **`CountTile` slots:** add `.Caption` (for "Part of Available", "3 in inspection · 2 in repair") and a `derived` marker variant. Tile stays one link.
+- Progress for the export job uses the shadcn `Progress` primitive; no composite.
+
+### 5.z Cross-spec asks
+
+- **asset-catalog:** (1) the asset list (CAT-S01) shall accept the tile filters as URL and route params: multi-value `state=inspection,repair`, `label=reserved&reservedWithinDays=7`, `label=overdue`; (2) its header count shall use the shared predicate with Home (HOM-006); (3) the Total, retired and lost figures for HOM-002 come from the same query. **Reconcile with vendors:** VEN-OQ-02 and [INTEGRATION-QUEUE](../INTEGRATION-QUEUE.md) #16 decide whether a vendor-held unit is `repair` or `out`; Home follows the stored state either way (HOM-OQ-01).
+- **smart-actions:** consume SA-049. Selectors shall return `{action_id, type, subject, since, severity}` for pending approvals (viewer-filtered), `requested`, overdue, `blocked`, "Assignee no longer in team" (WSP-018, SA-037) and rejected action commands. **Define** the rejected-command selector (`actions.rejectedCommands`: action, command type, error code, time, no payload). No change to SA-047: mobile My actions stays assigned-only; Home's queue is its own list (HOM-S04).
+- **rental-golden-path:** (1) make the GP-020 "within 7 days" window and Home's Reserved window the same (today through the 7th day counting today; HOM-OQ-02); (2) expose `dueLines(from, to)` as a shared selector; (3) GP-S06 accepts a deep link with `rentalId` and `lineIds` to open "Create COLLECT" prefilled.
+- **rental-finance:** expose (1) `charges.pendingApproval` filtered for the viewer (policy, not proposer) for X02, and (2) `finance.receivables.summary` (customer count and total of `billed` amounts; estimated excluded, RF-055) for X19, both online (RF-043).
+- **notifications:** consume `notices.needsAttention` (NTF-032) and map reasons to X12 and X13. Confirm the mobile replica carries the rows for the owner and operations (NTF-S02 mobile Home exception), else mobile omits X12 and X13 when offline (HOM-030).
+- **evidence-video-ai:** expose a selector `findings.undecidedBlockers` (asset, type, since) limited to types that block `inspection.markReady` (AIC-009) and to the viewer's `ai.finding.review` scope.
+- **service-and-replacement:** confirm the "swap awaiting collection" and "At risk reservations" selectors (SVC-034, SVC-037, SVC-024) return `since` and the viewer's read scope. Row X10 stays until progress is `closed` or `closed_unrecovered` (§5.2 #6).
+- **extensions:** EXN-040 says "a count on Home". Home shows one row per open request instead (X03), so the request has a row, not a number. Update EXN-040 wording.
+- **ai-intake:** X08 implements ITK-046 as one aggregate row to ITK-S01.
+- **vendors:** consume VEN-046 as five row types (X14..X18).
+- **rental-messaging:** MST-005 says no "badge, count or filter" appears on Home. Reword so that the **derived** exception row of MSG-006 is allowed, and nothing else (no number, no text). Confirm the MSG-006 read model is on the replica or online-only.
+- **ai-voice-receptionist:** expose `calls.callbacksOpen` for X21 (AVR-032, AVR-047), IP-gated.
+- **workspace-and-team:** add `export.request` to Appendix A. Use the org default locale (queue #35) as the default export header language.
+- **app-shell:** add routes `/needs-you`, `/queue`, `/reports` (web) and `Home/NeedsYou`, `Home/Queue` (mobile); load the `hom` copy namespace on them. SHL-OQ-02 (does warehouse see Reports) is answered **no**: Home carries what warehouse needs.
+- **search-and-history:** `history.export` is a streamed download capped at 50,000 events; this spec uses a job with a 200,000-row cap. The two share the error code and rate-limit idea; consider one export service in `data-export-and-integrations` (P1).
+- **prototype (integrator):** `home-m` labels the third warehouse tile "Inspect"; under the role matrix it is a read-only queue (rename "In inspection"). The notice exception button reads "Retry"; under NTF-050 it is "Open notice". `home-w` tile "Out" matches this spec.
+
+## 6. UI/UX
+
+Uses [design-system](../design-system/spec.md) tokens and composites, and the [app-shell](../app-shell/spec.md) navigation. **No unmapped custom UI.** Home is the Home tab (mobile) and the Home item (web); Reports is the web sidebar item gated by `report.read`. There is no sidebar item for Needs you or Today's queue: they open from Home.
+
+### 6.1 Screen inventory
+
+| Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
+|---|---|---|---|---|---|---|---|
+| HOM-S01 | Home (owner, operations) | M, W | Home tab / `/` | owner, operations | The top row's action | App launch, tab, sidebar, "Go to Home" | HOM-001..007, HOM-008..019, HOM-020, HOM-021, HOM-026..033 |
+| HOM-S02 | Home (warehouse, technician) | M, W | Home tab / `/` | warehouse, technician | Start the next item | App launch, tab, sidebar | HOM-022..025, HOM-026..029, HOM-033 |
+| HOM-S03 | Needs you (all rows) | M, W | M: `Home/NeedsYou`. W: `/needs-you` | owner, operations | The top row's action | S01 "Show all" | HOM-008..015, HOM-017, HOM-018, HOM-030 |
+| HOM-S04 | Today's queue | M, W | M: `Home/Queue`. W: `/queue?segment=` | owner (read), operations, warehouse, technician (scoped) | Open the first item | S01 and S02 tiles | HOM-021..025 |
+| HOM-S05 | Reports and exports | W | `/reports` | owner, operations | New export | Sidebar → Reports | HOM-034, HOM-040..043 |
+| HOM-S06 | Export dialog | W | Over S05 | owner, operations | Prepare export | S05 | HOM-034..039, HOM-043 |
+
+### 6.2 Per-screen spec
+
+#### HOM-S01 Home (owner, operations)
+
+- **Purpose:** *what we own* and *what's next*, at a glance (fleet tiles; Needs you).
+- **Content priority (owner):**
+  1. Date line "Tuesday 28 Oct · Asia/Kolkata" and `StaleLabel`
+  2. Five fleet `CountTile`s and the "412 units" reconciliation line
+  3. Needs you: up to 6 rows, then "Show all"
+  4. Due back this week
+- **Content priority (operations):** Today strip (2 tiles), Needs you, Due back this week, fleet tiles.
+- **Layout:** web xl: tiles in one row, Needs you and Due back side by side. Mobile: tiles in a 2-column grid, then Needs you as a `RecordList`, then Due back.
+- **Actions:** one primary: the top row's action. Tiles and rows are navigation only. No dangerous actions.
+- **Data:** `useHomeTiles()`, `useNeedsYou()`, `useDueSoon()`, `useWorkQueueCounts()`. No commands.
+
+```
+Web S01 (owner, xl)
+┌ Home ─────────────────────────────────────────────────────── Updated 2 min ago ┐
+│ Tuesday 28 Oct · Asia/Kolkata                                                  │
+│ ┌──────────┐ ┌──────────┐ ┌────────────────┐ ┌──────────┐ ┌─────────────────┐ │
+│ │Available │ │Out       │ │Reserved, 7 days│ │Overdue ⚠ │ │Inspection/repair│ │
+│ │   212    │ │   168    │ │      24        │ │    7     │ │       19        │ │
+│ │          │ │          │ │Derived · part  │ │Derived · │ │3 in insp. ·     │ │
+│ │          │ │          │ │of Available    │ │part of Out│ │16 in repair     │ │
+│ │          │ │          │ │                │ │          │ │(5 with a vendor)│ │
+│ └──────────┘ └──────────┘ └────────────────┘ └──────────┘ └─────────────────┘ │
+│ 412 units = 212 + 168 + 19 + 13 not in fleet (retired 9, lost 4)               │
+│ ┌ Needs you ───────────────────────────────┐ ┌ Due back this week ──────────┐ │
+│ │ A worked out from records; a row goes    │ │ Northwind Tech R-1031        │ │
+│ │ away when resolved.                      │ │   4 units · 3 Nov            │ │
+│ │ ⚠ 7 units overdue                        │ │ Zephyr Labs R-1037           │ │
+│ │   Northwind · R-1031 · 3 days late       │ │   2 units · 4 Nov            │ │
+│ │                          [Create COLLECT]│ │ Helio Edu R-1040             │ │
+│ │ ◆ 2 approvals waiting for you            │ │   10 units · 6 Nov           │ │
+│ │   Deposit deduction · Replacement        │ │                              │ │
+│ │                                  [Review]│ │ Open due list                │ │
+│ │ ✦ 1 AI proposal to review                │ └──────────────────────────────┘ │
+│ │                                  [Review]│                                  │
+│ │ ✉ Notice not delivered: return reminder  │                                  │
+│ │                             [Open notice]│                                  │
+│ │ Show all                                 │                                  │
+│ └──────────────────────────────────────────┘                                  │
+└────────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### HOM-S02 Home (warehouse, technician)
+
+- **Purpose:** *what's next* for the person doing the physical work.
+- **Content priority (warehouse):**
+  1. Scope line "Counts include all dispatches, returns and inspections in your workspace."
+  2. Three Today tiles: Dispatches today, Returns today, In inspection
+  3. "Next": assigned-to-you items first, then the rest, each an `ActionCard`-style row (type, subject, due, state)
+- **Content priority (technician):**
+  1. Scope line "Counts cover only the work assigned to you."
+  2. Tiles: Inspections, Repairs, Waiting for parts
+  3. "Next up": the first assigned INSPECT or REPAIR
+- **Actions:** one primary: "Start" on the first item you may act on (opens the action; the owning spec runs the work). Items you cannot act on (assigned to someone else) open read-only with a `DisabledReason`.
+- **Scan:** the header has the Scan control (SHL-004) with manual serial entry.
+- **Data:** `useWorkQueueCounts()`, `useWorkQueue(segment)`. No commands.
+
+```
+Mobile S02 (warehouse)
+┌──────────────────────────────┐
+│ Today              [Scan] ▢  │
+│ Updated 2 min ago            │
+│ Counts include all work in   │
+│ your workspace.              │
+│ ┌────────┐┌────────┐┌──────┐ │
+│ │Dispatch││Returns ││In    │ │
+│ │   6    ││   3    ││insp. │ │
+│ │ today  ││ today  ││  5   │ │
+│ └────────┘└────────┘└──────┘ │
+│ Next                         │
+│ ┌──────────────────────────┐ │
+│ │ DELIVER · Assigned to you│ │
+│ │ R-1042 Northwind Tech    │ │
+│ │ 20 laptops · due 15:00   │ │
+│ └──────────────────────────┘ │
+│ ┌──────────────────────────┐ │
+│ │ COLLECT · ⚠ Overdue      │ │
+│ │ R-1031 Northwind · 4 lap.│ │
+│ │ Assigned to Meera        │ │
+│ └──────────────────────────┘ │
+│ [   Start DELIVER R-1042  ]  │
+│ Home Assets Rentals Actions  │
+│ More(3)                      │
+└──────────────────────────────┘
+```
+
+#### HOM-S03 Needs you (all rows)
+
+- **Purpose:** *what's next*: every derived row in the same order as Home, no cap.
+- **Content priority:** 1 rows by severity then age; 2 the online-only note (HOM-030). Rows are grouped by severity with `StateBadge` headings, not by type or owner.
+- **Actions:** one primary: the top row's action. No filters that hide rows by "read" or "assigned"; a single filter by row type is allowed.
+- **Data:** `useNeedsYou({limit: none})`.
+
+#### HOM-S04 Today's queue
+
+- **Purpose:** *what's next* for the day. Segments: Dispatches today, Returns today, Inspections, Repairs, Waiting for parts. Roles see only the segments they own (warehouse: first three; technician: last three; operations and owner: all).
+- **Content priority:** 1 segment tabs with counts; 2 rows (type, subject, due, assignee label, state, "Overdue" tag); 3 the scope line (HOM-025).
+- **Row:** one control opening the action (SA-S02). `Assigned to you` first; others show "Assigned to {name}" or "Not assigned yet".
+- **Data:** `useWorkQueue(segment)`.
+
+#### HOM-S05 Reports and exports
+
+- **Purpose:** *what changed* over a period, as a file (RPT-03).
+- **Content priority:** 1 "Export rentals" card with the one primary "New export" and a note on what the file contains; 2 Recent exports `DataTable` (created, filters, rows, status, expiry, Download); 3 retention note "Files are kept for 7 days".
+- **Actions:** primary "New export" (opens S06). Download is a secondary row action.
+- **Data:** `export.list`. Command: none from this screen directly.
+
+#### HOM-S06 Export dialog
+
+- **Fields:** 1 date range (required, org calendar dates); 2 customer (optional, search); 3 asset (optional, scan or search); 4 "Include money columns" checkbox, default off, shown only with `finance.read`; 5 header language (My language / English); 6 live estimate "About 4,812 rows".
+- **Primary:** "Prepare export". After submit the dialog shows progress and then "Download".
+- **Dialog states:** Estimating · Ready to prepare · Too large (primary disabled, advice to narrow the range) · Preparing (progress) · Ready (Download) · Failed.
+
+```
+Web S06 (dialog 560px)
+┌ Export rentals ─────────────────────────────────────────── ✕ ┐
+│ One row per rental line. Includes only what you can see.      │
+│ Rental dates *     [ 01 Oct 2026 ] to [ 31 Oct 2026 ]         │
+│ Customer           [ Northwind Tech              ▾ ]          │
+│ Asset              [ Any asset                   ▾ ]          │
+│ Column names       (•) My language  ( ) English               │
+│ [ ] Include money columns                                      │
+│     Rate, deposit expected, deposit held, balance for each     │
+│     rental. Ledger totals are owner only.                      │
+│ About 4,812 rows                                              │
+│                                  [ Cancel ] [ Prepare export ] │
+└────────────────────────────────────────────────────────────────┘
+After submit:  Preparing… ▓▓▓▓▓▓░░░░ 61%     →    [ Download ]
+```
+
+### 6.3 Component mapping
+
+| Region / element | Web (shadcn/ui) | Mobile (RN Reusables) | DS composite | Notes |
+|---|---|---|---|---|
+| Fleet tiles, Today tiles (S01, S02) | `Card` as link | `Card` pressable | `CountTile` (+ `.Caption`, `derived` variant, §5.y) | Whole tile is one link; icon + text; zero shown |
+| Needs you rows (S01, S03) | `Card` list | — | `RecordList` web `inline` (§5.y), `StateBadge` `homeSeverity` | One primary action per row |
+| Needs you rows (mobile) | — | FlashList | `RecordList`, `StateBadge` | Rows are one accessible element each |
+| Due back this week (S01) | `Card` list | `Card` list | `RecordList`, `OrgDate` | At most 5 rows |
+| Work queue rows (S02, S04) | `Table` / `Card` list | FlashList | `RecordList`, `StatusChip`, `StateBadge`, `OrgDate` | Segment `Tabs` on web, segmented control on mobile |
+| Freshness and offline | `Badge` text | — | `StaleLabel`, `OfflineBanner` | Numbers stay visible (HOM-028) |
+| Loading, empty, error | — | — | `LoadingSkeleton`, `EmptyState`, `ErrorState` | First-run and all-clear variants |
+| Scope line | text | text | — | `hom.scope.*` |
+| Reports page (S05) | `Card`, TanStack Table | — | `DataTable`, `PrimaryActionBar` | Web only |
+| Recent exports table (S05) | `Table`, `Badge` | — | `DataTable`, `StatusChip` | Status text + icon |
+| Export dialog (S06) | `Dialog`, `Form`, `Calendar` in `Popover`, `Command` combobox, `Checkbox`, `RadioGroup`, `Progress` | — | `DateRangeField`, `ScanField`, `DisabledReason`, `PrimaryActionBar` | Money checkbox hidden without `finance.read` |
+| Download button | `Button` | — | — | Presigned URL, opens file |
+| Header | — | Scan control (SHL-004) | — | Home header only |
+
+Screen coverage: HOM-S01 ✓ HOM-S02 ✓ HOM-S03 ✓ HOM-S04 ✓ HOM-S05 ✓ HOM-S06 ✓ (all use the rows above).
+
+### 6.4 States matrix
+
+`n/a` = not applicable. Copy keys are in §6.5.
+
+| Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected (code → copy key) | Conflict | Permission hidden | Disabled with reason | Error |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| HOM-S01 | `LoadingSkeleton` tiles and rows; `hom.fresh.syncing` before first checkpoint | `hom.home.firstRun` | n/a | tiles, rows, due back | `StaleLabel` `common.stale.lastUpdated`; warning past threshold | `OfflineBanner`; numbers kept; `hom.needs.moreOffline` | A row's own command shows "Saving…" | A row's own command shows `common.state.command.queued` | rows leave on next sync | n/a (no commands) | n/a | fleet tiles hidden without `report.read`; rows absent per type | n/a | `ErrorState` `hom.error.generic` |
+| HOM-S02 | skeleton tiles | `hom.queue.empty` per segment | n/a | tiles and Next list | `StaleLabel` | `OfflineBanner`; works from replica | n/a | n/a | n/a | n/a | n/a | tiles absent for segments the role does not own | Start disabled on others' items: `hom.queue.notYours` | `ErrorState` |
+| HOM-S03 | skeleton rows | `hom.needs.empty` | `hom.needs.noType` | rows by severity | `StaleLabel` | `hom.needs.moreOffline` | as S01 | as S01 | as S01 | n/a | n/a | hidden for warehouse, technician | n/a | `ErrorState` |
+| HOM-S04 | skeleton rows | `hom.queue.empty` | `hom.queue.empty` | segment rows | `StaleLabel` | works from replica | n/a | n/a | n/a | n/a | n/a | segment tabs per role | Start disabled on others' items | `ErrorState` |
+| HOM-S05 | table skeleton | `hom.reports.noExports` | n/a | recent exports | `StaleLabel` | read last list; "New export" disabled `common.offline.needsConnection` | status `queued`/`running` | n/a (online-only) | `ready` + Download | `EXPORT_EXPIRED` → `hom.error.exportExpired` | n/a | Reports hidden for warehouse, technician | New export disabled offline | `ErrorState` |
+| HOM-S06 | "Counting…" | form with defaults | n/a | form + estimate | n/a | Prepare disabled `common.offline.needsConnection` | `hom.export.preparing` with progress | n/a (online-only) | `hom.export.ready` + Download | `EXPORT_TOO_LARGE` → `hom.error.exportTooLarge`; `FORBIDDEN` → `cmd.error.forbidden`; `VALIDATION_FAILED` per field; `RATE_LIMITED` → `cmd.error.rateLimited` | n/a | money checkbox hidden without `finance.read` | Prepare disabled until range valid and estimate under cap | `hom.export.failed` |
+
+All sources on Home are reads, so Queued applies only to a user's own command on a row's subject (HOM-009). Export is online-only, so Queued is `n/a` on S05 and S06.
+
+### 6.5 Copy
+
+| Key | English | Context / translator note | Max length | ICU placeholders / plurals |
+|---|---|---|---|---|
+| `hom.home.title` | Home | Screen and tab title | 12 | — |
+| `hom.home.dateLine` | {date} · {timezone} | Under the title | 40 | `date`, `timezone` |
+| `hom.home.firstRun` | Add your first assets to see your fleet here. | `EmptyState` title (HOM-019) | 60 | — |
+| `hom.home.firstRunAction` | Add or import assets | `EmptyState` action | 24 | — |
+| `hom.fresh.syncing` | Getting your latest data… | Before first checkpoint (HOM-029) | 40 | — |
+| `hom.tiles.available` | Available | Tile label | 16 | — |
+| `hom.tiles.out` | Out | Tile label | 12 | — |
+| `hom.tiles.reserved` | Reserved, next 7 days | Tile label | 28 | — |
+| `hom.tiles.overdue` | Overdue | Tile label | 16 | — |
+| `hom.tiles.inspectionRepair` | In inspection or repair | Tile label | 28 | — |
+| `hom.tiles.derived` | Derived | Marker on Reserved and Overdue | 12 | — |
+| `hom.tiles.partOfAvailable` | Part of Available | Caption | 24 | — |
+| `hom.tiles.partOfOut` | Part of Out | Caption | 16 | — |
+| `hom.tiles.split` | {inspection} in inspection · {repair} in repair | Caption | 44 | `inspection`, `repair` (numbers) |
+| `hom.tiles.withVendor` | {count} with a vendor | Caption (HOM-005) | 28 | `count` |
+| `hom.tiles.fleetLine` | {total, plural, one {# unit} other {# units}}: {available} available, {out} out, {inspectionRepair} in inspection or repair, {notInFleet} not in fleet (retired {retired}, lost {lost}) | Reconciliation line (HOM-002) | 140 | `total` plural, others numbers |
+| `hom.scope.assigned` | Counts cover only the work assigned to you. | Technician scope line (HOM-025) | 56 | — |
+| `hom.scope.workspace` | Counts include all work in your workspace. | Warehouse scope line | 56 | — |
+| `hom.needs.title` | Needs you | Section title | 16 | — |
+| `hom.needs.hint` | Worked out from current records. A row goes away when it is resolved. | Under the title | 80 | — |
+| `hom.needs.empty` | Nothing needs you right now. | All clear (HOM-019) | 36 | — |
+| `hom.needs.showAll` | Show all | Link; no number | 14 | — |
+| `hom.needs.noType` | No rows of this type. | Filtered empty | 30 | — |
+| `hom.needs.moreOffline` | Some items need a connection: {list}. | HOM-030 | 70 | `list` |
+| `hom.severity.attention` | Needs attention | Badge text | 20 | — |
+| `hom.severity.warning` | Check soon | Badge text | 16 | — |
+| `hom.severity.info` | For your information | Badge text | 24 | — |
+| `hom.row.overdue` | {count, plural, one {# unit} other {# units}} overdue | X01 title | 36 | `count` plural |
+| `hom.row.overdue.ctx` | {customer} · {rental} · {days, plural, one {# day} other {# days}} late | X01 context | 70 | `customer`, `rental`, `days` |
+| `hom.row.approvals` | {count, plural, one {# approval waiting for you} other {# approvals waiting for you}} | X02 | 50 | `count` plural |
+| `hom.row.request.extension` | Date request: {rental} | X03 | 36 | `rental` |
+| `hom.row.request.fault` | Fault report: {asset} | X03 | 36 | `asset` |
+| `hom.row.actionOverdue` | {type} overdue: {subject} | X04; `type` is the action type name | 50 | `type`, `subject` |
+| `hom.row.actionBlocked` | {type} blocked: {reason} | X05; `reason` from `action.blocked_reason` labels | 50 | `type`, `reason` |
+| `hom.row.assigneeGone` | {type} has no assignee in the team | X06 (WSP-018) | 50 | `type` |
+| `hom.row.commandRejected` | A change to {subject} was rejected | X07 | 50 | `subject` |
+| `hom.row.aiProposals` | {count, plural, one {# AI proposal to review} other {# AI proposals to review}} | X08 | 50 | `count` plural |
+| `hom.row.finding` | Possible {finding} on {asset}, needs your review | X09; AI wording rule | 70 | `finding`, `asset` |
+| `hom.row.swap` | Replacement sent, old unit not collected: {asset} | X10 (§5.2 #6) | 60 | `asset` |
+| `hom.row.atRisk` | Reservation at risk: {asset} is not available | X11 | 60 | `asset` |
+| `hom.row.notice` | Notice not delivered: {noticeType} to {customer} | X12 | 70 | `noticeType`, `customer` |
+| `hom.row.noContact` | No verified contact for {customer} | X13 | 50 | `customer` |
+| `hom.row.vendorOverdue` | Vendor overdue: {asset} with {vendor} | X14 | 60 | `asset`, `vendor` |
+| `hom.row.vendorDeclined` | {vendor} declined; {asset} is still with them | X15 | 60 | `vendor`, `asset` |
+| `hom.row.vendorClaim` | {vendor} says {asset} is done: receive and verify | X16 | 60 | `vendor`, `asset` |
+| `hom.row.vendorCheck` | A check on {asset} failed: decide next step | X17 | 60 | `asset` |
+| `hom.row.vendorLink` | Vendor link for {asset} expires soon or is missing | X18 | 60 | `asset` |
+| `hom.row.amountDue` | {count, plural, one {# customer has} other {# customers have}} an amount due | X19; amount shown as billed | 50 | `count` plural |
+| `hom.row.wroteBack` | Customer wrote back, needs response | X20; no number, no text | 40 | — |
+| `hom.row.callbacks` | {count, plural, one {# callback to make} other {# callbacks to make}} | X21 | 40 | `count` plural |
+| `hom.action.createCollect` | Create COLLECT | Primary (X01) | 20 | — |
+| `hom.action.openCollect` | Open COLLECT | Primary when one exists | 20 | — |
+| `hom.action.review` | Review | Primary (X02, X03, X08, X09) | 12 | — |
+| `hom.action.open` | Open | Primary (X04, X05, X07) | 12 | — |
+| `hom.action.reassign` | Reassign | Primary (X06) | 14 | — |
+| `hom.action.openReplacement` | Open replacement | Primary (X10) | 20 | — |
+| `hom.action.chooseUnit` | Choose another unit | Primary (X11) | 24 | — |
+| `hom.action.openNotice` | Open notice | Primary (X12) | 16 | — |
+| `hom.action.verifyContact` | Verify contact | Primary (X13) | 18 | — |
+| `hom.action.openVendorJob` | Open vendor job | Primary (X14..X18) | 20 | — |
+| `hom.action.openReceivables` | Open amounts due | Primary (X19) | 20 | — |
+| `hom.action.openConversation` | Open conversation | Primary (X20) | 20 | — |
+| `hom.action.openCalls` | Open calls | Primary (X21) | 14 | — |
+| `hom.due.title` | Due back this week | Panel title | 24 | — |
+| `hom.due.units` | {count, plural, one {# unit} other {# units}} · {date} | Row meta | 30 | `count` plural, `date` |
+| `hom.due.openList` | Open due list | Link | 20 | — |
+| `hom.today.dispatches` | Dispatches today | Tile | 22 | — |
+| `hom.today.returns` | Returns today | Tile | 20 | — |
+| `hom.today.inspection` | In inspection | Warehouse tile; read-only queue | 18 | — |
+| `hom.today.inspections` | Inspections | Technician tile | 16 | — |
+| `hom.today.repairs` | Repairs | Technician tile | 12 | — |
+| `hom.today.parts` | Waiting for parts | Technician tile | 20 | — |
+| `hom.queue.title` | Today's work | S04 title | 20 | — |
+| `hom.queue.next` | Next | Section | 8 | — |
+| `hom.queue.nextUp` | Next up | Technician section | 12 | — |
+| `hom.queue.mine` | Assigned to you | Row label | 18 | — |
+| `hom.queue.assignedTo` | Assigned to {name} | Row label | 30 | `name` |
+| `hom.queue.unassigned` | Not assigned yet | Row label | 20 | — |
+| `hom.queue.overdueTag` | Overdue | Row tag | 12 | — |
+| `hom.queue.notYours` | This is assigned to someone else. You can look but not start it. | `DisabledReason` | 70 | — |
+| `hom.queue.empty` | Nothing in this list. | Empty | 30 | — |
+| `hom.queue.start` | Start {type} {subject} | S02 primary | 36 | `type`, `subject` |
+| `hom.reports.title` | Reports | S05 title; sidebar uses `shl.nav.reports` | 12 | — |
+| `hom.reports.noExports` | No exports yet. Prepare your first one. | First run | 50 | — |
+| `hom.reports.retention` | Files are kept for 7 days. | Note (HOM-040) | 36 | — |
+| `hom.export.card` | Export rentals | Card title | 20 | — |
+| `hom.export.new` | New export | Primary | 14 | — |
+| `hom.export.title` | Export rentals | Dialog title | 20 | — |
+| `hom.export.note` | One row per rental line. Includes only what you can see. | Dialog note | 70 | — |
+| `hom.export.range` | Rental dates | Field | 16 | — |
+| `hom.export.customer` | Customer | Field | 12 | — |
+| `hom.export.asset` | Asset | Field | 10 | — |
+| `hom.export.anyAsset` | Any asset | Placeholder | 14 | — |
+| `hom.export.headers` | Column names | Field | 16 | — |
+| `hom.export.headersMine` | My language | Radio | 14 | — |
+| `hom.export.headersEnglish` | English | Radio | 10 | — |
+| `hom.export.money` | Include money columns | Checkbox; only with `finance.read` | 26 | — |
+| `hom.export.moneyOps` | Rate, deposit expected, deposit held and balance for each rental. Ledger totals are owner only. | Helper for operations | 100 | — |
+| `hom.export.moneyOwner` | Adds charges billed and payments collected per rental. | Helper for owner | 70 | — |
+| `hom.export.estimate` | About {count, plural, one {# row} other {# rows}} | Live estimate | 30 | `count` plural |
+| `hom.export.submit` | Prepare export | Primary | 18 | — |
+| `hom.export.preparing` | Preparing… {percent}% | Progress | 24 | `percent` |
+| `hom.export.ready` | Your export is ready | Status | 30 | — |
+| `hom.export.download` | Download | Button | 12 | — |
+| `hom.export.failed` | We couldn't prepare this export. Try again. | `failed` | 50 | — |
+| `hom.error.exportTooLarge` | This export has too many rows. Narrow the dates or pick a customer or asset. | `EXPORT_TOO_LARGE` | 90 | — |
+| `hom.error.exportExpired` | This export has expired. Prepare a new one. | `EXPORT_EXPIRED` | 56 | — |
+| `hom.error.exportNotReady` | This export isn't ready yet. | `EXPORT_NOT_READY` | 40 | — |
+| `hom.error.generic` | Something went wrong. Try again. | Fallback | 40 | — |
+
+Rules: sentence case; state only verified facts; AI wording is "Possible …, needs your review"; no string concatenation; plan for 40% text expansion (Hindi). Error copy reuses the CMD error-code copy keys where the code is shared. Row `type`, `subject` and `reason` are filled from the owning specs' label maps, in the user's locale.
+
+### 6.6 Accessibility checklist
+
+| Check | HOM-S01 | HOM-S02 | HOM-S03 | HOM-S04 | HOM-S05 | HOM-S06 |
+|---|---|---|---|---|---|---|
+| Focus order defined | ✓ (title → tiles → Needs you → Due back) | ✓ (header → scope line → tiles → Next) | ✓ (title → rows) | ✓ (segment tabs → rows) | ✓ (heading → New export → table) | ✓ (trapped in dialog; first field = date range) |
+| Keyboard path (web): all actions without a mouse | ✓ (tile and row are links; Enter) | ✓ | ✓ | ✓ (arrow keys between tabs) | ✓ (row → Download) | ✓ (Esc closes) |
+| Accessible names / labels | ✓ (tile: "{label}: {count}", `common.count.label`; row: severity + title + action) | ✓ | ✓ | ✓ | ✓ | ✓ (estimate announced) |
+| Polite live region for status and errors | ✓ (stale and offline changes; no chatter on tick) | ✓ | ✓ | ✓ | ✓ (export status change) | ✓ (progress, errors, "ready") |
+| Touch targets ≥ 48dp mobile / ≥ 24px web, 44px primary | ✓ | ✓ (rows ≥ 48dp) | ✓ | ✓ | ✓ | ✓ |
+| Tokens only; never colour alone (severity and derived labels have icon + text) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Reduced motion | ✓ (no count-up animation) | ✓ | ✓ | ✓ | ✓ (static progress) | ✓ |
+| 200% text without clipping | ✓ (tiles wrap to 2 columns; row text wraps) | ✓ | ✓ | ✓ | ✓ (table scrolls horizontally) | ✓ |
+| Errors associated with fields | n/a | n/a | n/a | n/a | n/a | ✓ (range, customer, asset) |
+| Scan / signature alternatives | n/a | ✓ (header Scan has manual serial entry, SHL-004) | n/a | n/a | n/a | ✓ (asset by search as well as scan) |
+
+### 6.7 Responsive behaviour
+
+| Screen | Web xl ≥1280 | Web lg 1024 | Web md 768 | Web < md | Link 360–480 | Mobile compact < 380dp | Mobile regular |
+|---|---|---|---|---|---|---|---|
+| HOM-S01 | 5 tiles in a row; Needs you and Due back side by side | same; Due back below | tiles 3 + 2; one column | tiles 2 per row; stacked | n/a | tiles 2 per row; rows stacked | tiles 2 per row (3 + 2 on wide phones) |
+| HOM-S02 | 3 tiles; Next list beside | same | one column | one column | n/a | 3 tiles shrink to 1 column of tiles with 48dp rows | 3 tiles in a row |
+| HOM-S03 | One column, 880px max | same | same | full width | n/a | full width rows | full width rows |
+| HOM-S04 | Segment tabs; table | same | cards | cards | n/a | cards; tabs scroll | cards |
+| HOM-S05 | Card + table, 960px max | same | table hides "Rows" | stacked list | n/a | n/a (web only) | n/a |
+| HOM-S06 | Dialog 560px | same | same | full-screen sheet | n/a | n/a | n/a |
+
+### 6.8 Offline and permission variants
+
+| Screen | Works offline? | "Needs connection" actions | owner | operations | warehouse | technician |
+|---|---|---|---|---|---|---|
+| HOM-S01 | Yes (replica); online-only rows omitted with a note | none (navigation only) | full | full (rows they may act on) | hidden (sees S02) | hidden (sees S02) |
+| HOM-S02 | Yes (replica) | none | hidden (sees S01) | hidden (sees S01) | full (work queue) | full (own INSPECT and REPAIR) |
+| HOM-S03 | Yes (replica); online-only rows omitted with a note | none | full | full | hidden | hidden |
+| HOM-S04 | Yes (replica) | none | read-only | read-only | full (start own items) | full (start own items) |
+| HOM-S05 | Last list only | New export, Download | full | full | hidden | hidden |
+| HOM-S06 | No | Prepare export | full (ledger group) | full (rental-level group only) | hidden | hidden |
+
+### 6.9 Instrumentation
+
+`home_opened` (role), `tile_opened` (tile), `needs_row_opened` (row type, severity; no ids), `needs_show_all`, `queue_segment_opened`, `export_requested` (filters used, money on/off, row-count bucket), `export_downloaded`, `export_failed`. These feed weekly business activity (PRD §8.1). No customer names, serials or file contents.
+
+## 7. Acceptance tests
+
+| ID | Type | Given / When / Then | Proves |
+|---|---|---|---|
+| HMT-001 | integration | **Given** 412 units across the six stored states **when** `home.tiles` runs **then** Available + Out + In inspection or repair + retired + lost equals 412, every unit is in exactly one bucket, and the reconciliation line shows the same numbers. | HOM-001, HOM-002 |
+| HMT-002 | unit | **Given** a generated table of `asset.state` × reservation × rental-line end date **when** the bucket predicate runs **then** Reserved is true only for `available` units, Overdue only for `out` units, and neither adds to any stored bucket. | HOM-003, HOM-004 |
+| HMT-003 | integration | **Given** held reservations starting today, today+6, today+7 and yesterday (org date) **when** Reserved is counted **then** the first two count, the others do not; units with two reservations count once. | HOM-004 |
+| HMT-004 | integration | **Given** a unit in `repair` with custodian `vendor` **when** the tiles run **then** it is in In inspection or repair and in the "with a vendor" caption. **Given** the alternative fixture where the vendor-held unit is stored `out` **then** it follows that stored state with no code change. | HOM-005 |
+| HMT-005 | integration | **Given** 5,000 units **when** each tile number is compared with the asset list count for that tile's filter, before and after mark-ready, reserve, dispatch, return and a role change **then** each tile number equals its drill-down count every time. | HOM-006 |
+| HMT-006 | e2e-web | **Given** the owner on S01 **when** each tile is opened **then** the asset list shows the matching filter chips and a header count equal to the tile; retired units stay hidden unless asked. | HOM-006, HOM-007 |
+| HMT-007 | e2e-mobile | **Given** an operations user on mobile **when** each tile is tapped **then** the asset list opens filtered and its count equals the tile. The Overdue tile has the attention icon and text when above zero, and a zero tile still shows `0`. | HOM-006, HOM-007 |
+| HMT-008 | integration | **Given** warehouse and technician users **when** `home.tiles` is requested **then** the call returns `FORBIDDEN` and the UI shows no fleet tiles. | HOM-007, HOM-022, HOM-023 |
+| HMT-009 | integration | **Given** the migrations and the SDK **when** the schema and API are inventoried **then** no table, column or route stores a row, dismissal, read state, assignee or snooze for Home, and Home mount sends no command. | HOM-008, HOM-010 |
+| HMT-010 | integration | **Given** an overdue unit, a pending approval and an unassigned action **when** the unit is returned, the approval decided and the action reassigned **then** each row disappears at the next evaluation. **Given** the user's own queued command on a subject **then** the row shows `Queued` until synced. | HOM-009 |
+| HMT-011 | e2e-web | **Given** one fixture per row type X01..X21 **when** each row's control is activated **then** exactly one primary action exists per row, navigation lands on the destination in Appendix A, and the network log shows no command from Home. | HOM-010, HOM-011 |
+| HMT-012 | integration | **Given** fixtures for every catalogue type and the four roles **when** `home.needsYou` runs **then** each role gets exactly the types its source permission allows (generated role × type table), and no type outside Appendix A is ever returned. | HOM-011, HOM-045 |
+| HMT-013 | unit | **Given** the `hom.` catalogue **when** the copy lint runs **then** AI-sourced rows use "Possible …, needs your review", no key concatenates strings, and no key contains a number for X20. | HOM-011, HOM-018 |
+| HMT-014 | integration | **Given** 20 rows of mixed severity and age **when** Home renders **then** it shows 6 in severity then age order, "Show all" opens S03 with all 20, and no count of rows appears on either screen. | HOM-012, HOM-017 |
+| HMT-015 | integration | **Given** operations proposes a deposit adjustment above the owner-only threshold and a second one inside policy **when** each of owner, the proposer and a second operations user loads Home **then** the proposer sees neither, the second operations user sees only items policy lets them approve, and the owner sees both. | HOM-013 |
+| HMT-016 | integration | **Given** an overdue line with an open COLLECT, and a vendor assignment that is both overdue and declined **when** rows are built **then** the line has one X01 row ("Open COLLECT") and no X04 row, and the vendor job has one row. | HOM-014 |
+| HMT-017 | integration | **Given** an action reassigned to someone else, a role downgraded from operations to warehouse, and an erased contact **when** Home re-evaluates **then** the rows vanish with no placeholder, and a stale deep link opens the identical 404 variant without echoing the id. | HOM-015 |
+| HMT-018 | e2e-web | **Given** six rentals with units due in days 0..8 **when** S01 loads **then** Due back this week shows at most 5 rows ordered by date, excludes day 7+, and "Open due list" opens GP-S06. | HOM-016 |
+| HMT-019 | integration | **Given** the Home DOM and tab tree on web and mobile **when** scanned **then** there is no bell, inbox, unread count, badge on Home, total row count or event list, and More carries only the sync count. | HOM-017 |
+| HMT-020 | integration | **Given** messaging disabled **then** X20 does not exist. **Given** it enabled and a customer reply with no later outbound message **then** one row exists for that rental with no text, sender or number; **when** staff reply **then** the row disappears. Same gate for X21. | HOM-018 |
+| HMT-021 | e2e-web | **Given** an organization with zero assets **then** Home shows the first-run `EmptyState` with one action. **Given** assets and nothing to resolve **then** it shows "Nothing needs you right now" with the last-updated time. | HOM-019 |
+| HMT-022 | e2e-web | **Given** the owner **when** Home loads **then** order is tiles, Needs you, Due back this week. | HOM-020 |
+| HMT-023 | e2e-web | **Given** an operations user **when** Home loads **then** order is Today strip, Needs you (only rows they may act on), Due back, fleet tiles; owner-only rows (X19) are absent. | HOM-021 |
+| HMT-024 | e2e-mobile | **Given** a warehouse user, offline **when** Home opens **then** it shows Dispatches today, Returns today and In inspection from the replica, a Next list with their own items first, no money and no customer contact, and Scan in the header. | HOM-022, HOM-028 |
+| HMT-025 | e2e-mobile | **Given** a technician **when** Home opens **then** there are 4 tabs, three tiles (Inspections, Repairs, Waiting for parts), a Next up list of only their assigned INSPECT and REPAIR actions, and the scope line "Counts cover only the work assigned to you." | HOM-023, HOM-025 |
+| HMT-026 | integration | **Given** a mix of DELIVER, COLLECT, RETURN, INSPECT, REPAIR and blocked actions **when** each role opens the segments **then** each tile number equals the number of rows in its HOM-S04 segment, overdue items are tagged not hidden, and a technician's segments hold only their own items. | HOM-024 |
+| HMT-027 | integration | **Given** a technician whose sync scope holds 3 of 40 org actions **when** counts are computed **then** they equal 3, no other action leaks into any count or row, and the scope line is shown. | HOM-025, HOM-044 |
+| HMT-028 | integration | **Given** each role **when** the shell mounts Home **then** the `home-and-reports` slot is used, the shell contains no role-specific Home markup, and the routes of §4.3 resolve for the roles that may open them. | HOM-026 |
+| HMT-029 | integration | **Given** 5,000 units and 500 open actions on the reference mid-range Android **when** Home renders 50 times **then** p95 is at most 300 ms, and the query plans use indexes with no row filtering in JavaScript. | HOM-027 |
+| HMT-030 | e2e-mobile | **Given** a device offline for 3 hours **when** Home opens **then** the last synced numbers show with `StaleLabel` and `OfflineBanner`, never zeros. | HOM-028 |
+| HMT-031 | e2e-mobile | **Given** a fresh install mid-first-sync **when** Home opens **then** `LoadingSkeleton` shows, no partial total appears, and numbers appear only after the first full checkpoint. | HOM-029 |
+| HMT-032 | e2e-web | **Given** the owner offline with a bounced notice and an amount due **when** Home loads **then** X12 and X19 are omitted and one line "Some items need a connection: delivery problems, amounts due." shows; **when** back online **then** both rows appear. | HOM-030 |
+| HMT-033 | unit | **Given** an injected clock, org timezone Asia/Kolkata and a device set to UTC, then Dubai **when** time crosses 23:59:59 → 00:00:00 IST **then** a unit whose line ended that day becomes overdue at exactly that instant, whatever the device timezone. | HOM-031, HOM-032 |
+| HMT-034 | e2e-mobile | **Given** the app open across org midnight, and again when returned to the foreground after it **when** the clock passes **then** Overdue, Due today and Due this week re-evaluate without a manual refresh. | HOM-031 |
+| HMT-035 | integration | **Given** org timezone changed from Asia/Kolkata to Asia/Dubai **when** Home re-evaluates **then** overdue and due-today change accordingly, and no stored rental or action date changes. | HOM-032 |
+| HMT-036 | e2e-mobile | **Given** each of the 7 locales **when** Home, Needs you and the queue render **then** all labels are translated, counts and serials use Latin digits, plurals are correct, and Hindi at 140% length does not clip. | HOM-033 |
+| HMT-037 | unit | **Given** the `hom.` namespace **when** the catalogue check runs **then** every key exists in all 7 locales, every ICU message parses, and every placeholder is present in every locale. | HOM-033 |
+| HMT-038 | integration | **Given** owner, operations, warehouse and technician **when** each sends `export.request` **then** owner and operations get a job; warehouse and technician get `FORBIDDEN` with a denied-attempt audit. **When** an 11th request is made within an hour, or a 3rd while 2 are active, **then** `429 RATE_LIMITED`. | HOM-034, HOM-041 |
+| HMT-039 | integration | **Given** a customer ID of org B, a missing date range, an inverted range and a 6-year range **when** each is requested by a user of org A **then** `404 NOT_FOUND`, `VALIDATION_FAILED` ×3, and no B data in any response. | HOM-035, HOM-044 |
+| HMT-040 | integration | **Given** money columns **when** the owner exports **then** rental-level and ledger groups appear; **when** operations exports **then** only the rental-level group appears, and rental-level amounts sit on each rental's first line only; **when** operations requests a ledger column through the API **then** `FORBIDDEN`; **default** is no money columns. | HOM-036 |
+| HMT-041 | integration | **Given** filters matching 200,000 and 200,001 rows **when** estimated and requested **then** the first succeeds and the second returns `422 EXPORT_TOO_LARGE` at both steps. | HOM-037 |
+| HMT-042 | integration | **Given** a 100,000-row dataset with concurrent writes **when** the export runs, the worker is killed mid-way and restarted, and the same `export_id` is submitted twice **then** the file has exactly the snapshot's rows with no duplicate or missing row, only one job exists, progress is reported, and peak memory stays under the job limit. | HOM-038 |
+| HMT-043 | integration | **Given** a job forced to fail **when** the status is read and a download is attempted **then** the status is `failed`, no file is served, and a retry creates a new `export_id`. | HOM-038 |
+| HMT-044 | unit | **Given** cells beginning `=`, `+`, `-`, `@`, tab and CR, commas, quotes, newlines and Devanagari text, and amounts such as 123456789012 paise **when** the CSV is written **then** the BOM and RFC 4180 quoting are correct, injection cells are neutralized, dates are ISO 8601 with the org offset, money is exact to two decimals with no floating point, and digits are Latin in `hi-IN` and `bn-IN`. | HOM-039 |
+| HMT-045 | integration | **Given** a ready export **then** its key is under the org prefix and the URL expires in 5 minutes; **when** 7 days pass **then** status is `expired` and download returns `410 EXPORT_EXPIRED`; **and** no email, notice or push row was created for it. | HOM-040 |
+| HMT-046 | integration | **Given** a request, a download and a denied request **when** the audit log is read **then** three entries exist with filters and column groups, and none contains row content. | HOM-041 |
+| HMT-047 | integration | **Given** a ready file **when** the requester is removed, or loses `finance.read` after building a money export, **then** download returns `FORBIDDEN`; before ready, `409 EXPORT_NOT_READY`; for an org B user, `404 NOT_FOUND`. | HOM-042, HOM-044 |
+| HMT-048 | e2e-web | **Given** the operations user on Reports **when** the dialog opens **then** the estimate updates, the money checkbox is off and its helper names the rental-level group, progress shows, Download appears; **offline** Prepare is disabled with "Needs connection"; **on mobile** no Reports item exists. | HOM-043 |
+| HMT-049 | integration | **Given** orgs A and B with identical shapes **when** every Home read, export job and file is exercised by a user of A, with the `org_id` filter removed **then** zero rows of B return and no new sync stream exists. | HOM-044 |
+| HMT-050 | integration | **Given** an operations user with Home open **when** an owner makes them warehouse, then removes them **then** at the new sync scope the fleet tiles and approval rows drop, and their next `export.request` is `FORBIDDEN`. | HOM-045 |
+| HMT-051 | e2e-web | **Scenario #6.** **Given** an approved REPLACE with the new unit acknowledged and the old unit not scanned in **when** Home loads at any time until `return.scanIn` of the old unit **then** X10 "Replacement sent, old unit not collected" shows (attention once the COLLECT is past due) and opens the planner; **when** the old unit is scanned in, or marked lost, **then** the row disappears. | HOM-009, HOM-011 |
+| HMT-052 | a11y | **Given** S01..S06 on web and mobile **when** axe runs and text is scaled to 200% **then** there are no violations and no clipping; tiles are spoken "{label}: {count}", and a stale change is announced once. | HOM-007, HOM-019, HOM-028 |
+| HMT-053 | visual | **Given** the tiles and rows in light and dark, in `en-IN` and `hi-IN` **when** compared **then** severity and derived labels show icon and text, never colour alone, and layout holds at 40% expansion. | HOM-003, HOM-033 |
+
+Tests cover the happy path and every failure path (HMT-038..047), offline (HMT-024, 030, 032, 048), a revoked permission (HMT-047, 050), tenant isolation (HMT-027, 039, 047, 049), §5.2 scenario #6 (HMT-051) and the UI states of §6.4 (HMT-021, 029..032, 052).
+
+Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
+
+## 8. Open questions
+
+| ID | Question | Proposed default | Decision |
+|---|---|---|---|
+| HOM-OQ-01 | A vendor-held unit: `repair` or `out`? (VEN-OQ-02, [INTEGRATION-QUEUE](../INTEGRATION-QUEUE.md) #16) | `repair` with custodian `vendor`, counted in In inspection or repair with a "K with a vendor" caption. Home follows whatever `asset.state` says. | |
+| HOM-OQ-02 | Does "next 7 days" include today, and is it 7 or 8 calendar days? Align with GP-020. | Today through the 7th day counting today (7 calendar days) | |
+| HOM-OQ-03 | Export limits | 200,000 rows per export; files kept 7 days; 2 active and 10 per hour per user | |
+| HOM-OQ-04 | Default export header language and encoding | User's language, UTF-8 with BOM (for Excel); English headers one click away | |
+| HOM-OQ-05 | Should warehouse be able to perform inspections? The matrix says no (`inspection.record`), so the warehouse queue is read-only. | Read-only for P0 | |
+| HOM-OQ-06 | How long does a "rejected action command" row (X07) stay? | Until a later command on that action succeeds or it closes, or 14 days (as NTF-OQ-03) | |
+| HOM-OQ-07 | X19 "amount due": show the total or only the customer count? | Count and total, total labelled `billed`, owner only | |
+| HOM-OQ-08 | Should operations see the fleet tiles? Prototype shows owner only. | Yes, after the Today strip (`report.read`) | |
+| HOM-OQ-09 | Should open discrepancies (`open` accessory or serial mismatch) get a row? No spec asked for it. | No in P0; revisit when GP discrepancy volumes are known | |
+| HOM-OQ-10 | May an owner see other users' exports? | Own exports only in P0; the audit log shows who exported | |
+| HOM-OQ-11 | Home row cap | 6 rows, then "Show all" | |
+
+## 9. Traceability
+
+All 45 requirements (HOM-001…045) are proven by at least one test (HMT-001…053). Every test proves at least one requirement. Every screen (HOM-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+
+## Appendix A: Exception catalogue
+
+The **single source** of "Needs you" row types (HOM-011). Each row is derived (HOM-008). "Granularity" says whether a row is per subject or an aggregate. "Path" says where the data comes from: *replica* (works offline) or *online* (omitted offline, HOM-030). Severity maps to `StateBadge` group `homeSeverity`.
+
+| ID | Row | Source spec | Condition (derived) | Granularity | Primary action → destination | Roles (and source permission) | Path | Severity | Resolves when |
+|---|---|---|---|---|---|---|---|---|---|
+| X01 | Units overdue | rental-golden-path (GP-020, GP-051) | `out` unit whose line end date is before today (org timezone), not returned | Per rental | "Create COLLECT" → GP-S06 prefilled; "Open COLLECT" → SA-S02 if one is open | owner, operations (`rental.read`, `action.propose`) | replica | attention | All lines returned, or the end date moves (GP-051) |
+| X02 | Approvals waiting | smart-actions (SA-049), rental-finance (charges), vendors (VEN-046 cost) | `proposed` action or amendment, pending charge, or vendor cost over estimate that this user may approve and did not propose | Aggregate | "Review" → SA-S04 / RF-S08 / VEN-S10 (oldest first) | owner; operations where policy allows (`action.approve` scoped) | replica; charges online | warning | Decided, withdrawn, or no longer approvable by this user |
+| X03 | Request awaiting review | extensions (EXN-040), service-and-replacement | `requested` EXTEND (date request) or `requested` REPAIR/REPLACE (fault report) | Per request | "Review" → EXN-S03 / SVC-S03 | owner, operations (`action.read`) | replica | warning | Proposed, declined or cancelled |
+| X04 | Action overdue | smart-actions (SA-038) | Open action with due time before now; excludes COLLECT/RETURN already covered by X01 | Per action | "Open" → SA-S02 | owner, operations (`action.read`) | replica | warning | Completed, cancelled, or due time moved |
+| X05 | Action blocked | smart-actions (SA-049) | Action `blocked`, with `action.blocked_reason` | Per action | "Open" → SA-S02 | owner, operations (`action.read`) | replica | warning | Unblocked, completed or cancelled |
+| X06 | No assignee in team | workspace-and-team (WSP-018), smart-actions (SA-037) | Open action whose assignee's membership is not active | Per action | "Reassign" → SA-S06 | owner, operations (`action.assign`) | replica | warning | Reassigned, completed or cancelled |
+| X07 | Action command rejected | smart-actions (SA-049) | A rejected action command with no later accepted command on that action | Per action | "Open" → SA-S02 | owner, operations (`action.read`) | online | warning | Later command accepted, action closed, or 14 days (HOM-OQ-06) |
+| X08 | AI proposals to review | ai-intake (ITK-046) | Proposals with `ai.proposal.status = draft` | Aggregate | "Review" → ITK-S01 | owner, operations (`ai.proposal.review`) | replica | info | Accepted, rejected or expired |
+| X09 | Finding to decide | evidence-video-ai (AIC-009) | Asset with an `undecided` finding of type `wrong_device`, `new_damage` or `missing_item` | Per asset | "Review" → EVD-S05 | owner, operations (`ai.finding.review`) | replica (cached findings) | warning | Finding confirmed or dismissed |
+| X10 | Replacement awaiting collection | service-and-replacement (SVC-034, SVC-037) | Swap progress `awaiting_collection`: new unit acknowledged, old unit not scanned in | Per swap | "Open replacement" → SVC-S04 | owner, operations (`action.read`) | replica | warning; attention when the COLLECT is overdue | Progress `closed` or `closed_unrecovered` (§5.2 #6) |
+| X11 | Reservation at risk | service-and-replacement (SVC-024) | `held` future reservation on a quarantined, repaired or faulty unit | Per rental | "Choose another unit" → GP-S05 | owner, operations (`rental.read`) | replica | warning | Another unit chosen, or the unit is ready |
+| X12 | Notice not delivered | notifications (NTF-032) | `notices.needsAttention` reasons `failed`, `retry_cap`, `bounced` | Per notice | "Open notice" → NTF-S01 (web) / NTF-S02 (mobile), NTF-050 | owner, operations (`notice.read`) | online on web; replica on mobile where synced | warning | Per NTF-032: later `delivered`, subject closed, or 14 days |
+| X13 | No verified contact | notifications (NTF-032), customers (CUR-024) | `notices.needsAttention` reason `no_verified_contact` | Per contact | "Verify contact" → CUR-S02 | owner, operations (`notice.read`, `customer.manage`) | as X12 | warning | Per NTF-032 |
+| X14 | Vendor overdue | vendors (VEN-044, VEN-046) | Promised date passed on an open assignment, or a declined one with the device still at the vendor | Per assignment | "Open vendor job" → VEN-S05 | owner, operations (`vendor.read`) | replica | attention | Device received back |
+| X15 | Device still with declining vendor | vendors (VEN-046) | Assignment `declined`, custody still `vendor`, not already X14 | Per assignment | "Open vendor job" → VEN-S05 | owner, operations (`vendor.read`) | replica | attention | Device received back or reassigned |
+| X16 | Vendor claim to receive and verify | vendors (VEN-046) | `reported_done` awaiting receipt or verification | Per assignment | "Open vendor job" → VEN-S05 | owner, operations (`vendor.read`) | replica | warning | Received and verified, or reopened |
+| X17 | Failed vendor check | vendors (VEN-046) | Check failed and not yet decided | Per assignment | "Open vendor job" → VEN-S05 | owner, operations (`vendor.read`) | replica | warning | Decision recorded |
+| X18 | Vendor link expiring or missing | vendors (VEN-046) | Active link expires within 3 days, or no active link on an open assignment | Per assignment | "Open vendor job" → VEN-S05 | owner, operations (`vendor.read`) | replica | info | New link issued, or assignment closed |
+| X19 | Amount due | rental-finance (RF-041) | At least one customer with amount due above zero (billed, estimated excluded) | Aggregate | "Open amounts due" → RF-S03 | owner (`finance.read` full) | online (RF-043) | info | No customer has an amount due |
+| X20 | Customer wrote back | rental-messaging (MSG-006), IP-gated | Open subject whose latest message is inbound with no later outbound | Per rental, asset or action | "Open conversation" → MSG-S01 | owner, operations (`conversation.read`) | per MSG-006 | info | Staff reply, or subject closed |
+| X21 | Callbacks to make | ai-voice-receptionist (AVR-032, AVR-047), IP-gated | Calls with callback flag `needed` or `scheduled` | Aggregate | "Open calls" → AVR-S01 | owner, operations (`call.review`) | online | info | Callback `done` or `cancelled` |
+
+Granularity for aggregate rows (X02, X08, X19, X21) shows a count inside its own sentence only. No row type shows a count of other rows.
+
+## Appendix B: Export columns
+
+Dataset `rental_lines`: one row per rental line, for rentals overlapping the chosen dates. Order: rental start date, rental number, line number.
+
+| Column | Meaning | Group | Permission |
+|---|---|---|---|
+| `rental_number` | Rental business ID | base | `report.read` |
+| `rental_status` | `rental.status` code | base | `report.read` |
+| `customer_name` | Billing customer | base | `customer.read` |
+| `recipient_name` | Recipient on the contract | base | `customer.read` |
+| `line_status` | `rental_line.status` code | base | `report.read` |
+| `asset_business_id`, `serial_number`, `model`, `category` | The unit on the line | base | `asset.read` |
+| `rental_start_date`, `rental_end_date` | Contract calendar dates | base | `rental.read` |
+| `dispatched_at`, `returned_at` | Timestamps with org offset | base | `rental.read` |
+| `days_overdue_at_export` | Derived at export time in the org timezone; blank when returned | base | `rental.read` |
+| `rate_basis`, `line_rate_inr` | Daily, weekly or monthly; line rate | money, rental-level | `finance.read` (owner or operations) |
+| `deposit_expected_inr`, `deposit_held_inr`, `rental_balance_inr` | Rental-level amounts, filled on the rental's first line only so sums do not double-count | money, rental-level | `finance.read` (owner or operations) |
+| `charges_billed_inr`, `payments_collected_inr` | Ledger totals per rental, first line only; estimated amounts excluded | money, ledger | `finance.read` full (owner only) |
+
+Never included: contact email or phone, delivery address, asset purchase cost (`asset.cost.read`), evidence, observation text, AI findings, or any message text.

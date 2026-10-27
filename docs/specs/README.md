@@ -41,7 +41,7 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | 15 | [ai-intake](ai-intake/spec.md) | `ITK` / `ITT` | 3 ✓ | Draft |
 | 16 | [notifications](notifications/spec.md) | `NTF` / `NTT` | 3 ✓ | Draft |
 | 17 | [search-and-history](search-and-history/spec.md) | `SRH` / `SRT` | 3 ✓ | Draft |
-| 18 | home-and-reports | `HOM` / `HMT` | 4 | Planned |
+| 18 | [home-and-reports](home-and-reports/spec.md) | `HOM` / `HMT` | 4 ✓ | Draft |
 | 19 | [onboarding-and-import](onboarding-and-import/spec.md) | `ONB` / `ONT` | 4 ✓ | Draft |
 
 ### Outline specs (P1/P2)
