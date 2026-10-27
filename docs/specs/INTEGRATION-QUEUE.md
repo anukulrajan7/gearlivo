@@ -45,4 +45,7 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 40 | COVERAGE | Consider moving CFG-04 (extra categories) from ALA to asset-catalog; FND-07 extends P0 `export.request` (RPT-03), not a replacement | outlines O1–O7 | Open (founder) |
 | 41 | _vocabulary.md | Future notice types `pickup_reminder`, `invoice_due`, `vendor_promise_overdue`, `appointment_confirmed`; evidence kind `voice_note` (add when promoted) | outlines O8–O13 | Deferred to promotion |
 | 42 | COVERAGE note | COM-06 branding extends the P0 sender identity rules (NTF-039/040); ownership unchanged | reminders-and-channels | Noted |
+| 43 | asset-catalog, customers, rental-golden-path | Honour a `voided` flag set by `import.revert` (compensating events, no deletes) | onboarding-and-import §5.z | Open |
+| 44 | design-system / CMD / Appendix A / vocabulary | Composites `WizardSteps`, `FileDropzone`; 7 ONB commands, 9 errors; `import.run`, `import.revert`, `demo.manage`; import/org enums | onboarding-and-import §5.x | Open |
+| 45 | PLAN H-15 vs CAT-011 | H-15 lists retired units as importable; CAT-011 excludes retired from uniqueness. ONB skips retired rows: align H-15 wording | onboarding-and-import | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |
