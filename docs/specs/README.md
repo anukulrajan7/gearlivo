@@ -48,13 +48,13 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 
 | # | Spec | Reserved prefix | Status |
 |---|---|---|---|
-| O1 | data-export-and-integrations | `DXI` | Planned |
-| O2 | branches-and-stock-locations | `BRS` | Planned |
-| O3 | asset-lifecycle-advanced | `ALA` | Planned |
-| O4 | corporate-client-access | `CCA` | Planned |
-| O5 | recurring-billing-and-swaps | `RBS` | Planned |
-| O6 | payments-and-tax-invoices | `PTI` | Planned |
-| O7 | booking-storefront | `BKS` | Planned |
+| O1 | [data-export-and-integrations](data-export-and-integrations/spec.md) | `DXI` | Outline |
+| O2 | [branches-and-stock-locations](branches-and-stock-locations/spec.md) | `BRS` | Outline |
+| O3 | [asset-lifecycle-advanced](asset-lifecycle-advanced/spec.md) | `ALA` | Outline |
+| O4 | [corporate-client-access](corporate-client-access/spec.md) | `CCA` | Outline |
+| O5 | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | `RBS` | Outline |
+| O6 | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) | `PTI` | Outline |
+| O7 | [booking-storefront](booking-storefront/spec.md) | `BKS` | Outline |
 | O8 | policies-templates-and-custom-roles | `PTR` | Planned |
 | O9 | courier-and-bulk-handover | `CBH` | Planned |
 | O10 | insights-and-analytics | `INS` | Planned |

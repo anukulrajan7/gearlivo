@@ -42,4 +42,5 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 37 | _vocabulary.md / CMD / Appendix A | Notice types `contact_changed`, `link_issued`, `member_invite`; status `suppressed`; `suppression_reason`, `failure_reason`; NTF commands, 3 errors, 4 permission keys | notifications §5.x | Open |
 | 38 | service-and-replacement SVC-050 | Allow up to 2 fixed, optional in-form clarifier questions (ITK) | ai-intake §5.z | Open |
 | 39 | _vocabulary.md / CMD / Appendix A | ITK commands (`ai.intake.create`, `.retry`, `ai.proposal.accept` with optional `edits`, `.reject`), 5 errors, `ai.proposal.review` + `ai.intake.create` (owner and operations), 6 display enums | ai-intake §5.x | Open |
+| 40 | COVERAGE | Consider moving CFG-04 (extra categories) from ALA to asset-catalog; FND-07 extends P0 `export.request` (RPT-03), not a replacement | outlines O1–O7 | Open (founder) |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |
