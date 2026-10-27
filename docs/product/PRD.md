@@ -20,6 +20,8 @@ A product-management specification for an independent technical architecture and
 
 Original source document: [`source/Gearlivo_Product_Strategy_and_Detailed_PRD_v1.0.docx`](source/Gearlivo_Product_Strategy_and_Detailed_PRD_v1.0.docx)
 
+**Read together with [scope-and-guardrails.md](scope-and-guardrails.md)**, which covers the employer non-overlap rules (no ticket, task or email features), what "tracking" means, data-platform direction, and video evidence + AI comparison.
+
 ## Document map
 
 1. [Executive product decision and boundaries](#01-executive-product-decision-and-boundaries)

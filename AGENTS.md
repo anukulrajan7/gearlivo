@@ -2,9 +2,29 @@
 
 Instructions for AI coding agents (Claude Code, Codex, Cursor, etc.) working in this repo.
 
+## Spec gate (read first)
+
+**Specs come before code.** Application code, scaffolding, package installs and framework setup for a feature start only after:
+1. its spec in `docs/specs/` has status **Approved**, and
+2. every ADR it depends on is **Accepted**.
+
+Before that, the work is research, architecture and specs, following [`.claude/skills/spec-driven/SKILL.md`](.claude/skills/spec-driven/SKILL.md). The only exception is a throwaway spike in `spikes/<name>/` with a `RESULT.md`; spike code is never promoted.
+
+## Employer non-overlap (hard rule)
+
+The founder's employer builds task, ticket and messaging software. **Never** build:
+- generic tickets, tasks, to-dos, boards, kanban or comment threads
+- **email features** (inbox, threads, email intake or parsing)
+- chat
+
+Work items are typed Smart Actions tied to an asset or rental. System email is outbound OTP and transactional notices only. **Never read employer repositories or documents.**
+
+Full rules: [`docs/product/scope-and-guardrails.md`](docs/product/scope-and-guardrails.md) §2.
+
 ## Source of truth
 
-- Product scope: [`docs/product/PRD.md`](docs/product/PRD.md). Requirement IDs (e.g. `RNT-02`) are stable. Reference them in commits, PRs and ADRs.
+- Product scope: [`docs/product/PRD.md`](docs/product/PRD.md) + [`docs/product/scope-and-guardrails.md`](docs/product/scope-and-guardrails.md). Requirement IDs (e.g. `RNT-02`) are stable. Reference them in commits, PRs and ADRs.
+- Feature behaviour: [`docs/specs/`](docs/specs/README.md). Spec requirement IDs (`CMD-`, `GP-`, `EVD-`, `AIC-`) are cited in commits and tests.
 - Architecture: [`docs/architecture/README.md`](docs/architecture/README.md) and the ADRs in `docs/architecture/adr/`. Do not assume a stack that has no Accepted ADR.
 
 ## Hard rules

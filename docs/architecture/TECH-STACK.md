@@ -25,8 +25,12 @@ Quick reference. The reasoning lives in [`ARCHITECTURE.md`](ARCHITECTURE.md) and
 | Cache / bus | **Valkey** | Session cache, shared rate limits, WS pub/sub, presence | Redis (license changes); nothing (needed at 2+ API nodes) | [0008](adr/0008-realtime-and-valkey.md) |
 | Realtime (ephemeral) | **Hono WebSocket** + Valkey pub/sub; **SSE** for AI streaming | Presence and scan sessions only; DB rows come via PowerSync | Socket.IO / second data channel | [0008](adr/0008-realtime-and-valkey.md) |
 | Object storage | **Cloudflare R2** | S3 API, no egress fees, presigned uploads | Self-hosted SeaweedFS/Garage (ops + durability burden), MinIO (archived) | [0009](adr/0009-object-storage-r2.md) |
+| Video evidence upload | **R2 S3 multipart**, presigned parts, resumable, background transfer | Large videos on weak networks; bytes never pass through our API | Single PUT (not resumable), tus server (extra service) | [0013](adr/0013-video-evidence-multipart-upload.md) |
+| Media processing | **ffprobe / ffmpeg** in a worker | Validate media, extract keyframes and previews | — | [0013](adr/0013-video-evidence-multipart-upload.md) |
+| AI condition comparison | Staged pipeline + vision model; **model OPEN** | Explainable before/after findings for human review | Free-form whole-video prompts | [0014](adr/0014-ai-condition-comparison.md) |
+| Sync swap boundary | **`SyncAdapter`** in `packages/sdk` | A future sync engine (own or another) is an adapter swap | Screens importing PowerSync directly | [0012](adr/0012-data-platform-evolution.md) |
 | Jobs | **pg-boss** + transactional outbox | Queue lives in Postgres, enqueued in the same transaction as the business change | BullMQ/Redis (not transactional with business writes) | [0010](adr/0010-jobs-outbox-email.md) |
-| Email | **Resend** | Transactional email, delivery webhooks | — | [0010](adr/0010-jobs-outbox-email.md) |
+| Email | **Resend**, outbound system email only | Login OTP + transactional notices; **no email features** (guardrails §2) | — | [0010](adr/0010-jobs-outbox-email.md) |
 | Errors | **Sentry** | Web, RN, Node in one place | — | [0011](adr/0011-hosting-and-operations.md) |
 | Logs / metrics | **pino**, `postgres_exporter` + Grafana or Better Stack | Structured logs with `org_id`/`command_id`; DB health | — | [0011](adr/0011-hosting-and-operations.md) |
 | Edge / TLS | **Caddy** | Automatic TLS, reverse proxy, already in use | Traefik, nginx | [0011](adr/0011-hosting-and-operations.md) |
@@ -40,5 +44,7 @@ Quick reference. The reasoning lives in [`ARCHITECTURE.md`](ARCHITECTURE.md) and
 - **Express.** Hono only.
 - **MongoDB.** See ADR-0002.
 - **Supabase or another managed Postgres.** Deferred; exit path documented in ADR-0002.
+- **Appwrite / Firebase / own sync engine.** Future options only, gated by the ADR-0012 checklist.
+- **Email inbox, chat, ticket or task features.** Banned by [scope-and-guardrails §2](../product/scope-and-guardrails.md#2-employer-non-overlap-hard-rule).
 - **A second realtime channel for DB data.** PowerSync only.
 - **Redis as a source of truth or for locks** that guard invariants.

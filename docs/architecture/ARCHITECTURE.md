@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (v1), 22 Oct 2026
 - **Scope:** Production-grade architecture for the full product. Delivery starts with the PRD P0 slice.
-- **Product source of truth:** [`../product/PRD.md`](../product/PRD.md)
+- **Product source of truth:** [`../product/PRD.md`](../product/PRD.md) + [`../product/scope-and-guardrails.md`](../product/scope-and-guardrails.md)
+- **Specs (built before code):** [`../specs/`](../specs/README.md)
 - **Stack at a glance:** [`TECH-STACK.md`](TECH-STACK.md)
 - **Decisions and reasoning:** [`README.md`](README.md) (decision log) and [`adr/`](adr/)
 
@@ -197,6 +198,7 @@ The SDK is the only way UI code touches data. The same API serves web and mobile
 | **Command** | `sdk.rentals.reserve()`, `sdk.handover.complete()` | Generates `command_id`, chooses the online or queue path, and exposes `status` |
 | **Auth** | `useCan(permission, resource)` | Calls the **same** `can()` from `packages/domain` as the server |
 | **Adapters** | `sdk/native`: op-sqlite with SQLCipher. `sdk/web`: wa-sqlite. | Platform-specific code lives only here |
+| **SyncAdapter** | `connect`, `watch(query, params)`, `enqueueCommand`, `status`, `disconnect` | The only door to the sync engine. PowerSync is adapter #1; a future engine is adapter #2 ([ADR-0012](adr/0012-data-platform-evolution.md)) |
 
 React bindings use `useSyncExternalStore`, which is concurrent-safe on React 19.
 
@@ -252,11 +254,18 @@ The SDK is implemented independently. No code, design or internal spec is taken 
 - **pg-boss (Postgres-backed queue):**
   - **Jobs:** email (Resend), contract and invoice PDFs, due/overdue reminders (COM-05), AI intake, image post-processing.
   - **Every job is idempotent**, keyed by a business id.
-- **Email — Resend:**
+- **System email — Resend (outbound only):**
+  - Limited to login OTP / magic links and system-generated transactional notices.
+  - No inbox, threads, email intake or email parsing ([scope-and-guardrails §2](../product/scope-and-guardrails.md#2-employer-non-overlap-hard-rule)).
   - Webhooks are signature-verified and processed idempotently into `comms.delivery_attempt` (COM-03).
   - Failures are visible and retried manually (COM-04).
   - SPF, DKIM and DMARC are configured on day one.
 - **Files — Cloudflare R2:** clients compress images (~1600 px), upload with a presigned PUT, and the API records metadata. There are no egress fees.
+- **Video evidence:** resumable S3 multipart upload to R2 ([ADR-0013](adr/0013-video-evidence-multipart-upload.md)).
+  - Upload state persists in local SQLite, background transfer on mobile, SHA-256 integrity check, immutable evidence records.
+  - A **media worker** (`ffprobe`/`ffmpeg`) validates media and extracts keyframes and previews.
+  - Vendors upload through capability links.
+- **AI condition comparison** ([ADR-0014](adr/0014-ai-condition-comparison.md)): guided capture → completeness → identity (serial OCR) → quality → before/after keyframe comparison → `ai.condition_finding` proposals for human review. Never charges or liability.
 - **AI intake:**
   - **Flow:** message → redaction → model call with read-only, tenant-scoped tools → `ai.proposal` row → operator review.
   - **No direct mutations** of core records.
@@ -312,4 +321,7 @@ The SDK is implemented independently. No code, design or internal spec is taken 
 | AI provider/model, eval set, cost metering (decision #11) | Open |
 | MVP slice & P0 dependency graph (decision #14) | Open |
 | Managed Postgres migration trigger (when to leave self-hosted) | Deferred |
+| Future data platform (own sync engine / Appwrite / Firebase) | Deferred, checklist in ADR-0012 |
+| Multipart upload limits and background upload on RN CLI | Spike (ADR-0013) |
+| AI comparison accuracy, cost and thresholds | Spike (ADR-0014) |
 | Employment/IP agreement review | Open, blocking before code |

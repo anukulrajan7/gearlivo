@@ -35,6 +35,10 @@ docs/
   product/
     PRD.md            Product strategy & detailed PRD (source of truth for scope)
     source/           Original .docx
+    scope-and-guardrails.md  Who we serve, employer non-overlap rules, platform direction
+  specs/
+    README.md         Spec index + gate (no code before a spec is Approved)
+    <feature>/spec.md EARS requirements + Given/When/Then tests
   architecture/
     ARCHITECTURE.md   Full system design
     TECH-STACK.md     Stack at a glance, with reasons and rejected options
@@ -46,6 +50,8 @@ AGENTS.md             Rules for AI coding agents working in this repo
 ## Docs
 
 - [Product PRD](docs/product/PRD.md)
+- [Scope & guardrails](docs/product/scope-and-guardrails.md)
+- [Specs](docs/specs/README.md)
 - [Architecture](docs/architecture/ARCHITECTURE.md)
 - [Tech stack](docs/architecture/TECH-STACK.md)
 - [Architecture decisions](docs/architecture/README.md)

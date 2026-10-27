@@ -21,7 +21,10 @@
 | 10 | Jobs, outbox, email (pg-boss, Resend) | COM-01..05, §5.1 #7 | ACCEPTED | [0010](adr/0010-jobs-outbox-email.md) |
 | 11 | Hosting & operations (2 VPS Mumbai) | §9.2, §9.4 | ACCEPTED | [0011](adr/0011-hosting-and-operations.md) |
 | 12 | AI orchestration: provider/model, eval set, metering | AI-01..04, §6 | OPEN (principles fixed in ARCHITECTURE §10) | — |
-| 13 | MVP slice & P0 dependency graph | §8.2, §9.3 #9 | OPEN | — |
+| 13 | MVP slice & P0 dependency graph | §8.2, §9.3 #9 | OPEN (first three specs drafted) | [specs](../specs/README.md) |
+| 14 | Data platform evolution: swappable sync, Postgres stays system of record | §5.1, §9.2 | DEFERRED | [0012](adr/0012-data-platform-evolution.md) |
+| 15 | Video evidence: resumable multipart upload to R2 | HND-02, VND-03 | PROPOSED (spike) | [0013](adr/0013-video-evidence-multipart-upload.md) |
+| 16 | AI condition comparison (before vs after) | AI-09, HND-05, §6.3 | PROPOSED (spike; model OPEN) | [0014](adr/0014-ai-condition-comparison.md) |
 
 ## Non-negotiable invariants (from PRD §5.1)
 
