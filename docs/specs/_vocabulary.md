@@ -308,3 +308,13 @@ Extension decisions use the existing `notice.type` `action_status_changed`. The 
 | `receptionist.identity_method` | `otp` · `security_question` |
 
 `ai.intake.source` gains `voice` (§7). The OTP step-up for calls uses `notice.type` `otp` and the link-less purpose `call_step_up`.
+
+## 17. Contact and channel fields (Wave 5, from customers)
+
+| Field | Meaning |
+|---|---|
+| `contact.locale` | Preferred locale of a customer, recipient or vendor contact. One of §14 `locale`. Fallback: org default, then `en-IN` |
+| `contact.phoneVerified` | `true` once the phone number has been verified by OTP. Phone OTP needs `sms.dlt_registered` |
+| `sms.dlt_registered` | Org-level flag. SMS (OTP or notices) may be sent only when the TRAI DLT sender and templates are registered. Until then, email OTP is the verification path |
+
+Phone verification mechanism: customers (CUR-041..047). WhatsApp consent record: rental-messaging (IP-gated).

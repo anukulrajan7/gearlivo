@@ -203,7 +203,10 @@ Web top bar and user menu are the same for all roles (search, sync indicator, us
 | SHL-048 | Each mobile tab shall have `accessibilityRole="tab"`, a label of the form "Home, tab 1 of 5", a selected state, a visible text label, and a touch target ≥ 48dp; the label shall use the real tab count for the role. | ubiquitous | WCAG 2.1 AA |
 | SHL-049 | The shell shall respect reduced-motion settings, shall remain usable at 200% text size without clipping, and shall never show navigation state by colour alone. | ubiquitous | WCAG 2.1 AA |
 | SHL-050 | While the first sync has not completed, the shell shall show a `LoadingSkeleton` with "Setting up your workspace…", shall keep navigation usable, and shall show `ErrorState` with "Try again" if the first sync fails. | state | §3.4 |
-
+| SHL-051 | The Uploads screen (evidence-video-ai EVD-S03) shall be reached from the **"Uploads" section of Unsynced changes** (CMD-S02). The More row "Uploads" (SHL-010) and the Uploads row in the matrix of §3.1 remain as a **deep link** that opens Unsynced changes scrolled to that section; there is no separate Uploads screen or route in the shell. The user menu on web keeps only Unsynced changes (SHL-020), which also reaches Uploads. | ubiquitous | §3.1, EVD-S03 |
+| SHL-052 | While the Home, Assets or Actions tab is visible, the mobile app shall show a **Search icon** (with the accessible label `shl.header.search`) in that tab's header, beside the Scan control (SHL-004), which opens the mobile search screen of [search-and-history](../search-and-history/spec.md). The icon shall be at least 44 px, shall work offline against the local index, and shall not appear on More or on stack screens. | state | §3.4, SRH |
+| SHL-053 | The external link bundle (SHL-035) shall load exactly these copy namespaces: `lnk.`, `exn.link.` (extensions link strings), `shl.link.` and `common.`, plus namespaces listed by the secure-links spec (LNK-050). It shall not load the staff `exn.` strings or any other namespace, and the 150 KB budget includes the `exn.link.` strings. | ubiquitous | SHL-035, SHL-038 |
+| SHL-054 | The language picker (in Profile & sessions, owned by workspace-and-team WSP) shall offer all seven locales (H-24): English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ, मराठी, বাংলা, each in its own script, and the shell locale resolver (SHL-041) shall accept `en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`. A locale with AI status `below_threshold` still loads the UI. | ubiquitous | H-24 |
 ## 5. Commands
 
 | Command | Path | Permission | Success effect | Error codes | Requirements |
@@ -300,7 +303,7 @@ The Unsynced changes screen (CMD §6) and Uploads screen (EVD §6) are owned by 
 ```
 
   Technician (4 tabs): `[Home] [Assets] [Actions] [More]`, each tab wider. Rentals does not exist in their navigator.
-- **Actions:** primary: switch tab. Secondary: Scan (Home, Assets, Actions headers only). No dangerous actions.
+- **Actions:** primary: switch tab. Secondary: Scan and Search icon (Home, Assets, Actions headers only; SHL-004, SHL-052). No dangerous actions.
 - **Data:** `useCan('asset.read' | 'rental.read' | 'action.read')`; `sdk.sync.status` (SyncAdapter `status`); `selectUnsyncedCount`.
 
 #### SHL-S02 More tab
@@ -539,7 +542,7 @@ Namespace `shl.`. Rules: sentence case; state only verified facts; no concatenat
 | shl.nav.breadcrumb | Breadcrumb | aria-label | 16 | |
 | shl.nav.skip | Skip to main content | Skip link | 30 | |
 | shl.header.scan | Scan | Header control, always with icon | 10 | |
-| shl.header.search | Search | Top bar trigger label; shortcut hint is separate | 12 | |
+| shl.header.search | Search | Top bar trigger label on web; accessible label of the mobile header Search icon (SHL-052); shortcut hint is separate | 12 | |
 | shl.more.unsynced | Unsynced changes | More row | 24 | |
 | shl.more.uploads | Uploads | More row | 16 | |
 | shl.more.profile | Profile & sessions | More row | 24 | |
@@ -779,7 +782,10 @@ No personal data. Events: `shell.tab_viewed {tab}`, `shell.scan_opened {from_tab
 | SHT-054 | e2e-mobile | **Given** a new install **when** the first sync runs **then** "Setting up your workspace…" shows with tabs usable; **given** it fails **then** `ErrorState` with Try again shows. | SHL-050 |
 | SHT-055 | visual | **Given** the layouts in §6.2 **when** screenshots are taken at the §6.7 breakpoints **then** they match the baselines (xl, lg, md, <md, link 360, mobile compact). | SHL-012, SHL-015 |
 | SHT-056 | integration | **Given** a signed-in user of org A **when** a request or local query is made after an org switch **then** every query key and request carries org B and a stale org-A cache is never read. | SHL-024 |
-
+| SHT-057 | e2e-mobile | **Given** the More tab **when** "Uploads" is tapped **then** Unsynced changes opens scrolled to its "Uploads" section; **and** no route named Uploads exists in the shell's route list; **and** the web user menu reaches Uploads through Unsynced changes. | SHL-051 |
+| SHT-058 | e2e-mobile | **Given** the Home, Assets and Actions tabs **when** each is shown **then** the header has a Search icon (44 px, label "Search") beside Scan that opens the search screen, also when offline; **and** More has neither. | SHL-052 |
+| SHT-059 | integration | **Given** the link bundle build **when** CI lists the loaded copy namespaces **then** they are `lnk.`, `exn.link.`, `shl.link.`, `common.` (plus listed purpose namespaces), no staff `exn.` key is present, and the size is at most 150 KB gzipped. | SHL-053 |
+| SHT-060 | unit | **Given** each of the seven locale codes and an unknown one **when** the language picker and resolver run **then** all seven are offered in their own script and resolve, and the unknown one falls back per SHL-041. | SHL-054 |
 Test coverage required by the template:
 - Happy paths: SHT-001, 007, 013, 028.
 - Failure paths: SHT-004, 008, 019, 031, 034, 043.
@@ -794,7 +800,7 @@ Tools: Vitest, Playwright (web), Maestro (mobile), axe (a11y).
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|
-| SHL-OQ-01 | Should `operations` see Settings (a limited subset such as notification templates and branding), or owner only? | Owner only in P0; custom roles (CFG-02) can grant `org.settings.manage` | |
+| SHL-OQ-01 | Should `operations` see Settings (a limited subset such as notification templates and branding), or owner only? | Owner only in P0; custom roles (CFG-02) can grant `org.settings.manage` | Decided 2026-10-28: answered by workspace-and-team (WSP): operations sees no Settings, only a read-only Team list. |
 | SHL-OQ-02 | Should `warehouse` see Reports (for example a dispatch list)? | Hidden; Home shows what warehouse needs | |
 | SHL-OQ-03 | Should update-required block the whole app or allow read-only browsing? | Block; the queue is kept | |
 | SHL-OQ-04 | Strip the token from the address bar after the link page loads (`history.replaceState`)? It reduces leakage by screenshots but breaks reload. | Do not strip; rely on `no-referrer` and single use (decide with `secure-links`) | |
@@ -806,4 +812,4 @@ Tools: Vitest, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 9. Traceability
 
-Requirements SHL-001…050 each map to at least one test in SHT-001…056 (§7 "Proves" column). Every test proves at least one requirement. Screens SHL-S01…S13 appear in §6.3 (as regions or elements), §6.4, §6.6, §6.7 and §6.8. No requirement is verified by design review only; layout details of §6.2 wireframes are checked by SHT-055 (visual).
+Requirements SHL-001…054 each map to at least one test in SHT-001…060 (SHL-051…054 by SHT-057…060) (§7 "Proves" column). Every test proves at least one requirement. Screens SHL-S01…S13 appear in §6.3 (as regions or elements), §6.4, §6.6, §6.7 and §6.8. No requirement is verified by design review only; layout details of §6.2 wireframes are checked by SHT-055 (visual).

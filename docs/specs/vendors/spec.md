@@ -30,7 +30,7 @@ With Gearlivo, Ravi (operations) opens the approved REPAIR for laptop GL-000207,
 
 | In | Out (and where it goes) |
 |---|---|
-| Vendor directory: name, trades, contact, city, preferred language, internal note, active status (VND-01) | Any vendor login, portal, job list, rating, chat or message thread (never; [guardrails §2](../../product/scope-and-guardrails.md#2-employer-non-overlap-hard-rule)). Vendor conversations, if ever, belong to `rental-messaging` (IP-gated, H-23, [guardrails §2.4](../../product/scope-and-guardrails.md#24-founder-decision-2026-10-28-h-23-un-parked-ip-gated)); this spec adds no message field |
+| Vendor directory: name, trades, contact, city, preferred language, internal note, active status (VND-01) | Any vendor login, portal, job list, rating, chat or message thread (never; [guardrails §2](../../product/scope-and-guardrails.md#2-employer-non-overlap-hard-rule)). **Exception:** the assigned vendor's conversation about its one subject (the action or asset it holds), owned by `rental-messaging` and valid only there, IP-gated (H-23, [guardrails §2.4](../../product/scope-and-guardrails.md#24-founder-decision-2026-10-28-h-23-un-parked-ip-gated); MSG-OQ-08, later phase). This spec itself adds no message field |
 | Vendor assignment created only from an approved REPAIR action, with an FK to it (VND-02, ACT-07) | Proposing, approving and assigning the REPAIR action itself, the in-house route, fault reason codes → `service-and-replacement` and [smart-actions](../smart-actions/spec.md) |
 | Hand-off of the device to the vendor and receipt back, offline-capable, with evidence and accessories | Evidence capture, upload and AI checks → [evidence-video-ai](../evidence-video-ai/spec.md). Generic custody model, inspection and readiness → [rental-golden-path](../rental-golden-path/spec.md) |
 | The vendor's single link page: accept, decline, promise date, upload before/after proof, report done as a **claim** (VND-03) | Link issue, OTP, revoke, rate limits, neutral invalid page → [secure-links](../secure-links/spec.md) |
@@ -51,7 +51,7 @@ Vendor management is a classic helpdesk and procurement module (vendor portals, 
 | Drift risk | Reshape that keeps it safe |
 |---|---|
 | Vendor link grows into a vendor portal with a job list | One link = one assignment (VEN-010, VEN-020). The page cannot list, search or open any other job. No vendor login exists (VEN-006, VEN-050) |
-| Vendor updates become a chat thread | Structured updates only; reason codes, not text (VEN-032). No message box on the page, and no staff-to-vendor message field in the app |
+| Vendor updates become a chat thread | Structured updates only; reason codes, not text (VEN-032). No message box on the vendor page, and no staff-to-vendor message field in this spec's screens (the IP-gated subject conversation of rental-messaging is the only exception, VEN-059) |
 | Directory "notes" become a conversation log | One internal note per vendor, 500 characters, plain text, no history of replies or mentions (VEN-001) |
 | "Done" from the vendor closes the job | `reportDone` is a claim that appends an event and nothing else (VEN-025, VEN-026). Only an internal user can verify, and only after receipt and a passing inspection (VEN-033, VEN-034) |
 | Vendor sets the price | The vendor claims a cost; staff accept an amount; an amount over the estimate needs approval by a second person (VEN-039, VEN-040) |
@@ -172,7 +172,7 @@ Notes:
 | VEN-056 | The vendor page shall be designed at 360–480 px with 44 px targets, one `h1` per state, status shown with icon and text, focus moved to the `h1` on state change, a polite live region for status and errors, resumable upload progress, and "Work done" enabled only when the required files are `stored` (EVD-S07). | ubiquitous | VND-03 |
 | VEN-057 | The UI shall use `ConfirmDangerous` with the consequence text in §6.5 for withdraw, deactivate, reopen and (on the vendor page) decline, and shall require a reason code. | event | §3.4 |
 | VEN-058 | Where a courier or delivery partner is later added (HND-07, P1), the system shall reuse the vendor directory (trade `courier`), the single-link model and the claim-not-fact rule; P0 shall create no courier assignment. | optional | HND-07 |
-
+| VEN-059 | The "no chat or message thread" rule (VEN-050) shall have exactly one exception: the **assigned vendor's conversation about its subject** (the action or asset it holds), run by [rental-messaging](../rental-messaging/spec.md) through a `conversation` link. It is valid only inside rental-messaging and only after its IP gate has passed (H-23); until then VEN-050 holds without exception. This spec shall add no message field, thread or notification of its own, and the vendor link (§4.4) keeps its structured updates only. | unwanted | guardrails §2, §2.4, H-23 |
 ## 5. Commands
 
 All commands follow [Commands & sync](../commands-and-sync/spec.md); every state-changing staff command carries `expected_version` and a `command_id`. Link commands follow the envelope in [secure-links §4.4](../secure-links/spec.md) (LNK-022, LNK-023).
@@ -816,13 +816,13 @@ Funnel events, no personal data and no URL or token (LNK-033): `vendor_assigned`
 | VET-060 | visual | **Given** the `StateBadge` for all nine statuses and the four flags **when** snapshots run (web and mobile, light and dark) **then** each has icon, text and token colours, and the states matrix of §6.4 renders for every screen. | VEN-053, VEN-055, VEN-056 |
 | VET-061 | e2e-web | **Given** the full happy path **when** run end to end **then** assign → link → code → accept → promise → hand-off → upload → report done → receive back → inspect (pass) → verify → complete → `inspection.markReady` all succeed in order, and the unit becomes `available` only at the last step. | VEN-007, VEN-010, VEN-014, VEN-017, VEN-021, VEN-025, VEN-033 |
 | VET-062 | integration | **Given** a COLLECT, a DELIVER and an in-house REPAIR **when** `vendor.handoff` is submitted against them **then** `INVALID_TRANSITION`; **given** `vendor.receiveBack` for a unit whose custodian is a recipient **then** `INVALID_TRANSITION`. | VEN-014, VEN-017 |
-
+| VET-063 | integration | **Given** the API route inventory with rental-messaging not built (IP gate not passed) **when** scanned **then** VET-052 holds with no exception. **Given** rental-messaging built **when** scanned **then** the only vendor-facing message route is the `conversation` link of rental-messaging, bound to the one assigned subject; the vendor routes of this spec still hold no chat, thread or message field. | VEN-059, VEN-050 |
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|
 | VEN-OQ-01 | Does one `vendor_assignment` link also carry the upload operations (so the vendor needs only one link), or does the page use a second `vendor_upload` link? | One link: add `vendor.evidence.*` to the `vendor_assignment` purpose (secure-links Appendix A). `vendor_upload` is kept for proof-only requests that this spec does not issue. | Open (secure-links, evidence-video-ai) |
-| VEN-OQ-02 | The vocabulary says `out` includes "with a vendor". Should a vendor-held unit be `out` or `repair`? | `repair` with custodian type `vendor`, because REPAIR cannot start on an `out` unit and asset-catalog has no `repair → out` (§5.z). | Open (integrator, asset-catalog) |
+| VEN-OQ-02 | The vocabulary says `out` includes "with a vendor". Should a vendor-held unit be `out` or `repair`? | `repair` with custodian type `vendor`, because REPAIR cannot start on an `out` unit and asset-catalog has no `repair → out` (§5.z). | Decided 2026-10-28 (H-26): a vendor-held unit is `repair` with custodian `vendor`; `out` means with a customer, recipient or delivering staff only. |
 | VEN-OQ-03 | May a reissued link resume or complete an upload started under the revoked link of the same assignment? | Yes: the upload belongs to the assignment and action, not the link row. | Open (evidence-video-ai) |
 | VEN-OQ-04 | Should the vendor see our estimate before they accept (the prototype does)? | Show it after the code step only. It anchors their quote, but hiding it would block a clear "cost over estimate" rule. | Open |
 | VEN-OQ-05 | May an assignment be created for a vendor with no verified email (job agreed by phone, staff records hand-offs only)? | No in P0: the OTP step-up needs a verified contact (LNK-007). Staff can still verify the email first. | Open |
@@ -836,7 +836,7 @@ Funnel events, no personal data and no URL or token (LNK-033): `vendor_assigned`
 
 ## 9. Traceability
 
-All 58 requirements (VEN-001…058) are proven by at least one test (VET-001…062), except VEN-058, which is *verified by review* (it describes a P1 reuse and creates no P0 behaviour; a reviewer checks that no courier assignment path exists). Every test proves at least one requirement. Every screen (VEN-S01…S13) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Scenario #7 is proven by VET-037 and VET-038 (state-machine part also by SAT-057) and scenario #11, the vendor-specific part, by VET-029, VET-030 and VET-031; the generic mechanism is proven in secure-links (LNT-015, LNT-016, LNT-017, LNT-021). §5.1 #4 is proven by VET-020, VET-027 and VET-037.
+All 59 requirements (VEN-001…059) are proven by at least one test (VET-001…063; VEN-059 by VET-063), except VEN-058, which is *verified by review* (it describes a P1 reuse and creates no P0 behaviour; a reviewer checks that no courier assignment path exists). Every test proves at least one requirement. Every screen (VEN-S01…S13) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Scenario #7 is proven by VET-037 and VET-038 (state-machine part also by SAT-057) and scenario #11, the vendor-specific part, by VET-029, VET-030 and VET-031; the generic mechanism is proven in secure-links (LNT-015, LNT-016, LNT-017, LNT-021). §5.1 #4 is proven by VET-020, VET-027 and VET-037.
 
 ## Appendix A. Permission defaults
 

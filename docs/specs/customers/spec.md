@@ -93,7 +93,7 @@ Today this is a spreadsheet of contacts, plus phone numbers in WhatsApp. Nobody 
 
 ### 4.3 Versioned, verified contacts
 
-A **contact** is the (name, email, phone) of the customer's billing contact or of a recipient. Its **verification status** applies to the email only. Phone numbers are stored and shown as "not verified" because SMS verification is deferred (TRAI DLT).
+A **contact** is the (name, email, phone) of the customer's billing contact or of a recipient. Its **verification status** applies to the email in P0. Phone numbers are stored and shown as "not verified" until phone verification is available (CUR-043..CUR-045; SMS needs TRAI DLT).
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
@@ -145,6 +145,18 @@ A **contact** is the (name, email, phone) of the customer's billing contact or o
 | CUR-038 | The verification step shall use `OtpStep`, show the new email masked, show a resend countdown, announce errors in a polite live region, and support one-time-code autofill. | ubiquitous | CUS-03 |
 | CUR-039 | The UI shall show "Not verified" contacts, possible-duplicate warnings and "No verified contact" with an icon and text, never colour alone, and shall show the verified or carried label next to each active contact. | ubiquitous | CUS-03 |
 | CUR-040 | On mobile the customer and recipient views shall be read-only (no write controls; a line "Edit on the web app"). While offline, both platforms shall show the synced copy with `StaleLabel`, and disable every command with `common.needsConnection`. | state | CUS-01, §3.4 |
+
+### 4.8 Locale, phone verification, vendor contacts and import void (Wave 5)
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| CUR-041 | The system shall store `preferred_locale` on each contact version (billing contact and recipient), one of the seven locales in `_vocabulary.md` §15 (`en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`; H-24), or empty. Resolving the contact's locale at send time shall follow: contact `preferred_locale` → organization default locale (`org.settings.update`, workspace-and-team) → `en-IN`. Notices, secure-link pages and AI text for that contact shall all use this one resolver. A change to `preferred_locale` alone shall append a "carried" version (CUR-021) and send no code. | ubiquitous | CUS-03, H-24 |
+| CUR-042 | The system shall expose a read function `contact.locale(contactId)` that returns the resolved locale and whether it came from the contact, the organization or the default. It shall return no email or phone. | ubiquitous | H-24 |
+| CUR-043 | Where phone verification is enabled for the organization, when a user with `contact.change` submits a phone that differs from the active phone, the system shall create a pending phone verification and send a 6-digit one-time code to that phone. It shall follow CUR-017 exactly (10 minutes, single-use, 5 wrong entries then `RATE_LIMITED`, resend at most 3 times, uniform `OTP_INVALID`) and CUR-016 (the code is never shown to the proposer, stored in plain text, logged or put in an audit event). On success the phone version shall show "Phone verified" with method `code`. | optional | CUS-03, AVR-OQ-05 |
+| CUR-044 | The system shall keep **email OTP as the P0 verification path**. Phone verification by SMS needs TRAI DLT registration (sender ID and template). Until the DLT feature flag `sms.dlt_registered` is on for the deployment, phone verification shall be unavailable: phones keep the label "Not verified", `contact.verify` with `channel = phone` returns `VALIDATION_FAILED` with the field error `cur.error.phoneVerifyUnavailable`, and no feature may treat a phone as proof of identity. A call-back or missed-call check may replace SMS (CUR-OQ-10). | state | §9.4, AVR-OQ-05 |
+| CUR-045 | Where a phone is verified, the system shall expose a read function `contact.phoneVerified(contactId)` for the AI voice receptionist (caller ID can then count as verified) and for WhatsApp consent in rental-messaging. A later change of the phone shall clear the verified state until the new phone is verified. The consent record itself stays owned by rental-messaging. | optional | AVR-012, MSG-008 |
+| CUR-046 | The contact verification flow (CUR-014..CUR-024, including `contact.change.propose`, `contact.verify`, `contact.resendVerification`, send-time resolution and `CONTACT_UNVERIFIED`) shall apply unchanged to **vendor contacts** (contact person email, phone, preferred language) owned by [vendors](../vendors/spec.md). The contact version store shall carry `owner_kind` (`customer`, `recipient`, `vendor`) and `owner_id`. Vendor contacts shall use `preferred_locale` as well. The command permission for a vendor contact is `vendor.manage` (vendors) in place of `contact.change`; verification itself needs no extra permission. | ubiquitous | VND-03, CUS-03 |
+| CUR-047 | When an import revert (`import.revert`, onboarding-and-import ONB-040) voids a customer, recipient or contact version, the system shall mark it `voided` by appending a compensating event, never by deleting a row. Voided records shall be excluded from lists, search, sync, duplicate checks (CUR-003), employee-ID uniqueness (CUR-007), pickers and the send-time resolver (CUR-020). Their IDs shall not be reused. The customer and recipient creation domain functions shall be callable in batch by the importer, with the same validation and a pending verification per CUR-015. | event | ONB-040 |
 
 ## 5. Commands
 
@@ -438,7 +450,9 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | `cur.form.retireAddress` | Retire address | Button | 18 | none |
 | `cur.form.prefs` | Notice preferences | Section | 24 | none |
 | `cur.form.prefsNote` | Verification codes and contact-change notices are always sent. | Helper (CUR-028) | 70 | none |
-| `cur.form.save` | Save customer | Primary | 18 | none |
+| `cur.form.preferredLocale` | Preferred language | Field label (CUR-041); options are the seven language names, plus "Use organization default" | 30 | none |
+| `cur.error.phoneVerifyUnavailable` | Phone verification is not available yet. Verify the email instead. | Field error (CUR-044) | 70 | none |
+| `cur.phone.verified` | Phone verified | Label (CUR-043) | 20 | none || `cur.form.save` | Save customer | Primary | 18 | none |
 | `cur.field.gstinInvalid` | Check the GSTIN. It should be 15 characters. | Field error | 50 | none |
 | `cur.field.sameEmail` | This is already the verified email. | Field error | 40 | none |
 | `cur.field.employeeIdTaken` | Another active person at this customer has this employee ID. | Field error | 65 | none |
@@ -582,7 +596,11 @@ The warehouse scoped view (recipient name and delivery address, CUR-029) appears
 | CUT-043 | e2e-mobile | **Given** an owner on mobile **when** they open More → Customers, a customer, and a recipient **then** the data shows, there is no write control, and "Edit on the web app" shows. **When** the device goes offline **then** the synced copy shows with `StaleLabel`. | CUR-040 |
 | CUT-044 | e2e-web | **Given** the web app goes offline **when** S02 and S04 are opened **then** they show the synced copy with `StaleLabel`, and every command button is disabled with `common.needsConnection`. | CUR-040 |
 | CUT-045 | e2e-web | **Given** each screen **when** forced into loading, first-run empty, filtered empty, rejected (`RECIPIENT_HOLDS_DEVICES`, `OTP_INVALID`, `STALE_STATE`), permission-hidden and error states **then** each shows the §6.4 copy and behaviour. | CUR-036, CUR-009, CUR-017 |
-
+| CUT-046 | integration | **Given** a contact with `preferred_locale = ta-IN`, one with none in an org whose default is `hi-IN`, and one with none in an org with no default **when** `contact.locale` is read **then** it returns `ta-IN` (contact), `hi-IN` (organization) and `en-IN` (default). **When** only `preferred_locale` changes **then** a "carried" version is appended and no code is sent. An eighth locale value returns `VALIDATION_FAILED`. | CUR-041, CUR-042 |
+| CUT-047 | integration | **Given** phone verification enabled (`sms.dlt_registered` on, stubbed SMS) **when** a new phone is proposed **then** one code is sent to it, the code appears in no response, log or audit event, 5 wrong codes give `RATE_LIMITED`, the 4th resend gives `RATE_LIMITED`, and expired, used and wrong codes all give `OTP_INVALID`. **When** the right code is entered **then** the phone shows "Phone verified" and `contact.phoneVerified` returns true; changing the phone clears it. | CUR-043, CUR-045 |
+| CUT-048 | integration | **Given** `sms.dlt_registered` off **when** phone verification is requested **then** no SMS is sent, the phone stays "Not verified", and the field error `cur.error.phoneVerifyUnavailable` is returned. Email OTP verification (CUT-016..019) still works. | CUR-044 |
+| CUT-049 | integration | **Given** a vendor with a proposed contact email **when** the vendor is created or its email changes **then** a pending version exists with `owner_kind = vendor`, one `otp` email goes to the new address only, the previous verified email stays active, and `contact.verify` with the right code activates it. **When** a link or OTP is requested for a vendor contact with no active version **then** `CONTACT_UNVERIFIED`. A customer-side `contact.change` permission is not needed. | CUR-046 |
+| CUT-050 | integration | **Given** an import that created 3 customers, 4 recipients and their contact versions **when** `import.revert` runs **then** each is marked `voided` by a new event, no row is deleted, and they are absent from lists, search, sync, the duplicate check, employee-ID uniqueness and the send-time resolver. **When** a customer is created afterwards with a voided one's legal name **then** no `POSSIBLE_DUPLICATE` warning appears, and the voided IDs are not reused. | CUR-047 |
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
@@ -596,7 +614,7 @@ The warehouse scoped view (recipient name and delivery address, CUR-029) appears
 | CUR-OQ-07 | Should a signed signer name on an acknowledgement (GP-016) be pseudonymized too on erasure? | Yes, replace it with the same pseudonym, and keep the signature image under evidence retention rules (decision in `evidence-video-ai`). | |
 | CUR-OQ-08 | Should a contact change on a customer with `out` devices need owner approval above some value? | No. The previous-address notice and audit are the control in P0. | |
 | CUR-OQ-09 | Can a device move from one recipient to another without a COLLECT? | Out of scope here. It is a custody transfer owned by rental-golden-path and smart-actions. | |
-
+| CUR-OQ-10 | Which phone-proof method replaces SMS if DLT is slow: a call-back code or a missed-call check? | Keep email OTP only (CUR-044) until DLT is registered; decide the alternative with ai-voice-receptionist (AVR-OQ-05) and rental-messaging. | |
 ## 9. Traceability
 
-All 40 requirements (CUR-001…040) are proven by at least one test (CUT-001…045). CUR-039 is also covered by design-review checklist §6.6 ("never colour alone"), and is proven by CUT-042. Every test proves at least one requirement. Every screen (CUR-S01…S10) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 47 requirements (CUR-001…047) are proven by at least one test (CUT-001…050); CUR-041…047 are proven by CUT-046…050. CUR-039 is also covered by design-review checklist §6.6 ("never colour alone"), and is proven by CUT-042. Every test proves at least one requirement. Every screen (CUR-S01…S10) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.

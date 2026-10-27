@@ -146,7 +146,7 @@ UI/UX requirements live here with the same prefix. Each is proven by a test in �
 | DS-040 | Composites shall render Devanagari without clipping (line height at least 1.5) and shall keep Latin digits for serials and amounts. | ubiquitous | §9.4 |
 | DS-041 | Icons shall come from lucide / lucide-react-native only; decorative icons shall be hidden from assistive technology, and every status icon shall have an adjacent text label. | ubiquitous | §9.4 |
 | DS-042 | Each composite state shall have a visual baseline in light and dark, at compact and regular (mobile) and at sm to xl (web). | ubiquitous |  |
-| DS-043 | The design system shall export no board, kanban, comment-input, inbox, notification-bell or chat component. | ubiquitous |  |
+| DS-043 | The design system shall export no board, kanban, comment-input, inbox, notification-bell or chat component. The only exception is the scoped one in DS-048. | ubiquitous |  |
 | DS-044 | Form errors shall be associated with their fields (`aria-invalid` and `aria-describedby` on web; error text plus `accessibilityLabel` on mobile), and a failed submit shall move focus to an error summary. | ubiquitous | §9.4 |
 | DS-045 | Composites shall be presentational: they accept view-model props and shall not import `packages/sdk` or `packages/db`, or call `fetch`. | ubiquitous |  |
 
@@ -156,6 +156,14 @@ UI/UX requirements live here with the same prefix. Each is proven by a test in �
 |---|---|---|---|
 | DS-046 | The primitive inventory (Appendix D) shall list, for every primitive, the shadcn component, the RNR component, any gap and a named substitute. *Verified by design review: DS review checklist R-2 (inventory completeness).* | ubiquitous |  |
 | DS-047 | Every library fact marked "verify in spike" shall be resolved in `spikes/rn-reusables-cli/RESULT.md` before this spec is Approved. *Verified by design review: DS review checklist R-3 (spike gate).* | ubiquitous |  |
+
+### 4.6 Wave 5 additions
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| DS-048 | The overlap lint of DS-043 shall allow exactly two exports, `MessageList` and `MessageDraft`, and only when imported from a screen of the [rental-messaging](../rental-messaging/spec.md) spec (H-23). The lint shall fail the build if either is imported by any other spec's screen, if either is exported from the shared composite index without the `rental-messaging` scope tag, or if the IP gate for rental-messaging is not marked passed. Both stay bound to one subject, with no inbox, no cross-subject list, no staff-to-staff mode and no notification bell. The copy lint warning on "thread", "chat", "reply" and "inbox" stays on everywhere else. | unwanted | H-23, guardrails §2.4 |
+| DS-049 | The design system shall provide the composites `TranscriptView`, `AudioPlayer`, `UsageMeter`, `WizardSteps`, `FileDropzone`, `FieldDiff`, `OtpInput` and `WeekHoursEditor`, each with purpose, slots, accessibility contract and using specs as given in Appendix E.7. `TranscriptView` shall have no input, composer or reply slot (DS-020 applies). `OtpInput` shall use `autocomplete="one-time-code"` and a live-region error (DS-044). `UsageMeter` shall never convey the 80% warning by colour alone (DS-014). | ubiquitous | AVR, ONB, SA, WSP |
+| DS-050 | The design system shall provide a `StateBadge` group `homeSeverity` (`attention`, `warning`, `info`; icon and text, DS-014), a web `RecordList` variant `inline` (at most 8 rows in a `Card`, same slots as the mobile list), and the `CountTile` slots `.Caption` and a `derived` marker variant, as specified in Appendix E.7 and Appendix B. | ubiquitous | RPT-02 |
 
 ## 5. Commands
 
@@ -484,7 +492,10 @@ None. The workbench collects no analytics. Product funnel events are defined in 
 | DST-058 | a11y | **Given** a form with two invalid fields **when** it is submitted **then** focus moves to the error summary, and each field has `aria-invalid` and `aria-describedby` pointing at its error. | DS-044 |
 | DST-059 | e2e-mobile | **Given** the same form on mobile **when** submitted invalid **then** each error text is shown, the field's accessibility label includes the error, and focus moves to the summary. | DS-044 |
 | DST-060 | unit | **Given** the composite packages **when** the boundary lint runs **then** no import of `packages/sdk` or `packages/db` and no `fetch` call exists. | DS-045 |
-
+| DST-061 | unit | **Given** the overlap lint **when** it scans the exports and story titles **then** `MessageList` and `MessageDraft` pass only when imported from rental-messaging screens with the IP gate marked passed, and fail when imported from any other spec's screen, exported without the scope tag, or used while the gate is unpassed; Board, Kanban, CommentInput, Composer, Inbox, NotificationBell and Chat still fail everywhere. | DS-048, DS-043 |
+| DST-062 | a11y | **Given** `TranscriptView`, `AudioPlayer`, `UsageMeter`, `WizardSteps`, `FileDropzone`, `FieldDiff`, `OtpInput` and `WeekHoursEditor` in every state **when** axe and keyboard walks run, in grayscale and at 200% text **then** there are no violations, every status has icon and text, `TranscriptView` has no input control, `AudioPlayer` is keyboard-operable, `FileDropzone` has a button path, and `OtpInput` offers one-time-code autofill. | DS-049, DS-014 |
+| DST-063 | unit | **Given** the story list **when** the composite coverage check runs **then** every composite named in DS-049 and DS-050 has a story for each variant and state in Appendix E.7, with identical slot names on web and mobile where both platforms are listed. | DS-049, DS-050, DS-019 |
+| DST-064 | visual | **Given** `homeSeverity` badges, `RecordList inline` on web and mobile, and `CountTile` with `.Caption` and `derived` **when** screenshots are taken in light and dark **then** `attention`, `warning` and `info` differ by icon and text, the inline list shows at most 8 rows, and the derived tile carries a visible "derived" marker. | DS-050 |
 Tools: Vitest, Playwright (web), Maestro (mobile), axe (a11y), Storybook interaction tests. Device screen-reader behaviour is covered by design review checklist R-1 (§6.6), because axe does not run on native.
 
 Coverage of the template's required test areas: happy path and failure paths (state map, unknown status, failing contrast fixture, invalid dates); offline behaviour (DST-044, DST-045, DST-031); revoked permission (rendering of `DisabledReason`/hidden is a feature-spec test; this spec proves the composite: DST-036); tenant isolation (not applicable: no data access, proven by DST-060); §5.2 scenarios (none owned); the UI states from §6.4 (stories per state, DST-023).
@@ -509,7 +520,7 @@ Coverage of the template's required test areas: happy path and failure paths (st
 
 ## 9. Traceability
 
-Every requirement has a test, or is marked *verified by design review* with its checklist (R-1…R-3 in §6.6). Every test proves at least one requirement. Every screen ID (DS-S01…DS-S11) appears in §6.3, §6.4, §6.6 (applies to all), §6.7 and §6.8.
+Every requirement has a test, or is marked *verified by design review* with its checklist (R-1…R-3 in §6.6). Every test proves at least one requirement. Requirements DS-048…050 are proven by DST-061…064. Every screen ID (DS-S01…DS-S11) appears in §6.3, §6.4, §6.6 (applies to all), §6.7 and §6.8.
 
 
 ### Requirement to test matrix
@@ -558,11 +569,14 @@ Every requirement has a test, or is marked *verified by design review* with its 
 | DS-040 | DST-054 |
 | DS-041 | DST-016, DST-055 |
 | DS-042 | DST-056 |
-| DS-043 | DST-057 |
+| DS-043 | DST-057, DST-061 |
 | DS-044 | DST-058, DST-059 |
 | DS-045 | DST-060 |
 | DS-046 | verified by design review: DS review checklist R-2 (inventory completeness) |
 | DS-047 | verified by design review: DS review checklist R-3 (spike gate) |
+| DS-048 | DST-061 |
+| DS-049 | DST-062, DST-063 |
+| DS-050 | DST-063, DST-064 |
 
 ## Appendix A. Token pipeline and semantic tokens
 
@@ -1017,6 +1031,14 @@ Every enum value in [_vocabulary.md](../_vocabulary.md) §3–§11 maps to one f
 |---|---|---|---|---|
 | `email` | neutral | `mail` | Email | `common.state.channel.email` |
 
+#### Home severity (`homeSeverity`) (home-and-reports Appendix A)
+
+| Value | Role | Icon (lucide) | English label | Copy key |
+|---|---|---|---|---|
+| `attention` | danger | `circle-alert` | Needs attention | `common.state.homeSeverity.attention` |
+| `warning` | warning | `triangle-alert` | Warning | `common.state.homeSeverity.warning` |
+| `info` | info | `info` | For information | `common.state.homeSeverity.info` |
+
 ## Appendix C. Typography, spacing, radius, elevation, motion, breakpoints, icons
 
 ### C.1 Typography
@@ -1449,6 +1471,71 @@ All 35 composites in [_vocabulary.md §12](../_vocabulary.md#12-design-system-co
 - **Do:** mask the email. **Don't:** reveal whether a link exists.
 - **Used by:** secure-links, rental-golden-path, vendors.
 
+### E.7 Wave 5 composites and variants
+
+#### TranscriptView (W, M)
+- **Purpose:** read-only display of a call or conversation transcript (original text, optional translation).
+- **Slots:** `TranscriptView` · `.Turn` · `.Speaker` (AI or caller) · `.Original` · `.Language` (chip with detection kind) · `.Translation` (labelled "Translated by AI") · `.Marker` (low confidence, "read back and confirmed"; icon and text).
+- **Variants:** `full` · `compact` (excerpt).
+- **A11y:** a list of turns, speaker named in each accessible name, markers have icon and text; no input, composer or reply slot (DS-020).
+- **Do:** keep it read-only. **Don't:** add a reply box; it must never become a chat.
+- **Used by:** ai-voice-receptionist.
+
+#### AudioPlayer (W, M)
+- **Purpose:** play a stored recording with the transcript in step.
+- **Slots:** `AudioPlayer` · `.Play` · `.Seek` · `.Speed` · `.Time` · `.Unavailable` (reason when the recording is expired or purged).
+- **A11y:** play and pause are one toggle button with a state label; seek is a slider with a text value; keyboard: Space, arrow keys, speed by menu; a transcript sync is visible, not only audible.
+- **Do:** show the retention reason when unavailable. **Don't:** autoplay.
+- **Used by:** ai-voice-receptionist.
+
+#### UsageMeter (W, M)
+- **Purpose:** show used against a cap (minutes, messages) with a warning at 80%.
+- **Slots:** `UsageMeter` · `.Label` · `.Used` · `.Cap` · `.Warning` (icon and text).
+- **Variants:** `normal` · `warning` (from 80%) · `exceeded`.
+- **A11y:** exposed as a `meter`/progress with spoken "{used} of {cap}"; warning is text plus icon, never colour alone.
+- **Used by:** ai-voice-receptionist.
+
+#### WizardSteps (W)
+- **Purpose:** ordered steps with current, done and blocked states.
+- **Slots:** `WizardSteps` · `.Step` · `.Label` · `.Status`.
+- **A11y:** an ordered list; the current step has `aria-current="step"`; announces "Step 3 of 6: Check"; only done steps are links; blocked steps show a reason as text.
+- **Used by:** onboarding-and-import.
+
+#### FileDropzone (W)
+- **Purpose:** pick one file by button or drop.
+- **Slots:** `FileDropzone` · `.Button` · `.Target` · `.FileInfo` (name, size) · `.Error`.
+- **A11y:** the button is the primary and keyboard path; drop is an extra; errors in a polite live region and associated with the control.
+- **Do:** state accepted types and size. **Don't:** make drag-and-drop the only way.
+- **Used by:** onboarding-and-import.
+
+#### FieldDiff (W, M)
+- **Purpose:** proposed against approved values, row by row.
+- **Slots:** `FieldDiff` · `.Row` · `.Label` · `.Proposed` · `.Approved` (`MoneyAmount`, `OrgDate` or text) · `.Changed` (marker with icon and text).
+- **A11y:** each row reads "{label}: proposed {x}, approved {y}, changed"; the marker is never colour alone.
+- **Used by:** smart-actions (SA-S02, SA-S04).
+
+#### OtpInput (W, M)
+- **Purpose:** enter a one-time code (staff verification flows; `OtpStep` wraps it on link pages).
+- **Slots:** `OtpInput` · `.Cell` · `.Error` (live region).
+- **A11y:** `autocomplete="one-time-code"`, numeric keyboard, paste fills all cells, error associated with the input (DS-044).
+- **Used by:** workspace-and-team, customers, secure-links (inside `OtpStep`).
+
+#### WeekHoursEditor (W)
+- **Purpose:** open and close time per weekday.
+- **Slots:** `WeekHoursEditor` · `.Day` · `.Toggle` · `.Open` · `.Close` · `.Error`.
+- **A11y:** keyboard-operable grid of switches and time selects; each day labelled; invalid ranges announced.
+- **Used by:** workspace-and-team.
+
+#### MessageList and MessageDraft (W, M) (scoped exception, DS-048)
+- **Purpose:** one subject's messages, and a bounded draft with translation review.
+- **Slots:** `MessageList` · `.Entry` · `.Original` · `.Translation` · `.Meta` · `.Attachments`; `MessageDraft` · `.Text` (2,000 characters) · `.Channel` · `.Attach` · `.TranslationReview` · `.Send`.
+- **A11y:** original always visible, translation labelled; channel limits explained by `DisabledReason`; one primary action.
+- **Do:** import only inside rental-messaging while its IP gate is passed. **Don't:** list across subjects, or add typing indicators, reactions or an inbox.
+- **Used by:** rental-messaging only.
+
+#### Variants added to existing composites (DS-050)
+- **`RecordList` web variant `inline`:** a non-tabular list of at most 8 rows in a `Card`, slots `.Leading` (severity `StateBadge group="homeSeverity"`), `.Title`, `.Context`, `.Action`. Same query contract as the mobile list. Used by home-and-reports.
+- **`CountTile` `.Caption` and `derived`:** `.Caption` shows a short second line ("Part of Available"); the `derived` variant shows a visible "derived" marker so a figure that is a sum or derived label is not mistaken for a stored state. The tile stays one link. Used by home-and-reports.
 
 ## Appendix F. Quality gates
 

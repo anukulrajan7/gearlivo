@@ -113,7 +113,7 @@ Spec attributes per category (CAT-003):
 | CAT-022 | When a user with `asset.markLost` marks a unit lost, the system shall require a lost note (10–500 characters) whenever the unit's custodian is not a `stock_location`, set the state to `lost`, remember the previous state, and leave the custody projection and movements exactly as they were (last known custody). | event | AST-03, AST-06, §5.1 #3 |
 | CAT-023 | When a unit marked lost has `held` reservations, the system shall still allow it, list those reservations to the user before confirming, and publish an `asset_lost` event so that rental-golden-path and smart-actions can flag the affected rentals. | event | AST-03, §5.1 #2 |
 | CAT-024 | When a user with `asset.markFound` marks a `lost` unit found, the system shall set its state to `out` if it was `out` before it was lost, and to `inspection` otherwise. It shall not change custody. If the unit is not `lost`, then it shall reject with `INVALID_TRANSITION`. | event | AST-03 |
-| CAT-025 | While a unit is in `inspection`, `repair`, `retired` or `lost`, the system shall report it as not rentable to every availability check, and shall let the service and vendor commands move a unit into `inspection` or `repair` only through the transition table. | state | SRV-03, §5.2 #5 |
+| CAT-025 | While a unit is in `inspection`, `repair` (in stock or at a vendor), `retired` or `lost`, the system shall report it as not rentable to every availability check, and shall let the service and vendor commands move a unit into `inspection` or `repair` only through the transition table. | state | SRV-03, §5.2 #5 |
 
 Transition table (CAT-018). The "Command" column names who may perform it; commands marked other-spec are owned there.
 
@@ -128,7 +128,8 @@ Transition table (CAT-018). The "Command" column names who may perform it; comma
 | `inspection` | `available` | `inspection.markReady` (rental-golden-path) |
 | `inspection` | `repair` | service-and-replacement, vendors |
 | `inspection` | `retired` / `lost` | `asset.retire` / `asset.markLost` |
-| `repair` | `inspection` | vendors, service-and-replacement (work done; readiness still required) |
+| `repair` | `repair` (custody only: stock location → `vendor`) | `vendor.handoff` (vendors): a unit already in `repair` may be handed to a vendor; the state does not change, only custody (CAT-047) |
+| `repair` | `inspection` | vendors (`vendor.receiveBack`: custody `vendor` → stock location, then state), service-and-replacement (work done; readiness still required) |
 | `repair` | `retired` / `lost` | `asset.retire` / `asset.markLost` |
 | `lost` | `out` or `inspection` | `asset.markFound` (CAT-024) |
 | `lost` | `retired` | `asset.retire` (reason `written_off`) |
@@ -176,7 +177,9 @@ Every other pair is invalid. A unit that develops a fault while `out` stays `out
 | CAT-044 | When a user starts Retire or Mark lost, the UI shall use `ConfirmDangerous` with the consequence text in §6.5, put initial focus on Cancel, and require the lost note before enabling confirm. It shall offer no free-text field other than the lost note and spec values. | event | §3.4 |
 | CAT-045 | The UI shall show a unit's stored state with `StateBadge`, derived labels as separate chips, and the grade as letter plus words, each with an icon and text, never colour alone. | ubiquitous | §3.4, DS-014 |
 | CAT-046 | While a user types a serial on the create form, the UI shall check it against the local replica after normalization and show "`GL-…` already has this serial" as a hint. The server remains the authority and may still return `SERIAL_DUPLICATE`. | state | AST-02 |
-
+| CAT-047 | A unit held by a repair vendor shall stay in `repair` with custodian type `vendor` (H-26). `out` shall mean with a customer, recipient or delivering staff only, and the system shall never set `out` for a vendor-held unit. The transition table shall allow, while the unit is `repair`: (a) a hand-off to a vendor, which changes custody (stock location to `vendor`) and not the state, and (b) a receipt back, which returns custody to the stock location and then moves `repair → inspection` (readiness still required, CAT-018). Both are performed only by the vendors commands `vendor.handoff` and `vendor.receiveBack`. Custody display for a vendor-held unit shall read "With vendor: {name}" (CAT-035). | ubiquitous | AST-03, H-26, VEN-OQ-02 |
+| CAT-048 | When an import revert (`import.revert`, onboarding-and-import ONB-040) voids a unit or a model used by no other record, the system shall mark it `voided` by appending a compensating event, never by deleting a row or its history. A voided record shall be excluded from lists, search, sync, counts, uniqueness checks (CAT-009), checklists and Home tiles; its serial shall be free for reuse, and its business ID and `public_code` shall never be reused (CAT-008). `asset.create` shall be callable in batch by the importer with the same validation. | event | AST-01, AST-02, ONB-040 |
+| CAT-049 | The system shall expose these read selectors for [home-and-reports](../home-and-reports/spec.md) Appendix A, computed in SQL on the local replica from the stored state, derived labels and the shared predicate (HOM-006), with `report.read` or `asset.read` scope and no cost data: `assets.fleetCounts` (the stored-state buckets, derived Reserved and Overdue, and "K with a vendor" by custodian type `vendor`, voided excluded); `assets.overdueUnits` (X01: unit, rental line, end date); `assets.reservationsAtRisk` (X11: `held` future reservations on a unit that is in `inspection` or `repair` or faulty); and `assets.byIds` (X09: business ID, model, last 4 of the serial, state for the evidence-video-ai findings that Home lists). The asset list (CAT-S01) shall accept the Home tile filters as URL and route parameters (`state=inspection,repair`, `label=reserved&reservedWithinDays=7`, `label=overdue`), and its header count shall equal the tile number. | ubiquitous | RPT-01, RPT-02, AST-03 |
 ## 5. Commands
 
 All commands follow [Commands & sync](../commands-and-sync/spec.md). Every write handler runs `can()` → validate → transaction (`SET LOCAL app.org_id` → rules → writes → outbox → command_log).
@@ -696,7 +699,9 @@ Rules from the template apply: sentence case, verified facts only, no string con
 | CTT-048 | a11y | **Given** every CAT screen **when** axe runs, the page is keyboard-only, and text is scaled to 200% **then** there are no violations and no clipped text; the scan sheet's manual button is first in screen-reader focus order. | CAT-030, CAT-044, CAT-045 |
 | CTT-049 | e2e-web | **Given** each role **when** it opens Assets, Models, the create form and Print labels **then** the §6.8 table holds exactly (for example operations has no Retire and no cost; warehouse can print but not edit; technician has no Models or Print labels). | CAT-038, CAT-039, CAT-037 |
 | CTT-050 | visual | **Given** S01–S08 **when** rendered at xl, lg, md, below md, compact and regular **then** layouts match §6.7. | verified by design review (CAT-032, CAT-034) |
-
+| CTT-051 | integration | **Given** a unit in `repair` at the stock location **when** `vendor.handoff` runs **then** the state stays `repair`, custody becomes `vendor` with a movement, and the display reads "With vendor: {name}". **When** `vendor.receiveBack` runs **then** custody returns to the stock location and the state becomes `inspection`. **When** any command tries to set `out` on a vendor-held unit, or `repair → out` **then** `INVALID_TRANSITION`. Home counts the unit under In inspection or repair with "1 with a vendor". | CAT-047, CAT-018 |
+| CTT-052 | integration | **Given** an import that created 5 units and 2 models used by no other record **when** `import.revert` runs **then** each is `voided` by a compensating event with no row or history deleted, they are absent from lists, search, sync, counts and Home tiles, their serials can be reused, and their business IDs and `public_code` are never reissued. | CAT-048 |
+| CTT-053 | integration | **Given** a fixture fleet (available, out, overdue, reserved in 7 days, inspection, repair with a vendor, retired, lost, voided) **when** `assets.fleetCounts`, `assets.overdueUnits`, `assets.reservationsAtRisk` and `assets.byIds` are read **then** the buckets add up to the total with voided excluded, derived subsets are not added, the at-risk and overdue lists match the rules, and the asset list opened with each tile's URL parameters returns a count equal to the tile number. | CAT-049 |
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
@@ -718,6 +723,6 @@ Rules from the template apply: sentence case, verified facts only, no string con
 
 ## 9. Traceability
 
-All 46 requirements (CAT-001…046) are proven by at least one test (CTT-001…050); CAT-032 and CAT-034 are also covered by the visual check CTT-050, which is marked verified by design review. Every test proves at least one requirement. Every screen (CAT-S01…S08) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 49 requirements (CAT-001…049) are proven by at least one test (CTT-001…053; CAT-047…049 by CTT-051…053); CAT-032 and CAT-034 are also covered by the visual check CTT-050, which is marked verified by design review. Every test proves at least one requirement. Every screen (CAT-S01…S08) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
 
 PRD coverage: AST-01 (CAT-001..006), AST-02 (CAT-007..013, CAT-032), AST-03 (CAT-017..025), AST-04 (CAT-026..031), AST-07 (CAT-014..016); contributed AST-05 (CAT-004, CAT-005), AST-06 (CAT-011, CAT-035), SRV-03 (CAT-018, CAT-025).

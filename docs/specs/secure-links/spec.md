@@ -42,7 +42,7 @@ Today this is a WhatsApp forward of a Google Form, a phone call, or a screenshot
 | Question | Answer |
 |---|---|
 | Could any object here exist without a specific asset or rental? | No. Every link is scoped to resource IDs (a rental, a handover, an action, or a recipient's current custody). A link with an empty scope is rejected at issue (LNK-002). |
-| Can people send free-form messages to each other here? | No. The recipient page has no message box, chat, comment or free-text conversation (LNK-043). Typed requests are created by the purpose specs, and any bounded text field in them (for example the issue description) belongs to a typed request. Emails are outbound system emails with fixed wording (LNK-009). |
+| Can people send free-form messages to each other here? | No. The recipient page has no message box, chat, comment or free-text conversation (LNK-043; the only exception is the IP-gated `conversation` purpose in rental-messaging). Typed requests are created by the purpose specs, and any bounded text field in them (for example the issue description) belongs to a typed request. Emails are outbound system emails with fixed wording (LNK-009). |
 | Would this look at home in a generic project or helpdesk tool? | A "customer portal" or "ticket status page" would. This page is not that: it lists the recipient's own devices, offers four fixed actions, and shows the status of their own typed requests only. There is no request history beyond those, no login, and no inbox. |
 
 | Drift risk | Reshape that keeps it safe |
@@ -144,7 +144,7 @@ Server-side checks are listed in §4. A hidden button is not a permission check;
 | LNK-040 | The recipient page shall not show prices, rates, deposits, invoices, other recipients or their contacts, other rentals, staff names, internal notes, evidence, condition grades, AI findings, vendor information or any asset not in this recipient's custody. | ubiquitous | CUS-04, §5.1 #10 |
 | LNK-041 | The system shall offer, per device, only these fixed typed actions, each routed to the owning command, and shall compute availability on the server: **Report a problem** (`issue.report`), **Request extension** (`extension.request`), **Request return or collection** (`return.request`, LNK-OQ-09), **Acknowledge receipt** (`handover.acknowledge`, only while that device's handover awaits acknowledgement). An unavailable action is shown disabled with its reason. | ubiquitous | CUS-04 |
 | LNK-042 | The system shall show the status of the recipient's **own** typed requests for devices on the page, as one fixed label per request (for example "Extension requested, waiting for approval"), for open requests and those closed within 14 days, at most 5 per device (LNK-OQ-05), with no staff names, notes or comments. | ubiquitous | CUS-04 |
-| LNK-043 | The recipient page shall contain no message box, chat, comment, reply, note or other free-text conversation. | ubiquitous | scope-and-guardrails §2 |
+| LNK-043 | The recipient page shall contain no message box, chat, comment, reply, note or other free-text conversation. **Sole exception (H-23, IP-gated):** on a link with `link.purpose = conversation`, owned by [rental-messaging](../rental-messaging/spec.md), the only free text is the contact's message to the one subject's staff. That exception is valid only inside rental-messaging and exists only once its IP gate has passed; no other purpose, and no other part of any page, may add a free-text control. | ubiquitous | scope-and-guardrails §2, §2.4 |
 | LNK-044 | The system shall build the device list from custody at each resolve, so a returned device disappears and a replacement appears. When there is none, the page shall show the empty state and the operator's name, not an error. | event | CUS-04 |
 
 ### 4.8 UI behaviour
@@ -156,7 +156,7 @@ Server-side checks are listed in §4. A hidden button is not a permission check;
 | LNK-047 | The issue dialog shall let the user choose only purposes valid for the record, a verified contact, expiry (preset or date) and, where allowed, uses and OTP; shall tell them when it will replace an active link (LNK-008); and shall show the URL once with Copy and, optionally, "Email it", with a warning that it cannot be shown again. | ubiquitous | CUS-04 |
 | LNK-048 | The link pages shall be designed at 360 to 480 px first, with 44 px targets, one `h1` per state, focus moved to the `h1` on state change, a polite live region for status and errors, OTP autofill (`autocomplete="one-time-code"`), no horizontal scroll at 200% text, and state never shown by colour alone. | ubiquitous | §9.4 |
 | LNK-049 | While the link page has no connection, it shall show "No connection" with a retry control and shall disable actions with the reason; it shall not queue or silently retry any submit (SHL-040). | state | SHL-040 |
-
+| LNK-050 | The link bundle shall load only these copy namespaces: `lnk.`, `exn.link.` (extensions link strings), `shl.link.` and `common.`, plus the link-page strings of any purpose spec that lists its namespace here. It shall not load the staff `exn.` strings or any other namespace, and the 150 KB budget (LNK-045) includes the `exn.link.` strings. | ubiquitous | SHL-035, SHL-038 |
 ## 5. Commands
 
 All commands follow [Commands & sync](../commands-and-sync/spec.md). `link.issue` and `link.revoke` are online-only staff commands with `command_id`. The link-api commands are unauthenticated by session; they are authorized by the token (LNK-022).
@@ -183,7 +183,7 @@ Each follows the envelope in LNK-022..027. This spec owns the envelope, checks o
 | `recipient_device_page` | routes to the three above and `return.request` | this spec for routing | per command | `return.request` owner pending (LNK-OQ-09) |
 | `vendor_assignment` | `vendor.accept`, `vendor.decline`, `vendor.updatePromise`, `vendor.reportDone` | vendors (*Planned*) | per vendors spec | One assignment per link |
 | `vendor_upload` | `vendor.evidence.createUpload` / `.completeUpload` | evidence-video-ai (EVD-014) | `completeUpload` yes, `createUpload` no | Limits owned by EVD |
-| `preference_opt_out` | `notice.preference.optOut` (proposed name) | notifications (*Planned*) | yes | Unlimited uses allowed |
+| `preference_opt_out` | `preference.optOut` (name per notifications) | notifications (*Planned*) | yes | Unlimited uses allowed |
 
 ### 5.x Registry additions (for the integrator)
 
@@ -540,7 +540,8 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 | LNT-049 | a11y | **Given** LNK-S01..S04 at 360, 414 and 480 px and at 200% text **when** axe runs and a keyboard walks every action **then** there are no violations, no horizontal scroll, targets are at least 44 px for primary actions, focus lands on the `h1` at each state change, OTP autofill is offered, and state is never shown by colour alone. | LNK-048 |
 | LNT-050 | e2e-web | **Given** a link page **when** the connection drops and an action is tapped **then** "No connection" with retry shows, the action is disabled with the reason, nothing is queued, and no automatic retry fires on reconnect. | LNK-049 |
 | LNT-051 | e2e-web | **Given** a first-time recipient with an OTP link and a valid contact **when** they open the link, enter the emailed code, open the page and request an extension **then** the flow completes in 3 screens (code, page, done) and the staff panel then shows 1 use. | LNK-014, LNK-019, LNK-024, LNK-045 |
-
+| LNT-052 | e2e-web | **Given** the `conversation` purpose is not built (IP gate not passed) or a link with any other purpose **when** the DOM is audited **then** LNT-044 holds with no exception. **Given** a `conversation` link inside rental-messaging **then** exactly one message field exists, addressed to the one subject's staff, and the audit finds no other free-text control. | LNK-043 |
+| LNT-053 | integration | **Given** the link bundle build **when** CI lists the loaded copy namespaces **then** they are exactly `lnk.`, `exn.link.`, `shl.link.` and `common.` (plus any listed purpose namespaces), no staff `exn.` key is present, and the bundle stays at or under 150 KB gzipped. **And** the opt-out purpose is named `preference.optOut` in every table. | LNK-050, LNK-045 |
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
@@ -559,7 +560,7 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 
 ## 9. Traceability
 
-All 49 requirements (LNK-001…049) are proven by at least one test (LNT-001…051). Every test proves at least one requirement. Every screen (LNK-S01…S07) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. §5.2 scenario #11 (link forwarded to a third party) is proven by LNT-015, LNT-016, LNT-017 and LNT-021, with vendor- and golden-path-specific effects tested in their own specs.
+All 50 requirements (LNK-001…050) are proven by at least one test (LNT-001…053); LNK-043 is now also proven by LNT-052 and LNK-050 by LNT-053. Every test proves at least one requirement. Every screen (LNK-S01…S07) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. §5.2 scenario #11 (link forwarded to a third party) is proven by LNT-015, LNT-016, LNT-017 and LNT-021, with vendor- and golden-path-specific effects tested in their own specs.
 
 ## Appendix A: Link permission defaults and purpose catalog
 
