@@ -6,17 +6,69 @@
 
 The full loop is in [`.claude/skills/spec-driven/SKILL.md`](../../.claude/skills/spec-driven/SKILL.md).
 
+## Programme files
+
+| File | Purpose |
+|---|---|
+| [PLAN.md](PLAN.md) | Accepted programme plan: waves, decisions H-1…H-22, verification |
+| [COVERAGE.md](COVERAGE.md) | Owner spec for each of the 110 PRD IDs; §5.2 scenario owners |
+| [_vocabulary.md](_vocabulary.md) | Canonical states, roles, ID formats, composites, reserved command names |
+| [_template.md](_template.md) | Full spec template (EARS + Given/When/Then + 9-part UI/UX) |
+| [_outline-template.md](_outline-template.md) | Outline template for P1/P2 |
+
 ## Index
 
-| Spec | Requirement / test prefix | Status | Depends on |
+Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed` · `Approved` · `Superseded`.
+
+### Full specs (P0)
+
+| # | Spec | Req / test prefix | Wave | Status |
+|---|---|---|---|---|
+| 1 | [commands-and-sync](commands-and-sync/spec.md) | `CMD` / `CMT` | 1 (UI depth) | Draft |
+| 2 | design-system | `DS` / `DST` | 1 | Planned |
+| 3 | app-shell | `SHL` / `SHT` | 1 | Planned |
+| 4 | workspace-and-team | `WSP` / `WST` | 2 | Planned |
+| 5 | asset-catalog | `CAT` / `CTT` | 2 | Planned |
+| 6 | customers | `CUR` / `CUT` | 2 | Planned |
+| 7 | secure-links | `LNK` / `LNT` | 2 | Planned |
+| 8 | smart-actions | `SA` / `SAT` | 2 | Planned |
+| 9 | [rental-golden-path](rental-golden-path/spec.md) | `GP` / `GPT` | 2 (UI depth) | Draft |
+| 10 | [evidence-video-ai](evidence-video-ai/spec.md) | `EVD` / `EVT`, `AIC` / `AIT` | 2 (UI depth) | Draft |
+| 11 | service-and-replacement | `SVC` / `SVT` | 3 | Planned |
+| 12 | extensions | `EXN` / `EXT` | 3 | Planned |
+| 13 | vendors | `VEN` / `VET` | 3 | Planned |
+| 14 | rental-finance | `RF` / `RFT` | 3 | Planned |
+| 15 | ai-intake | `ITK` / `ITT` | 3 | Planned |
+| 16 | notifications | `NTF` / `NTT` | 3 | Planned |
+| 17 | search-and-history | `SRH` / `SRT` | 3 | Planned |
+| 18 | home-and-reports | `HOM` / `HMT` | 4 | Planned |
+| 19 | onboarding-and-import | `ONB` / `ONT` | 4 | Planned |
+
+### Outline specs (P1/P2)
+
+| # | Spec | Reserved prefix | Status |
 |---|---|---|---|
-| [Commands & sync](commands-and-sync/spec.md) | `CMD-` / `CMT-` | Draft | ADR-0004, ADR-0006, ADR-0012 |
-| [Rental golden path: rent → handover → return](rental-golden-path/spec.md) | `GP-` / `GPT-` | Draft | Commands & sync; ADR-0001, ADR-0002, ADR-0006 |
-| [Evidence, video upload & AI condition comparison](evidence-video-ai/spec.md) | `EVD-`, `AIC-` / `EVT-`, `AIT-` | Draft | Commands & sync; ADR-0009, ADR-0013, ADR-0014 |
+| O1 | data-export-and-integrations | `DXI` | Planned |
+| O2 | branches-and-stock-locations | `BRS` | Planned |
+| O3 | asset-lifecycle-advanced | `ALA` | Planned |
+| O4 | corporate-client-access | `CCA` | Planned |
+| O5 | recurring-billing-and-swaps | `RBS` | Planned |
+| O6 | payments-and-tax-invoices | `PTI` | Planned |
+| O7 | booking-storefront | `BKS` | Planned |
+| O8 | policies-templates-and-custom-roles | `PTR` | Planned |
+| O9 | courier-and-bulk-handover | `CBH` | Planned |
+| O10 | insights-and-analytics | `INS` | Planned |
+| O11 | parts-and-purchasing | `PPU` | Planned |
+| O12 | reminders-and-channels | `RCH` | Planned |
+| O13 | ai-assistants-advanced | `AAD` | Planned |
+
+Each spec lives at `docs/specs/<name>/spec.md`. A row is linked here once the spec exists.
 
 ## Rules
 
-- **Format:** [`_template.md`](_template.md). Requirements are written in EARS form (*When / While / If … then / Where … the system shall …*). Acceptance tests are written as Given / When / Then.
-- **Traceability:** every requirement has at least one test or is marked *verified by review*. Every test proves at least one requirement. Zero orphans.
-- **PRD IDs** (`RNT-02`, `HND-04`) are cited in each requirement row, so product scope stays traceable.
-- **Non-overlap:** every spec passes the check in [`../product/scope-and-guardrails.md`](../product/scope-and-guardrails.md) §2 before it can be Approved.
+- **Format:** [_template.md](_template.md) or [_outline-template.md](_outline-template.md). Requirements use EARS form (*When / While / If … then / Where … the system shall …*). Acceptance tests use Given / When / Then.
+- **Ownership:** each PRD ID has exactly one owner ([COVERAGE.md](COVERAGE.md)). Other specs list it as *contributed*.
+- **Traceability:** every requirement has a test, or is marked *verified by review* / *verified by design review*. Every test proves at least one requirement.
+- **Vocabulary:** use [_vocabulary.md](_vocabulary.md) names exactly.
+- **Non-overlap:** every spec fills its §2.1 check against [scope-and-guardrails](../product/scope-and-guardrails.md) §2 before it can be Approved.
+- **Shared files** have a single writer (see [PLAN.md §4](PLAN.md#4-waves)).
