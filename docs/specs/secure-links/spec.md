@@ -190,7 +190,7 @@ Each follows the envelope in LNK-022..027. This spec owns the envelope, checks o
 | Registry | Addition |
 |---|---|
 | CMD §5.1 path registry | link API: `link.resolve`, `link.otp.request`, `link.otp.verify`. (`link.issue` and `link.revoke` are already registered online-only.) Purpose commands are registered by their owners with path link-api. |
-| CMD §5.2 errors | `401 LINK_OTP_REQUIRED` (`lnk.error.otpRequired`) · `409 LINK_CONTACT_UNAVAILABLE` (`lnk.error.contactUnavailable`) · `422 CONTACT_UNVERIFIED` (`lnk.error.contactUnverified`) · `422 OTP_INVALID` (already requested by workspace-and-team as `wsp.error.codeInvalid`; link pages use `lnk.error.otpInvalid` because the link bundle loads only the `lnk.`, `shl.link.` and `common.` namespaces). `LINK_INVALID`, `RATE_LIMITED`, `VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN`, `IDEMPOTENCY_KEY_REUSED` are used as registered. |
+| CMD §5.2 errors | `401 LINK_OTP_REQUIRED` (`lnk.error.otpRequired`) · `409 LINK_CONTACT_UNAVAILABLE` (`lnk.error.contactUnavailable`) · `409 CONTACT_UNVERIFIED` (code owned by customers; 409 per CMD registry resolution) (`lnk.error.contactUnverified`) · `422 OTP_INVALID` (already requested by workspace-and-team as `wsp.error.codeInvalid`; link pages use `lnk.error.otpInvalid` because the link bundle loads only the `lnk.`, `shl.link.` and `common.` namespaces). `LINK_INVALID`, `RATE_LIMITED`, `VALIDATION_FAILED`, `NOT_FOUND`, `FORBIDDEN`, `IDEMPOTENCY_KEY_REUSED` are used as registered. |
 | Permission keys | `link.issue`, `link.revoke` (already in the matrix; defaults in Appendix A), plus new `link.read` |
 | Audit actor types | `link` and `system` alongside user actors (for LNK-028, LNK-032) |
 

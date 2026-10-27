@@ -80,7 +80,7 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
-| CMD-004 | The system shall classify every command type as `online-only` or `offline-capable` in a registry in `packages/contracts`, and the build shall fail for any unclassified command type. | ubiquitous | §9.2 |
+| CMD-004 | The system shall classify every command type as `online-only` or `offline-capable` (or, for the non-staff entries, one of the other path kinds defined in §5.1 and CMD-051) in a registry in `packages/contracts`, and the build shall fail for any unclassified command type. | ubiquitous | §9.2 |
 | CMD-005 | While the device is offline, the SDK shall disable `online-only` commands and show the reason "Needs connection". | state | §3.4 |
 | CMD-006 | When an `online-only` command is submitted, the UI shall show a pending label (for example "Reserving…") until the server responds, and shall not render success before a 2xx response. | event | §9.4 |
 | CMD-007 | When an `offline-capable` command is submitted, the SDK shall durably persist it in `command_queue` before reporting the status `Queued`. | event | §9.4 |
@@ -162,48 +162,342 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 | CMD-048 | When the session expires while commands are queued (CMD-019), the app shall show a re-auth sheet that names the original user's email and the number of saved changes, shall not clear the current screen, and shall refuse a different account's sign-in as the owner of those commands. | event | §9.2 |
 | CMD-049 | When the server responds `UNSUPPORTED_VERSION`, the app shall show a blocking update-required screen that states the saved changes are safe, offers "Update app", and offers no way to discard them. | event | §9.2 |
 | CMD-050 | When the user signs out with unsynced commands, the dialog shall show the count, "Sync now" (disabled with "Needs connection" while offline) and "Sign out and discard", the latter requiring a second confirmation step that repeats the count (CMD-029). | event | §9.4 |
+| CMD-051 | The registry shall assign every command type exactly one path kind from `online-only`, `offline-capable`, `link-api`, `inbound-webhook` or `read`; the system shall verify the signature of every `inbound-webhook` request before any processing, and shall apply each provider event at most once, keyed by the provider event id. | ubiquitous | §9.2 |
 
 ## 5. Commands
 
 This spec owns no business command. The UI invokes the feature commands from the registry below (resubmit goes through the original command type) and one **local operation**, `outbox.discard`, which deletes a rejected or held item from `command_queue` on this device and has no server effect.
 
-### 5.1 Path registry (initial)
+### 5.1 Path registry
 
-| Path | Command types | Why |
-|---|---|---|
-| **online-only** | `rental.createDraft`, `rental.reserve`, `rental.amendDates`, `rental.cancel`, `deposit.record`, `deposit.release`, `deposit.adjust.propose`, `deposit.adjust.approve`, `payment.record`, `action.propose`, `action.approve`, `action.assign`, `action.cancel`, `inspection.markReady`, `member.invite`, `member.changeRole`, `link.issue`, `link.revoke`, `evidence.createUpload`, `evidence.completeUpload`, `ai.finding.review` | Allocation of inventory or money, authorization, or a step that needs the network anyway |
-| **link API** (not sync) | `handover.acknowledge`, `vendor.evidence.createUpload`, `vendor.evidence.completeUpload` | Called by external parties with a capability token; always online |
-| **offline-capable** | `handover.scanOut`, `handover.recordCondition`, `handover.complete`, `return.scanIn`, `return.recordAccessories`, `inspection.record`, `action.start`, `action.addObservation`, `evidence.capture` | A physical fact recorded where it happened (PRD §3.4 "capture proof at the physical moment") |
+Every entry has exactly one path kind (CMD-004, CMD-051):
+
+| Path kind | Meaning |
+|---|---|
+| `online-only` | Staff command with a `command_id`, run through the CMD-008 pipeline. Needs the server: inventory, money, authorization, uniqueness, or a step that needs the network anyway. |
+| `offline-capable` | Staff command that records a physical fact where it happened. Queued on the device (CMD-007). |
+| `link-api` | Called by an external party with a capability token, not a session. Always online. Follows the link envelope (LNK-022..027). |
+| `inbound-webhook` | A provider-originated HTTP route outside the command pipeline, like the sign-in routes. Authenticated by the provider's signature, idempotent on the provider event id, no `command_id`. |
+| `read` | An online query with no `command_id` and no `command_log` row. Runs `authenticate → org check → can() → validate → read` under `SET LOCAL app.org_id`. Disabled offline (CMD-005). |
+
+Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`, `calls.list` and similar) are SQL on the device, not server calls, and are not registered. The IP-gated column marks entries that exist only behind H-23: no code until the employment/IP check passes.
+
+| Command | Path | Owner spec | IP-gated? | Notes |
+|---|---|---|---|---|
+| `rental.createDraft` | online-only | rental-golden-path | no | Draft plus price preview |
+| `rental.reserve` | online-only | rental-golden-path | no | Only draft to reserved transition; carries `preview_hash`, may return `PRICE_CHANGED` (queue #11) |
+| `rental.amendDates` | online-only | extensions | no | Umbrella name from the initial registry, kept for continuity. Implemented as `rental.amendDates.propose` and `.approve`; do not call it directly (Resolutions) |
+| `rental.cancel` | online-only | rental-golden-path | no |  |
+| `deposit.record` | online-only | rental-golden-path | no |  |
+| `deposit.release` | online-only | rental-golden-path | no |  |
+| `deposit.adjust.propose` | online-only | rental-golden-path | no | Approval flow, separation of duties |
+| `deposit.adjust.approve` | online-only | rental-golden-path | no | Not the proposer |
+| `payment.record` | online-only | rental-finance | no | Money command, `command_id` required |
+| `action.propose` | online-only | smart-actions | no | Accepts `supersedes_action_id` (queue #20); also called in-process by `ai.proposal.accept` |
+| `action.approve` | online-only | smart-actions | no | Not the proposer; also runs EXTEND date effect (SA-031) |
+| `action.assign` | online-only | smart-actions | no |  |
+| `action.cancel` | online-only | smart-actions | no |  |
+| `inspection.markReady` | online-only | rental-golden-path | no | Blocked by open repair (queue #21) |
+| `member.invite` | online-only | workspace-and-team | no |  |
+| `member.changeRole` | online-only | workspace-and-team | no |  |
+| `link.issue` | online-only | secure-links | no | URL returned once; purpose `conversation` added by rental-messaging |
+| `link.revoke` | online-only | secure-links | no |  |
+| `evidence.createUpload` | online-only | evidence-video-ai | no | Starts multipart upload |
+| `evidence.completeUpload` | online-only | evidence-video-ai | no | Uploader only |
+| `ai.finding.review` | online-only | evidence-video-ai | no |  |
+| `handover.acknowledge` | link-api | rental-golden-path | no | Purpose `handover_ack`, single use. The on-device path is `handover.acknowledgeOnDevice` |
+| `vendor.evidence.createUpload` | link-api | evidence-video-ai | no | Purpose `vendor_upload`; does not consume the link |
+| `vendor.evidence.completeUpload` | link-api | evidence-video-ai | no | Consumes the link |
+| `handover.scanOut` | offline-capable | rental-golden-path | no |  |
+| `handover.recordCondition` | offline-capable | rental-golden-path | no |  |
+| `handover.complete` | offline-capable | rental-golden-path | no | One per line; the last line completes DELIVER |
+| `return.scanIn` | offline-capable | rental-golden-path | no |  |
+| `return.recordAccessories` | offline-capable | rental-golden-path | no |  |
+| `inspection.record` | offline-capable | rental-golden-path | no |  |
+| `action.start` | offline-capable | smart-actions | no | All action types |
+| `action.addObservation` | offline-capable | smart-actions | no |  |
+| `evidence.capture` | offline-capable | evidence-video-ai | no | Also used with step `catalog` (asset-catalog, CAT-016) |
+| `org.create` | online-only | workspace-and-team | no |  |
+| `member.resendInvite` | online-only | workspace-and-team | no |  |
+| `member.revokeInvite` | online-only | workspace-and-team | no |  |
+| `member.acceptInvite` | online-only | workspace-and-team | no | Invite token plus matching signed-in email |
+| `member.remove` | online-only | workspace-and-team | no |  |
+| `member.leave` | online-only | workspace-and-team | no |  |
+| `org.settings.update` | online-only | workspace-and-team | no | Also carries org default locale (queue #35) |
+| `approvalPolicy.update` | online-only | workspace-and-team | no |  |
+| `profile.update` | online-only | workspace-and-team | no |  |
+| `session.revoke` | online-only | workspace-and-team | no | Cited by app-shell (SHL-010); owned here |
+| `org.switch` | online-only | app-shell | no | No `can()` key: membership check; `ORG_SWITCH_BLOCKED` when unsynced commands exist |
+| `model.create` | online-only | asset-catalog | no |  |
+| `model.update` | online-only | asset-catalog | no | Also archives and restores |
+| `asset.create` | online-only | asset-catalog | no |  |
+| `asset.update` | online-only | asset-catalog | no |  |
+| `asset.retire` | online-only | asset-catalog | no |  |
+| `asset.markLost` | online-only | asset-catalog | no |  |
+| `asset.markFound` | online-only | asset-catalog | no |  |
+| `label.generate` | online-only | asset-catalog | no | PDF link valid 15 minutes |
+| `customer.create` | online-only | customers | no | May return the `POSSIBLE_DUPLICATE` warning (not an error) |
+| `customer.update` | online-only | customers | no |  |
+| `recipient.create` | online-only | customers | no |  |
+| `recipient.update` | online-only | customers | no |  |
+| `recipient.deactivate` | online-only | customers | no |  |
+| `contact.change.propose` | online-only | customers | no |  |
+| `contact.verify` | online-only | customers | no |  |
+| `contact.resendVerification` | online-only | customers | no |  |
+| `link.resolve` | link-api | secure-links | no | Safe GET, token in `Authorization` header; never consumes |
+| `link.otp.request` | link-api | secure-links | no |  |
+| `link.otp.verify` | link-api | secure-links | no |  |
+| `link.list` | read | secure-links | no | Staff panel query by record; not synced; needs `link.read` |
+| `action.reject` | online-only | smart-actions | no | Not the proposer |
+| `action.block` | online-only | smart-actions | no |  |
+| `action.unblock` | online-only | smart-actions | no |  |
+| `action.amend` | online-only | smart-actions | no | Blocked while `executing` (SA-029) |
+| `contract.render` | online-only | rental-golden-path | no | Immutable PDF revision; `TERMS_TEMPLATE_MISSING` |
+| `handover.acknowledgeOnDevice` | offline-capable | rental-golden-path | no | On-device signature path of GP-016; permission reuses `handover.complete` |
+| `evidence.presignParts` | online-only | evidence-video-ai | no | Fresh part URLs, same uploader |
+| `evidence.abortUpload` | online-only | evidence-video-ai | no | Frees the multipart on retake (EVD-026) |
+| `vendor.evidence.presignParts` | link-api | evidence-video-ai | no | Purpose `vendor_upload`; does not consume the link |
+| `ai.settings.update` | online-only | evidence-video-ai | no | Also turns AI intake on or off |
+| `issue.report` | link-api | service-and-replacement | no | Capability link, or the public `public_code` path (rate-limited, no customer data returned); ai-intake runs in-process |
+| `service.quarantine` | online-only | service-and-replacement | no |  |
+| `replacement.reserve` | online-only | service-and-replacement | no |  |
+| `replacement.complete` | online-only | service-and-replacement | no | Completes REPLACE; new unit must be acknowledged |
+| `repair.recordCost` | online-only | service-and-replacement | no | Insert-only cost line or reversal |
+| `repair.verify` | online-only | service-and-replacement | no | Vendor-route REPAIR `executing` to `verified`; see Resolutions on overlap with `vendorAssignment.verify` |
+| `repair.recordDiagnosis` | offline-capable | service-and-replacement | no | Insert-only |
+| `repair.recordResult` | offline-capable | service-and-replacement | no | Completes in-house REPAIR (vendor route from `verified`) |
+| `rental.amendDates.propose` | online-only | extensions | no | EXTEND propose; convert a `requested` action |
+| `rental.amendDates.approve` | online-only | extensions | no | Thin alias of `action.approve` for EXTEND; dates change in the same transaction |
+| `extension.request` | link-api | extensions | no | Purpose `extension_request` or `recipient_device_page`; consumes one use |
+| `extension.decline` | online-only | extensions | no | `requested` to `cancelled`, reason `declined` |
+| `return.request` | link-api | unassigned (LNK-OQ-09) | no | Reserved name only: typed COLLECT/RETURN request from the device page. Not buildable until a spec owns it |
+| `vendor.create` | online-only | vendors | no |  |
+| `vendor.update` | online-only | vendors | no |  |
+| `vendor.deactivate` | online-only | vendors | no |  |
+| `vendorAssignment.create` | online-only | vendors | no |  |
+| `vendorAssignment.withdraw` | online-only | vendors | no |  |
+| `vendorAssignment.cost.propose` | online-only | vendors | no |  |
+| `vendorAssignment.cost.approve` | online-only | vendors | no | Not the proposer; shared approval function (SA-032, queue #17) |
+| `vendorAssignment.cost.reject` | online-only | vendors | no | Not the proposer |
+| `vendorAssignment.verify` | online-only | vendors | no | Action `verified`, spend recorded, link revoked |
+| `vendorAssignment.reopen` | online-only | vendors | no | Round + 1; action stays `executing` |
+| `vendor.handoff` | offline-capable | vendors | no | Custody to vendor; unit `repair` (H-26) |
+| `vendor.receiveBack` | offline-capable | vendors | no | Custody to stock; unit `inspection` |
+| `vendor.accept` | link-api | vendors | no | Purpose `vendor_assignment`, OTP grant |
+| `vendor.decline` | link-api | vendors | no | Purpose `vendor_assignment`, OTP grant |
+| `vendor.updatePromise` | link-api | vendors | no | Purpose `vendor_assignment`, OTP grant |
+| `vendor.reportDone` | link-api | vendors | no | Purpose `vendor_assignment`, OTP grant |
+| `pricePolicy.create` | online-only | rental-finance | no |  |
+| `pricePolicy.supersede` | online-only | rental-finance | no |  |
+| `charge.propose` | online-only | rental-finance | no |  |
+| `charge.approve` | online-only | rental-finance | no | Not the proposer |
+| `charge.reject` | online-only | rental-finance | no |  |
+| `charge.reverse` | online-only | rental-finance | no | Append-only reversal |
+| `payment.reverse` | online-only | rental-finance | no | Full-amount reversal entry |
+| `invoice.createDraft` | online-only | rental-finance | no |  |
+| `invoice.renderPdf` | online-only | rental-finance | no |  |
+| `invoiceTemplate.update` | online-only | rental-finance | no |  |
+| `pricing.preview` | read | rental-finance | no | Reserved in vocabulary 13; `finance.read` any scope |
+| `finance.customerBalance` | read | rental-finance | no | `finance.read` full |
+| `finance.statement` | read | rental-finance | no | `finance.read` full |
+| `finance.statementPdf` | read | rental-finance | no | `finance.read` full |
+| `finance.receivables` | read | rental-finance | no | `finance.read` full |
+| `finance.rentalMoney` | read | rental-finance | no | `finance.read` rental scope or full |
+| `ai.intake.create` | online-only | ai-intake | no | Also an in-process call from `issue.report` as `system` |
+| `ai.intake.retry` | online-only | ai-intake | no |  |
+| `ai.proposal.accept` | online-only | ai-intake | no | Optional `edits` is the edit-and-accept path; there is no `ai.proposal.edit` |
+| `ai.proposal.reject` | online-only | ai-intake | no |  |
+| `notice.retry` | online-only | notifications | no |  |
+| `notificationPreference.update` | online-only | notifications | no |  |
+| `orgContact.update` | online-only | notifications | no |  |
+| `preference.optOut` | link-api | notifications | no | Purpose `preference_opt_out`; replaces `notice.preference.optOut`; unlimited uses |
+| `POST /webhooks/resend` | inbound-webhook | notifications | no | Resend delivery events: signature verified, idempotent (NTF-022) |
+| `notices.list` | read | notifications | no | `notice.read` |
+| `notice.detail` | read | notifications | no | `notice.read` |
+| `notices.needsAttention` | read | notifications | no | `notice.read` |
+| `notices.backlog` | read | notifications | no | `notice.read` |
+| `history.fetchOlder` | read | search-and-history | no | Role-projected page older than a cursor |
+| `history.export` | read | search-and-history | no | Streamed file; audit `history.exported`; `history.export` permission |
+| `export.request` | online-only | home-and-reports | no | Creates an export job; audit |
+| `export.estimate` | read | home-and-reports | no |  |
+| `export.list` | read | home-and-reports | no |  |
+| `export.status` | read | home-and-reports | no |  |
+| `export.download` | read | home-and-reports | no | `export.download` returns a presigned URL and writes an audit entry |
+| `import.upload` | online-only | onboarding-and-import | no |  |
+| `import.validate` | online-only | onboarding-and-import | no | Creates no business record; may run many times |
+| `import.commit` | online-only | onboarding-and-import | no | Returns 202, background job (ADR-0010) |
+| `import.revert` | online-only | onboarding-and-import | no | Compensating events, `voided` flag, no deletes (queue #43) |
+| `importTemplate.save` | online-only | onboarding-and-import | no |  |
+| `demo.create` | online-only | onboarding-and-import | no | Returns 202, background job |
+| `demo.remove` | online-only | onboarding-and-import | no | Returns 202, background job |
+| `onboarding.progress` | read | onboarding-and-import | no |  |
+| `import.get` | read | onboarding-and-import | no |  |
+| `import.list` | read | onboarding-and-import | no |  |
+| `import.rows` | read | onboarding-and-import | no |  |
+| `importTemplate.list` | read | onboarding-and-import | no |  |
+| `client-config` | read | app-shell | no | Returns `min_app_version` per platform for the update-required check before a command is sent |
+| `receptionist.settings.update` | online-only | ai-voice-receptionist | yes (H-23) | Provider credentials stored, never returned |
+| `call.proposal.accept` | online-only | ai-voice-receptionist | yes (H-23) | Thin wrapper over `ai.proposal.accept` after `call.review` |
+| `call.proposal.reject` | online-only | ai-voice-receptionist | yes (H-23) | Thin wrapper over `ai.proposal.reject` |
+| `call.callback.schedule` | online-only | ai-voice-receptionist | yes (H-23) |  |
+| `call.callback.complete` | online-only | ai-voice-receptionist | yes (H-23) | Reason codes, no free text |
+| `call.subject.attach` | online-only | ai-voice-receptionist | yes (H-23) | Posts one `voice_transcript` message |
+| `call.recording.requestUrl` | read | ai-voice-receptionist | yes (H-23) | Signed URL, 5 minutes, single use; writes an audit event |
+| `telephony.event.ingest` | inbound-webhook | ai-voice-receptionist | yes (H-23) | Provider signature verified, idempotent (AVR-005); no user session |
+| `conversation.open` | online-only | rental-messaging | yes (H-23) |  |
+| `conversation.close` | online-only | rental-messaging | yes (H-23) | Revokes `conversation` links |
+| `message.send` | online-only | rental-messaging | yes (H-23) | Staff send: window, consent, translation review, sensitivity checks |
+| `message.redact` | online-only | rental-messaging | yes (H-23) | Tombstone |
+| `conversation.markRead` | online-only | rental-messaging | yes (H-23) | Best effort |
+| `conversation.summarise` | online-only | rental-messaging | yes (H-23) |  |
+| `messagingConsent.revoke` | online-only | rental-messaging | yes (H-23) |  |
+| `messaging.settings.update` | online-only | rental-messaging | yes (H-23) |  |
+| `message.translate.preview` | read | rental-messaging | yes (H-23) | No write; translation, back-translation, fact check, preview ID |
+| `message.sendFromLink` | link-api | rental-messaging | yes (H-23) | Link variant of `message.send`; purpose `conversation`, after OTP |
+| `messagingConsent.grant` | link-api | rental-messaging | yes (H-23) | Phone code step, then consent version appended |
+| `messagingConsent.revokeFromLink` | link-api | rental-messaging | yes (H-23) |  |
+| `POST /webhooks/whatsapp` | inbound-webhook | rental-messaging | yes (H-23) | Signature verified, idempotent (MSG-023, MSG-024); `GET` answers the verification challenge |
+| `message.appendTranscript` | online-only | rental-messaging | yes (H-23) | Internal system command (in-process, actor `system`) called by ai-voice-receptionist (MSG-032); no HTTP route |
 
 Feature specs own each command's payload, permission and rules. A new command type must be added to this registry first (CMD-004).
 
+**Resolutions** (naming conflicts settled while merging the Wave 2 to 4 requests):
+
+- `preference.optOut` replaces `notice.preference.optOut` (notifications, secure-links purpose `preference_opt_out`).
+- `message.sendFromLink` is the link variant of `message.send`. One command type has one path (CMD-004), so the staff and customer sends are separate entries.
+- `ai.proposal.accept` takes optional `edits` (edit and accept). There is no `ai.proposal.edit`. `call.proposal.accept` and `.reject` are thin wrappers over `ai.proposal.accept` and `.reject`.
+- `rental.confirm` does not exist. `rental.reserve` is the only `draft` to `reserved` transition (GP-042).
+- `rental.amendDates.approve` is a thin alias of `action.approve` for EXTEND. The bare name `rental.amendDates` from the initial registry is an umbrella kept only for continuity; no handler is registered under it. **Proposed:** remove the umbrella row once no spec text cites it.
+- Completion commands are `repair.recordResult`, `repair.verify` and `replacement.complete`. They replace the names smart-actions proposed: `service.repair.complete`, `service.repair.verify` and `service.replacement.complete`.
+- **Overlap to confirm:** `repair.verify` (service-and-replacement) and `vendorAssignment.verify` (vendors) both move a vendor-route REPAIR from `executing` to `verified`. **Proposed:** `vendorAssignment.verify` is the single handler (it also records assignment status, spend and link revocation); `repair.verify` stays registered as a thin alias, like `rental.amendDates.approve`, so smart-actions keeps one name per action type.
+- `handover.acknowledge` is the link-api path (purpose `handover_ack`). `handover.acknowledgeOnDevice` is the on-device signature path and is **offline-capable**; it reuses the `handover.complete` permission.
+- Webhooks are `inbound-webhook`: `POST /webhooks/whatsapp` (rental-messaging), `telephony.event.ingest` (ai-voice-receptionist) and `POST /webhooks/resend` (notifications). The AVR open question that proposed a separate `provider-webhook` label is closed by this kind.
+- Server-side reads that were described as "online-only (read)" (`message.translate.preview`, `history.fetchOlder`, `history.export`, `call.recording.requestUrl`, `export.*` reads, `finance.*`, `pricing.preview`, `notices.*`, `link.list`, import reads) are registered as `read`. `history.export`, `call.recording.requestUrl` and `export.download` still write an audit entry.
+- `ai.intake.create` and `message.appendTranscript` are also called in-process by another handler (`issue.report`, ai-voice-receptionist). The in-process call runs as `system` with the same validation; the registry holds the externally callable entry.
+- `return.request` is a reserved link-api name with no owner (LNK-OQ-09); it must be assigned before it is built.
+- Not registry entries: the Better Auth routes `auth.code.request`, `auth.code.verify` and `auth.magicLink.verify` (unauthenticated, rate-limited, WSP-001..005); the WebSocket messages `presence.join`, `presence.leave` and `presence.heartbeat` (no database rows); and the local operation `outbox.discard`.
+
 ### 5.2 Error code registry
 
-| HTTP | `code` | Meaning | SDK behaviour | Copy key |
-|---|---|---|---|---|
-| 401 | `UNAUTHENTICATED` | Session missing or expired | Re-auth, keep the queue (CMD-019) | `cmd.error.unauthenticated` |
-| 403 | `FORBIDDEN` | `can()` denied | `rejected`; audit logged (CMD-021) | `cmd.error.forbidden` |
-| 403 | `ORG_MISMATCH` | Envelope org ≠ session org | `rejected` | `cmd.error.orgMismatch` |
-| 409 | `RESERVATION_CONFLICT` | Overlapping reservation (ADR-0001) | `rejected` + alternatives | `cmd.error.reservationConflict` |
-| 409 | `STALE_STATE` | The record changed since the client last saw it | `rejected`; discrepancy if it records a fact (CMD-022) | `cmd.error.staleState` |
-| 409 | `INVALID_TRANSITION` | The state machine forbids it | `rejected`; discrepancy if it records a fact | `cmd.error.invalidTransition` |
-| 410 | `COMMAND_EXPIRED` | Older than the max offline age | `rejected` (CMD-023) | `cmd.error.commandExpired` |
-| 422 | `VALIDATION_FAILED` | Schema or field rule failed | `rejected` with field errors | `cmd.error.validationFailed` |
-| 422 | `IDEMPOTENCY_KEY_REUSED` | Same id, different payload | `rejected` (CMD-011) | `cmd.error.idempotencyKeyReused` |
-| 426 | `UNSUPPORTED_VERSION` | Old schema version | Prompt for an update (CMD-024) | `cmd.error.unsupportedVersion` |
-| 429 | `RATE_LIMITED` | Too many requests | Back off (CMD-018, CMD-025) | `cmd.error.rateLimited` |
-| 409 | `SERIAL_MISMATCH` | Scanned serial is not the expected unit | `rejected` + "Re-scan" ([golden path](../rental-golden-path/spec.md)) | `cmd.error.serialMismatch` |
-| 422 | `EVIDENCE_MISSING` | Mandated checklist or evidence absent | `rejected`, listing what's missing | `cmd.error.evidenceMissing` |
-| 403 | `APPROVAL_REQUIRED` | Needs approval by another authorized user | `rejected` with "Waiting for approval" | `cmd.error.approvalRequired` |
-| 404 | `LINK_INVALID` | Link expired, revoked, used or wrong scope | Neutral page, no data | `cmd.error.linkInvalid` |
-| 422 | `UPLOAD_INCOMPLETE` | Parts missing, or hash mismatch at completion | Resume the upload ([evidence](../evidence-video-ai/spec.md)) | `cmd.error.uploadIncomplete` |
-| 413 | `MEDIA_LIMIT_EXCEEDED` | Declared size, duration or count over the limit | `rejected` with the limits | `cmd.error.mediaLimitExceeded` |
+Rows from the initial registry come first, then shared codes, then codes added by each spec in Wave 2 to 4 order.
 
-Feature specs register new codes in this table before using them. English messages are in the copy table (§6.5).
+| HTTP | `code` | Meaning | SDK behaviour | Copy key | Owner spec |
+|---|---|---|---|---|---|
+| 401 | `UNAUTHENTICATED` | Session missing or expired | Re-auth, keep the queue (CMD-019) | `cmd.error.unauthenticated` | commands-and-sync |
+| 403 | `FORBIDDEN` | `can()` denied. Detail `reason: separation_of_duties` when the actor proposed the thing they approve | `rejected`; audit logged (CMD-021). With the reason, show `sa.error.selfApproval` | `cmd.error.forbidden` | commands-and-sync |
+| 403 | `ORG_MISMATCH` | Envelope org differs from session org | `rejected` | `cmd.error.orgMismatch` | commands-and-sync |
+| 409 | `RESERVATION_CONFLICT` | Overlapping reservation (ADR-0001). Response `context: extension` selects the extension copy | `rejected` plus alternatives | `cmd.error.reservationConflict` (context `extension`: `exn.error.conflict`) | commands-and-sync |
+| 409 | `STALE_STATE` | The record changed since the client last saw it (also a changed price delta, EXN-009) | `rejected`; discrepancy if it records a fact (CMD-022) | `cmd.error.staleState` | commands-and-sync |
+| 409 | `INVALID_TRANSITION` | The state machine forbids it | `rejected`; discrepancy if it records a fact | `cmd.error.invalidTransition` | commands-and-sync |
+| 410 | `COMMAND_EXPIRED` | Older than the max offline age | `rejected` (CMD-023) | `cmd.error.commandExpired` | commands-and-sync |
+| 422 | `VALIDATION_FAILED` | Schema or field rule failed | `rejected` with field errors | `cmd.error.validationFailed` | commands-and-sync |
+| 422 | `IDEMPOTENCY_KEY_REUSED` | Same id, different payload | `rejected` (CMD-011) | `cmd.error.idempotencyKeyReused` | commands-and-sync |
+| 426 | `UNSUPPORTED_VERSION` | Old schema version | Prompt for an update (CMD-024) | `cmd.error.unsupportedVersion` | commands-and-sync |
+| 429 | `RATE_LIMITED` | Too many requests | Back off (CMD-018, CMD-025) | `cmd.error.rateLimited` | commands-and-sync |
+| 409 | `SERIAL_MISMATCH` | Scanned serial is not the expected unit | `rejected` plus "Re-scan" ([golden path](../rental-golden-path/spec.md)) | `cmd.error.serialMismatch` | rental-golden-path |
+| 422 | `EVIDENCE_MISSING` | Mandated checklist or evidence absent | `rejected`, listing what is missing | `cmd.error.evidenceMissing` | rental-golden-path |
+| 403 | `APPROVAL_REQUIRED` | Needs approval by another authorized user | `rejected` with "Waiting for approval" | `cmd.error.approvalRequired` | smart-actions |
+| 404 | `LINK_INVALID` | Link expired, revoked, used or wrong scope | Neutral page, no data | `cmd.error.linkInvalid` | secure-links |
+| 422 | `UPLOAD_INCOMPLETE` | Parts missing, or hash mismatch at completion | Resume the upload ([evidence](../evidence-video-ai/spec.md)) | `cmd.error.uploadIncomplete` | evidence-video-ai |
+| 413 | `MEDIA_LIMIT_EXCEEDED` | Declared size, duration or count over the limit | `rejected` with the limits | `cmd.error.mediaLimitExceeded` | evidence-video-ai |
+| 404 | `NOT_FOUND` | Record or route missing, or outside the actor's scope. The body never says which. Shared by every spec | `rejected`; neutral "not available" | `common.notAvailable` (route pages: `shl.notAvailable.body`) | commands-and-sync (shared) |
+| 422 | `OTP_INVALID` | Wrong, expired or exhausted one-time code (sign-in, contact verification, link, phone consent). Shared | Show remaining attempts and resend; never reveal the cause | `common.otp.invalid` | commands-and-sync (shared) |
+| 410 | `UPLOAD_EXPIRED` | The multipart upload was aborted (expired or by the uploader); the item must be captured again | Mark `upload_expired`, show recovery | `cmd.error.uploadExpired` | evidence-video-ai |
+| 409 | `LAST_OWNER` | Would leave the organization without an owner | `rejected` | `wsp.error.lastOwner` | workspace-and-team |
+| 409 | `ALREADY_MEMBER` | The email already has a membership | `rejected` with field error | `wsp.error.alreadyMember` | workspace-and-team |
+| 410 | `INVITE_INVALID` | Invite expired, revoked or used | `rejected`; offer a new invite request | `wsp.error.inviteInvalid` | workspace-and-team |
+| 403 | `INVITE_EMAIL_MISMATCH` | Signed-in email differs from the invited email | `rejected` | `wsp.error.inviteEmailMismatch` | workspace-and-team |
+| 409 | `SERIAL_DUPLICATE` | Serial already exists among non-retired units | `rejected` with field error | `cat.error.serialDuplicate` | asset-catalog |
+| 409 | `MODEL_DUPLICATE` | Model with the same identity exists | `rejected` with field error | `cat.error.modelDuplicate` | asset-catalog |
+| 409 | `ASSET_HAS_RESERVATIONS` | Unit still has active reservations | `rejected` with the reservation list | `cat.error.hasReservations` | asset-catalog |
+| 409 | `CONTACT_UNVERIFIED` | No active verified contact version. Shared by customers, links, vendors, notices, conversations | `rejected`; offer verification | `cur.error.contactUnverified` (link pages: `lnk.error.contactUnverified`) | customers |
+| 409 | `RECIPIENT_HOLDS_DEVICES` | Recipient still holds devices | `rejected` plus "Propose COLLECT" link | `cur.error.recipientHoldsDevices` | customers |
+| 409 | `RECIPIENT_INACTIVE` | Recipient is inactive | `rejected` | `cur.error.recipientInactive` | customers |
+| 401 | `LINK_OTP_REQUIRED` | The link needs an OTP grant for this step | Show the OTP step; no data revealed | `lnk.error.otpRequired` | secure-links |
+| 409 | `LINK_CONTACT_UNAVAILABLE` | No verified contact to send the link code to | Neutral message; ask the sender | `lnk.error.contactUnavailable` | secure-links |
+| 409 | `DUPLICATE_OPEN_ACTION` | An open action of this type already exists for the target | `rejected`; link to the open action | `sa.error.duplicateOpen` | smart-actions |
+| 409 | `ACTION_TARGET_INELIGIBLE` | Target not eligible for this action type or step | `rejected` | `sa.error.targetIneligible` | smart-actions |
+| 422 | `ASSIGNEE_INELIGIBLE` | Assignee cannot take this action | `rejected` with field error | `sa.error.assigneeIneligible` | smart-actions |
+| 409 | `OBSERVATION_EXISTS` | The event already has an observation | `rejected` | `sa.error.observationExists` | smart-actions |
+| 422 | `TERMS_TEMPLATE_MISSING` | No active terms template when rendering a contract | `rejected`; owner sees where to set it | `gp.error.termsMissing` | rental-golden-path |
+| 422 | `ACCESSORY_UNRESOLVED` | A required accessory is neither issued nor waived at `handover.complete` | `rejected`; list the accessories | `gp.error.accessoryUnresolved` | rental-golden-path |
+| 409 | `NO_REPLACEMENT_AVAILABLE` | No eligible replacement unit | `rejected` | `svc.error.noReplacement` | service-and-replacement |
+| 409 | `REPLACEMENT_UNIT_INELIGIBLE` | Chosen replacement unit is not eligible | `rejected` | `svc.error.unitIneligible` | service-and-replacement |
+| 409 | `REPAIR_ASSET_OUT` | Unit is still out with a customer | `rejected` | `svc.error.repairAssetOut` | service-and-replacement |
+| 409 | `REPLACEMENT_NOT_ACKNOWLEDGED` | New unit not yet acknowledged | `rejected` | `svc.error.notAcknowledged` | service-and-replacement |
+| 409 | `DUPLICATE_VENDOR` | A vendor with the same identity exists | `rejected` with field error | `ven.error.duplicateVendor` | vendors |
+| 409 | `VENDOR_INACTIVE` | Vendor is deactivated | `rejected` | `ven.error.vendorInactive` | vendors |
+| 409 | `DUPLICATE_OPEN_ASSIGNMENT` | Action already has an open vendor assignment | `rejected` | `ven.error.duplicateOpenAssignment` | vendors |
+| 409 | `POLICY_WINDOW_OVERLAP` | Price policy window overlaps another | `rejected` | `rf.error.policyOverlap` | rental-finance |
+| 422 | `POLICY_DATE_INVALID` | Policy start or end date not allowed | `rejected` with field error | `rf.error.policyDateInvalid` | rental-finance |
+| 422 | `NO_PRICE_POLICY` | No price policy covers the rental dates | `rejected` | `rf.error.noPolicy` | rental-finance |
+| 409 | `PRICE_CHANGED` | Price differs from the preview hash | Re-preview, then show the delta (queue #11) | `rf.error.priceChanged` | rental-finance |
+| 409 | `DUPLICATE_PAYMENT_REFERENCE` | Payment reference already recorded | `rejected` | `rf.error.duplicateReference` | rental-finance |
+| 409 | `OVERPAYMENT_NEEDS_CONFIRMATION` | Payment exceeds the balance and was not confirmed | `rejected`; ask for confirmation | `rf.error.overpayment` | rental-finance |
+| 409 | `ALREADY_REVERSED` | Entry already reversed | `rejected` | `rf.error.alreadyReversed` | rental-finance |
+| 409 | `CHARGE_DUPLICATE_LINK` | Charge is already linked to that source | `rejected` | `rf.error.chargeDuplicateLink` | rental-finance |
+| 422 | `CHARGE_LINK_REQUIRED` | Charge needs a linked source | `rejected` with field error | `rf.error.chargeLinkRequired` | rental-finance |
+| 422 | `INVOICE_EMPTY` | No billable lines for the invoice | `rejected` | `rf.error.invoiceEmpty` | rental-finance |
+| 503 | `AI_UNAVAILABLE` | Provider down, timed out or circuit open. Shared by intake and conversation summaries | `rejected` with "Try again"; manual path offered | `itk.error.aiUnavailable` | ai-intake (shared) |
+| 429 | `AI_QUOTA_REACHED` | The org's monthly AI quota is used | `rejected`; owner sees "Open AI settings" | `itk.error.quotaReached` | ai-intake |
+| 422 | `AI_LOCALE_BELOW_THRESHOLD` | Text language is not yet `available` for AI intake | `rejected`; no retry | `itk.error.localeBelowThreshold` | ai-intake |
+| 409 | `PROPOSAL_STALE` | Proposal not `draft`, expired, or its basis changed | `rejected`; reload, offer edit or manual | `itk.error.proposalStale` | ai-intake |
+| 422 | `FACT_NOT_CONFIRMED` | A serial, date or device was not confirmed in the accept | `rejected` with the unconfirmed facts | `itk.error.factNotConfirmed` | ai-intake |
+| 409 | `NOTICE_NOT_RETRYABLE` | Notice cannot be retried in its state | `rejected` | `ntf.error.notRetryable` | notifications |
+| 409 | `CONTACT_UNDELIVERABLE` | Contact address bounced or is undeliverable | `rejected`; suggest contact change | `ntf.error.contactUndeliverable` | notifications |
+| 409 | `RETRY_CAP_REACHED` | Retry limit reached | `rejected` | `ntf.error.retryCap` | notifications |
+| 422 | `EXPORT_TOO_LARGE` | Export or history file over the row limit. Shared | `rejected`; narrow the range | `srh.error.exportTooLarge` (Home: `hom.error.exportTooLarge`) | search-and-history (shared with home-and-reports) |
+| 410 | `EXPORT_EXPIRED` | Export file expired | `rejected`; offer a new export | `hom.error.exportExpired` | home-and-reports |
+| 409 | `EXPORT_NOT_READY` | Export still running | Show progress, retry later | `hom.error.exportNotReady` | home-and-reports |
+| 422 | `IMPORT_HAS_ERRORS` | Commit attempted with unresolved row errors | `rejected`; show error report | `onb.error.importHasErrors` | onboarding-and-import |
+| 409 | `IMPORT_NOT_REVERTIBLE` | Records changed since commit | `rejected`; show blockers | `onb.error.notRevertible` | onboarding-and-import |
+| 422 | `DUPLICATE_SERIAL_IN_FILE` | Same serial twice in the file | `rejected`; list rows | `onb.error.dupSerialInFile` | onboarding-and-import |
+| 422 | `IMPORT_FILE_INVALID` | File unreadable or wrong format | `rejected` | `onb.error.fileInvalid` | onboarding-and-import |
+| 413 | `IMPORT_TOO_LARGE` | File over the size or row limit | `rejected` with the limits | `onb.error.tooLarge` | onboarding-and-import |
+| 409 | `IMPORT_STALE` | Data changed since the dry run | `rejected`; validate again | `onb.error.stale` | onboarding-and-import |
+| 409 | `IMPORT_IN_PROGRESS` | Another commit of this import is running | Show progress | `onb.error.inProgress` | onboarding-and-import |
+| 409 | `DEMO_EXISTS` | User already has a demo workspace | `rejected` | `onb.error.demoExists` | onboarding-and-import |
+| 403 | `DEMO_WORKSPACE_RESTRICTED` | Action not allowed in a demo workspace | `rejected` | `onb.error.demoRestricted` | onboarding-and-import |
+| 409 | `ORG_SWITCH_BLOCKED` | Unsynced changes exist; sync or discard before switching organization | `rejected`; open the outbox | `shl.org.switchBlocked` | app-shell |
+| 403 | `IP_GATE_CLOSED` | The IP-gated feature flag (receptionist or conversations) is off. Shared by both IP-gated specs | `rejected`; no retry. Wording must be feature-neutral | `avr.error.gateClosed` | ai-voice-receptionist (shared with rental-messaging) |
+| 401 | `WEBHOOK_SIGNATURE_INVALID` | Provider signature or timestamp failed (telephony, WhatsApp, Resend) | Webhook only; nothing processed | `avr.error.webhookSignature` | ai-voice-receptionist (shared by all webhooks) |
+| 404 | `CALL_NUMBER_UNKNOWN` | Called number maps to no org | Webhook only; neutral message to the caller | `avr.error.numberUnknown` | ai-voice-receptionist |
+| 409 | `NUMBER_IN_USE` | Number already connected to another org | `rejected` with field error | `avr.error.numberInUse` | ai-voice-receptionist |
+| 422 | `LANGUAGE_NOT_AVAILABLE` | Language AI status is `below_threshold` | `rejected` with field error | `avr.error.languageNotAvailable` | ai-voice-receptionist |
+| 410 | `RECORDING_UNAVAILABLE` | Audio purged, declined or recording off | `rejected`; player replaced by reason | `avr.error.recordingUnavailable` | ai-voice-receptionist |
+| 403 | `MESSAGING_DISABLED` | Gate open, but messaging is switched off for this org or contact | `rejected` | `msg.error.disabled` | rental-messaging |
+| 409 | `CONVERSATION_CLOSED` | Conversation closed (or reopen window over) | `rejected`; offer reopen | `msg.error.closed` | rental-messaging |
+| 409 | `WINDOW_CLOSED` | Free-form reply window closed | `rejected`; offer a template | `msg.error.windowClosed` | rental-messaging |
+| 409 | `CONSENT_REQUIRED` | No active messaging consent | `rejected`; offer consent request | `msg.error.consentRequired` | rental-messaging |
+| 409 | `TEMPLATE_NOT_APPROVED` | Template not approved by the channel | `rejected` | `msg.error.templateNotApproved` | rental-messaging |
+| 409 | `TRANSLATION_NOT_REVIEWED` | Translation not reviewed by the sender | `rejected`; open the preview | `msg.error.notReviewed` | rental-messaging |
+| 422 | `TRANSLATION_FACTS_MISMATCH` | Back-translation facts differ | `rejected`; show the differences | `msg.error.factsMismatch` | rental-messaging |
+| 422 | `SENSITIVE_NEEDS_TEMPLATE` | Sensitive content must use a template | `rejected` | `msg.error.sensitive` | rental-messaging |
+| 422 | `PARTICIPANT_INVALID` | Participant not allowed for this subject | `rejected` | `msg.error.participant` | rental-messaging |
+| 422 | `ATTACHMENT_REJECTED` | Attachment type or size not allowed | `rejected` | `msg.error.attachment` | rental-messaging |
+
+Feature specs register new codes in this table before using them. English messages are in the copy table (§6.5); copy for codes with a feature prefix lives in the owning spec's copy table.
+
+**Resolutions:**
+
+- `NOT_FOUND` (404) is shared by every spec. One copy key, `common.notAvailable`, replaces `srh.error.notFound`; `shl.notAvailable.body` stays as the body of the app-shell route page. The response never says whether the record is missing or out of scope.
+- `OTP_INVALID` (422) is shared by workspace-and-team, customers, secure-links and rental-messaging. One copy key, `common.otp.invalid`, replaces `wsp.error.codeInvalid` and `lnk.error.otpInvalid`; the link bundle already loads `common.`.
+- `CONTACT_UNVERIFIED` is `409`. secure-links wrote `422`; customers owns the code, so `409` wins. Link pages show `lnk.error.contactUnverified` because the link bundle does not load `cur.`.
+- `IP_GATE_CLOSED` (403) is shared by ai-voice-receptionist and rental-messaging for the global feature flag. `MESSAGING_DISABLED` stays for "gate open, messaging off for this org or contact". **Proposed change in rental-messaging:** where `messaging.settings.update` returns `MESSAGING_DISABLED` for "gate not passed", return `IP_GATE_CLOSED`.
+- `AI_UNAVAILABLE` (503) is shared by ai-intake and rental-messaging (`conversation.summarise`); `msg.error.aiUnavailable` is dropped in favour of `itk.error.aiUnavailable`.
+- `WEBHOOK_SIGNATURE_INVALID` (401) applies to every `inbound-webhook` entry, not only telephony.
+- `EXPORT_TOO_LARGE` (422) is shared by search-and-history and home-and-reports with two copy keys, because the advice differs.
+- `UPLOAD_EXPIRED` is new (evidence-video-ai) and replaces overloading `UPLOAD_INCOMPLETE` for aborted uploads.
+- `EXTENSION_CONFLICT` is deliberately not a code: the exclusion violation is `RESERVATION_CONFLICT`, with `context: extension` selecting `exn.error.conflict`.
+- `POSSIBLE_DUPLICATE` is a warning in a successful `customer.create` result, not an error.
+- `FORBIDDEN` with detail `reason: separation_of_duties` (smart-actions, rental-finance, extensions, vendors) uses `sa.error.selfApproval`; it is not a separate code.
 
 ### 5.x Registry ownership and additions
 
 This spec **owns** the §5.1 path registry and the §5.2 error code registry. Other specs do not edit them directly; they **request additions** in their own §5.x (command type with path; error code with HTTP status and copy key; permission key), and the integrator merges the request here and adds the `cmd.error.*` copy row. A code without a copy key is not accepted into the registry. This spec requests no additions of its own beyond the copy keys above.
+
+**Wave 5 merge status.** The registries above include every command and error code named in the §5 and §5.x of the 21 full specs (174 commands, routes and reads; 92 error codes). Not covered here, because they live in other files: permission keys (workspace-and-team Appendix A), vocabulary enums, and the per-spec copy rows for feature-prefixed error keys. Requests still open against other specs are tracked in `docs/specs/INTEGRATION-QUEUE.md`.
+
 
 ### 5.y Design-system requests
 
@@ -432,6 +726,7 @@ Rules: sentence case; state only verified facts ("Queued" never says "sent"); no
 | `cmd.error.linkInvalid` | This link isn't valid any more. | `LINK_INVALID`; neutral, no data | 40 | none |
 | `cmd.error.uploadIncomplete` | The upload didn't finish. Resume it. | `UPLOAD_INCOMPLETE` | 44 | none |
 | `cmd.error.mediaLimitExceeded` | This file is over the allowed size, length or count. | `MEDIA_LIMIT_EXCEEDED`; limits listed below | 60 | none |
+| `cmd.error.uploadExpired` | This upload expired. Capture the item again. | `UPLOAD_EXPIRED` | 52 | none |
 
 ### 6.6 Accessibility checklist
 
@@ -531,6 +826,7 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 | CMT-048 | e2e-mobile | **Given** queued commands and an expired session **when** the server returns 401 **then** the re-auth sheet opens over the current screen with the user's email and the count; signing in as another account keeps the sheet open and shows the held rule; signing in as the same user uploads the queue. | CMD-048, CMD-019 |
 | CMT-049 | e2e-mobile | **Given** a command at an unsupported `schema_version` **when** the server returns 426 **then** the blocking update screen shows with the saved-changes count and "Update app", offers no discard, and the queue is intact after relaunch. | CMD-049, CMD-024 |
 | CMT-050 | e2e-mobile | **Given** 2 unsynced commands **when** the user signs out offline **then** "Sync now" is disabled with "Needs connection"; "Sign out and discard" opens a second confirmation repeating "2 changes"; confirming deletes the local DB and queue. | CMD-050, CMD-029 |
+| CMT-051 | integration | **Given** the registry in `packages/contracts` **when** the build runs **then** it fails for a command type with zero or two path kinds or a kind outside the five defined; **given** each `inbound-webhook` route **when** a request with a bad or missing signature arrives **then** `401 WEBHOOK_SIGNATURE_INVALID` returns and nothing is processed; **when** a validly signed event with the same provider event id arrives twice **then** its effect is applied once. | CMD-051, CMD-004 |
 
 ## 8. Open questions
 
@@ -547,4 +843,4 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 
 ## 9. Traceability
 
-All 50 requirements (CMD-001…050) map to at least one test (CMT-001…050). Every test proves at least one requirement. No requirement is *verified by review* only. Every screen ID (CMD-S01…S09) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Screen-to-requirement mapping is in §6.1.
+All 51 requirements (CMD-001…051) map to at least one test (CMT-001…051). Every test proves at least one requirement. No requirement is *verified by review* only. Every screen ID (CMD-S01…S09) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Screen-to-requirement mapping is in §6.1.
