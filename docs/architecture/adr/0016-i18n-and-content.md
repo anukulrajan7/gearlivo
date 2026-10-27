@@ -74,3 +74,28 @@ Constraints: no machine translation of contract text without operator confirmati
   - Hermes `Intl` proves unreliable even with polyfills (consider FormatJS polyfill set as the base).
   - We need translator tooling beyond JSON catalogues.
   - A second language ships and message-extraction ergonomics become the bottleneck (Lingui or FormatJS CLI).
+
+## Amendment 2026-10-28: seven launch languages (H-24)
+
+The founder decided on **English + Hindi, Telugu, Tamil, Kannada, Marathi and Bengali** across the whole product ([guardrails §5](../../product/scope-and-guardrails.md#5-languages-h-24-people-use-gearlivo-in-their-own-language)).
+
+| Locale | Script | Font (Noto family) |
+|---|---|---|
+| `en-IN` | Latin | Inter |
+| `hi-IN`, `mr-IN` | Devanagari | Noto Sans Devanagari |
+| `te-IN` | Telugu | Noto Sans Telugu |
+| `ta-IN` | Tamil | Noto Sans Tamil |
+| `kn-IN` | Kannada | Noto Sans Kannada |
+| `bn-IN` | Bengali | Noto Sans Bengali |
+
+**Consequences for this ADR:**
+
+- **Font loading:** the font stack loads per-script subsets on demand. The bundle never ships all scripts at once.
+- **Line height:** each script gets its own line-height token, because Indic scripts need more vertical room than Latin.
+- **Translation workflow:** per-locale ICU message catalogues, with a human translator review step for each.
+- **CI checks:** pseudo-localisation, plus a missing-key check across all 7 locales.
+- **Plurals and gender:** ICU rules per locale.
+- **Digits:** serials, IDs and amounts stay in Latin digits in every locale; money uses `en-IN` grouping.
+- **Locale fallback chain:** user preference → org default → `en-IN`.
+
+AI understanding, speech and translation are covered in [ADR-0018](0018-multilingual-ai-speech-and-text.md).
