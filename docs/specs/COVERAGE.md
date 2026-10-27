@@ -3,7 +3,7 @@
 Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other specs may *contribute* to an ID and list it as `PRD IDs contributed`.
 
 - Generated from the PRD §4 tables on 2026-10-27. Keep in sync; the Wave 5 check fails on drift.
-- **Kind:** Full = P0 full spec. Outline = P1/P2 outline spec. AI-09 (P2) is the one P2 ID owned by a full spec, because it was pulled forward ([guardrails §4](../product/scope-and-guardrails.md#4-video-evidence-and-ai-condition-comparison)).
+- **Kind:** Full = P0 full spec. Outline = P1/P2 outline spec. Future full = full spec for a P1/P2 ID, written ahead (H-23). AI-09 (P2) is the one P2 ID owned by a full spec, because it was pulled forward ([guardrails §4](../product/scope-and-guardrails.md#4-video-evidence-and-ai-condition-comparison)).
 
 ## 1. Owner per PRD ID
 
@@ -98,14 +98,14 @@ Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other s
 | COM-05 | P1 | Scheduled reminders for pickup, invoice due and vendor delays. | [reminders-and-channels](reminders-and-channels/spec.md) | RCH | Outline |
 | COM-06 | P1 | Template editor for owner-approved notices. | [reminders-and-channels](reminders-and-channels/spec.md) | RCH | Outline |
 | COM-07 | P1 | Approved messaging channel integration. | [reminders-and-channels](reminders-and-channels/spec.md) | RCH | Outline |
-| COM-08 | P2 | Two-way conversational status sync from external channels. | [reminders-and-channels](reminders-and-channels/spec.md) | RCH | Outline |
+| COM-08 | P2 | Two-way conversational status sync from external channels. | [rental-messaging](rental-messaging/spec.md) | MSG | Future full (IP-gated, H-23) |
 | AI-01 | P0 | Extract structured intent from customer text for repair, replacement, … | [ai-intake](ai-intake/spec.md) | ITK | Full |
 | AI-02 | P0 | Suggest relevant asset/action using authorized context. | [ai-intake](ai-intake/spec.md) | ITK | Full |
 | AI-03 | P0 | Produce concise operator summary and suggested next step. | [ai-intake](ai-intake/spec.md) | ITK | Full |
 | AI-04 | P0 | Clear fallback to manual action creation. | [ai-intake](ai-intake/spec.md) | ITK | Full |
 | AI-05 | P1 | Voice-note transcription and Hindi/English normalization. | [ai-assistants-advanced](ai-assistants-advanced/spec.md) | AAD | Outline |
 | AI-06 | P1 | Extract contract/serial/date fields from submitted documents. | [ai-assistants-advanced](ai-assistants-advanced/spec.md) | AAD | Outline |
-| AI-07 | P1 | Inbound AI phone receptionist limited to intake and FAQs. | [ai-assistants-advanced](ai-assistants-advanced/spec.md) | AAD | Outline |
+| AI-07 | P1 | Inbound AI phone receptionist limited to intake and FAQs. | [ai-voice-receptionist](ai-voice-receptionist/spec.md) | AVR | Future full (IP-gated, H-23) |
 | AI-08 | P1 | Draft approved outbound reminders or appointment confirmations. | [reminders-and-channels](reminders-and-channels/spec.md) | RCH | Outline |
 | AI-09 | P2 | Photo-assisted damage anomaly flagging for inspection. | [evidence-video-ai](evidence-video-ai/spec.md) | EVD | Full |
 | AI-10 | P2 | Recommendation of next-best actions from patterns. | [ai-assistants-advanced](ai-assistants-advanced/spec.md) | AAD | Outline |
@@ -120,7 +120,7 @@ Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other s
 | CFG-03 | P2 | Integration API/webhook and third-party connectors. | [data-export-and-integrations](data-export-and-integrations/spec.md) | DXI | Outline |
 | CFG-04 | P2 | Additional equipment categories: camera, AV and tools. | [asset-lifecycle-advanced](asset-lifecycle-advanced/spec.md) | ALA | Outline |
 
-**Totals:** 110 IDs · P0 = 68 (all owned by full specs) · P1/P2 = 42 (41 in outlines, 1 in EVD).
+**Totals:** 110 IDs · P0 = 68 (all owned by full specs) · P1/P2 = 42: 39 in outlines, 1 in EVD (AI-09), and 2 in future full specs (COM-08 → rental-messaging, AI-07 → ai-voice-receptionist; IP-gated per H-23).
 
 ## 2. PRD §5.2 scenario owners
 

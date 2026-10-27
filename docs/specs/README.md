@@ -62,6 +62,15 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | O12 | reminders-and-channels | `RCH` | Planned |
 | O13 | ai-assistants-advanced | `AAD` | Planned |
 
+### Future full specs, IP-gated (H-23)
+
+The spec may be written now. **Code is blocked until the employment/IP check passes.**
+
+| # | Spec | Req / test prefix | Status |
+|---|---|---|---|
+| F1 | rental-messaging | `MSG` / `MST` | Planned (IP gate) |
+| F2 | ai-voice-receptionist | `AVR` / `AVT` | Planned (IP gate) |
+
 Each spec lives at `docs/specs/<name>/spec.md`. A row is linked here once the spec exists.
 
 ## Rules

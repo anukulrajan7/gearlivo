@@ -124,7 +124,7 @@ Discrepancies are typed and linked to an asset or rental line. They have no comm
 |---|---|
 | `notice.type` (fixed, code-defined) | `rental_reserved` · `handover_acknowledged` · `line_returned` · `return_due_soon` · `return_overdue` · `action_status_changed` · `otp` |
 | `delivery_attempt.status` | `queued` · `sent` · `delivered` · `bounced` · `failed` |
-| Channel | `email` (system email via Resend, outbound only). Other channels are P1 outlines. |
+| Channel | `email` (system email via Resend, outbound only) · `whatsapp` (approved templates; consent + DLT; P1) · `voice` (AI receptionist; IP-gated) |
 
 ## 12. Design-system composites
 
@@ -151,3 +151,22 @@ To prevent naming collisions before the owning spec is written:
 | `import.upload` / `.validate` / `.commit` / `.revert` | onboarding-and-import | online |
 | `notice.retry` | notifications | online |
 | `history.fetchOlder` (read) | search-and-history | online |
+
+## 14. Languages (H-24)
+
+| Entity | Values |
+|---|---|
+| `locale` | `en-IN` · `hi-IN` · `te-IN` · `ta-IN` · `kn-IN` · `mr-IN` · `bn-IN` |
+| Locale fallback | user preference → org default → `en-IN` |
+| `language_detection.kind` | `native_script` · `romanised` · `code_mixed` |
+| AI language status (per locale) | `available` · `below_threshold` (UI works; AI shows "Not available in this language yet") |
+
+## 15. Rental conversations (H-23, IP-gated)
+
+| Entity | Values |
+|---|---|
+| `conversation.subject_type` | `rental` · `asset` · `action` (every conversation belongs to exactly one) |
+| `conversation.participant_role` | `staff` · `customer_contact` · `recipient` · `vendor` (no staff-only conversations) |
+| `message.channel` | `link_page` · `whatsapp` · `voice_transcript` |
+| `message.direction` | `inbound` · `outbound` |
+| `message.ai_status` | `none` · `summarised` · `proposal_created` |

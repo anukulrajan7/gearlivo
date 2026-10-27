@@ -65,6 +65,13 @@ M = mobile (RN CLI) · W = web admin · L = external link page.
 | O12 | `reminders-and-channels` | RCH |
 | O13 | `ai-assistants-advanced` | AAD |
 
+### 2.3 Future full specs, IP-gated (H-23)
+
+| # | Spec | Req / test | Owns | Status |
+|---|---|---|---|---|
+| F1 | `rental-messaging` | MSG / MST | COM-08 | Blocked (IP gate); spec may be written, code may not |
+| F2 | `ai-voice-receptionist` | AVR / AVT | AI-07 | Blocked (IP gate); spec may be written, code may not |
+
 Ownership per PRD ID: [COVERAGE.md](COVERAGE.md). Scenario owners (PRD §5.2): COVERAGE.md §2.
 
 ## 3. Design-system composites (defined in `design-system`, referenced by feature specs)
@@ -118,13 +125,15 @@ Writers touch only `docs/specs/<own>/`, `docs/research/<own>.md` and their assig
 | H-13 | A non-recipient reporter can submit, flagged "Unverified reporter". They see no customer data, and need an OTP to view status |
 | H-14 | Demo data lives in a separate demo workspace |
 | H-15 | Import brings units in as available / repair / retired. Units already with customers go through an "opening handover" (method `opening_balance`) |
-| H-16 | COM-06 RESHAPE (branding fields only) · COM-07 RESHAPE (outbound transactional only) · COM-08 PARKED-DROP · AI-07 PARKED pending IP review |
+| H-16 | COM-06 RESHAPE (branding fields only) · COM-07 RESHAPE (outbound transactional only) · ~~COM-08 PARKED-DROP · AI-07 PARKED~~ → superseded by H-23 |
 | H-17 | Whole billable periods in P0; proration is P1 (FIN-06) |
 | H-18 | Late-return charges accrue as "estimated" and post only after approval |
 | H-19 | Open-question IDs renamed to `<PFX>-OQ-nn` in Wave 5 |
 | H-20 | `scripts/spec-check/` docs tooling is allowed before any spec is Approved |
 | H-21 | Research notes are required before Approved, not before Draft |
 | H-22 | Multi-org users are allowed; one active org at a time, with a switcher |
+| H-23 | *(2026-10-28)* **Rental conversations (COM-08) and AI phone receptionist (AI-07) are un-parked** as future full specs `rental-messaging` and `ai-voice-receptionist`. They are allowed by founder decision but **IP-gated: no code until the employment/IP check passes**. Conversations are bound to one rental, asset or action; no staff-to-staff chat; email intake stays banned ([guardrails §2.4](../product/scope-and-guardrails.md#24-founder-decision-2026-10-28-h-23-un-parked-ip-gated)) |
+| H-24 | *(2026-10-28)* **Seven languages everywhere:** English + Hindi, Telugu, Tamil, Kannada, Marathi, Bengali, covering UI, link pages, notices, AI text (including code-mixed and romanised) and AI voice ([guardrails §5](../product/scope-and-guardrails.md#5-languages-h-24-people-use-gearlivo-in-their-own-language), ADR-0016 amendment, ADR-0018) |
 
 ## 6. Verification (run after every wave)
 

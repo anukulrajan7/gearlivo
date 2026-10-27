@@ -26,7 +26,9 @@
 | 15 | Video evidence: resumable multipart upload to R2 | HND-02, VND-03 | PROPOSED (spike) | [0013](adr/0013-video-evidence-multipart-upload.md) |
 | 16 | AI condition comparison (before vs after) | AI-09, HND-05, §6.3 | PROPOSED (spike; model OPEN) | [0014](adr/0014-ai-condition-comparison.md) |
 | 17 | UI stack and token pipeline (shadcn/ui + RN Reusables, DTCG tokens) | §3.4, §9.4 accessibility | PROPOSED (spike `spikes/rn-reusables-cli/`) | [0015](adr/0015-ui-stack-and-tokens.md) |
-| 18 | i18n and content (i18next + ICU, org timezone, INR) | §3.4, §2.2 market entry | PROPOSED | [0016](adr/0016-i18n-and-content.md) |
+| 18 | i18n and content (i18next + ICU, org timezone, INR); 7 languages (amended 2026-10-28) | §3.4, §2.2 market entry | PROPOSED | [0016](adr/0016-i18n-and-content.md) |
+| 19 | Multilingual AI: understanding, speech, translation (`LanguageService`) | AI-01..05, AI-07, COM-08 | PROPOSED (spike `spikes/indic-language-eval/`) | [0018](adr/0018-multilingual-ai-speech-and-text.md) |
+| 20 | AI intake orchestration (ADR-0017 reserved; provider/model) | AI-01..04 | OPEN | — |
 
 ## Non-negotiable invariants (from PRD §5.1)
 
@@ -45,5 +47,5 @@ The architecture makes these hard to violate, not just "handled in app code":
 
 ## Blocking questions (non-technical)
 
-- [ ] Employment/IP agreement review: side-project clause and overlap with the employer's task/ticketing product (PRD §8.3, risk #1). **Resolve before writing product code.**
+- [ ] Employment/IP agreement review: side-project clause and overlap with the employer's task/ticketing product (PRD §8.3, risk #1). **Resolve before writing product code.** It also gates `rental-messaging` (COM-08) and `ai-voice-receptionist` (AI-07) under founder decision H-23.
 - [ ] Trademark and domain check for "Gearlivo".

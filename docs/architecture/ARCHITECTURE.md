@@ -322,6 +322,18 @@ The SDK is implemented independently. No code, design or internal spec is taken 
 | MVP slice & P0 dependency graph (decision #13) | Open |
 | Managed Postgres migration trigger (when to leave self-hosted) | Deferred |
 | Future data platform (own sync engine / Appwrite / Firebase) | Deferred, checklist in ADR-0012 |
+| Language providers per locale (ASR, TTS, translation) | Spike (ADR-0018) |
+| Rental conversations + AI receptionist | Blocked by IP check (H-23) |
 | Multipart upload limits and background upload on RN CLI | Spike (ADR-0013) |
 | AI comparison accuracy, cost and thresholds | Spike (ADR-0014) |
 | Employment/IP agreement review | Open, blocking before code |
+
+---
+
+## 14. Languages (H-24)
+
+English plus Hindi, Telugu, Tamil, Kannada, Marathi and Bengali, everywhere ([guardrails §5](../product/scope-and-guardrails.md#5-languages-h-24-people-use-gearlivo-in-their-own-language)).
+
+- **UI and content:** i18next + ICU catalogues per locale, Noto script fonts loaded per script, a line-height token per script, and Latin digits for serials and amounts ([ADR-0016](adr/0016-i18n-and-content.md) amendment).
+- **AI:** a `LanguageService` with swappable providers per language. The original text or audio is always stored. Critical facts are confirmed by a human. Legal and notice text is human-translated. Each language is gated by its own evaluation ([ADR-0018](adr/0018-multilingual-ai-speech-and-text.md)).
+- **Data:** `users.locale`, `orgs.default_locale`, `contacts.preferred_locale`; message and intake rows store `detected_locale`, the original, and the English pivot.
