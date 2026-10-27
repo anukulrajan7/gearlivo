@@ -7,7 +7,7 @@
 - **PRD IDs contributed:** §3.1 (information architecture: navigation, role-based views); FND-05 (the search entry point only; behaviour is owned by `search-and-history`)
 - **§5.2 scenarios tested:** none directly. SHT-017 and SHT-018 support "Offline handover submitted twice" and "Vendor link forwarded" by guaranteeing the shell never submits or consumes anything on its own.
 - **Research:** [`docs/research/app-shell.md`](../../research/app-shell.md), non-overlap verdict CLEAR
-- **ADRs:** [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) · [0007 clients and SDK](../../architecture/adr/0007-clients-and-sdk.md) · [0008 realtime and Valkey](../../architecture/adr/0008-realtime-and-valkey.md) · ADR-0015 UI stack + tokens (Proposed, being written) · ADR-0016 i18n + content (Proposed, being written)
+- **ADRs:** [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) · [0007 clients and SDK](../../architecture/adr/0007-clients-and-sdk.md) · [0008 realtime and Valkey](../../architecture/adr/0008-realtime-and-valkey.md) · [0015 UI stack and tokens](../../architecture/adr/0015-ui-stack-and-tokens.md) (Proposed) · [0016 i18n and content](../../architecture/adr/0016-i18n-and-content.md) (Proposed)
 - **Depends on specs:** [design-system](../design-system/spec.md), [commands-and-sync](../commands-and-sync/spec.md)
 - **Platforms:** Mobile (RN CLI) / Web admin / External link page
 - **Prefixes:** requirements `SHL-` · tests `SHT-` · screens `SHL-S` · open questions `SHL-OQ-` · copy namespace `shl.`

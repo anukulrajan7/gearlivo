@@ -24,9 +24,9 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 
 | # | Spec | Req / test prefix | Wave | Status |
 |---|---|---|---|---|
-| 1 | [commands-and-sync](commands-and-sync/spec.md) | `CMD` / `CMT` | 1 (UI depth) | Draft |
-| 2 | design-system | `DS` / `DST` | 1 | Planned |
-| 3 | app-shell | `SHL` / `SHT` | 1 | Planned |
+| 1 | [commands-and-sync](commands-and-sync/spec.md) | `CMD` / `CMT` | 1 ✓ | Draft |
+| 2 | [design-system](design-system/spec.md) | `DS` / `DST` | 1 ✓ | Draft (blocked: ADR-0015/0016, spike) |
+| 3 | [app-shell](app-shell/spec.md) | `SHL` / `SHT` | 1 ✓ | Draft |
 | 4 | workspace-and-team | `WSP` / `WST` | 2 | Planned |
 | 5 | asset-catalog | `CAT` / `CTT` | 2 | Planned |
 | 6 | customers | `CUR` / `CUT` | 2 | Planned |

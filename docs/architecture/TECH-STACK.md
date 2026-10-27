@@ -18,6 +18,8 @@ Quick reference. The reasoning lives in [`ARCHITECTURE.md`](ARCHITECTURE.md) and
 | Authorization | **RBAC + ABAC** via shared `can()` | Permission catalog in code, roles per org in DB, attribute rules | Roles only (can't express assignment/separation of duties) | [0006](adr/0006-identity-authorization-tenancy.md) |
 | Tenant isolation | **`org_id` + FORCE RLS** + non-owner DB role | DB-level backstop against missed filters | App-only filtering | [0006](adr/0006-identity-authorization-tenancy.md) |
 | External access | **Hashed capability link tokens** | Scoped, expiring, revocable, no account needed | JWT links (not revocable) | [0006](adr/0006-identity-authorization-tenancy.md) |
+| UI components | **shadcn/ui** (Radix) on web · **React Native Reusables** + NativeWind on mobile · DTCG tokens in `packages/tokens` | Same component names and tokens on both platforms; you own the code; accessible primitives | Tamagui, Mantine, gluestack | [0015](adr/0015-ui-stack-and-tokens.md) (Proposed) |
+| i18n | **i18next + ICU**, keys `<pfx>.<screen>.<element>` | Hindi-ready, org-timezone dates, INR formatting | FormatJS, Lingui | [0016](adr/0016-i18n-and-content.md) (Proposed) |
 | Web | **React 19 + Vite** | Admin SPA + lightweight `/l/:token` link pages | — | [0007](adr/0007-clients-and-sdk.md) |
 | Mobile | **React Native CLI** | Camera/QR, offline SQLite, full native control | Expo (team preference for CLI; note: no OTA without `expo-updates`) | [0007](adr/0007-clients-and-sdk.md) |
 | Client SDK | **`packages/sdk`**: query → selector → command | One data layer for web + mobile; UI never fetches directly | Per-app data code | [0007](adr/0007-clients-and-sdk.md) |
@@ -37,7 +39,7 @@ Quick reference. The reasoning lives in [`ARCHITECTURE.md`](ARCHITECTURE.md) and
 | Hosting | **2 VPS in Mumbai** (app, db) + Docker Compose | Low latency for Indian users; DB isolated on a private network | Single box; managed PaaS (later) | [0011](adr/0011-hosting-and-operations.md) |
 | CI/CD | **GitHub Actions** | Lint, typecheck, scenario tests, migrations, rolling deploy | — | [0011](adr/0011-hosting-and-operations.md) |
 | Testing | **Vitest**, **Testcontainers** (real Postgres), E2E on golden path | Invariants tested against the real DB, not mocks | — | [ARCHITECTURE §12](ARCHITECTURE.md#12-testing-strategy) |
-| AI | Provider/model **OPEN**; architecture fixed: proposal-only, redaction, tenant-scoped read tools | — | — | Open (decision #11) |
+| AI | Provider/model **OPEN**; architecture fixed: proposal-only, redaction, tenant-scoped read tools | — | — | Open (decision #12) |
 
 ## Explicitly not used
 

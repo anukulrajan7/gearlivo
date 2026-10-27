@@ -318,8 +318,8 @@ The SDK is implemented independently. No code, design or internal spec is taken 
 | Item | Status |
 |---|---|
 | ADR-0001 isolation-level reasoning (author's review question) | Open |
-| AI provider/model, eval set, cost metering (decision #11) | Open |
-| MVP slice & P0 dependency graph (decision #14) | Open |
+| AI provider/model, eval set, cost metering (decision #12) | Open |
+| MVP slice & P0 dependency graph (decision #13) | Open |
 | Managed Postgres migration trigger (when to leave self-hosted) | Deferred |
 | Future data platform (own sync engine / Appwrite / Firebase) | Deferred, checklist in ADR-0012 |
 | Multipart upload limits and background upload on RN CLI | Spike (ADR-0013) |

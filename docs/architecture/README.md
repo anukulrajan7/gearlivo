@@ -25,6 +25,8 @@
 | 14 | Data platform evolution: swappable sync, Postgres stays system of record | §5.1, §9.2 | DEFERRED | [0012](adr/0012-data-platform-evolution.md) |
 | 15 | Video evidence: resumable multipart upload to R2 | HND-02, VND-03 | PROPOSED (spike) | [0013](adr/0013-video-evidence-multipart-upload.md) |
 | 16 | AI condition comparison (before vs after) | AI-09, HND-05, §6.3 | PROPOSED (spike; model OPEN) | [0014](adr/0014-ai-condition-comparison.md) |
+| 17 | UI stack and token pipeline (shadcn/ui + RN Reusables, DTCG tokens) | §3.4, §9.4 accessibility | PROPOSED (spike `spikes/rn-reusables-cli/`) | [0015](adr/0015-ui-stack-and-tokens.md) |
+| 18 | i18n and content (i18next + ICU, org timezone, INR) | §3.4, §2.2 market entry | PROPOSED | [0016](adr/0016-i18n-and-content.md) |
 
 ## Non-negotiable invariants (from PRD §5.1)
 
