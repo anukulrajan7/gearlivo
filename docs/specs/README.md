@@ -68,7 +68,7 @@ The spec may be written now. **Code is blocked until the employment/IP check pas
 
 | # | Spec | Req / test prefix | Status |
 |---|---|---|---|
-| F1 | rental-messaging | `MSG` / `MST` | Planned (IP gate) |
+| F1 | [rental-messaging](rental-messaging/spec.md) | `MSG` / `MST` | Draft (IP gate) |
 | F2 | ai-voice-receptionist | `AVR` / `AVT` | Planned (IP gate) |
 
 Each spec lives at `docs/specs/<name>/spec.md`. A row is linked here once the spec exists.

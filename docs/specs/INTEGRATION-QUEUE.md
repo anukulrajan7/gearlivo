@@ -29,4 +29,9 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 24 | commands-and-sync §3 sync rules | Per-role history projection, `actor_directory` and `history_meta` streams | search-and-history §5.x | Open |
 | 25 | workspace-and-team Appendix A | `history.export`, `audit.read` (owner only) | search-and-history §5.x | Open |
 | 26 | prototype | ⌘K palette: results are records only. Drop the "History" group, or keep it only if SRH-OQ (history searchable) becomes yes | search-and-history | Open |
+| 27 | design-system DS-043 lint | Scoped exception for `MessageList` and `MessageDraft`, valid ONLY inside rental-messaging (H-23) | rental-messaging §5.y | Open |
+| 28 | secure-links LNK-043 | "No message box" gets an exception for `link.purpose = conversation` only | rental-messaging §5.z | Open |
+| 29 | vendors | "No message thread" gets an exception for the assigned vendor's subject conversation | rental-messaging §5.z | Open |
+| 30 | _vocabulary.md / CMD / Appendix A | Link purpose `conversation`; notice types `conversation_message_waiting` and `conversation_opened`; 12 MSG commands (incl. `message.sendFromLink`), 11 errors, 7 permission keys (A.9) | rental-messaging §5.x | Open |
+| 31 | New ADR | WhatsApp access path (direct Cloud API vs BSP) before any MSG code | rental-messaging MSG-OQ-06 | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |
