@@ -34,4 +34,7 @@ Cross-spec changes requested by one spec writer for a spec they don't own. The i
 | 29 | vendors | "No message thread" gets an exception for the assigned vendor's subject conversation | rental-messaging §5.z | Open |
 | 30 | _vocabulary.md / CMD / Appendix A | Link purpose `conversation`; notice types `conversation_message_waiting` and `conversation_opened`; 12 MSG commands (incl. `message.sendFromLink`), 11 errors, 7 permission keys (A.9) | rental-messaging §5.x | Open |
 | 31 | New ADR | WhatsApp access path (direct Cloud API vs BSP) before any MSG code | rental-messaging MSG-OQ-06 | Open |
+| 32 | customers | Phone verification (OTP to phone, needs DLT for SMS), needed by the receptionist (AVR-OQ-05) and WhatsApp consent (rental-messaging) | ai-voice-receptionist + rental-messaging §5.z | Open |
+| 33 | design-system | Composites `TranscriptView`, `AudioPlayer`, `UsageMeter` | ai-voice-receptionist §5.y | Open |
+| 34 | _vocabulary.md / CMD / Appendix A | AVR enums (identity level, outcome, flag, handoff reason, callback status and reason), `ai.proposal.source = voice`; 7 commands + `telephony.event.ingest`; 6 errors incl. `IP_GATE_CLOSED`; 4 permission keys | ai-voice-receptionist §5.x | Open |
 | 10 | Open-question IDs | Rename any remaining bare `OQ-` references | PLAN H-19 | Done for all written specs |
