@@ -433,7 +433,7 @@ None. The workbench collects no analytics. Product funnel events are defined in 
 | DST-007 | unit | **Given** a fixture with a 3.9:1 text pair and a `-foreground` token that has no pair **when** the script runs **then** it exits non-zero and lists both with theme and ratio. | DS-006 |
 | DST-008 | unit | **Given** an alternate `color.brand` ramp **when** the tokens are built and `rg 'color\.brand' packages/ui-web packages/ui-native` runs **then** the build and contrast check complete and the search finds nothing. | DS-007 |
 | DST-009 | unit | **Given** source containing `p-3`, `mt-[13px]` and `gap-1` on a block container **when** the spacing lint runs **then** each is an error; `gap-1` between an icon and its label passes. | DS-008 |
-| DST-010 | e2e-web | **Given** a page with money, a count, a date and a serial **when** computed styles are read **then** body font-family starts with Inter and lists Noto Sans Devanagari, the serial uses JetBrains Mono, and money, count and date have `font-variant-numeric: tabular-nums`. | DS-009 |
+| DST-010 | e2e-web | **Given** a page with money, a count, a date and a serial **when** computed styles are read **then** body font-family starts with Inter and lists Noto Sans Devanagari, Telugu, Tamil, Kannada and Bengali, the serial uses JetBrains Mono, and money, count and date have `font-variant-numeric: tabular-nums`. | DS-009 |
 | DST-011 | unit | **Given** source containing `#0f766e` or `rgb(15,118,110)` **when** the raw-value lint runs **then** it is an error; token classes pass. | DS-010 |
 | DST-012 | e2e-web | **Given** `prefers-reduced-motion: reduce` **when** a spinner, a skeleton and a dialog render **then** computed animation and transition durations are 0 and the spinner is static with its label. | DS-011 |
 | DST-013 | e2e-mobile | **Given** reduce motion enabled in the OS **when** a bottom sheet opens and a skeleton shows **then** two screenshots 300 ms apart are identical (no shimmer, no slide). | DS-011 |
@@ -498,7 +498,7 @@ Coverage of the template's required test areas: happy path and failure paths (st
 | DS-OQ-03 | Do NativeWind v4, RNR, `@rn-primitives` `PortalHost` and vision-camera work together on bare RN CLI with the New Architecture on iOS and Android? | Assume yes until the spike says otherwise | Open (spike) |
 | DS-OQ-04 | Which Tailwind major per platform? shadcn's current default is Tailwind 4; NativeWind v4 needs Tailwind 3 | Web on Tailwind 4 (`@theme` CSS), mobile on Tailwind 3 via NativeWind v4. One variable-name set feeds both (see DS-002). Check NativeWind v5 status in the spike | Open (ADR-0015) |
 | DS-OQ-05 | Radix or Base UI under shadcn? | Radix (H-3), because `@rn-primitives` mirrors the Radix API. Revisit if RNR moves | Open (ADR-0015) |
-| DS-OQ-06 | Is a Hindi UI in P0? | English only. Infrastructure, pseudo-locale and Devanagari render tests ship in P0; a `hi` catalogue is P1 | Open |
+| DS-OQ-06 | Is a Hindi UI in P0? | English only. Infrastructure, pseudo-locale and Devanagari render tests ship in P0; a `hi` catalogue is P1 | **Decided 2026-10-28 (H-24):** all 7 locales (en, hi, te, ta, kn, mr, bn) ship in P0, with render tests per script |
 | DS-OQ-07 | Which toast on mobile, and are toasts used at all? | No toast carries essential state (DS-014). Web: Sonner via shadcn. Mobile: evaluate `sonner-native` | Open (spike) |
 | DS-OQ-08 | Mobile date picking: native picker or a custom calendar sheet? | Native single-date pickers plus typed entry; a range is two fields (DS-031) | Open |
 | DS-OQ-09 | Scan sound defaults in a quiet warehouse? | Sound and haptic on by default; a per-user toggle (owned by `workspace-and-team` profile). Text always on (DS-025) | Open |
@@ -1021,7 +1021,7 @@ Every enum value in [_vocabulary.md](../_vocabulary.md) §3–§11 maps to one f
 
 ### C.1 Typography
 
-Fonts (DS-009): **Inter** for UI text; **Noto Sans Devanagari** as the fallback for Devanagari glyphs; **JetBrains Mono** for serials, asset IDs, `command_id` and codes. Tabular numerals (`font-variant-numeric: tabular-nums` on web; `fontVariant: ['tabular-nums']` on RN) for money, counts, dates, times and table number columns. Slashed or dotted zero in JetBrains Mono for serials. Fonts are self-hosted and bundled (no third-party font CDN); on mobile they ship in the app binary. Whether `tabular-nums` works with the bundled Inter on Android: verify in spike.
+Fonts (DS-009): **Inter** for UI text; **Noto Sans Devanagari / Telugu / Tamil / Kannada / Bengali** as per-script fallbacks, loaded per script on demand, with a line-height token per script (H-24, ADR-0016 amendment); **JetBrains Mono** for serials, asset IDs, `command_id` and codes. Tabular numerals (`font-variant-numeric: tabular-nums` on web; `fontVariant: ['tabular-nums']` on RN) for money, counts, dates, times and table number columns. Slashed or dotted zero in JetBrains Mono for serials. Fonts are self-hosted and bundled (no third-party font CDN); on mobile they ship in the app binary. Whether `tabular-nums` works with the bundled Inter on Android: verify in spike.
 
 | Token | Size / line height (px) | Weight | Use |
 |---|---|---|---|

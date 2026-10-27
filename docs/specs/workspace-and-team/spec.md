@@ -116,7 +116,7 @@ Today this means shared spreadsheet logins and WhatsApp groups nobody can remove
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
-| WSP-026 | The system shall let every user edit their display name and preferred language (English in P0; Hindi when ADR-0016 ships it). | ubiquitous | §2.2 |
+| WSP-026 | The system shall let every user edit their display name and preferred language from the 7 supported locales (`en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`; H-24). | ubiquitous | §2.2 |
 | WSP-027 | The system shall list a user's own active sessions with device name, platform, sign-in time and last activity (no location), and let them revoke any session other than the current one. | ubiquitous | §9.4 |
 | WSP-028 | When an owner revokes all sessions of a member, the system shall end those sessions immediately, without removing the membership. | event | §9.4 |
 | WSP-029 | If a session expires from inactivity (WSP-OQ-03), then the system shall require sign-in again, and the device's queued commands follow CMD-019. | unwanted | §9.2 |
@@ -339,7 +339,7 @@ Web S10
 
 - **Content:**
   1. Display name
-  2. Language (English; Hindi shown as "Coming soon" until ADR-0016 ships it)
+  2. Language: a picker with the 7 locales, each shown in its own script (English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ, मराठी, বাংলা). Changing it re-renders immediately; stored data is unchanged
   3. Sessions list: this device first, labelled "This device"; each other session has "Sign out"
   4. Sign out (CMD-029 dialog)
 - **Mobile:** a single scrolling screen under More.
@@ -533,7 +533,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WST-024 | integration | **Given** the approval policy **when** an attempt is made to turn off deposit adjustment **then** it is rejected `VALIDATION_FAILED`. Other points toggle, and thresholds are saved in paise. | WSP-023 |
 | WST-025 | integration | **Given** any approval point **when** the proposer tries to approve their own proposal **then** `FORBIDDEN`, under every policy configuration. | WSP-024 |
 | WST-026 | integration | **Given** policy v2 and a pending proposal evaluated under v2 **when** v3 is saved **then** the proposal still records v2, and approved decisions are unchanged. | WSP-025 |
-| WST-027 | e2e-mobile | **Given** a user **when** they change their display name **then** it shows across the app; Hindi shows "Coming soon". | WSP-026 |
+| WST-027 | e2e-mobile | **Given** a user **when** they change their display name **then** it shows across the app. **When** they pick తెలుగు **then** the whole UI switches to Telugu and serials and amounts stay in Latin digits. | WSP-026 |
 | WST-028 | e2e-web | **Given** a user signed in on 3 devices **when** they open Sessions **then** 3 rows show, without location, the current one labelled "This device" and not revocable. Revoking another ends it on the next request. | WSP-027 |
 | WST-029 | integration | **Given** a member with 2 sessions **when** an owner uses "Sign out of all devices" **then** both sessions end and the membership remains. | WSP-028 |
 | WST-030 | e2e-mobile | **Given** an idle session past the inactivity limit **when** the app opens **then** sign-in is required, and queued commands are kept (CMD-019). | WSP-029 |

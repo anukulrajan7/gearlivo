@@ -552,7 +552,7 @@ Screen coverage: GP-S01 ✓ GP-S02 ✓ GP-S03 ✓ GP-S04 ✓ GP-S05 ✓ GP-S06 �
 
 ### 6.5 Copy
 
-Rules: sentence case; state only verified facts; AI wording is "Possible …, needs your review"; no string concatenation; plan for 40% text expansion (Hindi). Error copy reuses the CMD error-code copy keys (`cmd.error.*`) except the two new codes.
+Rules: sentence case; state only verified facts; AI wording is "Possible …, needs your review"; no string concatenation; plan for 40% text expansion (Indian languages, H-24). Error copy reuses the CMD error-code copy keys (`cmd.error.*`) except the two new codes.
 
 | Key | English | Context / translator note | Max length | ICU placeholders / plurals |
 |---|---|---|---|---|

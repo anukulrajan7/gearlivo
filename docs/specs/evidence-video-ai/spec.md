@@ -420,7 +420,7 @@ Each row maps to an existing `evidence.status` plus an optional reason line. No 
 
 ### 6.5 Copy
 
-Rules: sentence case; state only verified facts; AI wording is "Possible …, needs your review"; no string concatenation; plan for 40% text expansion (Hindi). Error copy reuses the CMD error-code copy keys. Shared AI strings (`common.ai.*`) and status labels (`common.state.evidence.*`) are owned by design-system and are not repeated.
+Rules: sentence case; state only verified facts; AI wording is "Possible …, needs your review"; no string concatenation; plan for 40% text expansion (Indian languages, H-24). Error copy reuses the CMD error-code copy keys. Shared AI strings (`common.ai.*`) and status labels (`common.state.evidence.*`) are owned by design-system and are not repeated.
 
 | Key | English | Context / translator note | Max length | ICU |
 |---|---|---|---|---|

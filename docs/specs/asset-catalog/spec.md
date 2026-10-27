@@ -593,7 +593,7 @@ Screen coverage: CAT-S01 ✓ CAT-S02 ✓ CAT-S03 ✓ CAT-S04 ✓ CAT-S05 ✓ CAT
 | `cat.photos.add` | Add photos | Action | 15 | none |
 | `cat.photos.limit` | Up to 8 photos per asset. | Helper | 30 | none |
 
-Rules from the template apply: sentence case, verified facts only, no string concatenation, 40% expansion room for Hindi. State, derived-label and grade names come from the design-system map (`common.state.asset.*`, `common.state.assetDerived.*`, `common.state.grade.*`).
+Rules from the template apply: sentence case, verified facts only, no string concatenation, 40% expansion room for Indian languages (H-24). State, derived-label and grade names come from the design-system map (`common.state.asset.*`, `common.state.assetDerived.*`, `common.state.grade.*`).
 
 ### 6.6 Accessibility checklist
 

@@ -354,7 +354,7 @@ Cell text is the copy key (under `cmd.`) or behaviour. `n/a` = not applicable.
 
 ### 6.5 Copy
 
-Rules: sentence case; state only verified facts ("Queued" never says "sent"); no string concatenation; plan for 40% text expansion (Hindi). Plurals use ICU. Max length counts English characters.
+Rules: sentence case; state only verified facts ("Queued" never says "sent"); no string concatenation; plan for 40% text expansion (Indian languages, H-24). Plurals use ICU. Max length counts English characters.
 
 | Key | English | Context / translator note | Max length | ICU placeholders / plurals |
 |---|---|---|---|---|
