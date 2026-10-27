@@ -124,7 +124,7 @@ Writers touch only `docs/specs/<own>/`, `docs/research/<own>.md` and their assig
 | H-12 | The QR payload is an opaque `https://<domain>/q/<public_code>`, never the serial. The staff app resolves it to the asset; a browser shows the report page |
 | H-13 | A non-recipient reporter can submit, flagged "Unverified reporter". They see no customer data, and need an OTP to view status |
 | H-14 | Demo data lives in a separate demo workspace |
-| H-15 | Import brings units in as available / repair / retired. Units already with customers go through an "opening handover" (method `opening_balance`) |
+| H-15 | Import brings units in as available or repair (retired units are skipped; amended 2026-10-28 per onboarding-and-import, CAT-011). Units already with customers go through an "opening handover" (method `opening_balance`) |
 | H-16 | COM-06 RESHAPE (branding fields only) · COM-07 RESHAPE (outbound transactional only) · ~~COM-08 PARKED-DROP · AI-07 PARKED~~ → superseded by H-23 |
 | H-17 | Whole billable periods in P0; proration is P1 (FIN-06) |
 | H-18 | Late-return charges accrue as "estimated" and post only after approval |
@@ -134,6 +134,8 @@ Writers touch only `docs/specs/<own>/`, `docs/research/<own>.md` and their assig
 | H-22 | Multi-org users are allowed; one active org at a time, with a switcher |
 | H-23 | *(2026-10-28)* **Rental conversations (COM-08) and AI phone receptionist (AI-07) are un-parked** as future full specs `rental-messaging` and `ai-voice-receptionist`. They are allowed by founder decision but **IP-gated: no code until the employment/IP check passes**. Conversations are bound to one rental, asset or action; no staff-to-staff chat; email intake stays banned ([guardrails §2.4](../product/scope-and-guardrails.md#24-founder-decision-2026-10-28-h-23-un-parked-ip-gated)) |
 | H-24 | *(2026-10-28)* **Seven languages everywhere:** English + Hindi, Telugu, Tamil, Kannada, Marathi, Bengali, covering UI, link pages, notices, AI text (including code-mixed and romanised) and AI voice ([guardrails §5](../product/scope-and-guardrails.md#5-languages-h-24-people-use-gearlivo-in-their-own-language), ADR-0016 amendment, ADR-0018) |
+| H-25 | *(2026-10-28)* **Rent is owed from the contract start date** (RF-OQ-06). A cancellation before the start date posts nothing; there is no rent at reservation and no per-line start on delivery. |
+| H-26 | *(2026-10-28)* **A unit at a repair vendor is `repair`, with custodian `vendor`** (VEN-OQ-02, HOM-OQ-01). `out` means with a customer, recipient or delivering staff only. Home's "Out" count = units earning rent. |
 
 ## 6. Verification (run after every wave)
 
