@@ -1,0 +1,14 @@
+{
+  "name": "gearlivo-prototype",
+  "private": true,
+  "description": "Clickable dummy UI walkthrough of the Gearlivo specs. Docs tooling only - not product code.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5180 --strictPort --open",
+    "build": "vite build",
+    "preview": "vite preview --port 5181 --strictPort"
+  },
+  "devDependencies": {
+    "vite": "^8.3.5"
+  }
+}

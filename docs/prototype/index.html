@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%230f766e%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2718%27 font-family=%27Arial%27 font-weight=%27700%27 fill=%27white%27 text-anchor=%27middle%27%3EG%3C/text%3E%3C/svg%3E">
+<title>Gearlivo — product walkthrough (dummy UI)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ───────────────────────── Walkthrough shell ("spec dossier") ───────────────────────── */
+:root{
+  --paper:#f3efe6; --paper-2:#ebe5d8; --ink:#1c1917; --ink-2:#57534e; --rule:#d6cfbf;
+  --stamp:#b4532a; --stamp-2:#7c2d12; --hi:#fde68a;
+  --serif:"Fraunces",Georgia,serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");}
+.dossier{display:grid;grid-template-columns:264px 1fr 340px;height:100vh}
+@media (max-width:1280px){.dossier{grid-template-columns:232px 1fr}.notes{grid-column:1/-1;border-left:0;border-top:1px solid var(--rule)}.dossier{height:auto}}
+@media (max-width:820px){.dossier{grid-template-columns:1fr}.toc{max-height:220px}}
+.toc{border-right:1px solid var(--rule);overflow:auto;padding:24px 16px 32px}
+.brand{font-family:var(--serif);font-weight:800;font-size:28px;letter-spacing:-.02em;line-height:1}
+.brand small{display:block;font-family:var(--mono);font-weight:400;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);margin-top:8px}
+.toc h3{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--stamp);margin:24px 0 8px}
+.toc ol{list-style:none;margin:0;padding:0}
+.toc button{all:unset;display:flex;gap:8px;width:100%;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--ink-2);font-size:13px}
+.toc button .n{font-family:var(--mono);font-size:10px;color:var(--ink-2);opacity:.7;min-width:20px;padding-top:2px}
+.toc button:hover{background:var(--paper-2);color:var(--ink)}
+.toc button[aria-current="true"]{background:var(--ink);color:var(--paper)}
+.toc button[aria-current="true"] .n{color:var(--hi);opacity:1}
+.toc button:focus-visible,.ctl:focus-visible{outline:2px solid var(--stamp);outline-offset:2px}
+
+.stage{display:flex;flex-direction:column;min-width:0;overflow:auto}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 24px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(6px);z-index:5}
+.bar .grp{display:flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--rule);border-radius:999px;background:var(--paper-2)}
+.bar label{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);margin:0 4px 0 8px}
+.ctl{all:unset;cursor:pointer;font-size:12px;padding:4px 10px;border-radius:999px;color:var(--ink-2)}
+.ctl[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.spacer{flex:1}
+.nav{all:unset;cursor:pointer;font-family:var(--mono);font-size:12px;padding:6px 12px;border:1px solid var(--ink);border-radius:999px}
+.nav:hover{background:var(--ink);color:var(--paper)}
+.progress{height:2px;background:var(--rule)}.progress i{display:block;height:100%;background:var(--stamp);transition:width .4s}
+.canvas{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:32px 24px 56px;overflow-x:auto}
+.canvas:has(.browser){justify-content:safe center}
+.chapterhead{padding:24px 24px 0}
+.chapterhead .k{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--stamp)}
+.chapterhead h1{font-family:var(--serif);font-weight:600;font-size:34px;letter-spacing:-.02em;margin:4px 0 0;line-height:1.1}
+.notes{border-left:1px solid var(--rule);overflow:auto;padding:24px 24px 40px;background:linear-gradient(180deg,var(--paper-2),var(--paper) 30%)}
+.notes .k{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2)}
+.notes h2{font-family:var(--serif);font-size:22px;font-weight:600;margin:4px 0 12px;line-height:1.2}
+.stamp{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border:1.5px solid currentColor;border-radius:4px;transform:rotate(-2deg)}
+.st-draft{color:#15803d}.st-writing{color:#b45309}.st-planned{color:var(--ink-2)}.st-outline{color:#6d28d9}
+.notes .spec{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
+.notes a{color:var(--stamp-2)}
+.ids{font-family:var(--mono);font-size:11px;line-height:1.8;background:var(--paper);border:1px dashed var(--rule);border-radius:6px;padding:8px 10px;margin-bottom:16px}
+.notes ul{padding-left:18px;margin:0 0 16px}.notes li{margin-bottom:6px}
+.never{border-left:3px solid var(--stamp);padding:8px 12px;background:#fff7ed;border-radius:0 6px 6px 0;font-size:13px}
+.never b{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--stamp)}
+.try{font-size:13px;background:var(--hi);padding:8px 12px;border-radius:6px;margin-bottom:16px}
+.reveal{animation:rv .45s cubic-bezier(.2,.7,.2,1) both}
+.reveal-2{animation-delay:.06s}.reveal-3{animation-delay:.12s}
+@keyframes rv{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.reveal{animation:none}.progress i{transition:none}}
+
+/* ───────────────────────── Product tokens (design-system spec, Appendix A.5) ───────────────────────── */
+.app{--background:#fff;--foreground:#0f172a;--card:#fff;--muted:#f1f5f9;--muted-fg:#475569;--subtle-fg:#64748b;
+  --border:#e2e8f0;--border-strong:#cbd5e1;--input:#64748b;--ring:#0f766e;--link:#0f766e;
+  --primary:#0f766e;--primary-fg:#fff;--primary-hover:#115e59;--primary-subtle:#f0fdfa;--primary-subtle-fg:#134e4a;
+  --success:#15803d;--success-s:#f0fdf4;--success-sf:#14532d;--success-b:#16a34a;
+  --warning:#f59e0b;--warning-fg:#451a03;--warning-s:#fffbeb;--warning-sf:#78350f;--warning-b:#d97706;
+  --danger:#b91c1c;--danger-s:#fef2f2;--danger-sf:#7f1d1d;--danger-b:#dc2626;
+  --info:#1d4ed8;--info-s:#eff6ff;--info-sf:#1e3a8a;--info-b:#2563eb;
+  --neutral:#334155;--neutral-s:#f1f5f9;--neutral-sf:#1e293b;--neutral-b:#94a3b8;
+  --ai:#6d28d9;--ai-s:#f5f3ff;--ai-sf:#4c1d95;--ai-b:#7c3aed;
+  font-family:var(--sans);color:var(--foreground);background:var(--background);font-size:14px;line-height:1.45;font-feature-settings:"cv11","ss01"}
+.app[data-theme="dark"]{--background:#020617;--foreground:#f8fafc;--card:#0f172a;--muted:#1e293b;--muted-fg:#94a3b8;--subtle-fg:#94a3b8;
+  --border:#1e293b;--border-strong:#334155;--input:#94a3b8;--ring:#2dd4bf;--link:#2dd4bf;
+  --primary:#2dd4bf;--primary-fg:#042f2e;--primary-hover:#5eead4;--primary-subtle:#042f2e;--primary-subtle-fg:#ccfbf1;
+  --success:#4ade80;--success-s:#052e16;--success-sf:#86efac;--success-b:#22c55e;
+  --warning:#fbbf24;--warning-s:#451a03;--warning-sf:#fcd34d;--warning-b:#f59e0b;
+  --danger:#f87171;--danger-s:#450a0a;--danger-sf:#fca5a5;--danger-b:#ef4444;
+  --info:#60a5fa;--info-s:#172554;--info-sf:#93c5fd;--info-b:#3b82f6;
+  --neutral:#cbd5e1;--neutral-s:#1e293b;--neutral-sf:#f1f5f9;--neutral-b:#475569;
+  --ai:#c4b5fd;--ai-s:#2e1065;--ai-sf:#ddd6fe;--ai-b:#a78bfa}
+.app *{font-family:inherit}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.num{font-variant-numeric:tabular-nums}
+.app h1,.app h2,.app h3{margin:0;letter-spacing:-.01em}
+.app h1{font-size:20px;font-weight:700}.app h2{font-size:16px;font-weight:600}.app h3{font-size:14px;font-weight:600}
+.muted{color:var(--muted-fg)}.small{font-size:12px}.xs{font-size:11px}
+.row{display:flex;align-items:center;gap:8px}.col{display:flex;flex-direction:column;gap:8px}.wrap{flex-wrap:wrap}.grow{flex:1}.between{justify-content:space-between}
+.g16{gap:16px}.g24{gap:24px}.g4{gap:4px}
+.card{background:var(--card);border:1px solid var(--border-strong);border-radius:12px;padding:16px}
+.card.tight{padding:12px}
+.sep{height:1px;background:var(--border);margin:8px 0}
+.btn{appearance:none;border:1px solid transparent;border-radius:8px;padding:0 16px;height:40px;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn:focus-visible,.app input:focus-visible,.app button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.btn-p{background:var(--primary);color:var(--primary-fg)}.btn-p:hover{background:var(--primary-hover)}
+.btn-s{background:var(--muted);color:var(--foreground);border-color:var(--border-strong)}
+.btn-g{background:transparent;color:var(--link)}
+.btn-d{background:var(--danger);color:#fff}
+.btn-ai{background:var(--ai-s);color:var(--ai-sf);border-color:var(--ai-b)}
+.btn-sm{height:32px;padding:0 12px;font-size:13px}
+.btn-lg{height:48px;width:100%;font-size:15px}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.reason{font-size:12px;color:var(--muted-fg);display:flex;gap:4px;align-items:center;margin-top:4px}
+.input{height:44px;border:1px solid var(--input);border-radius:8px;padding:0 12px;width:100%;background:var(--background);color:var(--foreground);font-size:15px}
+.lbl{font-size:13px;font-weight:600;margin-bottom:4px;display:block}
+.b{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid;white-space:nowrap}
+.b svg{width:12px;height:12px}
+.b-success{background:var(--success-s);color:var(--success-sf);border-color:var(--success-b)}
+.b-warning{background:var(--warning-s);color:var(--warning-sf);border-color:var(--warning-b)}
+.b-danger{background:var(--danger-s);color:var(--danger-sf);border-color:var(--danger-b)}
+.b-info{background:var(--info-s);color:var(--info-sf);border-color:var(--info-b)}
+.b-neutral{background:var(--neutral-s);color:var(--neutral-sf);border-color:var(--neutral-b)}
+.b-ai{background:var(--ai-s);color:var(--ai-sf);border-color:var(--ai-b)}
+.b-solid.b-danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px dashed var(--border-strong);color:var(--muted-fg)}
+.chip.q{border-color:var(--info-b);color:var(--info-sf);background:var(--info-s)}
+.chip.ok{border-style:solid;border-color:var(--success-b);color:var(--success-sf);background:var(--success-s)}
+.chip.rej{border-style:solid;border-color:var(--danger-b);color:var(--danger-sf);background:var(--danger-s)}
+.ico{width:16px;height:16px;flex:none}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:12px;font-weight:600;color:var(--muted-fg);padding:8px 12px;border-bottom:1px solid var(--border-strong);background:var(--muted)}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tr:hover td{background:color-mix(in srgb,var(--muted) 60%,transparent)}
+.tile{border:1px solid var(--border-strong);border-radius:12px;padding:12px 16px;background:var(--card);cursor:pointer;text-align:left}
+.tile .v{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tile .l{font-size:12px;color:var(--muted-fg);display:flex;gap:4px;align-items:center}
+.banner{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:8px;font-size:13px;border:1px solid}
+.banner.warn{background:var(--warning-s);color:var(--warning-sf);border-color:var(--warning-b)}
+.banner.info{background:var(--info-s);color:var(--info-sf);border-color:var(--info-b)}
+.banner.ai{background:var(--ai-s);color:var(--ai-sf);border-color:var(--ai-b)}
+.banner.dng{background:var(--danger-s);color:var(--danger-sf);border-color:var(--danger-b)}
+.banner.ok{background:var(--success-s);color:var(--success-sf);border-color:var(--success-b)}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl li{display:grid;grid-template-columns:16px 1fr;gap:12px;padding:0 0 16px;position:relative}
+.tl li:before{content:"";position:absolute;left:7px;top:16px;bottom:0;width:2px;background:var(--border)}
+.tl li:last-child:before{display:none}
+.tl .dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--primary);background:var(--background);margin-top:2px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:13px}.kv dt{color:var(--muted-fg)}.kv dd{margin:0;font-weight:500}
+.steps{display:flex;gap:4px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--border)}.steps i.on{background:var(--primary)}
+.thumb{aspect-ratio:4/3;border-radius:8px;background:linear-gradient(135deg,var(--muted),var(--border-strong));display:flex;align-items:flex-end;padding:6px;font-size:11px;color:var(--muted-fg);position:relative;overflow:hidden}
+.thumb.ok:after{content:"✓";position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:var(--success);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}
+.thumb.flag{outline:2px solid var(--ai-b);outline-offset:-2px}
+.prog{height:6px;border-radius:3px;background:var(--border);overflow:hidden}.prog i{display:block;height:100%;background:var(--primary)}
+.otp{display:flex;gap:8px}.otp span{width:44px;height:52px;border:1px solid var(--input);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600;font-family:var(--mono)}
+.otp span.f{border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 30%,transparent)}
+.kbd{font-family:var(--mono);font-size:11px;padding:1px 6px;border:1px solid var(--border-strong);border-radius:4px;background:var(--muted)}
+.check{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.check .box{width:22px;height:22px;border-radius:6px;border:2px solid var(--input);display:flex;align-items:center;justify-content:center;flex:none}
+.check.done .box{background:var(--success);border-color:var(--success);color:#fff}
+.check.miss .box{border-color:var(--danger);color:var(--danger)}
+.sig{height:120px;border:1px dashed var(--input);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted-fg);position:relative}
+.sig svg{position:absolute;inset:0;width:100%;height:100%}
+
+/* Phone frame */
+.phone{width:375px;flex:none;border-radius:44px;padding:12px;background:#0b0b0c;box-shadow:0 30px 60px -20px rgba(28,25,23,.45),0 0 0 1px #2a2a2a inset}
+.phone .scr{border-radius:34px;overflow:hidden;height:760px;display:flex;flex-direction:column;position:relative}
+.sbar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13px;font-weight:600;flex:none}
+.notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:110px;height:30px;border-radius:20px;background:#0b0b0c}
+.ahead{display:flex;align-items:center;gap:8px;padding:8px 16px 12px;flex:none}
+.ahead .t{font-size:18px;font-weight:700;flex:1}
+.ibtn{width:40px;height:40px;border-radius:10px;border:1px solid var(--border-strong);background:var(--card);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--foreground)}
+.pbody{flex:1;overflow:auto;padding:0 16px 16px;display:flex;flex-direction:column;gap:12px}
+.pab{padding:12px 16px;border-top:1px solid var(--border);background:var(--background);flex:none}
+.tabs{display:flex;border-top:1px solid var(--border);padding:6px 4px 18px;flex:none;background:var(--background)}
+.tabs button{all:unset;flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted-fg);cursor:pointer;padding:4px 0;position:relative}
+.tabs button[aria-current="page"]{color:var(--primary);font-weight:600}
+.tabs .badge{position:absolute;top:0;right:calc(50% - 20px);min-width:16px;height:16px;border-radius:8px;background:var(--danger);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.offl{margin:0 16px 8px;display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:8px;background:var(--neutral-s);color:var(--neutral-sf);border:1px solid var(--neutral-b);font-size:12px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:20px 20px 0 0;border-top:1px solid var(--border-strong);padding:8px 16px 24px;box-shadow:0 -16px 40px rgba(0,0,0,.18)}
+.sheet .grab{width:40px;height:4px;border-radius:2px;background:var(--border-strong);margin:4px auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.viewfinder{height:300px;border-radius:16px;background:radial-gradient(circle at 50% 45%,#334155,#0f172a 70%);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.viewfinder .fr{width:200px;height:120px;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.viewfinder .lab{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:#e2e8f0;font-size:12px}
+.viewfinder .laser{position:absolute;left:calc(50% - 90px);width:180px;height:2px;background:#2dd4bf;box-shadow:0 0 12px #2dd4bf;animation:las 1.6s ease-in-out infinite alternate}
+@keyframes las{from{top:calc(50% - 50px)}to{top:calc(50% + 50px)}}
+@media (prefers-reduced-motion:reduce){.viewfinder .laser{animation:none;top:50%}}
+
+/* Browser frame */
+.browser{width:min(1120px,100%);min-width:900px;flex:none;border-radius:12px;overflow:hidden;box-shadow:0 30px 60px -24px rgba(28,25,23,.4),0 0 0 1px var(--rule)}
+.chrome{height:40px;background:#e7e2d6;display:flex;align-items:center;gap:12px;padding:0 12px}
+.dots{display:flex;gap:6px}.dots i{width:11px;height:11px;border-radius:50%;background:#d4cdbd}
+.url{flex:1;max-width:520px;height:26px;border-radius:6px;background:#f8f6f0;display:flex;align-items:center;padding:0 10px;font-family:var(--mono);font-size:11px;color:#57534e}
+.wapp{display:grid;grid-template-columns:220px 1fr;min-height:640px}
+.side{border-right:1px solid var(--border);padding:12px 8px;display:flex;flex-direction:column;gap:2px;background:var(--card)}
+.side .org{display:flex;align-items:center;gap:8px;padding:8px;margin-bottom:8px;border:1px solid var(--border);border-radius:10px}
+.side .logo{width:28px;height:28px;border-radius:8px;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.side button{all:unset;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--muted-fg)}
+.side button:hover{background:var(--muted);color:var(--foreground)}
+.side button[aria-current="page"]{background:var(--primary-subtle);color:var(--primary-subtle-fg);font-weight:600}
+.top{height:56px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;padding:0 24px}
+.search{flex:1;max-width:420px;min-width:0;white-space:nowrap;overflow:hidden;height:36px;border:1px solid var(--border-strong);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--muted-fg);font-size:13px;cursor:pointer;background:var(--background)}
+.sync{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted-fg)}.sync i{width:8px;height:8px;border-radius:50%;background:var(--success)}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--muted);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.wmain{padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.crumbs{font-size:12px;color:var(--muted-fg)}
+.grid2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.palette{position:absolute;inset:0;background:rgba(2,6,23,.45);display:flex;justify-content:center;padding-top:80px}
+.palette .p{width:560px;background:var(--card);border-radius:12px;border:1px solid var(--border-strong);box-shadow:0 30px 60px rgba(0,0,0,.3);overflow:hidden;height:max-content}
+.palette .q{display:flex;gap:8px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);font-size:15px}
+.palette .g{padding:8px}.palette .g h4{margin:8px 8px 4px;font-size:11px;color:var(--muted-fg);text-transform:uppercase;letter-spacing:.06em}
+.palette .it{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;font-size:13px}.palette .it.on{background:var(--muted)}
+
+/* Link page frame */
+.linkpage{width:390px;border-radius:24px;overflow:hidden;box-shadow:0 30px 60px -24px rgba(28,25,23,.45),0 0 0 1px var(--rule)}
+.lhead{padding:16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.lbody{padding:16px;display:flex;flex-direction:column;gap:12px;min-height:560px}
+.lfoot{padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--muted-fg);display:flex;justify-content:space-between}
+
+/* Info / never screens */
+.poster{width:min(980px,100%);background:var(--ink);color:var(--paper);border-radius:16px;padding:40px;position:relative;overflow:hidden}
+.poster h2{font-family:var(--serif);font-size:40px;font-weight:600;line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
+.poster .lead{color:#d6d3d1;max-width:640px;margin-bottom:24px}
+.poster .gridx{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.poster .x{border:1px solid #44403c;border-radius:12px;padding:14px;background:#292524}
+.poster .x b{display:block;font-family:var(--serif);font-size:18px;margin-bottom:4px}
+.poster .x s{color:#fca5a5;text-decoration-thickness:2px}
+.poster .x span{font-size:12px;color:#d6d3d1}
+.poster .yes{border-color:#14532d;background:#052e16}
+.poster .yes b{color:#86efac}
+</style>
+</head>
+<body>
+<div class="dossier">
+  <nav class="toc" aria-label="Walkthrough chapters">
+    <div class="brand">Gearlivo<small>Product walkthrough · dummy UI</small></div>
+    <div id="toc"></div>
+  </nav>
+
+  <main class="stage" id="stage">
+    <div class="bar" role="toolbar" aria-label="Preview controls">
+      <div class="grp" role="group" aria-label="Role"><label>Role</label>
+        <button class="ctl" data-role="owner">Owner</button><button class="ctl" data-role="operations">Operations</button><button class="ctl" data-role="warehouse">Warehouse</button><button class="ctl" data-role="technician">Technician</button>
+      </div>
+      <div class="grp" role="group" aria-label="Network"><label>Network</label>
+        <button class="ctl" data-net="online">Online</button><button class="ctl" data-net="offline">Offline</button>
+      </div>
+      <div class="grp" role="group" aria-label="Theme"><label>Theme</label>
+        <button class="ctl" data-theme="light">Light</button><button class="ctl" data-theme="dark">Dark</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="nav" id="prev" aria-label="Previous screen">← Prev</button>
+      <button class="nav" id="next" aria-label="Next screen">Next →</button>
+    </div>
+    <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+    <div class="chapterhead"><div class="k" id="chk"></div><h1 id="cht"></h1></div>
+    <div class="canvas" id="canvas"></div>
+  </main>
+
+  <aside class="notes" id="notes" aria-live="polite"></aside>
+</div>
+
+<script>
+/* ───────────── state ───────────── */
+const st = {i:0, role:'owner', offline:false, theme:'light', scanBad:false, reserving:false, palette:true};
+const REPO = 'https://github.com/anukulrajan7/gearlivo/blob/main/docs/';
+const SPEC = n => REPO+'specs/'+n+'/spec.md';
+const STATUS = {
+  'commands-and-sync':'draft','design-system':'draft','app-shell':'draft','workspace-and-team':'draft',
+  'rental-golden-path':'draft','evidence-video-ai':'draft',
+  'asset-catalog':'draft','customers':'draft','secure-links':'draft','smart-actions':'draft',
+  'service-and-replacement':'planned','extensions':'planned','vendors':'planned','rental-finance':'planned',
+  'ai-intake':'planned','notifications':'planned','search-and-history':'planned','home-and-reports':'planned',
+  'onboarding-and-import':'planned','scope-and-guardrails':'draft'
+};
+const STATUS_LABEL = {draft:'Spec · Draft', writing:'Spec · being written', planned:'Spec · Planned', outline:'Outline'};
+
+/* ───────────── icons (lucide-like) ───────────── */
+const P = {
+ home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+ laptop:'<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
+ rental:'<path d="M8 3h8l4 4v14H4V3h4"/><path d="M8 3v4h8"/><path d="M8 12h8M8 16h5"/>',
+ action:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+ more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+ users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+ truck:'<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+ rupee:'<path d="M6 4h12M6 9h12M6 4c6 0 8 2 8 5s-3 5-8 5l8 6"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/>',
+ check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ x:'<path d="M6 6l12 12M18 6 6 18"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+ wifioff:'<path d="M2 8.5a16 16 0 0 1 5-2.7M22 8.5a16 16 0 0 0-9.5-3.4M5 12a11 11 0 0 1 3.5-2M19 12a11 11 0 0 0-2.4-1.6M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/><path d="M3 3l18 18"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+ back:'<path d="M15 5l-7 7 7 7"/>',
+ cloud:'<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/><path d="M12 12v5M9.5 14.5 12 12l2.5 2.5"/>',
+ spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+ lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ wrench:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+ cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+ plug:'<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+ swap:'<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+ qr:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3M14 21h1"/>',
+ file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+ shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+ up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+ refresh:'<path d="M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3"/><path d="M5 4v4h4M19 20v-4h-4"/>'
+};
+const ic = (n,c='ico') => '<svg class="'+c+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(P[n]||'')+'</svg>';
+
+/* ───────────── design-system composites (simplified) ───────────── */
+const B = (role,label,icon,solid) => '<span class="b b-'+role+(solid?' b-solid':'')+'">'+(icon?ic(icon):'')+label+'</span>';
+const STATE = {
+  available:['success','Available','check'], out:['info','Out','truck'], inspection:['warning','In inspection','clock'],
+  repair:['warning','In repair','wrench'], retired:['neutral','Retired','x'], lost:['danger','Lost','alert'],
+  reserved:['info','Reserved','cal'], overdue:['danger','Overdue','alert'], awaiting:['info','Awaiting acknowledgement','clock'],
+  draft:['neutral','Draft','file'], rreserved:['info','Reserved','cal'], active:['success','Active','check'], partial:['warning','Partially returned','swap'],
+  proposed:['neutral','Proposed','file'], approved:['info','Approved','check'], assigned:['info','Assigned','users'], executing:['info','Executing','clock'], blocked:['warning','Blocked','lock'], completed:['success','Completed','check']
+};
+const SB = (k,solid) => {const s=STATE[k]; return B(s[0],s[1],s[2],solid);};
+const money = p => '₹'+Number(p).toLocaleString('en-IN');
+const needsConn = () => st.offline ? '<div class="reason">'+ic('wifioff')+'Needs connection</div>' : '';
+const onlineBtn = (label,cls,go,extra='') => st.offline
+  ? '<button class="btn '+cls+'" disabled aria-describedby="nc">'+label+'</button>'+needsConn()
+  : '<button class="btn '+cls+'" '+(go?'data-go="'+go+'"':'')+' '+extra+'>'+label+'</button>';
+
+/* role matrices — app-shell spec §3.1 */
+const MOBILE_TABS = {owner:['Home','Assets','Rentals','Actions','More'],operations:['Home','Assets','Rentals','Actions','More'],warehouse:['Home','Assets','Rentals','Actions','More'],technician:['Home','Assets','Actions','More']};
+const WEB_SIDE = {owner:['Home','Assets','Rentals','Actions','Customers','Vendors','Finance','Reports','Settings'],operations:['Home','Assets','Rentals','Actions','Customers','Vendors','Reports'],warehouse:['Home','Assets','Rentals','Actions'],technician:['Home','Assets','Actions']};
+const TAB_IC = {Home:'home',Assets:'laptop',Rentals:'rental',Actions:'action',More:'more',Customers:'users',Vendors:'truck',Finance:'rupee',Reports:'chart',Settings:'gear'};
+const TAB_GO = {Home:'home-m',Assets:'scan',Rentals:'rental-detail',Actions:'my-actions',More:'outbox',Customers:'customers',Vendors:'vendor-assign',Finance:'finance',Reports:'home-w',Settings:'team'};
+const WEB_GO = {Home:'home-w',Assets:'assets',Rentals:'rental-detail',Actions:'actions-w',Customers:'customers',Vendors:'vendor-assign',Finance:'finance',Reports:'home-w',Settings:'team'};
+const ROLE_NAME = {owner:'Priya Rao · Owner',operations:'Dev Singh · Operations',warehouse:'Arjun K · Warehouse',technician:'Sana Iqbal · Technician'};
+
+/* frames */
+function phone({title,back,body,active,pab,overlay,tabs=true,header=true}){
+  const t = MOBILE_TABS[st.role].map(n=>'<button '+(n===active?'aria-current="page"':'')+' data-go="'+TAB_GO[n]+'">'+ic(TAB_IC[n])+n+(n==='More'&&st.offline?'<span class="badge" aria-label="3 unsynced changes">3</span>':'')+'</button>').join('');
+  return '<div class="phone reveal"><div class="scr app" data-theme="'+st.theme+'">'
+   +'<div class="notch"></div><div class="sbar"><span class="num">9:41</span><span class="row g4">'+(st.offline?ic('wifioff'):'')+'<span class="xs">'+(st.offline?'No signal':'5G')+'</span></span></div>'
+   +(header?'<div class="ahead">'+(back?'<button class="ibtn" aria-label="Back" data-go="'+back+'">'+ic('back')+'</button>':'')+'<div class="t">'+title+'</div><button class="ibtn" aria-label="Scan" data-go="scan">'+ic('scan')+'</button></div>':'')
+   +(st.offline?'<div class="offl" role="status">'+ic('wifioff')+'<span>Offline: you can scan, hand over and inspect. Reservations, approvals and payments need connection.</span></div>':'')
+   +'<div class="pbody">'+body+'</div>'+(pab?'<div class="pab">'+pab+'</div>':'')+(tabs?'<nav class="tabs" aria-label="Main">'+t+'</nav>':'')+(overlay||'')+'</div></div>';
+}
+function web({url,active,body,overlay}){
+  const side = WEB_SIDE[st.role].map(n=>'<button '+(n===active?'aria-current="page"':'')+' data-go="'+WEB_GO[n]+'">'+ic(TAB_IC[n])+n+'</button>').join('');
+  return '<div class="browser reveal"><div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">app.gearlivo.in'+url+'</div></div>'
+   +'<div class="app wapp" data-theme="'+st.theme+'" style="position:relative"><aside class="side" aria-label="Sidebar"><div class="org"><div class="logo">A</div><div><div style="font-weight:600;font-size:13px">Acme Rentals</div><div class="xs muted">Hyderabad · INR</div></div></div>'+side+'</aside>'
+   +'<div style="min-width:0"><div class="top"><div class="search" data-go="palette">'+ic('search')+'Search assets, rentals, customers… <span class="grow"></span><span class="kbd">⌘K</span></div><span class="grow"></span>'
+   +'<span class="sync">'+(st.offline?'<i style="background:var(--neutral)"></i>Offline':'<i></i>Synced')+'</span><div class="avatar" title="'+ROLE_NAME[st.role]+'">'+ROLE_NAME[st.role].split(' ').map(w=>w[0]).slice(0,2).join('')+'</div></div>'
+   +'<div class="wmain">'+body+'</div></div>'+(overlay||'')+'</div></div>';
+}
+function linkp({purpose,body}){
+  return '<div class="linkpage reveal"><div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">gearlivo.in/l/••••••</div></div>'
+   +'<div class="app" data-theme="'+st.theme+'"><div class="lhead"><div class="side" style="all:unset"><div class="logo" style="width:28px;height:28px;border-radius:8px;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-weight:800">A</div></div><div><div style="font-weight:600">Acme Rentals</div><div class="xs muted">'+purpose+'</div></div></div>'
+   +'<div class="lbody">'+body+'</div><div class="lfoot"><span>Privacy</span><span>Powered by Gearlivo</span></div></div></div>';
+}
+function denied(what){return '<div class="card" style="text-align:center;padding:40px">'+ic('lock','ico')+'<h2 style="margin-top:8px">Not available for your role</h2><p class="muted small">'+what+' — this is hidden by <span class="mono">can()</span>, not just by the UI. Switch role in the toolbar.</p></div>';}
+
+/* ───────────── screens ───────────── */
+const S = [];
+const add = o => S.push(o);
+
+/* 1. Access */
+add({ch:'Access',t:'Sign in',id:'signin',spec:'workspace-and-team',ids:'WSP-001…005 · WSP-S01',
+ notes:['Email + 6-digit code. No passwords to build or leak.','Same response whether the email exists or not (WSP-002).','5 requests/hour, 5 wrong codes → locked.'],
+ render:()=>phone({title:'',tabs:false,header:false,body:
+  '<div style="margin-top:48px" class="col g16"><div class="logo" style="width:48px;height:48px;border-radius:14px;background:var(--primary);color:var(--primary-fg);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px">G</div>'
+  +'<div><h1 style="font-size:26px">Sign in to Gearlivo</h1><p class="muted">Run your rental fleet from one place.</p></div>'
+  +'<div><label class="lbl" for="em">Work email</label><input id="em" class="input" value="priya@acmerentals.in"></div>'
+  +'<p class="small muted">We\'ll email you a 6-digit code. No password needed.</p></div>',
+  pab:onlineBtn('Send code','btn-p btn-lg','code')})});
+add({ch:'Access',t:'Enter the code',id:'code',spec:'workspace-and-team',ids:'WSP-004 · WSP-005 · WSP-034 · WSP-S02',
+ notes:['One-time-code autofill on iOS, Android and web.','Wrong, expired or used codes all show the same message — no hints for attackers.'],
+ render:()=>phone({title:'Enter the code',back:'signin',tabs:false,body:
+  '<p class="muted">Sent to priya@acmerentals.in</p><div class="otp" aria-label="6-digit code"><span>4</span><span>8</span><span>2</span><span>9</span><span class="f">1</span><span></span></div>'
+  +'<p class="small muted">Resend in 0:42 · <span style="color:var(--link)">Use a different email</span></p>',
+  pab:onlineBtn('Verify','btn-p btn-lg','create-ws')})});
+add({ch:'Access',t:'Create your workspace',id:'create-ws',spec:'workspace-and-team',ids:'FND-01 · WSP-006…008 · WSP-S04',
+ notes:['Creator becomes the only owner.','Each workspace is isolated by row-level security (CMD-032).','Timezone drives due dates and reminders — but never moves rental dates later (WSP-021).'],
+ render:()=>phone({title:'Create your workspace',back:'code',tabs:false,body:
+  '<div><label class="lbl">Business name</label><input class="input" value="Acme Rentals"></div>'
+  +'<div><label class="lbl">Timezone</label><input class="input" value="Asia/Kolkata (IST)"><div class="reason">Used for due dates, reminders and working hours.</div></div>'
+  +'<div><label class="lbl">Business contact email</label><input class="input" value="ops@acmerentals.in"></div>'
+  +'<div class="card tight row">'+ic('rupee')+'<span class="small">Currency: Indian rupee (₹)</span></div>',
+  pab:onlineBtn('Create workspace','btn-p btn-lg','setup')})});
+
+/* 2. Onboarding */
+add({ch:'Onboarding',t:'Setup checklist',id:'setup',spec:'onboarding-and-import',ids:'FND-03 · ONB (planned)',
+ notes:['A fixed checklist computed from your data — not a to-do builder.','Goal: first asset and first rental without a sales call.','Demo data lives in a separate demo workspace (H-14).'],
+ render:()=>web({url:'/welcome',active:'Home',body:
+  '<div class="row between"><div><h1>Welcome, Priya</h1><p class="muted">3 of 6 done · finish your first rental without a call</p></div><button class="btn btn-s" data-go="home-w">Skip to Home</button></div>'
+  +'<div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>'
+  +'<div class="grid2"><div class="card col">'
+  +[['Create workspace',1],['Invite your team',1],['Add laptop models',1],['Import assets (CSV)',0,'import'],['Add your first customer',0],['Complete a first rental',0]].map(x=>'<div class="check '+(x[1]?'done':'')+'"><div class="box">'+(x[1]?ic('check'):'')+'</div><div class="grow">'+x[0]+'</div>'+(x[1]?B('success','Done','check'):'<button class="btn btn-sm btn-p" data-go="'+(x[2]||'rental-new')+'">Start</button>')+'</div>').join('')
+  +'</div><div class="card col"><h2>Try with sample data</h2><p class="small muted">Open a demo workspace with 40 fictional laptops and 3 customers. Your real workspace stays empty and clean.</p><button class="btn btn-s">Open demo workspace</button><div class="sep"></div><h3>Need the label sheet?</h3><p class="small muted">Print QR labels for every unit after import.</p></div></div>'})});
+add({ch:'Onboarding',t:'Import assets — preflight',id:'import',spec:'onboarding-and-import',ids:'FND-04 · AST-02 · ONB (planned)',
+ notes:['Errors are shown BEFORE anything is saved (dry run).','Duplicate serials are explicit — you choose, nothing is silently merged.','Units already with customers come in through an "opening handover", not a raw import (H-15).'],
+ render:()=>web({url:'/import/assets',active:'Assets',body:
+  '<div class="crumbs">Assets / Import</div><div class="row between"><h1>Import assets</h1><div class="steps" style="width:280px"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div></div>'
+  +'<div class="banner warn">'+ic('alert')+'<div><b>Preflight: 412 rows ready, 3 need attention.</b> Nothing has been saved yet.</div></div>'
+  +'<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Row</th><th>Serial</th><th>Model</th><th>Issue</th><th>Choose</th></tr></thead><tbody>'
+  +'<tr><td class="mono">17</td><td class="mono">8H2K4Q3</td><td>Dell Latitude 5440</td><td>'+B('warning','Duplicate serial (row 214)','alert')+'</td><td><button class="btn btn-sm btn-s">Keep first</button></td></tr>'
+  +'<tr><td class="mono">88</td><td class="mono">C02FQ1</td><td>MacBook Air M2</td><td>'+B('danger','Warranty date 31/02/2025 invalid','x')+'</td><td><button class="btn btn-sm btn-s">Fix value</button></td></tr>'
+  +'<tr><td class="mono">301</td><td class="mono">5CD3192</td><td>HP EliteBook 840</td><td>'+B('info','Already in Gearlivo','file')+'</td><td><button class="btn btn-sm btn-s">Skip</button></td></tr>'
+  +'</tbody></table></div><div class="row"><span class="grow"></span><button class="btn btn-s">Download error report</button>'+onlineBtn('Import 412 assets','btn-p','assets')+'</div>'})});
+
+/* 3. Home */
+add({ch:'Home',t:'Home — owner (web)',id:'home-w',spec:'home-and-reports',ids:'RPT-01 · RPT-02 · HOM (planned) · SHL',
+ notes:['Every tile reconciles to asset states — each unit sits in exactly one bucket.','Exception rows are DERIVED from state; they disappear when resolved. No read/unread, no inbox.','Try switching role: warehouse and technician get a different Home.'],
+ render:()=>{
+  if(st.role==='technician') return web({url:'/',active:'Home',body:'<h1>Good morning, Sana</h1><div class="grid3">'+tile('Inspections today',4,'clock')+tile('Repairs assigned',2,'wrench')+tile('Waiting for parts',1,'lock')+'</div><div class="card"><h2>Next up</h2><p class="muted small">INSPECT · GL-000118 Dell Latitude 5440 · returned 10:12 · due 14:00</p><button class="btn btn-p btn-sm" data-go="inspection">Open inspection</button></div>'});
+  if(st.role==='warehouse') return web({url:'/',active:'Home',body:'<h1>Today at the warehouse</h1><div class="grid3">'+tile('Dispatches today',6,'truck')+tile('Returns expected',3,'swap')+tile('In inspection',5,'clock')+'</div><div class="card"><h2>Dispatch · R-1042 Northwind Tech</h2><p class="muted small">20 laptops · DELIVER assigned to you · due 15:00</p><button class="btn btn-p btn-sm" data-go="handover-scan">Start handover</button></div>'});
+  return web({url:'/',active:'Home',body:
+  '<div class="row between"><div><h1>Good morning, Priya</h1><p class="muted small">Tuesday 28 Oct · Asia/Kolkata</p></div></div>'
+  +'<div class="grid5">'+tile('Available',212,'check','success')+tile('Out',168,'truck','info')+tile('Reserved next 7 days',24,'cal','info')+tile('Overdue',7,'alert','danger')+tile('In inspection / repair',19,'clock','warning')+'</div>'
+  +'<div class="grid2"><div class="card col"><div class="row between"><h2>Needs you</h2><span class="xs muted">derived from state · disappears when resolved</span></div>'
+  +exc('danger','alert','7 laptops overdue','Northwind Tech · R-1031 · 3 days late','Create COLLECT','actions-w')
+  +exc('warning','lock','2 approvals waiting for you','Deposit deduction ₹1,200 · Replacement GL-000207','Review','approval')
+  +exc('ai','spark','1 AI proposal to review','"Laptop not charging since morning" → REPLACE?','Review','ai-intake')
+  +exc('danger','mail','1 notice failed to deliver','Return reminder to riya@northwind.in bounced','Retry','notices')
+  +'</div><div class="card col"><h2>Due back this week</h2>'
+  +[['Northwind Tech','R-1031','3 Nov',4],['Zephyr Labs','R-1037','4 Nov',2],['Helio Edu','R-1040','6 Nov',10]].map(r=>'<div class="row between small"><div><b>'+r[0]+'</b> <span class="mono muted">'+r[1]+'</span></div><span class="num">'+r[3]+' units · '+r[2]+'</span></div>').join('<div class="sep"></div>')
+  +'</div></div>'});}});
+function tile(l,v,i,role){return '<button class="tile" data-go="assets"><div class="l">'+ic(i)+l+'</div><div class="v" style="'+(role?'color:var(--'+role+')':'')+'">'+v+'</div></button>';}
+function exc(role,i,a,b,btn,go){return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--border)">'+B(role,'',i)+'<div class="grow"><div style="font-weight:600">'+a+'</div><div class="small muted">'+b+'</div></div><button class="btn btn-sm btn-s" data-go="'+go+'">'+btn+'</button></div>';}
+add({ch:'Home',t:'Home — warehouse (phone)',id:'home-m',spec:'app-shell',ids:'SHL role × navigation · HOM (planned)',
+ notes:['Tabs follow the role matrix: a technician has no Rentals tab (SHL §3.1).','Scan is always one tap away in the header.','Toggle Offline: the More tab shows a badge for unsynced changes.'],
+ render:()=>phone({title:'Today',active:'Home',body:
+  '<div class="grid3" style="grid-template-columns:repeat(3,1fr);gap:8px">'+tile('Dispatch',6,'truck')+tile('Returns',3,'swap')+tile('Inspect',5,'clock')+'</div>'
+  +'<h3 style="margin-top:8px">Next</h3>'+actCard('DELIVER','R-1042 · Northwind Tech','20 laptops · due 15:00','handover-scan','assigned')
+  +actCard('COLLECT','R-1031 · Northwind Tech','4 laptops · overdue 3 days','return','overdue')
+  +actCard('INSPECT','GL-000118 · Dell Latitude 5440','returned 10:12','inspection','executing')})});
+function actCard(type,a,b,go,state){return '<button class="card tight row" style="text-align:left;cursor:pointer;width:100%" data-go="'+go+'"><div class="grow col g4"><div class="row"><span class="mono xs" style="font-weight:600;letter-spacing:.06em">'+type+'</span>'+SB(state,state==='overdue')+'</div><div style="font-weight:600">'+a+'</div><div class="small muted">'+b+'</div></div>'+ic('back','ico" style="transform:rotate(180deg)')+'</button>';}
+
+/* 4. Assets */
+add({ch:'Assets',t:'Asset list',id:'assets',spec:'asset-catalog',ids:'AST-01…04 · AST-08 · CAT · DataTable',
+ notes:['Filtering and sorting run in SQL (local SQLite), never in JavaScript (ARCHITECTURE §8).','"Reserved" and "Overdue" are derived labels — stored states are only: available, out, inspection, repair, retired, lost (H-6).','Every state = colour + icon + text. Never colour alone.'],
+ render:()=>web({url:'/assets',active:'Assets',body:
+  '<div class="row between"><h1>Assets <span class="muted" style="font-weight:400">412</span></h1><div class="row"><button class="btn btn-s" data-go="labels">'+ic('qr')+'Print labels</button><button class="btn btn-p">Add asset</button></div></div>'
+  +'<div class="row wrap"><span class="chip">State: any ▾</span><span class="chip">Model: any ▾</span><span class="chip">Custodian ▾</span><span class="chip">Location: Hyderabad WH ▾</span></div>'
+  +'<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Asset</th><th>Serial</th><th>Model</th><th>State</th><th>With</th><th>Next</th></tr></thead><tbody>'
+  +[['GL-000123','8H2K4Q3','Dell Latitude 5440','out','Riya Sharma · Northwind','Due 31 Jan'],['GL-000118','7F1L2P9','Dell Latitude 5440','inspection','Warehouse','Inspect'],['GL-000207','C02FQ1XK','MacBook Air M2','repair','FixIt Services','Promised 30 Oct'],['GL-000231','5CD3192X','HP EliteBook 840','available','Hyderabad WH','Reserved 3 Nov'],['GL-000045','PF3K8M2','Lenovo T14','lost','Last: Kabir Mehta','—']]
+   .map(r=>'<tr data-go="asset-detail" style="cursor:pointer"><td><b class="mono">'+r[0]+'</b></td><td class="mono">'+r[1]+'</td><td>'+r[2]+'</td><td>'+SB(r[3])+(r[5].startsWith('Reserved')?' '+SB('reserved'):'')+'</td><td class="small">'+r[4]+'</td><td class="small muted">'+r[5]+'</td></tr>').join('')
+  +'</tbody></table></div><p class="xs muted">No board view, by design. Lists only.</p>'})});
+add({ch:'Assets',t:'Asset detail',id:'asset-detail',spec:'asset-catalog',ids:'AST-03 · AST-06 · AST-07 · ACT-06 · PRD §3.4',
+ notes:['Every detail page answers: current state, who has it, next valid action, money, history (PRD §3.4).','Custody is derived from movement events — never edited directly.','History is an event log with NO comment box (non-overlap).'],
+ render:()=>web({url:'/assets/GL-000123',active:'Assets',body:
+  '<div class="crumbs">Assets / GL-000123</div><div class="row between"><div class="row g16"><div class="thumb" style="width:72px">'+ic('laptop')+'</div><div><h1>Dell Latitude 5440 <span class="mono muted" style="font-weight:400">GL-000123</span></h1><div class="row small muted"><span class="mono">SN 8H2K4Q3</span>·<span>i5 / 16 GB / 512 GB</span>·<span>Grade B</span></div></div></div><div class="row">'+SB('out')+SB('awaiting')+'</div></div>'
+  +'<div class="grid2"><div class="col g16"><div class="card"><h2>Who has it</h2><div class="sep"></div><dl class="kv"><dt>Custodian</dt><dd>Arjun K (delivering staff)</dd><dt>Recipient</dt><dd>Riya Sharma · Northwind Tech</dd><dt>Rental</dt><dd><span class="mono">R-1042</span> · 1 Nov – 31 Jan</dd><dt>Accessories</dt><dd>Charger ✓ · Bag ✓</dd></dl></div>'
+  +'<div class="card"><h2>History</h2><div class="sep"></div><ol class="tl">'
+  +[['Handover completed','Arjun K · 28 Oct 11:04 · 4 photos'],['Scanned out','Arjun K · 28 Oct 10:52 · scan'],['Reserved for R-1042','Dev Singh · 21 Oct'],['Marked ready','Sana Iqbal · 18 Oct · inspection passed']].map(e=>'<li><span class="dot"></span><div><div style="font-weight:600">'+e[0]+'</div><div class="small muted">'+e[1]+'</div></div></li>').join('')
+  +'</ol></div></div><div class="col g16"><div class="card col"><h2>Next valid action</h2><p class="small muted">Waiting for Riya to acknowledge receipt.</p>'+onlineBtn('Resend acknowledgement link','btn-p','ack-link')+'<button class="btn btn-s" data-go="ai-intake">Report a fault</button></div>'
+  +'<div class="card"><h2>Money</h2><div class="sep"></div><dl class="kv"><dt>Rate</dt><dd class="num">'+money(1500)+' / month</dd><dt>Deposit held</dt><dd class="num">'+money(5000)+'</dd></dl></div>'
+  +'<div class="card"><h2>Evidence</h2><div class="grid3" style="margin-top:8px"><div class="thumb ok">Lid</div><div class="thumb ok">Screen</div><div class="thumb ok">Serial</div></div></div></div></div>'})});
+add({ch:'Assets',t:'Scan to find',id:'scan',spec:'asset-catalog',ids:'AST-04 · GP-010 · GP-011 · ScanSheet',
+ notes:['The QR holds an opaque link (/q/…), never the serial (H-12).','Feedback is text + haptic + sound, not just colour.','Scan is a speed path, not a dependency — manual serial search is always there.'],
+ render:()=>phone({title:'Scan',active:'Assets',body:
+  '<div class="viewfinder" role="img" aria-label="Camera viewfinder"><div class="fr"></div><div class="laser"></div><div class="lab">Point at the QR label</div></div>'
+  +'<button class="btn btn-s" style="width:100%">Type serial instead</button>'
+  +'<div class="card tight col"><div class="row">'+B('success','Match','check')+'<span class="small muted">Scanned just now</span></div><div style="font-weight:600">Dell Latitude 5440 · <span class="mono">GL-000231</span></div><div class="row">'+SB('available')+SB('reserved')+'</div><button class="btn btn-p btn-sm" data-go="asset-detail">Open asset</button></div>'})});
+add({ch:'Assets',t:'Print QR labels',id:'labels',spec:'asset-catalog',ids:'AST-04 · AST-09 (P1 batch)',
+ notes:['Label = opaque QR + business ID + short serial. A browser scan without the app opens the public "report a problem" page.'],
+ render:()=>web({url:'/assets/labels',active:'Assets',body:
+  '<h1>Label sheet · 24 labels</h1><div class="grid4">'+Array.from({length:8},(_,k)=>'<div class="card tight row">'+ic('qr','ico" style="width:56px;height:56px')+'<div><div class="mono" style="font-weight:600">GL-0002'+(31+k)+'</div><div class="xs muted mono">…'+(3192+k)+'X</div><div class="xs muted">Acme Rentals</div></div></div>').join('')+'</div><div class="row"><span class="grow"></span><button class="btn btn-p">Download PDF</button></div>'})});
+
+/* 5. Rentals */
+add({ch:'Rentals',t:'New rental — pick units',id:'rental-new',spec:'rental-golden-path',ids:'RNT-01 · RNT-03 · GP-001…006 · H-10',
+ notes:['Rental creation is web-only in P0; phones do field work (H-10).','Ineligible units are visible but not selectable — with the reason.','Price preview shows the maths per line, in integer paise underneath.'],
+ render:()=>web({url:'/rentals/new',active:'Rentals',body: st.role==='warehouse'||st.role==='technician'?denied('Creating rentals'):
+  '<div class="crumbs">Rentals / New</div><h1>New rental · Northwind Tech</h1><div class="steps" style="max-width:420px"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>'
+  +'<div class="grid2"><div class="card col"><div class="row between"><h2>Pick units · 1 Nov – 31 Jan</h2><span class="chip">Dell Latitude 5440 ▾</span></div>'
+  +[['GL-000231','available',1,''],['GL-000232','available',1,''],['GL-000118','inspection',0,'In inspection — not ready'],['GL-000233','available',0,'Reserved 15 Nov–30 Dec (R-1044)'],['GL-000234','available',1,'']].map(u=>'<div class="check '+(u[2]?'done':'')+'" style="'+(u[3]?'opacity:.6':'')+'"><div class="box">'+(u[2]?ic('check'):'')+'</div><span class="mono grow">'+u[0]+'</span>'+SB(u[1])+(u[3]?'<span class="xs muted">'+u[3]+'</span>':'')+'</div>').join('')
+  +'</div><div class="card col"><h2>Price preview</h2><table class="tbl"><tbody><tr><td>3 × Dell Latitude 5440</td><td class="num">'+money(1500)+' × 3 mo</td><td class="num" style="text-align:right">'+money(13500)+'</td></tr><tr><td>Deposit (expected)</td><td></td><td class="num" style="text-align:right">'+money(15000)+'</td></tr></tbody></table><p class="xs muted">Monthly policy effective 1 Nov · whole billable periods (H-17)</p>'
+  +(st.offline?onlineBtn('Reserve 3 units','btn-p'):'<button class="btn btn-p" id="reserveBtn">Reserve 3 units</button>')+'</div></div>'})});
+add({ch:'Rentals',t:'Reservation conflict',id:'conflict',spec:'rental-golden-path',ids:'GP-004 · GP-005 · ADR-0001 · PRD §5.2 #1',
+ notes:['Two people reserved the same laptop at the same moment. The database (exclusion constraint) let exactly one win.','All-or-nothing: no line was reserved. Nothing half-done.','The loser sees alternatives, not just an error.'],
+ render:()=>web({url:'/rentals/new',active:'Rentals',body:
+  '<h1>New rental · Northwind Tech</h1><div class="banner dng" role="alert">'+ic('alert')+'<div><b>Couldn\'t reserve — GL-000232 was just reserved by Dev Singh for R-1043.</b><div class="small">No units were reserved. Pick an alternative and try again.</div></div></div>'
+  +'<div class="card col"><h2>Alternatives for 1 Nov – 31 Jan</h2>'+['GL-000234','GL-000240','GL-000241'].map(a=>'<div class="row between" style="padding:6px 0"><span class="mono">'+a+' · Dell Latitude 5440 · Grade A</span><button class="btn btn-sm btn-s">Use this</button></div>').join('')+'</div><div class="row"><span class="grow"></span><button class="btn btn-p" data-go="rental-detail">Reserve with GL-000234</button></div>'})});
+add({ch:'Rentals',t:'Rental detail',id:'rental-detail',spec:'rental-golden-path',ids:'RNT-04 · RNT-05 · RNT-07 · RNT-08 · RNT-09 · FIN-03',
+ notes:['Status follows line milestones: reserved → active → partially returned → completed.','Partial return releases only the returned lines\' deposit (§5.1 #6).','The contract PDF records its terms version and who accepted it.'],
+ render:()=>web({url:'/rentals/R-1042',active:'Rentals',body: st.role==='technician'?denied('Rentals'):
+  '<div class="crumbs">Rentals / R-1042</div><div class="row between"><div><h1>R-1042 · Northwind Tech</h1><p class="muted small">1 Nov – 31 Jan · monthly · 20 laptops · Contract v3 accepted by Riya Sharma</p></div><div class="row">'+SB('active')+'<button class="btn btn-s">'+ic('file')+'Contract PDF</button>'+(st.role==='warehouse'?'':'<button class="btn btn-p" data-go="extend">Extend</button>')+'</div></div>'
+  +'<div class="grid2"><div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Unit</th><th>Recipient</th><th>Line</th><th>Custody</th></tr></thead><tbody>'
+  +[['GL-000123','Riya Sharma','out','awaiting'],['GL-000124','Kabir Mehta','out','out'],['GL-000125','Asha Iyer','out','out'],['GL-000126','—','reserved','available']].map(r=>'<tr><td class="mono">'+r[0]+'</td><td>'+r[1]+'</td><td>'+(r[2]==='out'?B('info','Out','truck'):SB('rreserved'))+'</td><td>'+SB(r[3])+'</td></tr>').join('')
+  +'</tbody></table></div><div class="col g16"><div class="card col"><h2>Next</h2><button class="btn btn-p" data-go="my-actions">Create DELIVER for 1 unit</button><button class="btn btn-s" data-go="return">Create COLLECT</button></div>'
+  +(st.role==='warehouse'?'':'<div class="card col" id="dep"><h2>Deposit</h2><dl class="kv"><dt>Held</dt><dd class="num">'+money(100000)+'</dd><dt>Released</dt><dd class="num">'+money(0)+'</dd><dt>Adjustments</dt><dd>'+B('warning','₹1,200 waiting for approval','clock')+'</dd></dl><button class="btn btn-s btn-sm" data-go="deposit">Open deposit</button></div>')+'</div></div>'})});
+
+/* 6. Handover */
+add({ch:'Handover',t:'My actions (phone)',id:'my-actions',spec:'smart-actions',ids:'ACT-01…03 · SA',
+ notes:['"My actions" = typed rental operations on real assets. Not a task list.','No "New" button with a free title, no board, no custom statuses.','Grouped by Overdue / Today / Upcoming in the org timezone.'],
+ render:()=>phone({title:'My actions',active:'Actions',body:
+  '<h3 style="color:var(--danger)">Overdue</h3>'+actCard('COLLECT','R-1031 · Northwind Tech','4 laptops · 3 days late','return','overdue')
+  +'<h3>Today</h3>'+actCard('DELIVER','R-1042 · Northwind Tech','20 laptops · due 15:00','handover-scan','assigned')+actCard('INSPECT','GL-000118','returned 10:12','inspection','executing')
+  +'<h3>Upcoming</h3>'+actCard('DELIVER','R-1044 · Helio Edu','10 laptops · Thu 3 Nov','handover-scan','approved')})});
+add({ch:'Handover',t:'Handover — scan units',id:'handover-scan',spec:'rental-golden-path',ids:'HND-01 · GP-010 · GP-011 · §5.2 #3',
+ notes:['Each serial is checked instantly against the phone\'s local copy, then re-checked by the server.','Wrong unit → SERIAL_MISMATCH with "Re-scan". Try the button below.','Works fully offline.'],
+ render:()=>phone({title:'Hand over · R-1042',back:'my-actions',active:'Actions',body:
+  '<div class="steps"><i class="on"></i><i></i><i></i><i></i></div><div class="small muted">Step 1 of 4 · Scan units</div>'
+  +'<div class="viewfinder" style="height:200px"><div class="fr" style="width:170px;height:100px"></div><div class="laser"></div><div class="lab">Scanning…</div></div>'
+  +(st.scanBad?'<div class="banner dng" role="alert">'+ic('x')+'<div><b>Wrong laptop.</b> GL-000140 is not on this handover. Re-scan GL-000126.</div></div>':'<div class="banner ok" role="status">'+ic('check')+'<div><b>GL-000125 matched.</b> 3 of 4 scanned.</div></div>')
+  +'<div class="card tight col">'+[['GL-000123',1],['GL-000124',1],['GL-000125',1],['GL-000126',0]].map(u=>'<div class="row between"><span class="mono">'+u[0]+'</span>'+(u[1]?B('success','Scanned','check'):B('neutral','Waiting','clock'))+'</div>').join('')+'</div>'
+  +'<button class="btn btn-s btn-sm" id="badScan">'+(st.scanBad?'Simulate correct scan':'Simulate wrong scan')+'</button>',
+  pab:'<button class="btn btn-p btn-lg" data-go="handover-evidence">Next: accessories & condition</button>'})});
+add({ch:'Handover',t:'Accessories & condition evidence',id:'handover-evidence',spec:'evidence-video-ai',ids:'HND-02 · AST-05 · GP-012 · GP-013 · EVD-001…008',
+ notes:['Guided capture: fixed angles make before/after comparable for AI later.','Big videos upload in resumable parts — a dropped network resumes, not restarts (ADR-0013).','Missing charger at dispatch needs an explicit waiver with a reason.'],
+ render:()=>phone({title:'Condition · GL-000126',back:'handover-scan',active:'Actions',body:
+  '<div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div>'
+  +'<h3>Accessories</h3><div class="check done"><div class="box">'+ic('check')+'</div><span class="grow">Charger 65W</span>'+B('success','Issued','check')+'</div><div class="check done"><div class="box">'+ic('check')+'</div><span class="grow">Laptop bag</span>'+B('success','Issued','check')+'</div>'
+  +'<div class="row between"><h3>Photos & video · 6 of 8</h3><span class="xs muted">checklist</span></div>'
+  +'<div class="grid3" style="grid-template-columns:repeat(4,1fr);gap:6px">'+['Lid','Screen on','Keyboard','Left ports','Right ports','Bottom'].map(x=>'<div class="thumb ok">'+x+'</div>').join('')+'<div class="thumb">'+ic('cam')+' Serial</div><div class="thumb">'+ic('cam')+' Video</div></div>'
+  +'<div class="card tight col"><div class="row between small"><span>'+ic('cloud')+' walkaround.mp4 · 84 MB</span><span class="num">part 7 of 17</span></div><div class="prog"><i style="width:41%"></i></div><div class="xs muted">'+(st.offline?'Paused — waiting for connection. Will resume from part 8.':'Uploading in the background')+'</div></div>',
+  pab:'<button class="btn btn-p btn-lg" data-go="handover-ack">Next: acknowledgement</button>'})});
+add({ch:'Handover',t:'Recipient acknowledges',id:'handover-ack',spec:'rental-golden-path',ids:'HND-03 · GP-015 · GP-016 · CMD-016',
+ notes:['Custody moves warehouse → delivering staff on completion, then → recipient only after acknowledgement.','Signature always has a typed-name alternative (accessibility).','Offline? The handover is QUEUED — the screen never pretends it\'s done (CMD-016). Toggle Offline to see.'],
+ render:()=>phone({title:'Acknowledge · GL-000126',back:'handover-evidence',active:'Actions',body:
+  '<div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>'
+  +'<div class="card tight"><div style="font-weight:600">Asha Iyer · Northwind Tech</div><div class="small muted">Dell Latitude 5440 · GL-000126 · charger, bag · terms v3</div></div>'
+  +'<label class="lbl">Sign here</label><div class="sig"><svg viewBox="0 0 300 120" aria-hidden="true"><path d="M30 80c20-40 40 30 60-5s30-35 45 10 25-20 40-15 20 30 45 5" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></div>'
+  +'<div><label class="lbl">Or type full name</label><input class="input" value="Asha Iyer"></div>'
+  +(st.offline?'<div class="row"><span class="chip q">'+ic('clock')+'Queued: saved on this device</span></div><div class="small muted">Custody still shows Warehouse until this syncs. Marked "Handover queued".</div>':'<button class="btn btn-g btn-sm" data-go="ack-link">Send acknowledgement link instead</button>'),
+  pab:'<button class="btn btn-p btn-lg" data-go="'+(st.offline?'outbox':'asset-detail')+'">Complete handover</button>'})});
+add({ch:'Handover',t:'Acknowledgement link (recipient)',id:'ack-link',spec:'secure-links',ids:'CUS-04 · GP-017 · GP-018 · LNK',
+ notes:['No app, no account: a single-use capability link scoped to ONE handover.','Opening the link (GET) never uses it up — so WhatsApp previews can\'t burn it.','Expired or forwarded links show a neutral page with zero data.'],
+ render:()=>linkp({purpose:'Confirm you received a laptop',body:
+  '<h2>Hi Asha, please confirm receipt</h2><div class="card tight"><dl class="kv"><dt>Device</dt><dd>Dell Latitude 5440</dd><dt>Serial</dt><dd class="mono">…92X6</dd><dt>Accessories</dt><dd>Charger 65W, bag</dd><dt>Return by</dt><dd>31 Jan 2027</dd><dt>Terms</dt><dd>Version 3 · <span style="color:var(--link)">read</span></dd></dl></div>'
+  +'<div class="grid3" style="gap:6px"><div class="thumb ok">Lid</div><div class="thumb ok">Screen</div><div class="thumb ok">Ports</div></div><p class="xs muted">Photos taken at handover, 28 Oct 11:02.</p>'
+  +'<button class="btn btn-p btn-lg" data-go="recipient-page">I received this</button><p class="xs muted" style="text-align:center">Not you? Close this page. This link works once and expires in 72 hours.</p>'})});
+
+/* 7. Return & inspection */
+add({ch:'Return & inspection',t:'Return — missing charger',id:'return',spec:'rental-golden-path',ids:'HND-04 · GP-022 · GP-023 · §5.2 #4',
+ notes:['Missing accessory → an explicit, typed discrepancy. No automatic charge, no silent deposit change.','The laptop goes straight to inspection (quarantine) — never "available" directly.','Partial return: only scanned lines change.'],
+ render:()=>phone({title:'Collect · R-1031',back:'my-actions',active:'Actions',body:
+  '<div class="banner ok">'+ic('check')+'<div><b>GL-000098 scanned in.</b> Moved to inspection.</div></div>'
+  +'<h3>Accessories received</h3><div class="check done"><div class="box">'+ic('check')+'</div><span class="grow">Laptop bag</span>'+B('success','Received','check')+'</div>'
+  +'<div class="check miss"><div class="box">'+ic('x')+'</div><span class="grow">Charger 65W</span>'+B('danger','Missing','x')+'</div>'
+  +'<div class="card tight col"><div class="row">'+B('warning','Discrepancy','alert')+'<span class="small">Charger missing on GL-000098</span></div><div class="xs muted">Operations will decide: found, charged via deposit (needs approval), or written off.</div></div>'
+  +'<div class="small muted">3 of 4 units collected · R-1031 is now <b>partially returned</b>.</div>',
+  pab:'<button class="btn btn-p btn-lg" data-go="inspection">Done</button>'})});
+add({ch:'Return & inspection',t:'Inspection with AI suggestions',id:'inspection',spec:'evidence-video-ai',ids:'HND-05 · HND-06 · AIC-001…015 · GP-027 · AI-09',
+ notes:['AI compares before/after keyframes and FLAGS differences. Humans decide cause and charges.','AI suggestions sit in their own violet panel, labelled — never mixed with human findings.','"Mark ready" stays disabled while any finding or discrepancy is undecided — reason shown.'],
+ render:()=>web({url:'/inspections/GL-000098',active:'Actions',body:
+  '<div class="crumbs">Actions / INSPECT GL-000098</div><div class="row between"><h1>Inspect · Dell Latitude 5440 <span class="mono muted" style="font-weight:400">GL-000098</span></h1>'+SB('inspection')+'</div>'
+  +'<div class="grid2"><div class="col g16"><div class="card col"><h2>Checklist</h2>'+['Powers on','Keyboard & trackpad','Battery health ≥ 80%','Ports'].map(c=>'<div class="check done"><div class="box">'+ic('check')+'</div>'+c+'</div>').join('')+'<div class="row"><span class="small muted">Grade</span>'+B('neutral','B · minor wear','')+'</div></div>'
+  +'<div class="card col"><h2>Open items</h2>'+B('warning','Charger missing (discrepancy)','alert')+'</div></div>'
+  +'<div class="col g16"><div class="card col" style="border-color:var(--ai-b)"><div class="row between"><h2 style="color:var(--ai-sf)">'+ic('spark')+' AI suggestion</h2>'+B('ai','Needs your review','spark')+'</div>'
+  +'<p class="small">Possible new scratch on the lid, top-left. Confidence: medium (0.71).</p><div class="grid2" style="grid-template-columns:1fr 1fr;gap:8px"><div><div class="xs muted">Before · 1 Aug dispatch</div><div class="thumb">Lid</div></div><div><div class="xs muted">After · today</div><div class="thumb flag">Lid · region</div></div></div>'
+  +'<div class="row"><button class="btn btn-sm btn-ai">Confirm finding</button><button class="btn btn-sm btn-s">Dismiss</button></div><p class="xs muted">AI never sets charges or liability. A confirmed finding can lead to a proposed deduction that still needs another person\'s approval.</p></div>'
+  +'<div class="card col"><button class="btn btn-p" disabled>Mark ready</button><div class="reason">'+ic('lock')+'Blocked by: 1 discrepancy, 1 undecided AI finding</div></div></div></div>'})});
+add({ch:'Return & inspection',t:'Deposit — propose deduction',id:'deposit',spec:'rental-golden-path',ids:'FIN-03 · GP-029…033 · ACT-04 · §5.2 #10',
+ notes:['Money is an append-only ledger in paise. Corrections are reversals, never edits.','The person who proposes can never approve (separation of duties).','Two simultaneous releases on the same line → exactly one wins.'],
+ render:()=>web({url:'/rentals/R-1031/deposit',active:'Rentals',body: (st.role!=='owner'&&st.role!=='operations')?denied('Deposits'):
+  '<div class="crumbs">Rentals / R-1031 / Deposit</div><h1>Deposit · R-1031</h1>'
+  +'<div class="card" style="padding:0"><table class="tbl"><thead><tr><th>Entry</th><th>Line</th><th>By</th><th style="text-align:right">Amount</th></tr></thead><tbody>'
+  +'<tr><td>'+B('info','Deposit held','rupee')+'</td><td class="mono">all 4</td><td>Dev Singh · 1 Aug</td><td class="num" style="text-align:right">'+money(20000)+'</td></tr>'
+  +'<tr><td>'+B('success','Released','check')+'</td><td class="mono">GL-000097</td><td>Dev Singh · 26 Oct</td><td class="num" style="text-align:right">−'+money(5000)+'</td></tr>'
+  +'<tr><td>'+B('warning','Deduction proposed','clock')+'</td><td class="mono">GL-000098</td><td>Dev Singh · today</td><td class="num" style="text-align:right">−'+money(1200)+'</td></tr></tbody></table></div>'
+  +'<div class="banner warn">'+ic('lock')+'<div><b>Waiting for approval by another user.</b> Reason: charger missing (discrepancy on GL-000098). Dev proposed this, so Dev cannot approve it.</div></div>'
+  +'<div class="row"><span class="grow"></span>'+(st.role==='owner'?onlineBtn('Review & approve','btn-p','approval'):'<button class="btn btn-p" disabled>Approve</button><div class="reason">'+ic('lock')+'You proposed this</div>')+'</div>'})});
+
+/* 8. Smart Actions */
+add({ch:'Smart Actions',t:'All actions (web table)',id:'actions-w',spec:'smart-actions',ids:'ACT-01…05 · RPT-02 · SA',
+ notes:['Seven typed operations only: DELIVER, COLLECT, RETURN, INSPECT, REPAIR, REPLACE, EXTEND.','Each one links to a real asset or rental — there is no blank action.','A table with filters. No kanban board, ever (non-overlap).'],
+ render:()=>web({url:'/actions',active:'Actions',body:
+  '<div class="row between"><h1>Actions</h1><span class="xs muted">Actions start from an asset or rental — there is no blank "New action"</span></div>'
+  +'<div class="row wrap"><span class="chip">Type: any ▾</span><span class="chip">State: open ▾</span><span class="chip">Assignee ▾</span><span class="chip">Due: this week ▾</span></div>'
+  +'<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>Type</th><th>For</th><th>State</th><th>Assignee</th><th>Due</th></tr></thead><tbody>'
+  +[['COLLECT','R-1031 · 4 units','overdue','Arjun K','25 Oct'],['REPLACE','GL-000207 → GL-000240','proposed','—','Today'],['DELIVER','R-1042 · 20 units','assigned','Arjun K','Today 15:00'],['INSPECT','GL-000098','executing','Sana Iqbal','Today 16:00'],['REPAIR','GL-000207','blocked','FixIt Services','30 Oct'],['EXTEND','R-1037','approved','Dev Singh','4 Nov']]
+   .map(r=>'<tr><td class="mono" style="font-weight:600">'+r[0]+'</td><td>'+r[1]+'</td><td>'+(r[2]==='overdue'?SB('overdue',1):SB(r[2]))+(r[2]==='blocked'?' <span class="xs muted">awaiting vendor</span>':'')+'</td><td>'+r[3]+'</td><td class="num">'+r[4]+'</td></tr>').join('')
+  +'</tbody></table></div>'})});
+add({ch:'Smart Actions',t:'Approval review',id:'approval',spec:'smart-actions',ids:'ACT-04 · WSP-023…025 · §5.1 #5',
+ notes:['Approval and execution are separate: nothing is allocated until approved.','Shows proposed vs approved, the policy version, and why approval is needed.','Edits after approval require approval again.'],
+ render:()=>web({url:'/actions/A-5521',active:'Actions',body: st.role!=='owner'?denied('Approving'):
+  '<div class="crumbs">Actions / REPLACE A-5521</div><div class="row between"><h1>Approve replacement?</h1>'+SB('proposed')+'</div>'
+  +'<div class="grid2"><div class="card col"><h2>Proposed by Dev Singh · from an AI proposal</h2><dl class="kv"><dt>Faulty unit</dt><dd class="mono">GL-000207 · MacBook Air M2</dd><dt>Replacement</dt><dd class="mono">GL-000240 · Grade A · available</dd><dt>Recipient</dt><dd>Kabir Mehta · Zephyr Labs</dd><dt>Plan</dt><dd>DELIVER new + COLLECT old, Thu 30 Oct</dd><dt>Cost impact</dt><dd>None (same rate)</dd></dl></div>'
+  +'<div class="card col"><h2>Why approval?</h2><p class="small">Policy v3 · "Replacement" is on.</p><p class="small muted">Separation of duties: Dev proposed, so Dev can\'t approve.</p><div class="row">'+onlineBtn('Approve','btn-p','replace')+'<button class="btn btn-s">Reject</button></div></div></div>'})});
+
+/* 9. Service */
+add({ch:'Service & replacement',t:'Report a problem (customer QR)',id:'report',spec:'service-and-replacement',ids:'SRV-01 · H-12 · H-13 · SVC (planned)',
+ notes:['The employee scans the sticker on their laptop — no app, no login.','Typed categories + text + photo. NOT a ticket or chat: there is no conversation.','Not the registered user? Still accepted, flagged "unverified", shown no customer data (H-13).'],
+ render:()=>linkp({purpose:'Report a problem with your laptop',body:
+  '<h2>What\'s wrong with GL-000207?</h2><p class="small muted">MacBook Air M2 · rented by Zephyr Labs</p>'
+  +'<div class="col">'+['Won\'t charge','Screen problem','Keyboard / trackpad','Won\'t turn on','Damage','Something else'].map((c,k)=>'<label class="check '+(k===0?'done':'')+'" style="cursor:pointer"><span class="box">'+(k===0?ic('check'):'')+'</span>'+c+'</label>').join('')+'</div>'
+  +'<div><label class="lbl">Tell us more (optional)</label><div class="input" style="height:72px;padding-top:10px;font-size:14px">Laptop not charging since morning, light doesn\'t come on</div></div>'
+  +'<button class="btn btn-s">'+ic('cam')+'Add photo</button><button class="btn btn-p btn-lg" data-go="ai-intake">Send report</button>'})});
+add({ch:'Service & replacement',t:'AI intake proposal',id:'ai-intake',spec:'ai-intake',ids:'AI-01…04 · §6.3 · §5.2 #8 · ITK (planned)',
+ notes:['AI turns the text into a structured PROPOSAL. It never commits, charges or promises a date.','The original message is kept and shown.','If AI is down, "Create manually" always works (AI-04).'],
+ render:()=>web({url:'/proposals/P-881',active:'Home',body:
+  '<div class="crumbs">Home / Proposals</div><h1>Review AI proposal</h1><div class="grid2"><div class="card col"><h2>Original report</h2><p class="small">"Laptop not charging since morning, light doesn\'t come on"</p><p class="xs muted">Kabir Mehta (verified recipient) · via QR on GL-000207 · 09:14</p></div>'
+  +'<div class="card col" style="border-color:var(--ai-b)"><div class="row between"><h2 style="color:var(--ai-sf)">'+ic('spark')+' Suggested</h2>'+B('ai','AI proposal','spark')+'</div><dl class="kv"><dt>Intent</dt><dd>Device fault: charging</dd><dt>Device</dt><dd class="mono">GL-000207 (matches reporter)</dd><dt>Suggested</dt><dd>REPLACE with available MacBook Air M2</dd><dt>Missing</dt><dd>Is the charger damaged? Ask at pickup.</dd><dt>Confidence</dt><dd>High (0.86)</dd></dl>'
+  +'<div class="row"><button class="btn btn-ai btn-sm" data-go="approval">Accept as proposal</button><button class="btn btn-s btn-sm">Edit</button><button class="btn btn-s btn-sm">Reject</button></div></div></div><button class="btn btn-g" style="align-self:flex-start">Create action manually instead</button>'})});
+add({ch:'Service & replacement',t:'Replacement — two custody chains',id:'replace',spec:'service-and-replacement',ids:'SRV-05 · SRV-06 · §5.2 #6 · SVC (planned)',
+ notes:['New unit out, faulty unit back: both chains stay visible until both complete.','The customer is never promised a date before stock + logistics are confirmed.'],
+ render:()=>web({url:'/actions/A-5521',active:'Actions',body:
+  '<h1>Replacement · Zephyr Labs · Kabir Mehta</h1><div class="grid2">'
+  +'<div class="card col"><div class="row between"><h2>New unit · GL-000240</h2>'+SB('out')+'</div><ol class="tl"><li><span class="dot"></span><div><b>Reserved</b><div class="small muted">Approved by Priya · 09:40</div></div></li><li><span class="dot"></span><div><b>DELIVER completed</b><div class="small muted">Arjun K · 14:20 · acknowledged by Kabir</div></div></li></ol></div>'
+  +'<div class="card col"><div class="row between"><h2>Faulty unit · GL-000207</h2>'+SB('out')+'</div><ol class="tl"><li><span class="dot"></span><div><b>COLLECT assigned</b><div class="small muted">Arjun K · due today 18:00</div></div></li></ol><div class="banner warn">'+ic('alert')+'<div>Not collected yet — this stays on Home until it is.</div></div></div></div>'})});
+
+/* 10. Extensions */
+add({ch:'Extensions',t:'Extend — conflict with next renter',id:'extend',spec:'extensions',ids:'RNT-06 · §5.2 #9 · EXN (planned)',
+ notes:['Extending GL-000233 would overlap the next customer\'s reservation — the database refuses to confirm both.','Shows the price delta before anyone approves.'],
+ render:()=>web({url:'/rentals/R-1042/extend',active:'Rentals',body:
+  '<h1>Extend R-1042 to 28 Feb?</h1><div class="grid2"><div class="card col"><h2>Price change</h2><table class="tbl"><tbody><tr><td>19 units × 1 extra month</td><td class="num" style="text-align:right">+'+money(28500)+'</td></tr></tbody></table>'+B('warning','Needs approval (policy v3)','lock')+'</div>'
+  +'<div class="card col"><div class="banner dng">'+ic('alert')+'<div><b>1 unit can\'t be extended.</b> GL-000233 is reserved for Helio Edu from 15 Feb.</div></div><p class="small">Swap it for an available unit at the next visit:</p><div class="row between"><span class="mono">GL-000241 · Grade A</span><button class="btn btn-sm btn-s">Use</button></div></div></div>'
+  +'<div class="row"><span class="grow"></span>'+onlineBtn('Propose extension for 20 units','btn-p','approval')+'</div>'})});
+
+/* 11. Vendors */
+add({ch:'Vendors',t:'Assign to repair vendor',id:'vendor-assign',spec:'vendors',ids:'VND-01…05 · ACT-07 · VEN (planned)',
+ notes:['A vendor job only exists for an approved REPAIR action — no orphan jobs.','The vendor gets one link for one job. No vendor portal, no job list.','Vendor "done" is never final: your inspection verifies it (§5.2 #7).'],
+ render:()=>web({url:'/vendors/assign',active:'Vendors',body: (st.role!=='owner'&&st.role!=='operations')?denied('Vendors'):
+  '<h1>Send GL-000207 to a vendor</h1><div class="grid2"><div class="card col"><h2>Choose vendor</h2>'
+  +[['FixIt Services','Apple repairs · 4.1 days avg',1],['LapCare Hyd','All brands · 5.3 days avg',0]].map(v=>'<div class="check '+(v[2]?'done':'')+'"><div class="box">'+(v[2]?ic('check'):'')+'</div><div class="grow"><b>'+v[0]+'</b><div class="xs muted">'+v[1]+'</div></div></div>').join('')
+  +'</div><div class="card col"><h2>Job</h2><dl class="kv"><dt>Action</dt><dd>REPAIR A-5530 · approved</dd><dt>Fault</dt><dd>Charging port</dd><dt>Estimate</dt><dd class="num">'+money(3500)+'</dd><dt>Link</dt><dd>1 job · expires in 14 days · revocable</dd></dl>'+onlineBtn('Assign & send link','btn-p','vendor-link')+'</div></div>'})});
+add({ch:'Vendors',t:'Vendor link page',id:'vendor-link',spec:'vendors',ids:'VND-03 · VND-04 · EVD-014 · §5.2 #11',
+ notes:['Structured updates only: accept, promise a date, upload before/after video, report done.','Big videos upload in resumable parts from the browser.','Forwarded link? Sensitive steps ask for a code sent to the vendor\'s registered contact.'],
+ render:()=>linkp({purpose:'Repair job from Acme Rentals',body:
+  '<h2>Repair · MacBook Air M2</h2><p class="small muted">Job A-5530 · charging port · estimate '+money(3500)+'</p>'
+  +'<div class="card tight col"><div class="row between"><b>Promised date</b><span>30 Oct</span></div><div class="row between"><b>Status</b>'+B('info','In progress','clock')+'</div></div>'
+  +'<h3>Upload proof</h3><div class="card tight col"><div class="row between small"><span>after-repair.mp4 · 120 MB</span><span class="num">part 12 of 24</span></div><div class="prog"><i style="width:50%"></i></div><div class="xs muted">You can close this page — it resumes from part 13.</div></div>'
+  +'<button class="btn btn-p btn-lg">Work done — send for checking</button><p class="xs muted" style="text-align:center">Acme Rentals will inspect before closing the job.</p>'})});
+
+/* 12. Finance */
+add({ch:'Finance',t:'Customer balance & draft invoice',id:'finance',spec:'rental-finance',ids:'FIN-01 · FIN-02 · FIN-04 · FIN-05 · RF (planned)',
+ notes:['Amounts are labelled estimated / billed / collected so nobody confuses them.','Invoices are DRAFT until reviewed — Gearlivo is not a tax engine (PRD §1.4).','Partial payments reduce the due amount exactly; repeated payment callbacks never double-post.'],
+ render:()=>web({url:'/finance/customers/northwind',active:'Finance',body: st.role!=='owner'?denied('The full ledger'):
+  '<h1>Northwind Tech · balance</h1><div class="grid4">'+tile('Billed',['₹3,60,000'],'file')+tile('Collected','₹2,40,000','check','success')+tile('Due','₹1,20,000','alert','danger')+tile('Estimated (late fees)','₹4,500','clock','warning')+'</div>'
+  +'<div class="grid2"><div class="card" style="padding:0"><table class="tbl"><thead><tr><th>Date</th><th>Entry</th><th style="text-align:right">Amount</th></tr></thead><tbody><tr><td>1 Oct</td><td>'+B('neutral','Billed','file')+' Oct rent R-1031</td><td class="num" style="text-align:right">'+money(120000)+'</td></tr><tr><td>12 Oct</td><td>'+B('success','Collected','check')+' UTR 4471…</td><td class="num" style="text-align:right">−'+money(120000)+'</td></tr><tr><td>1 Nov</td><td>'+B('neutral','Billed','file')+' Nov rent</td><td class="num" style="text-align:right">'+money(120000)+'</td></tr></tbody></table></div>'
+  +'<div class="card col"><div class="row between"><h2>Invoice INV-0042</h2>'+B('warning','DRAFT — not a tax invoice','file')+'</div><p class="small muted">Review before sending. Statutory accounting stays in your accounting tool.</p><div class="row"><button class="btn btn-s">Preview PDF</button>'+onlineBtn('Record payment','btn-p')+'</div></div></div>'})});
+
+/* 13. Notifications */
+add({ch:'Notifications',t:'Delivery log (system email)',id:'notices',spec:'notifications',ids:'COM-01…04 · NTF (planned) · guardrails §2',
+ notes:['Fixed notice types, outbound only. There is NO compose box, NO inbox, NO reply handling (employer non-overlap).','Every attempt and its delivery outcome is logged.','Failed? Retry manually — no endless duplicates.'],
+ render:()=>web({url:'/rentals/R-1031/notices',active:'Rentals',body:
+  '<h1>Notices · R-1031</h1><div class="card" style="padding:0"><table class="tbl"><thead><tr><th>Notice</th><th>To</th><th>Sent</th><th>Outcome</th><th></th></tr></thead><tbody>'
+  +'<tr><td>Return due soon</td><td>riya@northwind.in</td><td>22 Oct 09:00</td><td>'+B('success','Delivered','check')+'</td><td></td></tr>'
+  +'<tr><td>Return overdue</td><td>riya@northwind.in</td><td>26 Oct 09:00</td><td>'+B('danger','Bounced','x')+'</td><td>'+onlineBtn('Retry','btn-s btn-sm')+'</td></tr>'
+  +'<tr><td>Line returned</td><td>accounts@northwind.in</td><td>27 Oct 16:12</td><td>'+B('info','Sent','mail')+'</td><td></td></tr></tbody></table></div><p class="xs muted">This is a delivery log, not a conversation. Gearlivo never reads replies.</p>'})});
+
+/* 14. Search */
+add({ch:'Search & history',t:'Global search (⌘K)',id:'palette',spec:'search-and-history',ids:'FND-05 · FND-06 · SRH (planned)',
+ notes:['Searches your phone/browser\'s local copy — instant, works offline.','Only shows what your role is allowed to see (sync rules are read permissions).'],
+ render:()=>web({url:'/',active:'Home',body:'<h1 style="opacity:.3">Good morning, Priya</h1><div class="grid5" style="opacity:.3">'+tile('Available',212,'check')+tile('Out',168,'truck')+tile('Reserved',24,'cal')+tile('Overdue',7,'alert')+tile('Inspection',19,'clock')+'</div>',
+  overlay:'<div class="palette"><div class="p"><div class="q">'+ic('search')+'<span>8H2K</span><span class="grow"></span><span class="kbd">esc</span></div><div class="g"><h4>Assets</h4><div class="it on" data-go="asset-detail">'+ic('laptop')+'<span class="mono">GL-000123</span> Dell Latitude 5440 · SN <b>8H2K</b>4Q3 '+SB('out')+'</div><h4>Rentals</h4><div class="it">'+ic('rental')+'<span class="mono">R-1042</span> Northwind Tech · includes SN 8H2K4Q3</div><h4>History</h4><div class="it">'+ic('clock')+'Handover completed · 28 Oct · Arjun K</div></div></div></div>'})});
+
+/* 15. Team & settings */
+add({ch:'Team & settings',t:'Team',id:'team',spec:'workspace-and-team',ids:'FND-02 · WSP-009…019 · WSP-S06 · Appendix A',
+ notes:['Membership and roles only — no team chat, no @mentions, no task lists.','Removing someone ends their sessions instantly; their history stays as "Former member".','Operations sees this read-only; warehouse and technician don\'t see it at all.'],
+ render:()=>web({url:'/settings/team',active:'Settings',body: (st.role==='warehouse'||st.role==='technician')?denied('Team'):
+  '<div class="row between"><h1>Team</h1>'+(st.role==='owner'?onlineBtn('Invite member','btn-p'):'<span class="xs muted">Read-only for operations</span>')+'</div>'
+  +'<div class="card" style="padding:0"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Last active</th><th>Open actions</th></tr></thead><tbody>'
+  +[['Priya Rao','Owner','Active','2m',0],['Dev Singh','Operations','Active','10m',3],['Arjun K','Warehouse','Active','1h',4],['Sana Iqbal','Technician','Active','5m',2],['Ravi P','Warehouse','Former member','12 Oct','2 ⚑']].map(m=>'<tr><td><b>'+m[0]+'</b></td><td>'+B('neutral',m[1],'')+'</td><td>'+(m[2]==='Active'?B('success','Active','check'):B('neutral','Former member','x'))+'</td><td class="num">'+m[3]+'</td><td class="num">'+m[4]+(String(m[4]).includes('⚑')?' <span class="xs muted">assignee no longer in team</span>':'')+'</td></tr>').join('')
+  +'</tbody></table></div><div class="card row between"><div><b>Pending invite</b> <span class="small muted">sana2@acmerentals.in · Technician · expires 3 Nov</span></div>'+(st.role==='owner'?'<div class="row"><button class="btn btn-sm btn-s">Resend</button><button class="btn btn-sm btn-s">Revoke</button></div>':'')+'</div>'})});
+add({ch:'Team & settings',t:'Approval settings',id:'approvals-settings',spec:'workspace-and-team',ids:'ACT-04 · CFG-01 · WSP-023…025 · WSP-037',
+ notes:['Fixed approval points with on/off and a threshold — NOT a workflow builder.','Separation of duties and deposit deductions are locked on.','Every save is a new policy version; old decisions keep the version they were made under.'],
+ render:()=>web({url:'/settings/approvals',active:'Settings',body: st.role!=='owner'?denied('Settings'):
+  '<div class="row between"><h1>Approvals</h1><span class="xs muted mono">v3 · Priya · 21 Oct</span></div><div class="card col">'
+  +[['Separation of duties','The person who proposes can never approve','lock'],['Deposit adjustment','Deducting from a customer\'s deposit','lock'],['Charges and fees','Late fees, damage charges','on','₹500'],['Cancel after reserve','Cancelling a reserved rental','on'],['Replacement','Sending a replacement device','on'],['Extension','Extending rental dates','off'],['Vendor cost over estimate','Repair cost above estimate','on','₹0']]
+   .map(r=>'<div class="row" style="padding:10px 0;border-bottom:1px solid var(--border)"><div class="grow"><b>'+r[0]+'</b><div class="small muted">'+r[1]+'</div></div>'+(r[3]?'<span class="small num">≥ '+r[3]+'</span>':'')+(r[2]==='lock'?B('neutral','Always on','lock'):(r[2]==='on'?B('success','On','check'):B('neutral','Off','x')))+'</div>').join('')
+  +'</div><div class="row"><span class="grow"></span>'+onlineBtn('Save policy','btn-p')+'</div>'})});
+
+/* 16. Sync */
+add({ch:'Sync & resilience',t:'Unsynced changes',id:'outbox',spec:'commands-and-sync',ids:'CMD-014…016 · CMD-018…023 · CMD-034+ · CMD-S02',
+ notes:['Every change shows exactly one status: Queued, Synced or Rejected — never fake success.','A rejected fact (e.g. a scan on a cancelled rental) also becomes a typed discrepancy, so the physical truth isn\'t lost.','Retries can never double-commit (idempotency key per command).'],
+ render:()=>phone({title:'Unsynced changes',back:'home-m',active:'More',body:
+  '<p class="small muted">Oldest first · grouped by record</p>'
+  +'<div class="card tight col"><div class="row between"><b>Handover · GL-000126</b><span class="chip q">'+ic('clock')+'Queued</span></div><div class="xs muted">Saved on this device 11:04 · 4 photos waiting</div></div>'
+  +'<div class="card tight col"><div class="row between"><b>Scan in · GL-000098</b><span class="chip ok">'+ic('check')+'Synced</span></div><div class="xs muted">Accepted 11:20</div></div>'
+  +'<div class="card tight col" style="border-color:var(--danger-b)"><div class="row between"><b>Scan in · GL-000150</b><span class="chip rej">'+ic('x')+'Rejected</span></div><div class="small">This rental was cancelled before your scan reached the server. A custody discrepancy was created for operations.</div><div class="row"><button class="btn btn-sm btn-s">Edit and resubmit</button><button class="btn btn-sm btn-g">Discard</button></div></div>'
+  +'<div class="card tight col"><div class="row between"><b>Uploads</b><span class="xs muted">2 files</span></div><div class="prog"><i style="width:62%"></i></div><div class="xs muted">walkaround.mp4 · resumes from part 8</div></div>'})});
+
+/* 17. Guardrails */
+add({ch:'What we never build',t:'Guardrails',id:'never',spec:'scope-and-guardrails',ids:'scope-and-guardrails §2 · PRD §1.4 · §4.13',
+ notes:['These are hard rules, set by you, to stay 100% clear of your employer\'s product area.','Every spec has a §2.1 non-overlap check before it can be approved.'],
+ render:()=>'<div class="poster reveal"><div class="k" style="font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:#fca5a5;text-transform:uppercase">Hard rules</div><h2>What Gearlivo never becomes</h2><p class="lead">Every screen you just saw is a typed rental operation tied to a real device. These are the things we deliberately left out.</p><div class="gridx">'
+  +[['Ticket inbox','Reports become typed Smart Action proposals'],['Task lists & boards','"My actions" = typed operations on assets'],['Comment threads','One capped observation per event, no replies'],['Email inbox / email agent','Outbound system notices only; replies never read'],['Chat','No messaging between anyone'],['GPS tracking','Tracking = status & custody, never location'],['AI that decides money','AI flags; humans approve'],['Customer app','Customers use one-purpose links']].map(x=>'<div class="x"><b><s>'+x[0]+'</s></b><span>'+x[1]+'</span></div>').join('')
+  +'<div class="x yes"><b>What it is</b><span>One system of record for laptop rentals: assets, custody, typed actions, evidence, money.</span></div></div></div>'});
+
+/* recipient device page (extra) */
+add({ch:'Handover',t:'Recipient device page',id:'recipient-page',spec:'secure-links',ids:'CUS-04 · LNK',
+ notes:['Shows only THIS employee\'s devices and their own typed requests.','Fixed buttons, no message box — a portal-free customer experience.'],
+ render:()=>linkp({purpose:'Your rented devices',body:
+  '<div class="banner ok">'+ic('check')+'<div>Thanks Asha — receipt confirmed.</div></div><h2>Your devices</h2><div class="card tight col"><div class="row between"><b>Dell Latitude 5440</b>'+SB('active')+'</div><div class="xs muted">…92X6 · return by 31 Jan 2027 · charger, bag</div><div class="col g4" style="margin-top:8px"><button class="btn btn-s" data-go="report">Report a problem</button><button class="btn btn-s">Request extension</button><button class="btn btn-s">Request return</button></div></div>'
+  +'<h3>Your requests</h3><div class="card tight row between"><span class="small">Extension to 28 Feb</span>'+B('warning','Waiting for approval','clock')+'</div>'})});
+
+/* ───────────── order (chapters) ───────────── */
+const ORDER = ['signin','code','create-ws','setup','import','home-w','home-m','assets','asset-detail','scan','labels','rental-new','conflict','rental-detail','my-actions','handover-scan','handover-evidence','handover-ack','ack-link','recipient-page','return','inspection','deposit','actions-w','approval','report','ai-intake','replace','extend','vendor-assign','vendor-link','finance','notices','palette','team','approvals-settings','outbox','never'];
+const BY = Object.fromEntries(S.map(s=>[s.id,s]));
+const SEQ = ORDER.map(id=>BY[id]);
+
+/* ───────────── rendering ───────────── */
+function renderTOC(){
+  let html='',ch='';
+  SEQ.forEach((s,k)=>{ if(s.ch!==ch){ if(ch) html+='</ol>'; ch=s.ch; html+='<h3>'+ch+'</h3><ol>'; }
+    html+='<li><button data-idx="'+k+'" '+(k===st.i?'aria-current="true"':'')+'><span class="n">'+String(k+1).padStart(2,'0')+'</span>'+s.t+'</button></li>'; });
+  document.getElementById('toc').innerHTML = html+'</ol>';
+}
+function renderNotes(s){
+  const status = STATUS[s.spec]||'planned';
+  const link = s.spec==='scope-and-guardrails' ? REPO+'product/scope-and-guardrails.md' : SPEC(s.spec);
+  let tryIt='';
+  if(s.id==='handover-scan') tryIt='Click "Simulate wrong scan".';
+  if(s.id==='rental-new') tryIt='Click "Reserve 3 units" to see the database decide a race.';
+  if(['home-w','home-m','team','deposit','rental-new','approval'].includes(s.id)) tryIt=(tryIt?tryIt+' ':'')+'Switch the Role in the toolbar.';
+  if(['handover-ack','handover-evidence','rental-new','home-m'].includes(s.id)) tryIt=(tryIt?tryIt+' ':'')+'Toggle Offline.';
+  document.getElementById('notes').innerHTML =
+    '<div class="k reveal">Screen '+String(st.i+1).padStart(2,'0')+' / '+SEQ.length+'</div><h2 class="reveal">'+s.t+'</h2>'
+    +'<div class="spec reveal reveal-2"><a href="'+link+'" target="_blank" rel="noopener">'+s.spec+'</a><span class="stamp st-'+status+'">'+STATUS_LABEL[status]+'</span></div>'
+    +'<div class="ids reveal reveal-2">'+s.ids+'</div>'
+    +(tryIt?'<div class="try reveal reveal-3"><b>Try it:</b> '+tryIt+'</div>':'')
+    +'<div class="k">What to notice</div><ul class="reveal reveal-3">'+s.notes.map(n=>'<li>'+n+'</li>').join('')+'</ul>'
+    +'<div class="never"><b>Guardrail</b><br>Typed rental operations only — no tickets, tasks, chat or email features.</div>';
+}
+function render(){
+  const s = SEQ[st.i];
+  document.getElementById('chk').textContent = 'Chapter · '+s.ch;
+  document.getElementById('cht').textContent = s.t;
+  document.getElementById('canvas').innerHTML = s.render();
+  document.getElementById('prog').style.width = ((st.i+1)/SEQ.length*100)+'%';
+  renderTOC(); renderNotes(s);
+  document.querySelectorAll('[data-role]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===st.role));
+  document.querySelectorAll('[data-net]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.net==='offline')===st.offline));
+  document.querySelectorAll('[data-theme]').forEach(b=>{ if(b.classList.contains('ctl')) b.setAttribute('aria-pressed',b.dataset.theme===st.theme); });
+  const rb=document.getElementById('reserveBtn'); if(rb) rb.onclick=()=>{ rb.disabled=true; rb.textContent='Reserving…'; setTimeout(()=>go('conflict'),900); };
+  const bs=document.getElementById('badScan'); if(bs) bs.onclick=()=>{ st.scanBad=!st.scanBad; render(); };
+  history.replaceState(null,'','#'+s.id);
+}
+function go(id){ const k=ORDER.indexOf(id); if(k>=0){ st.i=k; render(); document.getElementById('stage').scrollTo({top:0,behavior:'smooth'}); } }
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-go],[data-idx],[data-role],[data-net],.ctl[data-theme]');
+  if(!t) return;
+  if(t.dataset.idx!==undefined){ st.i=+t.dataset.idx; render(); return; }
+  if(t.dataset.role){ st.role=t.dataset.role; render(); return; }
+  if(t.dataset.net){ st.offline=t.dataset.net==='offline'; render(); return; }
+  if(t.classList.contains('ctl')&&t.dataset.theme){ st.theme=t.dataset.theme; render(); return; }
+  if(t.dataset.go && !t.disabled){ e.preventDefault(); go(t.dataset.go); }
+});
+document.getElementById('prev').onclick=()=>{ if(st.i>0){st.i--;render();} };
+document.getElementById('next').onclick=()=>{ if(st.i<SEQ.length-1){st.i++;render();} };
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea')) return;
+  if(e.key==='ArrowRight'){ document.getElementById('next').click(); }
+  if(e.key==='ArrowLeft'){ document.getElementById('prev').click(); }
+});
+const start = ORDER.indexOf(location.hash.slice(1)); if(start>=0) st.i=start;
+window.addEventListener('hashchange',()=>{ const k=ORDER.indexOf(location.hash.slice(1)); if(k>=0 && k!==st.i){ st.i=k; render(); } });
+render();
+</script>
+</body>
+</html>
