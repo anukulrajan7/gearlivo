@@ -1,23 +1,24 @@
 # Rental golden path: rent → handover → return — spec
 
+- **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-27
-- **PRD drivers:**
-  - Rental: RNT-01..05, RNT-07, RNT-08, RNT-09
-  - Assets: AST-04, AST-05, AST-06, AST-08
-  - Handover: HND-01..06
-  - Actions: ACT-01..05
-  - Finance: FIN-01, FIN-03
-  - Customers and comms: CUS-02, CUS-04, COM-01
-  - Rules: §3.2 steps 1–4, 8, 9; §5.1 #1, #2, #3, #5, #6, #8, #9
-  - Scenarios (§5.2): two staff reserve same device; wrong serial; laptop returned without charger; deposit refund repeated
-- **Research:** `docs/research/rental-golden-path.md` (to write at gate 1). Non-overlap verdict: **CLEAR**. DELIVER/COLLECT/RETURN/INSPECT are typed actions tied to assets and rentals (guardrails §2.2).
-- **ADRs:** [0001 reservation concurrency](../../architecture/adr/0001-reservation-concurrency.md) (**must be Accepted before approval**), [0002 Postgres](../../architecture/adr/0002-database-postgresql-self-hosted.md), [0006 identity/links](../../architecture/adr/0006-identity-authorization-tenancy.md), [0010 outbox/notices](../../architecture/adr/0010-jobs-outbox-email.md)
-- **Depends on specs:** [Commands & sync](../commands-and-sync/spec.md); [Evidence](../evidence-video-ai/spec.md) for photo/video capture
+- **PRD IDs owned:** RNT-01, RNT-02, RNT-04, RNT-05, RNT-07, RNT-08, RNT-09, AST-05, AST-06, AST-08, HND-01, HND-02, HND-03, HND-04, HND-05, HND-06, FIN-03
+- **PRD IDs contributed:** RNT-03 (owned by [rental-finance](../rental-finance/spec.md), *Planned*: this spec shows the preview), ACT-01..05 ([smart-actions](../smart-actions/spec.md): DELIVER/COLLECT/RETURN/INSPECT behaviour), CUS-02 ([customers](../customers/spec.md): recipients on lines), CUS-04 ([secure-links](../secure-links/spec.md): acknowledgement link), COM-01 ([notifications](../notifications/spec.md), *Planned*: the three transactional notices), AST-04 ([asset-catalog](../asset-catalog/spec.md): scan and manual fallback in handover), FIN-01 (rental-finance: integer paise)
+- **§5.2 scenarios tested:** #1 (two staff reserve the same device), #2 (offline handover submitted twice: handover-level test; the command-level test is CMT-012), #3 (wrong serial scanned on pickup), #4 (laptop returned without charger), #10 (deposit refund repeated), #11 (acknowledgement link forwarded)
+- **Research:** [`docs/research/rental-golden-path.md`](../../research/rental-golden-path.md), non-overlap verdict **CLEAR**. DELIVER/COLLECT/RETURN/INSPECT are typed actions tied to assets and rentals (guardrails §2.2).
+- **ADRs:** [0001 reservation concurrency](../../architecture/adr/0001-reservation-concurrency.md) (**must be Accepted before approval**) · [0002 Postgres](../../architecture/adr/0002-database-postgresql-self-hosted.md) · [0006 identity/links](../../architecture/adr/0006-identity-authorization-tenancy.md) · [0010 outbox/notices](../../architecture/adr/0010-jobs-outbox-email.md) · [0013 resumable evidence upload](../../architecture/adr/0013-video-evidence-multipart-upload.md) · [0015 UI stack](../../architecture/adr/0015-ui-stack-and-tokens.md) (Proposed) · [0016 i18n](../../architecture/adr/0016-i18n-and-content.md) (Proposed)
+- **Depends on specs:** [commands-and-sync](../commands-and-sync/spec.md) · [workspace-and-team](../workspace-and-team/spec.md) (role matrix, approval policy) · [asset-catalog](../asset-catalog/spec.md) · [customers](../customers/spec.md) · [smart-actions](../smart-actions/spec.md) · [secure-links](../secure-links/spec.md) · [evidence-video-ai](../evidence-video-ai/spec.md) · [design-system](../design-system/spec.md) · [app-shell](../app-shell/spec.md)
 - **Platforms:**
-  - Web admin: draft, reserve, deposits, due list.
-  - Mobile: scan, handover, return, inspection.
-  - Link page: recipient acknowledgement.
+  - Web admin: draft, reserve, deposits, due list, contract PDF, inspection review.
+  - Mobile: read-only rentals; scan, handover, return, inspection.
+  - External link page: recipient acknowledgement.
+- **Prefixes:** requirements `GP-` · tests `GPT-` · screens `GP-S` · open questions `GP-OQ-` · copy namespace `gp.`
+- **Design system version:** design-system 0.1 (Draft 2026-10-27)
+
+Vocabulary (states, roles, composites, command names): [_vocabulary.md](../_vocabulary.md). No new enum values are introduced here.
+
+**Terms used in this spec.** A **handover** is one rental line (one unit) given to one recipient. A DELIVER action for 20 lines therefore holds 20 handovers, each with its own acknowledgement and (when used) its own link. A **line** is one specific serialized unit on a rental.
 
 ## 1. Job to be done
 
@@ -29,6 +30,8 @@ A company rents 20 laptops for new joiners. The operator needs to:
 - keep each one out of stock until it's checked
 - settle the deposit correctly
 
+The operator does this from a web screen (booking, money) while the warehouse lead does the field work from a phone, often with no signal.
+
 Today this is done in spreadsheets, calls and photos in a phone gallery.
 
 ## 2. Scope
@@ -37,25 +40,43 @@ Today this is done in spreadsheets, calls and photos in a phone gallery.
 |---|---|
 | Draft rental, price preview, reserve (all-or-nothing) | Recurring billing, proration → later finance spec (RNT-10, FIN-06) |
 | DELIVER action: outbound scan, accessories, condition evidence, recipient acknowledgement | **Swap/replace**, REPAIR, vendor jobs → next spec "Service & replacement" |
-| Custody movement events and current custody | EXTEND / amend dates → next spec "Extensions" (RNT-06; §5.2 extension conflict) |
+| Custody movement events and current custody | EXTEND / amend dates → next spec "Extensions" (RNT-06; §5.2 extension conflict). This spec only routes to it from the due list (GP-050). |
 | Due and overdue list with COLLECT shortcut | Invoices/PDF bills → finance spec (FIN-04) |
 | COLLECT/RETURN: inbound scan, accessory reconciliation, partial return | Home dashboard counts → "Home" spec (RPT-01) |
 | Inspection quarantine, readiness, mark ready | AI condition comparison → [Evidence spec](../evidence-video-ai/spec.md) |
 | Deposit held / released / adjusted (ledger events) with approval | Payment gateway → P1 (FIN-07) |
-| Cancel before dispatch | |
-| Transactional notices for reserve, acknowledgement, return (system email) | |
+| Cancel before dispatch | Price policy authoring and the pricing engine → rental-finance |
+| Transactional notices for reserve, acknowledgement, return (system email) | Notice templates, retries, delivery log → [notifications](../notifications/spec.md) (*Planned*) |
+| Contract PDF from a versioned terms template; terms acceptance recorded (RNT-09) | Editing the terms template text per organisation → policies-templates-and-custom-roles (CFG-02, P1); see GP-OQ-11 |
+| All screens in §6 for rent → handover → return | Link mechanism (issue, resolve, OTP, revoke) → [secure-links](../secure-links/spec.md); this spec owns only the acknowledgement action and page content |
+
+### 2.1 Non-overlap check
+
+| Question | Answer |
+|---|---|
+| Could any object here exist without a specific asset or rental? | No. Every object is a rental, a rental line, a typed Smart Action on lines, a custody movement, a ledger entry, a discrepancy or an inspection of a specific unit. Nothing can be created without a unit or a rental. |
+| Can people send free-form messages to each other here? | No. A discrepancy is typed (`accessory_missing`, `custody_fact_rejected`, `wrong_unit_returned`, `serial_mismatch_override`) and has no comment thread. The rental history is an event log with no comments. A waiver or adjustment reason is a single required text on the record, not a conversation. The acknowledgement link page has a name field and one button, no message box. The three notices are fixed system emails (COM-01). |
+| Would this look at home in a generic project or helpdesk tool? | Status lists and due dates exist in every task tool. What is different here: the due list is **derived** from rental lines and the org calendar (GP-051), not an inbox. Nobody assigns, snoozes, dismisses or comments on a row. The only way a row goes away is that the unit comes back. |
+
+| Drift risk | Reshape that keeps it safe |
+|---|---|
+| Discrepancy list grows "notes", replies or @mentions | A discrepancy has type, status, resolution (`found`, `charged_via_deposit`, `written_off`, `data_corrected`), linked line and actor. Resolution is a typed command. No text thread. |
+| Rental history becomes a feed with comments | History is `ActionTimeline`: typed events only, read-only, no composer (DS-020). |
+| Due list becomes an inbox (assign, snooze, mark read, "follow up" notes) | Rows are computed at read time. The only row actions are "Create COLLECT" and "Extend", each starting a typed Smart Action. |
+| Inspection findings become tickets | A finding is `undecided`, `confirmed` or `dismissed`, linked to a unit and an inspection. A repair path is a typed REPAIR action (Service spec). |
+| Acknowledgement page becomes a customer portal | One handover, one confirm. Anything else is secure-links' recipient device page. |
 
 ## 3. Roles and permissions
 
 | Role | Permissions (`can()` keys) | Cannot |
 |---|---|---|
 | `owner` | All below + `deposit.adjust.approve` | Approve their own proposal (separation of duties) |
-| `operations` | `rental.createDraft`, `rental.reserve`, `rental.cancel`, `action.propose`, `action.assign`, `deposit.record`, `deposit.release`, `deposit.adjust.propose`, `link.issue`, `link.revoke`, `inspection.markReady`, `accessory.waiveAtDispatch` | Approve deposit adjustments; see full ledger |
-| `warehouse` | `handover.scanOut`, `handover.recordCondition`, `handover.complete`, `return.scanIn`, `return.recordAccessories`, `action.start`, `evidence.capture` | Reserve, any money, mark ready |
-| `technician` | `inspection.record`; `inspection.markReady` **only for assets on INSPECT actions assigned to them** | Rentals, money, handover |
+| `operations` | `rental.read`, `rental.createDraft`, `rental.reserve`, `rental.cancel`, `contract.render`, `action.propose`, `action.assign`, `deposit.record`, `deposit.release`, `deposit.adjust.propose`, `link.issue`, `link.revoke`, `inspection.markReady`, `accessory.waiveAtDispatch`, `handover.scanOut`, `handover.recordCondition`, `handover.complete`, `return.scanIn`, `return.recordAccessories`, `inspection.record`, `action.start` (Appendix A.3, A.4) | Approve deposit adjustments; see full ledger |
+| `warehouse` | `rental.read` (read-only, no money), `handover.scanOut`, `handover.recordCondition`, `handover.complete`, `return.scanIn`, `return.recordAccessories`, `action.start`, `evidence.capture` | Reserve, create or cancel rentals, any money, contract PDF, mark ready, waive an accessory |
+| `technician` | `inspection.record`; `inspection.markReady` **only for assets on INSPECT actions assigned to them** | Rentals (no Rentals tab), money, handover |
 | Recipient (via link) | `handover.acknowledge` for exactly one handover | Anything else; any other record |
 
-Server-side checks: every command row in §5 is checked by `can()` (CMD-008).
+Server-side checks: every command row in §5 is checked by `can()` (CMD-008). A hidden button is not a permission check. The full default matrix is [workspace-and-team Appendix A](../workspace-and-team/spec.md#appendix-a-default-role--permission-matrix).
 
 ## 4. Requirements (EARS)
 
@@ -94,7 +115,7 @@ Server-side checks: every command row in §5 is checked by `can()` (CMD-008).
 | GP-014 | While a queued command references local evidence not yet uploaded, the SDK shall upload that evidence before uploading the command. | state | HND-02, §9.2 |
 | GP-015 | When `handover.complete` succeeds, the system shall record a custody movement from the warehouse to the delivering staff member, and set the asset state to `out`. | event | AST-06, §5.1 #3 |
 | GP-016 | When the recipient acknowledges (on-device signature with typed name, or a secure link per org setting), the system shall record a custody movement from the delivering staff member to the recipient, including signer name, method and server timestamp. | event | HND-03, CUS-02 |
-| GP-017 | The system shall issue acknowledgement links as single-use capability tokens scoped to one handover, expiring after OQ-01, revocable, and showing only that handover's device, accessories and terms version. | ubiquitous | CUS-04, §5.1 #10, RNT-09 |
+| GP-017 | The system shall issue acknowledgement links as single-use capability tokens scoped to one handover, expiring after GP-OQ-01, revocable, and showing only that handover's device, accessories and terms version. | ubiquitous | CUS-04, §5.1 #10, RNT-09 |
 | GP-018 | If an acknowledgement link is expired, revoked or already used, then the link page shall show "This link is no longer valid" and expose no rental data. | unwanted | §5.1 #10, §5.2 link forwarded |
 
 ### 4.5 Custody
@@ -138,104 +159,733 @@ Server-side checks: every command row in §5 is checked by `can()` (CMD-008).
 |---|---|---|---|
 | GP-034 | When a rental is reserved, a handover is acknowledged, or a line is returned, the system shall enqueue (via outbox) a transactional system email to the customer's verified billing contact, stating only verified facts. | event | COM-01, CUS-03 |
 
+### 4.10 Contract and terms
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| GP-035 | When a user with `contract.render` submits `contract.render` for a rental in `reserved` or a later status, the system shall render a PDF from the organization's active terms template version and store it as an immutable document linked to the rental. The PDF shall state the rental, customer, lines, dates, rate basis, expected deposit, the **terms version**, and either "Not accepted yet" or **who accepted** (signer name and method from the acknowledgement of GP-016) and **when** (server timestamp). | event | RNT-09, RNT-04 |
+| GP-036 | The system shall pin the active terms version to a rental when it is reserved. A later terms-template version shall apply only to rentals reserved after it becomes active, and shall never change, re-render or invalidate an already accepted contract document. | ubiquitous | RNT-09, §5.1 #9 |
+| GP-037 | The system shall treat `contract.render` as an online-only command. When it is replayed with the same `command_id`, or called again for the same rental, terms version and acceptance state, it shall return the existing document and create no duplicate. A change of acceptance state shall create a new revision and keep the earlier ones. If rendering fails or no template is active (`TERMS_TEMPLATE_MISSING`), then reserve, handover and return shall continue unaffected. | ubiquitous | RNT-09, CMD-004 |
+
+### 4.11 Web-only booking, picker, preview and conflict
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| GP-038 | The system shall offer rental creation, reservation and cancellation on the web admin only (H-10). The mobile app shall show no control that invokes `rental.createDraft`, `rental.reserve` or `rental.cancel` for any role. The Rentals list and detail on mobile shall be read-only for `owner`, `operations` and `warehouse`, and `warehouse` shall not see money on them. A `technician` shall have no Rentals tab or route. | ubiquitous | RNT-01, RNT-02, H-10 |
+| GP-039 | When an operator picks units, the system shall list every unit of the selected model, including ineligible ones (GP-006), shall make only eligible units selectable, and shall show for each ineligible unit its reason: `inspection`, `repair`, `retired`, `lost`, readiness not passed, or reserved for overlapping dates (with the rental ID and the dates). | event | AST-08, RNT-01 |
+| GP-040 | When the start date, end date, rate basis or set of selected lines changes, the system shall recalculate the price preview and expected deposit. While recalculating it shall mark the previous figures as out of date, and shall keep "Reserve" disabled until the preview matches the current inputs. | event | RNT-01, RNT-03 |
+| GP-041 | When `rental.reserve` is rejected with `RESERVATION_CONFLICT`, the web UI shall keep everything the operator entered, show a persistent alert that **no unit was reserved**, mark each conflicting line with its reason, and show the alternatives (`ConflictAlternatives`, up to the number in GP-OQ-05). Choosing an alternative shall replace only that line, refresh the preview (GP-040) and allow a new reserve with a new `command_id`. | event | RNT-02, §5.1 #1 |
+| GP-042 | The system shall provide no separate "confirm" step between `draft` and `reserved`: `rental.reserve` is the only command that moves a draft to `reserved`, and the command registry shall contain no `rental.confirm`. | ubiquitous | RNT-02 |
+
+### 4.12 Handover on a phone
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| GP-043 | When the same handover is completed twice, whether by replay of one `command_id` or by two devices sending different `command_id`s for the same line, the system shall produce **exactly one** custody movement and one asset transition to `out`. A replay of the same `command_id` shall return the original result. A second command for the same line with identical facts (same unit, same actor) shall return the original result and create no discrepancy. A second command with different facts shall be rejected with `INVALID_TRANSITION` and create a `custody_fact_rejected` discrepancy (CMD-022). | unwanted | HND-01, AST-06, §5.2 #2 |
+| GP-044 | While a batch of units (up to 100, tested at 20) is being scanned, the SDK shall persist each accepted scan to the local queue before it gives feedback. If the app is killed or the phone restarts, then on reopening the stepper shall resume on the same action and step with every accepted scan restored, and shall not ask for any unit to be scanned again. | state | HND-01, AST-04, §9.2 |
+| GP-045 | When a DELIVER covers several lines, the SDK shall submit `handover.complete` as one command per line. If one line is rejected, then the other lines shall still commit, the rejected line shall show its reason and a "Review" action, and the DELIVER action shall stay `executing` until every line is acknowledged or released. | unwanted | HND-01, RNT-05, ACT-01 |
+| GP-046 | When a scan is checked, the scan UI shall report the result by text **and** by haptic (mobile) **and** by sound where enabled, and shall never rely on colour alone. A mismatch shall use a distinct haptic pattern and tone, and its text shall name the scanned and expected unit. | event | HND-01, §5.2 #3 |
+| GP-047 | The acknowledgement step shall offer a drawn signature and a typed-name alternative as equal methods, reachable without drawing, both producing the signer's full name and the movement method `signature`. | ubiquitous | HND-03, §3.4 |
+| GP-048 | While a handover or acknowledgement command is `queued`, the UI shall show the unit's last server-confirmed custody and state plus the marker "Handover queued: saved on this device" (CMD-016), and shall not show it as handed over, `out`, or acknowledged until `synced`. | state | HND-03, CMD-016 |
+| GP-049 | When a DELIVER, COLLECT or RETURN is created as `approved` (GP-009, GP-021), the system shall record approver `system` and the reason code defined in SA-023: `reserved_rental` for DELIVER on a reserved rental and `active_rental` for COLLECT or RETURN on an active or partially returned rental. | event | ACT-02, ACT-04 |
+
+### 4.13 Due list, acknowledgement page and review screens
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| GP-050 | Where the extensions spec has registered its route, each due and overdue row shall offer "Extend" to users with `rental.amendDates.propose`, opening that flow with the rental and line preselected. This spec owns only the entry point and its visibility; the behaviour belongs to the extensions spec (RNT-06). Where the route is not registered, the control shall not be shown. | optional | RNT-08, RNT-06 |
+| GP-051 | The system shall compute the due and overdue list at read time from rental lines and the organization calendar. It shall store no due-list records and offer no way to assign, comment on, snooze or dismiss a row. A row shall disappear only when its line is returned or its end date moves. | ubiquitous | RNT-08, CFG-01 |
+| GP-052 | When a recipient opens an active acknowledgement link, the page shall show the device model, serial, issued accessories and terms version (with a way to read that version's terms), a required full-name field, and one primary "I received this". On success it shall show a confirmation and no other data. The submit shall be the purpose action of LNK-022 (`handover.acknowledge`, purpose `handover_ack`), shall consume the use (LNK-024), and shall not consume it if validation fails (LNK-025). | event | HND-03, CUS-04, §5.1 #10 |
+| GP-053 | The new-rental wizard and the handover stepper shall tell users where they are ("Step n of N: name"), move focus to the new step's heading on each change, announce step changes and results in a polite live region, and keep every step reachable by keyboard (web) and by screen reader gestures (mobile). | ubiquitous | §3.4, §9.4 |
+| GP-054 | While an asset is in `inspection`, "Mark ready" shall be disabled with a visible list of blockers (failed or missing inspection, open discrepancies, undecided findings). Any AI-generated flag shall appear only in the separate "AI suggestion" panel (DS-023) and shall never count as a decision. | state | HND-05, HND-06, AI-guardrail |
+| GP-055 | The deposit panel shall show held, released and adjusted amounts per line with `MoneyAmount`. While an adjustment is pending, it shall show an `ApprovalBanner` "Waiting for approval by another user", and the proposer shall see no approve control, with the reason visible as text. | state | FIN-03, ACT-04 |
+
 ## 5. Commands
 
-All commands follow [Commands & sync](../commands-and-sync/spec.md).
+All commands follow [Commands & sync](../commands-and-sync/spec.md). The **Path** column uses its terms.
 
 | Command | Path | Permission | Success effect | Error codes | Requirements |
 |---|---|---|---|---|---|
-| `rental.createDraft` | online | `rental.createDraft` | Draft + preview | `VALIDATION_FAILED` | GP-001..003 |
-| `rental.reserve` | online | `rental.reserve` | Reservations held, rental `reserved` | `RESERVATION_CONFLICT`, `INVALID_TRANSITION` | GP-004..006 |
-| `rental.cancel` | online | `rental.cancel` | Rental `cancelled`, reservations released | `INVALID_TRANSITION` | GP-007 |
-| `action.propose` (DELIVER/COLLECT/RETURN) | online | `action.propose` | Action `approved` | `INVALID_TRANSITION` | GP-009, GP-021 |
-| `action.assign` | online | `action.assign` | Action `assigned` | `FORBIDDEN` | GP-009, GP-021 |
-| `action.start` | offline | `action.start` | Action `executing` | `INVALID_TRANSITION` | GP-009 |
-| `handover.scanOut` | offline | `handover.scanOut` | Line item scanned | `SERIAL_MISMATCH` | GP-010, GP-011 |
-| `handover.recordCondition` | offline | `handover.recordCondition` | Checklist + evidence refs | `VALIDATION_FAILED` | GP-013 |
-| `handover.complete` | offline | `handover.complete` | Custody → delivering staff, asset `out` | `EVIDENCE_MISSING`, `STALE_STATE` | GP-012..015 |
-| `handover.acknowledge` | link API (online) | link token scope | Custody → recipient | `LINK_INVALID` | GP-016..018 |
-| `link.issue` / `link.revoke` | online | `link.issue` / `link.revoke` | Token created / revoked | `FORBIDDEN` | GP-017, GP-018 |
-| `return.scanIn` | offline | `return.scanIn` | Custody → warehouse, asset `inspection` | `SERIAL_MISMATCH`, `INVALID_TRANSITION` | GP-022, GP-024 |
-| `return.recordAccessories` | offline | `return.recordAccessories` | Discrepancies created | `VALIDATION_FAILED` | GP-023 |
-| `inspection.record` | offline | `inspection.record` | Inspection + findings | `VALIDATION_FAILED` | GP-026 |
-| `inspection.markReady` | online | `inspection.markReady` | Asset `available` | `INVALID_TRANSITION` | GP-027 |
-| `deposit.record` | online | `deposit.record` | `deposit_held` entry | `VALIDATION_FAILED` | GP-029 |
-| `deposit.release` | online | `deposit.release` | `deposit_released` entry | `INVALID_TRANSITION`, `VALIDATION_FAILED` | GP-030, GP-032 |
-| `deposit.adjust.propose` / `.approve` | online | `deposit.adjust.propose` / `.approve` | Pending → `deposit_adjusted` | `APPROVAL_REQUIRED`, `FORBIDDEN` | GP-031, GP-032 |
+| `rental.createDraft` | online-only | `rental.createDraft` | Draft + preview | `VALIDATION_FAILED` | GP-001..003, GP-038 |
+| `rental.reserve` | online-only | `rental.reserve` | Reservations held, rental `reserved`, terms version pinned | `RESERVATION_CONFLICT`, `INVALID_TRANSITION`, `VALIDATION_FAILED` | GP-004..006, GP-036, GP-041, GP-042 |
+| `rental.cancel` | online-only | `rental.cancel` | Rental `cancelled`, reservations released | `INVALID_TRANSITION` | GP-007 |
+| `contract.render` | online-only | `contract.render` | Immutable PDF revision stored on the rental | `INVALID_TRANSITION` (rental still `draft`), `TERMS_TEMPLATE_MISSING`, `FORBIDDEN` | GP-035..037 |
+| `action.propose` (DELIVER/COLLECT/RETURN) | online-only | `action.propose` | Action `approved` (approver `system`) | `INVALID_TRANSITION` | GP-009, GP-021, GP-049 |
+| `action.assign` | online-only | `action.assign` | Action `assigned` | `FORBIDDEN` | GP-009, GP-021 |
+| `action.start` | offline-capable | `action.start` | Action `executing` (all action types) | `INVALID_TRANSITION` | GP-009 |
+| `handover.scanOut` | offline-capable | `handover.scanOut` | Line item scanned | `SERIAL_MISMATCH` | GP-010, GP-011, GP-044, GP-046 |
+| `handover.recordCondition` | offline-capable | `handover.recordCondition` | Checklist + evidence refs | `VALIDATION_FAILED` | GP-013 |
+| `handover.complete` (one per line) | offline-capable | `handover.complete` | Custody → delivering staff, asset `out` | `EVIDENCE_MISSING`, `ACCESSORY_UNRESOLVED`, `STALE_STATE`, `INVALID_TRANSITION` | GP-012..015, GP-043, GP-045, GP-048 |
+| `handover.acknowledgeOnDevice` *(proposed)* | offline-capable | `handover.complete` | Custody → recipient, method `signature`, signer name | `STALE_STATE`, `INVALID_TRANSITION`, `VALIDATION_FAILED` | GP-016, GP-047, GP-048 |
+| `handover.acknowledge` | link-api (purpose `handover_ack`) | link token scope | Custody → recipient, method `link_ack` | `LINK_INVALID`, `VALIDATION_FAILED` | GP-016..018, GP-052 |
+| `link.issue` / `link.revoke` | online-only | `link.issue` / `link.revoke` | Token created / revoked | `FORBIDDEN` | GP-017, GP-018 |
+| `return.scanIn` | offline-capable | `return.scanIn` | Custody → warehouse, asset `inspection` | `SERIAL_MISMATCH`, `INVALID_TRANSITION` | GP-022, GP-024 |
+| `return.recordAccessories` | offline-capable | `return.recordAccessories` | Discrepancies created | `VALIDATION_FAILED` | GP-023 |
+| `inspection.record` | offline-capable | `inspection.record` | Inspection + findings | `VALIDATION_FAILED` | GP-026 |
+| `inspection.markReady` | online-only | `inspection.markReady` | Asset `available` | `INVALID_TRANSITION` | GP-027, GP-054 |
+| `deposit.record` | online-only | `deposit.record` | `deposit_held` entry | `VALIDATION_FAILED` | GP-029 |
+| `deposit.release` | online-only | `deposit.release` | `deposit_released` entry | `INVALID_TRANSITION`, `VALIDATION_FAILED` | GP-030, GP-032 |
+| `deposit.adjust.propose` / `.approve` | online-only | `deposit.adjust.propose` / `.approve` | Pending → `deposit_adjusted` | `APPROVAL_REQUIRED`, `FORBIDDEN` | GP-031, GP-032, GP-055 |
 
-New codes registered in the Commands & sync registry: `SERIAL_MISMATCH`, `EVIDENCE_MISSING`, `APPROVAL_REQUIRED`, `LINK_INVALID`.
+Notes:
+- `rental.confirm` does **not** exist in any registry or spec (checked 2026-10-27). `rental.reserve` is the only draft → reserved transition (GP-042).
+- On the server, `handover.*`, `return.*` and `inspection.record` require their Smart Action to be `executing` and call the completion rule of [smart-actions](../smart-actions/spec.md) (SA-013, SA-040).
+- Reads used by the screens (`useRentals`, `useRental`, `useDueLines`, `useEligibleUnits`, `useHandoverLines`, `useInspection`, `useDeposit`) come from the local replica. `pricing.preview` is an online read owned by rental-finance.
 
-## 6. Screens and states
+New codes registered in the Commands & sync registry earlier: `SERIAL_MISMATCH`, `EVIDENCE_MISSING`, `APPROVAL_REQUIRED`, `LINK_INVALID`. New in this revision: see §5.x.
 
-- **Web: new rental:**
-  - customer → recipients → dates → pick units (only eligible units are selectable; ineligible ones show the reason) → preview → "Reserve"
-  - while waiting: "Reserving…"
-  - on conflict: an inline list of conflicting lines plus alternatives
-- **Web: rental detail:** status, lines with custody and state, next valid actions (Create DELIVER / COLLECT), deposit summary, history timeline (events only, no comments).
-- **Web: due and overdue list:** sorted by due date. Each row has "Create COLLECT". An empty state is shown when nothing is due.
-- **Mobile: my actions:** the assigned DELIVER/COLLECT/RETURN/INSPECT actions for today.
-- **Mobile: handover:**
-  - scan each unit, with green confirmation or a `SERIAL_MISMATCH` message with "Re-scan"
-  - accessory checklist
-  - condition checklist + capture (Evidence spec)
-  - acknowledgement: sign on device, or send link
-  - status chip: `Queued` / `Synced`
-- **Mobile: return:** scan in → accessories received (missing items shown as discrepancies) → "Moved to inspection".
-- **Mobile: inspection:** checklist, grade, findings (AI flags in a separate "AI suggestions" panel, Evidence spec) → "Mark ready" (online; disabled with blockers listed).
-- **Link page (recipient):** device, serial, accessories, terms version → "I received this" → confirmation. Invalid link → a neutral message showing no data.
-- **Deposit (web):** held, released and adjusted per line. An adjustment shows "Waiting for approval by another user".
+### 5.x Registry additions (for the integrator)
+
+| Registry | Addition |
+|---|---|
+| CMD §5.1, online-only | `contract.render` (already a reserved name in [_vocabulary §13](../_vocabulary.md); it needs to be registered here, because it renders and stores a document) |
+| CMD §5.1, offline-capable | `handover.acknowledgeOnDevice` *(proposed name)*: the on-device signature path of GP-016. The registry today lists `handover.acknowledge` only as link-api, so an offline signature has no command. Permission reuses `handover.complete`. |
+| CMD §5.2 errors | `422 TERMS_TEMPLATE_MISSING` (`gp.error.termsMissing`): no active terms template when rendering a contract · `422 ACCESSORY_UNRESOLVED` (`gp.error.accessoryUnresolved`): a required accessory is neither issued nor waived at `handover.complete` (GP-012). No other new codes. |
+| `rental.confirm` | **Confirmed absent.** No registry, spec, PRD line or prototype screen uses it. |
+| Permission keys | None new. `contract.render` is already in [Appendix A.3](../workspace-and-team/spec.md#a3-rentals-handover-return-inspection) (owner yes, operations yes, warehouse no, technician no). |
+| Appendix A.3 | Add the row `handover.acknowledgeOnDevice` → "uses `handover.complete`" (no new key). |
+
+### 5.y Design-system requests
+
+- `ScanSheet` handover and return modes: an expected-units list with per-unit progress ("14 of 20"), a wrong-unit state with Re-scan, duplicate-scan feedback and a batch-resume state. The existing lookup mode (CAT-028) records nothing. These modes record a movement through the command. If the DS prefers one composite with a `purpose` prop, this is the purpose set: `lookup`, `handover`, `return`.
+- `AssetCard` variant `selectable` with `ineligibleReason` slot: for the unit picker (GP-039). The reason is text, not a tooltip.
+- `StepHeader`: "Step n of N: name" with `aria-current="step"` (web) and an accessibility announcement (mobile), used by the wizard and the stepper (GP-053). Built from existing primitives.
+- `AccessoryChecklist` waiver variant: a missing required item shows `DisabledReason` "Needs operations to waive" for warehouse, or a reason field for operations.
+
+### 5.z Cross-spec asks
+
+| # | Ask | To |
+|---|---|---|
+| 1 | Register `contract.render` and `handover.acknowledgeOnDevice`, and the two new error codes, as in §5.x | commands-and-sync |
+| 2 | State that DELIVER completes when the **last line** is acknowledged or released, not on the first acknowledgement (GP-045 leaves the action `executing` while any line is open). `rental.cancel` calls the system-cancel with reason `rental_cancelled` for open DELIVER actions of released lines | smart-actions |
+| 3 | Confirm `handover_ack` links are one per handover (= per line) and that the page content in GP-052 is the purpose page for LNK-022. Answer LNK-OQ-03 as "No" (consistent with Appendix A) | secure-links |
+| 4 | Provide the route and the `rental.amendDates.propose` entry that GP-050 links to | extensions (*Planned*) |
+| 5 | Provide `pricing.preview` as an online read returning per-line rationale and the expected deposit in paise (RNT-03, FIN-01) | rental-finance (*Planned*) |
+| 6 | Use the fixed notice types `rental_reserved`, `handover_acknowledged`, `line_returned` (GP-034); no new type is needed | notifications (*Planned*) |
+| 7 | Answer GP-OQ-08: does "cancellation after reservation" (WSP-023) apply to `rental.cancel` of a `reserved` rental? | workspace-and-team |
+| 8 | Add `gp.*` state aliases only if the state map needs them. All rental, line, action, asset, discrepancy and ledger values already map in Appendix B | design-system |
+| 9 | Provide `ScanSheet` handover/return modes and the per-unit capture checklists for DELIVER, RETURN and INSPECT | asset-catalog, evidence-video-ai |
+| 10 | No `_vocabulary.md` change is needed. | integrator |
+
+## 6. UI/UX
+
+Uses [design-system](../design-system/spec.md) tokens and composites, and the [app-shell](../app-shell/spec.md) navigation. **No unmapped custom UI.**
+
+**Where the screens live.**
+- **Web sidebar → Rentals** (`rental.read`): list, new-rental wizard, detail, due list, deposit panel. Owner and operations have full access. Warehouse sees the list and detail read-only (no money).
+- **Mobile → Rentals tab** (`rental.read`): list, detail and the due segment, all read-only. No role sees a create or reserve entry (H-10). A technician has no Rentals tab (app-shell).
+- **Mobile → Actions tab → My actions**: the assigned DELIVER, COLLECT/RETURN and INSPECT actions open the handover stepper, the return screen and the inspection screen.
+- **External link**: `/l/:token` with purpose `handover_ack` (app-shell SHL-S05 shell).
+
+### 6.1 Screen inventory
+
+| Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
+|---|---|---|---|---|---|---|---|
+| GP-S01 | Rental list | W, M (read-only) | `/rentals`; Rentals tab | owner, operations, warehouse (read-only) | New rental (W only) | Sidebar, tab, Home exception rows | GP-008, GP-038 |
+| GP-S02 | New rental wizard | W | `/rentals/new` | owner, operations | Next; on step 5 "Reserve N units" | S01 "New rental"; customer detail; onboarding checklist | GP-001..005, GP-040..042, GP-053 |
+| GP-S03 | Unit picker | W | Step 4 of S02 (`/rentals/new?step=units`) | owner, operations | Next: preview | S02 step 3 | GP-006, GP-025, GP-039 |
+| GP-S04 | Conflict state | W | Same URL as S02, after `RESERVATION_CONFLICT` | owner, operations | Reserve with the alternative | S02 "Reserve" | GP-004, GP-005, GP-041 |
+| GP-S05 | Rental detail | W, M (read-only) | `/rentals/:rentalId`; Rentals tab → row | owner, operations, warehouse (read-only, no money) | State-dependent: Create DELIVER, or Create COLLECT | S01, S06, S11, Home, notices | GP-007, GP-008, GP-035..037, GP-038, GP-048 |
+| GP-S06 | Due and overdue list | W, M (read-only) | `/rentals/due`; Rentals tab → "Due" segment | owner, operations, warehouse (read-only) | Create COLLECT | Sidebar, Home count tiles, S05 | GP-020, GP-021, GP-050, GP-051 |
+| GP-S07 | Handover stepper | M | Actions → DELIVER action → "Start handover" | owner, operations, warehouse (assigned) | Next; on step 5 "Complete" | My actions | GP-009..016, GP-043..049, GP-053 |
+| GP-S08 | Return | M | Actions → COLLECT/RETURN action → "Start return" | owner, operations, warehouse (assigned) | Scan; "Done" | My actions | GP-021..024 |
+| GP-S09 | Inspection | M, W | M: Actions → INSPECT. W: `/assets/:assetId/inspection` | owner, operations, technician (assigned) | Mark ready | My actions, asset detail | GP-025..028, GP-054 |
+| GP-S10 | Acknowledgement link page | L | `/l/:token` (purpose `handover_ack`) | recipient | I received this | Link sent by email or shown as QR on the handover | GP-016..018, GP-052 |
+| GP-S11 | Deposit panel | W | Section of S05; `/rentals/:rentalId/deposit` | owner (full), operations (rental-level, cannot approve) | Record deposit / Release | S05 | GP-029..033, GP-055 |
+
+### 6.2 Per-screen spec
+
+The five operator questions: **what we own · who has it · what's next · what changed · what to collect**.
+
+#### GP-S01 Rental list
+
+- **Purpose:** what's next, who has it.
+- **Content priority:**
+  1. Rental ID and customer
+  2. `StatusChip` (`rental.status`)
+  3. Dates and unit count
+  4. Overdue marker (derived)
+  5. Deposit state (hidden for warehouse)
+- **Layout:** web `DataTable` (server-side sort, filter by status, customer, date range). Mobile `RecordList`, one card per rental.
+- **Actions:** primary "New rental" (W, `rental.createDraft`). Row opens S05. Mobile has no create control.
+- **Data:** `useRentals({status, customerId, q, page})`.
+
+#### GP-S02 New rental wizard (with S03 and S04)
+
+- **Purpose:** what's next (reserve real stock without double-booking).
+- **Steps:**
+  1. **Customer**: search or pick; link to create a customer (customers spec).
+  2. **Recipients**: one or more recipients from this customer. Each unit is later assigned a recipient.
+  3. **Dates and rate**: start and end date (org timezone, `DateRangeField`) and rate basis (`daily`, `weekly`, `monthly`).
+  4. **Units**: model and count, then the picker (S03).
+  5. **Preview and reserve**: per-line rationale, expected deposit, terms version that will apply, "Reserve N units".
+- **Rules:** Back keeps entered data. Nothing is held until Reserve (GP-003). A draft is created by `rental.createDraft` at step 5 entry, so the preview is computed on the server. Changing any input re-runs the preview (GP-040).
+- **Actions:** primary Next / "Reserve N units". Secondary Back, Cancel (leaves the wizard, with `ConfirmDangerous` if data was entered).
+- **Data:** `useCustomers`, `useRecipients(customerId)`, `useEligibleUnits`, `pricing.preview`. Commands: `rental.createDraft`, `rental.reserve`.
+
+```
+Web S02 · step 4 of 5 (xl)
+┌ Rentals / New ────────────────────────────────────────────────────────────┐
+│ New rental · Northwind Tech                                                │
+│ ✓ Customer ─ ✓ Recipients ─ ✓ Dates ─ ● Units ─ ○ Preview and reserve       │
+│ Step 4 of 5: Units                                                         │
+│ ┌ Pick units · 1 Nov – 31 Jan (Asia/Kolkata) ──┐ ┌ Price preview ─────────┐ │
+│ │ Model [Dell Latitude 5440 ▾]   Selected 3/3  │ │ 3 × Dell Latitude 5440 │ │
+│ │ [x] GL-000231  Available · Grade A           │ │ ₹1,500 × 3 months      │ │
+│ │ [x] GL-000232  Available · Grade A           │ │            ₹13,500     │ │
+│ │ [x] GL-000234  Available · Grade B           │ │ Expected deposit       │ │
+│ │ [ ] GL-000118  In inspection, not ready      │ │            ₹15,000     │ │
+│ │ [ ] GL-000233  Reserved 15 Nov to 30 Dec     │ │ Monthly policy from    │ │
+│ │                (R-1044)                      │ │ 1 Nov. Whole periods.  │ │
+│ └──────────────────────────────────────────────┘ └────────────────────────┘ │
+│ [ Back ]                                              [ Next: preview ]     │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### GP-S03 Unit picker
+
+- **Purpose:** what we own (which units are really free for these dates).
+- **Content priority:**
+  1. Model selector and "Selected x of N"
+  2. Eligible units (checkbox, business ID, grade, location)
+  3. Ineligible units, disabled, each with its reason as text (GP-039)
+- **Layout:** list of `AssetCard` (selectable variant), eligible first, ineligible below under "Not available for these dates". Filter by grade and location.
+- **Data:** `useEligibleUnits({modelId, from, to})` from the replica; the server re-checks on reserve (GP-005, GP-006).
+
+#### GP-S04 Conflict state
+
+- **Purpose:** what's next after a lost race.
+- **Content priority:**
+  1. Alert: "Couldn't reserve. No units were reserved."
+  2. Conflicting lines, each with its reason (rental ID, dates)
+  3. `ConflictAlternatives` per conflicting line (same model, same dates, up to GP-OQ-05)
+  4. "Change dates" when no alternatives exist
+- **Actions:** primary "Reserve with {unit}" after choosing alternatives. Alternatives replace only the conflicting line (GP-041).
+- **Data:** the `RESERVATION_CONFLICT` problem body (lines, alternatives).
+
+#### GP-S05 Rental detail
+
+- **Purpose:** who has it, what's next, what changed.
+- **Content priority:**
+  1. `RecordHeader`: ID, customer, dates, rate basis, `StatusChip`
+  2. Contract line: "Contract: terms version N, accepted by X on D" or "Not accepted yet", and the PDF button
+  3. Lines `DataTable`: unit, recipient, `rental_line.status`, custody, `asset.state` (with derived "awaiting acknowledgement" and "overdue" labels)
+  4. Next valid actions (Create DELIVER / COLLECT / Cancel)
+  5. Queued markers (CMD-016)
+  6. Deposit summary (S11), hidden for warehouse
+  7. Links panel (secure-links LNK-S05)
+  8. History `ActionTimeline` (typed events only)
+- **Actions:** primary depends on status: `reserved` → "Create DELIVER"; `active`/`partially_returned` → "Create COLLECT". Secondary: Contract PDF, Cancel rental (`ConfirmDangerous`; disabled with reason once any line is dispatched). Dangerous: Cancel rental.
+- **Data:** `useRental(id)`, `useRentalHistory(id)`, `useLinks({rentalId})`. Commands: `action.propose`, `rental.cancel`, `contract.render`.
+
+```
+Web S05 (xl)
+┌ Rentals / R-1042 ─────────────────────────────────────────────────────────┐
+│ R-1042 · Northwind Tech                       [Active] [ Contract PDF ]    │
+│ 1 Nov – 31 Jan · monthly · 4 units · Contract: terms v3, accepted by       │
+│ Riya Sharma, 2 Nov 11:42                                                   │
+│ ┌ Units ─────────────────────────────────────────┐ ┌ Next ───────────────┐ │
+│ │ Unit       Recipient     Line       Custody    │ │ [Create DELIVER (1)]│ │
+│ │ GL-000123  Riya Sharma   ● Out      Awaiting   │ │ [Create COLLECT   ] │ │
+│ │                                     acknowl.   │ │ [Cancel rental    ] │ │
+│ │ GL-000124  Kabir Mehta   ● Out      With       │ │   disabled: a unit  │ │
+│ │                                     recipient  │ │   was dispatched    │ │
+│ │ GL-000126  not set       ○ Reserved Available  │ ├ Deposit ────────────┤ │
+│ │            Handover queued: saved on this device│ │ Held      ₹10,000   │ │
+│ └────────────────────────────────────────────────┘ │ Released  ₹0        │ │
+│ ┌ History ──────────────────────────────────────┐  │ ⏳ ₹1,200 waiting   │ │
+│ │ 2 Nov 11:42  Handover acknowledged · GL-000123│  │ for approval        │ │
+│ │ 2 Nov 10:05  Handover completed · GL-000123   │  │ [Open deposit]      │ │
+│ │ 1 Nov 09:10  Reserved · 4 units               │  └─────────────────────┘ │
+│ └───────────────────────────────────────────────┘                          │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### GP-S06 Due and overdue list
+
+- **Purpose:** what to collect.
+- **Content priority:**
+  1. Overdue section (days late, oldest first)
+  2. Due in the next 7 days
+  3. Each row: unit, rental, customer, recipient, due date (`OrgDate`), `StatusChip`
+- **Actions:** primary per row "Create COLLECT" (W, `action.propose`). Secondary "Extend" (GP-050, only where the extensions route exists). Rows are derived (GP-051); no snooze, assign or comment.
+- **Data:** `useDueLines({withinDays: 7})`.
+
+#### GP-S07 Handover stepper
+
+- **Purpose:** who has it (move custody, with proof).
+- **Steps (one DELIVER action, many units):**
+  1. **Scan**: scan every unit of the action (batch). A list shows each unit as Waiting or Scanned. Wrong unit → `SERIAL_MISMATCH` with text, haptic and sound (GP-046) and "Re-scan". Manual entry with reason "Label unreadable" is always available (GP-011).
+  2. **Accessories** (per unit): `AccessoryChecklist` against the model's required items. A missing required item blocks completion until operations waives it (GP-012).
+  3. **Condition** (per unit): checklist and `EvidenceCapture` for the org's mandated count (GP-013).
+  4. **Acknowledge** (per unit): `SignaturePad` (drawn or typed name), or "Send acknowledgement link" to the recipient's verified email.
+  5. **Done**: summary, "18 handed over · 1 queued · 1 needs attention". Units that failed show the reason and "Review" (GP-045).
+- **Resume:** reopening after an app kill returns to the same step with all scans restored (GP-044).
+- **Queued:** while offline, steps 2 to 4 save locally and the unit shows "Handover queued: saved on this device" (GP-048). It is never shown as handed over until `synced`.
+- **Actions:** primary one per step ("Next", "Complete handover"). Secondary "Enter serial instead", "Skip to next unit". No dangerous action; leaving the flow keeps progress.
+- **Data:** `useHandoverLines(actionId)`, `useAssetBySerial` (local). Commands: `action.start`, `handover.scanOut`, `handover.recordCondition`, `handover.complete` (per line), `handover.acknowledgeOnDevice`, `link.issue`.
+
+```
+Mobile S07 step 1 (scan)                    Mobile S07 step 4 (acknowledge)
+┌────────────────────────────────┐          ┌────────────────────────────────┐
+│ ← Hand over · R-1042           │          │ ← Hand over · R-1042           │
+│ Step 1 of 5: Scan              │          │ Step 4 of 5: Acknowledge       │
+│ ●━━○━━○━━○━━○                  │          │ ○━━○━━○━━●━━○  GL-000126 (3/4) │
+│ ┌ camera ───────────────────┐  │          │ Riya Sharma confirms she       │
+│ │      [  scanning…  ]      │  │          │ received GL-000126 and:        │
+│ └───────────────────────────┘  │          │ ✓ Charger 65W  ✓ Laptop bag    │
+│ ✓ GL-000125 matched. 3 of 4    │          │ ┌ sign here ────────────────┐  │
+│ ✗ Wrong unit. GL-000140 is not │          │ │                           │  │
+│   on this handover. Scan       │          │ └───────────────────────────┘  │
+│   GL-000126.      [ Re-scan ]  │          │ [ Type full name instead ]     │
+│ GL-000123  ✓ Scanned           │          │ [ Send acknowledgement link ]  │
+│ GL-000124  ✓ Scanned           │          │ ───────────────────────────    │
+│ GL-000125  ✓ Scanned           │          │ ⏳ Handover queued: saved on    │
+│ GL-000126  ○ Waiting           │          │    this device                 │
+│ [ Enter serial instead ]       │          │ [      Confirm handover     ]  │
+│ [      Next: accessories     ] │          └────────────────────────────────┘
+└────────────────────────────────┘
+```
+
+#### GP-S08 Return
+
+- **Purpose:** what to collect; who has it (custody back to stock).
+- **Steps:** 1. **Scan in** each returned unit (wrong unit → `SERIAL_MISMATCH`). 2. **Accessories received** against what was issued; each missing item becomes an `accessory_missing` discrepancy (no charge, GP-023). 3. **Moved to inspection**: the unit shows "{unit} moved to inspection".
+- **Partial returns:** the footer shows "2 of 3 units returned. 1 still out." Other lines stay untouched (GP-024).
+- **Actions:** primary "Done" once at least one unit is scanned. Offline-capable.
+- **Data:** `useHandoverLines`-style `useReturnLines(actionId)`. Commands: `action.start`, `return.scanIn`, `return.recordAccessories`.
+
+#### GP-S09 Inspection
+
+- **Purpose:** what we own (is the unit ready to rent again).
+- **Content priority:**
+  1. `AssetCard` with state `inspection` and the return context
+  2. Checklist and condition grade (A to D)
+  3. Findings (each `undecided`, `confirmed` or `dismissed`)
+  4. AI suggestions in a separate panel (evidence spec; `AISuggestionPanel`)
+  5. Blockers list: failed inspection, open discrepancies (`DiscrepancyList`), undecided findings
+- **Actions:** primary "Mark ready" (online-only; disabled with the blocker list, GP-054). Secondary "Record inspection" (offline-capable), "Add finding". A failed inspection leaves the unit in `inspection` (GP-028).
+- **Data:** `useInspection(assetId)`. Commands: `inspection.record`, `inspection.markReady`.
+
+#### GP-S10 Acknowledgement link page
+
+- **Purpose:** who has it (the recipient confirms).
+- **Content priority:**
+  1. Device model and serial
+  2. Issued accessories
+  3. Terms version, and "Read the terms"
+  4. Full-name field (required)
+  5. Primary "I received this"
+- **Done state:** "Thank you. Your receipt is recorded." and nothing else.
+- **Invalid, expired, revoked or used:** the neutral page from secure-links (LNK-S03): "This link is no longer valid", no organization name, no data (GP-018).
+- **Frame:** `LinkPageShell`, one column 360 to 480 px, no app navigation.
+- **Data:** `link.resolve` (read, secure-links). Command: `handover.acknowledge`.
+
+#### GP-S11 Deposit panel
+
+- **Purpose:** what we own (money held for this rental).
+- **Content priority:**
+  1. Held, released, adjusted, remaining per line (`MoneyAmount`)
+  2. Pending adjustment `ApprovalBanner`
+  3. Ledger entries list (read-only, insert-only; reversals shown as entries)
+- **Actions:** primary "Record deposit" (when none held) or "Release" (per returned, clean line). Secondary "Propose deduction" (needs reason and linked discrepancy or finding), "Approve" (owner, not the proposer). Dangerous: reversal (`ConfirmDangerous`).
+- **Rules:** release is disabled with a visible reason for a line that is not returned or has an open discrepancy or finding (GP-030). Amounts are paise underneath.
+- **Data:** `useDeposit(rentalId)`. Commands: `deposit.record`, `deposit.release`, `deposit.adjust.propose`, `deposit.adjust.approve`.
+
+### 6.3 Component mapping
+
+| Region / element | Web (shadcn/ui) | Mobile (RN Reusables) | DS composite | Notes |
+|---|---|---|---|---|
+| GP-S01 table / list | TanStack Table + `Table` | `FlatList` rows | `DataTable` (W), `RecordList` (M) | Server-side sort and filter (DS-021) |
+| GP-S01 status and filters | `Badge`, `Select`, `Input` | `Badge`, picker sheet | `StatusChip` / `StateBadge` | Text + icon, not colour alone |
+| GP-S02 stepper header | — | — | `StepHeader` (DS request §5.y) | `aria-current="step"` |
+| GP-S02 customer and recipient fields | `Command` + `Popover` combobox, `Checkbox` | n/a (web only) | — | Recipients from customers spec |
+| GP-S02 dates | `Calendar` in `Popover`, `Input` | n/a | `DateRangeField`, `OrgDate` | Org timezone, typed entry allowed |
+| GP-S02 rate basis | `RadioGroup` | n/a | — | `daily`, `weekly`, `monthly` |
+| GP-S02 preview | `Card`, `Table` | n/a | `PriceBreakdown`, `MoneyAmount` | Integer paise, en-IN grouping |
+| GP-S02 reserve | `Button` | n/a | `PrimaryActionBar` | One primary |
+| GP-S03 unit rows | `Checkbox` + row | n/a | `AssetCard` (selectable, `ineligibleReason`) | Reason as text |
+| GP-S04 alert and alternatives | `Alert` | n/a | `ConflictAlternatives`, `DiscrepancyList`-style line reasons | `role="alert"` |
+| GP-S05 header | — | `Header` | `RecordHeader`, `DetailLayout` | — |
+| GP-S05 lines | TanStack Table + `Table` | `RecordList` | `DataTable`, `RecordList`, `StatusChip`, `AssetCard` (M) | Derived labels shown |
+| GP-S05 actions | `Button`, `AlertDialog` | n/a (read-only) | `PrimaryActionBar`, `ConfirmDangerous`, `DisabledReason` | Cancel is dangerous |
+| GP-S05 history | `ScrollArea` | `FlatList` | `ActionTimeline` | Read-only, no composer |
+| GP-S05 contract | `Button`, `Tooltip` | `Button` (open PDF) | `DisabledReason` | Needs connection to render |
+| GP-S06 table / list | TanStack Table + `Table` | `FlatList` rows | `DataTable`, `RecordList`, `OrgDate`, `StatusChip` | Derived at read time |
+| GP-S06 row actions | `Button`, `DropdownMenu` | n/a (read-only) | `DisabledReason` | Create COLLECT, Extend |
+| GP-S07 stepper | — | `Progress` | `StepHeader` | Step n of 5 |
+| GP-S07 scan | n/a | `Dialog`/full-screen sheet | `ScanSheet` (handover mode), `AssetCard` | Manual path always visible |
+| GP-S07 accessories | n/a | `Checkbox`, `Switch` | `AccessoryChecklist`, `DisabledReason` | Waiver variant |
+| GP-S07 condition | n/a | `Checkbox`, camera | `EvidenceCapture`, `EvidenceGrid` | Per evidence spec |
+| GP-S07 acknowledge | n/a | `Input`, `Tabs` (draw / type) | `SignaturePad` | Typed-name equal method |
+| GP-S07 status | `Toast` | `Toast`, `Badge` | `StatusChip` (Queued/Synced), `OfflineBanner` | CMD-016 marker |
+| GP-S08 scan, accessories | n/a | as S07 | `ScanSheet` (return mode), `AccessoryChecklist`, `DiscrepancyList` | Missing item = discrepancy |
+| GP-S09 checklist and grade | `Checkbox`, `RadioGroup` | `Checkbox`, `RadioGroup` | `EvidenceCapture`, `StateBadge` | — |
+| GP-S09 findings and AI | `Card`, `Dialog` | `Card`, sheet | `DiscrepancyList`, `AISuggestionPanel` | AI never decides |
+| GP-S09 mark ready | `Button` | `Button` | `PrimaryActionBar`, `DisabledReason` | Blockers as visible text |
+| GP-S10 frame | link kit `Card` | n/a (link pages are web) | `LinkPageShell` | 360 to 480 px |
+| GP-S10 name and confirm | `Input`, `Button` | n/a | `DisabledReason` | Error tied to field |
+| GP-S10 invalid | — | n/a | `LinkPageShell.Neutral` | Same for every failure |
+| GP-S11 amounts | `Table` | n/a | `MoneyAmount`, `PriceBreakdown` | Paise underneath |
+| GP-S11 approval | `Alert`, `Button` | n/a | `ApprovalBanner`, `ConfirmDangerous`, `DisabledReason` | Proposer sees reason text |
+| All screens: loading, empty, error | — | — | `LoadingSkeleton`, `EmptyState`, `ErrorState`, `OfflineBanner`, `StaleLabel` | — |
+
+Screen coverage: GP-S01 ✓ GP-S02 ✓ GP-S03 ✓ GP-S04 ✓ GP-S05 ✓ GP-S06 ✓ GP-S07 ✓ GP-S08 ✓ GP-S09 ✓ GP-S10 ✓ GP-S11 ✓.
+
+### 6.4 States matrix
+
+`n/a` = not applicable. Copy keys are in §6.5. Reserve, contract, mark-ready and deposit commands are online-only, so `Queued` is `n/a` for web screens. Mobile field screens (S07, S08, S09) are offline-capable.
+
+| Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected (code → copy key) | Conflict | Permission hidden | Disabled with reason | Error |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| GP-S01 | skeleton rows | `gp.list.emptyFirst` | `gp.list.emptyFiltered` | list | `StaleLabel` | readable from replica; `OfflineBanner` | n/a | n/a | n/a | n/a | n/a | New rental hidden on M and for warehouse; no route for technician | n/a | `ErrorState` |
+| GP-S02 | step skeleton | step 1 `gp.wizard.noCustomer` | n/a | wizard | preview marked `gp.preview.stale` | steps 1 to 4 usable from replica; Reserve disabled `common.needsConnection` | `gp.reserve.pending` | n/a | → S05, toast `gp.reserve.success` | `VALIDATION_FAILED` per field; `INVALID_TRANSITION` → `cmd.error.invalidTransition` | `RESERVATION_CONFLICT` → S04 | `NotAvailable` page for warehouse, technician | Next until step valid; Reserve while preview stale (`gp.preview.stale`) | `ErrorState` |
+| GP-S03 | row skeleton | `gp.picker.empty` | `gp.picker.noMatch` | list | `StaleLabel` | readable from replica | n/a | n/a | n/a | n/a | row becomes ineligible live with its reason | as S02 | ineligible rows with `gp.picker.reason.*` | `ErrorState` |
+| GP-S04 | n/a | n/a | n/a | alert + alternatives | n/a | alternatives shown; Reserve disabled `common.needsConnection` | `gp.reserve.pending` | n/a | → S05 | `RESERVATION_CONFLICT` → `cmd.error.reservationConflict` | this state | as S02 | no alternatives: `gp.conflict.noAlt` + Change dates | `ErrorState` |
+| GP-S05 | `LoadingSkeleton` | n/a | n/a | detail | `StaleLabel` | readable from replica; Contract, Cancel disabled `common.needsConnection` | `gp.detail.cancelPending`, `gp.contract.rendering` | per-line marker `gp.queued.handover` | `Synced` chip | `INVALID_TRANSITION` → `cmd.error.invalidTransition`; `TERMS_TEMPLATE_MISSING` → `gp.error.termsMissing` | `STALE_STATE` → `cmd.error.staleState` | deposit hidden for warehouse; no route for technician | Cancel disabled once dispatched `gp.detail.cancelBlocked`; DELIVER when no reserved lines | `ErrorState` |
+| GP-S06 | skeleton rows | `gp.due.empty` | `gp.due.emptyFiltered` | two sections | `StaleLabel` | readable from replica; Create COLLECT disabled `common.needsConnection` | "Creating…" | n/a | toast `gp.due.collectCreated` | `INVALID_TRANSITION` (line already on an open action) → `cmd.error.invalidTransition` | n/a | Create COLLECT, Extend hidden for warehouse and on M; Extend hidden if no extensions route | Create COLLECT disabled while an open COLLECT exists for the line | `ErrorState` |
+| GP-S07 | scan: camera starting | no DELIVER: n/a (opened from an action) | n/a | stepper | n/a | works fully offline; `OfflineBanner` | step saving "Saving…" | `gp.queued.handover` | `Synced` chip | `SERIAL_MISMATCH` → `gp.handover.scanMismatch`; `EVIDENCE_MISSING` → `gp.handover.condMissing`; `ACCESSORY_UNRESOLVED` → `gp.error.accessoryUnresolved`; `STALE_STATE` → `gp.handover.lineFailed` | line failed, others continue (`gp.handover.lineFailed`) | n/a | Complete until evidence and accessories satisfied (`gp.handover.condMissing`); waiver for warehouse `gp.handover.accWaiveReason` | `ErrorState` with "Your scans are saved" |
+| GP-S08 | camera starting | n/a | n/a | scan list | n/a | works fully offline | "Saving…" | `gp.queued.return` | `Synced` chip | `SERIAL_MISMATCH` → `gp.return.mismatch`; `INVALID_TRANSITION` → `cmd.error.invalidTransition` | line already returned: `gp.return.alreadyIn` | n/a | n/a | Done until one scan | `ErrorState` |
+| GP-S09 | skeleton | n/a | n/a | inspection | `StaleLabel` | record works; Mark ready disabled `common.needsConnection` | "Saving…" | `gp.queued.inspection` | `Synced` chip | `INVALID_TRANSITION` → `gp.inspect.blockers` list | n/a | technician sees only assigned INSPECT; Mark ready hidden for warehouse | Mark ready disabled with `gp.inspect.blocker*` | `ErrorState` |
+| GP-S10 | `LoadingSkeleton` | n/a | n/a | device card + form | n/a | `common.needsConnection` message; confirm disabled | `gp.ack.pending` | n/a | `gp.ack.done` | `VALIDATION_FAILED` → `gp.ack.nameRequired`; `LINK_INVALID` → `gp.ack.invalid` | double submit: first wins, second → `gp.ack.invalid` | n/a | confirm disabled until name entered | `ErrorState` (no data) |
+| GP-S11 | skeleton | `gp.deposit.empty` | n/a | per-line table | `StaleLabel` | readable from replica; actions disabled `common.needsConnection` | "Saving…" | n/a | toast `gp.deposit.saved` | `VALIDATION_FAILED` → `gp.deposit.releaseOverRemaining`; `FORBIDDEN` → `gp.deposit.approveOwnReason`; `APPROVAL_REQUIRED` → `cmd.error.approvalRequired` | concurrent release: second → `cmd.error.invalidTransition` | hidden for warehouse and technician; operations cannot approve | Release disabled `gp.deposit.releaseBlocked*`; Approve disabled for proposer | `ErrorState` |
+
+### 6.5 Copy
+
+Rules: sentence case; state only verified facts; AI wording is "Possible …, needs your review"; no string concatenation; plan for 40% text expansion (Hindi). Error copy reuses the CMD error-code copy keys (`cmd.error.*`) except the two new codes.
+
+| Key | English | Context / translator note | Max length | ICU placeholders / plurals |
+|---|---|---|---|---|
+| `gp.list.title` | Rentals | S01 heading | 15 | — |
+| `gp.list.new` | New rental | Primary, web | 15 | — |
+| `gp.list.emptyFirst` | No rentals yet. Create a rental to reserve laptops for a customer. | First run | 80 | — |
+| `gp.list.emptyFiltered` | No rentals match these filters | Filtered empty | 40 | — |
+| `gp.list.readOnlyNote` | You can view rentals here. Operations create them on the web. | Mobile note | 70 | — |
+| `gp.wizard.title` | New rental | S02 | 15 | — |
+| `gp.wizard.step` | Step {n} of {total}: {name} | Step header (GP-053) | 40 | `n`, `total`, `name` |
+| `gp.wizard.stepCustomer` | Customer | Step name | 15 | — |
+| `gp.wizard.stepRecipients` | Recipients | Step name | 15 | — |
+| `gp.wizard.stepDates` | Dates and rate | Step name | 20 | — |
+| `gp.wizard.stepUnits` | Units | Step name | 10 | — |
+| `gp.wizard.stepPreview` | Preview and reserve | Step name | 25 | — |
+| `gp.wizard.next` | Next | Button | 10 | — |
+| `gp.wizard.back` | Back | Button | 10 | — |
+| `gp.wizard.noCustomer` | No customers yet. Add the customer first. | Step 1 first run | 60 | — |
+| `gp.wizard.recipientsHelp` | Who will receive the laptops? Each recipient confirms their own device. | Step 2 helper | 80 | — |
+| `gp.wizard.recipientsNone` | Add at least one recipient | Validation | 40 | — |
+| `gp.wizard.datesHelp` | Dates use {tz} time. | Step 3 helper | 40 | `tz` |
+| `gp.wizard.endBeforeStart` | The end date must be after the start date | Field error | 50 | — |
+| `gp.wizard.rate.daily` | Daily | Rate basis | 10 | — |
+| `gp.wizard.rate.weekly` | Weekly | Rate basis | 10 | — |
+| `gp.wizard.rate.monthly` | Monthly | Rate basis | 10 | — |
+| `gp.wizard.leaveConfirm` | Leave this rental? Your entries won't be saved. | `ConfirmDangerous` | 60 | — |
+| `gp.picker.title` | Pick units: {model} | S03 | 40 | `model` |
+| `gp.picker.selected` | {count, plural, one {# unit} other {# units}} selected of {needed} | Counter | 40 | `count`, `needed` |
+| `gp.picker.notAvailable` | Not available for these dates | Section heading | 40 | — |
+| `gp.picker.empty` | No units of this model are free for these dates. Change the dates or the model. | Empty | 90 | — |
+| `gp.picker.noMatch` | No units match these filters | Filtered empty | 40 | — |
+| `gp.picker.reason.inspection` | In inspection, not ready | Ineligible reason | 35 | — |
+| `gp.picker.reason.repair` | In repair | Ineligible reason | 20 | — |
+| `gp.picker.reason.retired` | Retired | Ineligible reason | 20 | — |
+| `gp.picker.reason.lost` | Marked lost | Ineligible reason | 20 | — |
+| `gp.picker.reason.notReady` | Readiness check not passed | Ineligible reason | 35 | — |
+| `gp.picker.reason.reserved` | Reserved {from} to {to} ({rental}) | Ineligible reason | 50 | `from`, `to`, `rental` |
+| `gp.preview.title` | Price preview | S02 step 5 | 20 | — |
+| `gp.preview.line` | {count, plural, one {# unit} other {# units}} × {model}: {rate} × {periods, plural, one {# period} other {# periods}} | Per-line rationale (GP-001) | 90 | `count`, `model`, `rate`, `periods` |
+| `gp.preview.deposit` | Expected deposit | Label | 25 | — |
+| `gp.preview.policy` | {basis} price policy from {date}. Whole billable periods. | Footnote | 70 | `basis`, `date` |
+| `gp.preview.terms` | Terms version {version} will apply | Footnote | 45 | `version` |
+| `gp.preview.updating` | Updating price… | Live region | 25 | — |
+| `gp.preview.stale` | The price is out of date. Wait for the update before reserving. | `DisabledReason` | 70 | — |
+| `gp.reserve.submit` | Reserve {count, plural, one {# unit} other {# units}} | Primary | 30 | `count` |
+| `gp.reserve.pending` | Reserving… | Pending verb | 15 | — |
+| `gp.reserve.success` | Reserved. {rental} is ready for delivery. | Toast | 50 | `rental` |
+| `gp.conflict.title` | Couldn't reserve. No units were reserved. | S04 alert | 50 | — |
+| `gp.conflict.line` | {unit} is already reserved for {rental}, {from} to {to}. | Per line | 70 | `unit`, `rental`, `from`, `to` |
+| `gp.conflict.altTitle` | Other available units for {from} to {to} | Heading | 50 | `from`, `to` |
+| `gp.conflict.useAlt` | Use this unit | Button | 20 | — |
+| `gp.conflict.noAlt` | No other unit of this model is free for these dates. | Empty alternatives | 60 | — |
+| `gp.conflict.changeDates` | Change dates | Button | 20 | — |
+| `gp.conflict.reserveWith` | Reserve with {unit} | Primary | 30 | `unit` |
+| `gp.detail.title` | {rental} · {customer} | S05 heading | 60 | `rental`, `customer` |
+| `gp.detail.meta` | {start} to {end} · {basis} · {count, plural, one {# unit} other {# units}} | Header meta | 60 | `start`, `end`, `basis`, `count` |
+| `gp.detail.units` | Units | Section | 10 | — |
+| `gp.detail.next` | Next steps | Section | 15 | — |
+| `gp.detail.noNext` | Nothing to do right now | Empty next | 30 | — |
+| `gp.detail.createDeliver` | Create DELIVER for {count, plural, one {# unit} other {# units}} | Primary | 40 | `count` |
+| `gp.detail.createCollect` | Create COLLECT | Secondary | 20 | — |
+| `gp.detail.cancel` | Cancel rental | Danger | 20 | — |
+| `gp.detail.cancelConfirm` | Cancel {rental}? Its {count, plural, one {# reservation is} other {# reservations are}} released and open DELIVER actions are cancelled. This can't be undone. | `ConfirmDangerous` | 160 | `rental`, `count` |
+| `gp.detail.cancelBlocked` | A unit was already dispatched, so the rental can't be cancelled. Collect it instead. | `DisabledReason` | 90 | — |
+| `gp.detail.cancelPending` | Cancelling… | Pending verb | 15 | — |
+| `gp.detail.history` | History | Section | 10 | — |
+| `gp.detail.historyEmpty` | No events yet | Empty | 20 | — |
+| `gp.queued.handover` | Handover queued: saved on this device | CMD-016 marker | 45 | — |
+| `gp.queued.return` | Return queued: saved on this device | CMD-016 marker | 45 | — |
+| `gp.queued.inspection` | Inspection queued: saved on this device | CMD-016 marker | 45 | — |
+| `gp.contract.render` | Contract PDF | Button | 20 | — |
+| `gp.contract.rendering` | Generating… | Pending verb | 15 | — |
+| `gp.contract.accepted` | Terms version {version}, accepted by {name} on {date} | Contract line (GP-035) | 80 | `version`, `name`, `date` |
+| `gp.contract.notAccepted` | Terms version {version}, not accepted yet | Contract line | 50 | `version` |
+| `gp.error.termsMissing` | No terms template is active. Ask an owner to set one up. | New code | 70 | — |
+| `gp.error.accessoryUnresolved` | A required accessory isn't issued. Operations must waive it first. | New code | 80 | — |
+| `gp.due.title` | Due and overdue | S06 | 25 | — |
+| `gp.due.overdue` | Overdue ({count}) | Section | 25 | `count` |
+| `gp.due.soon` | Due in the next 7 days ({count}) | Section | 35 | `count` |
+| `gp.due.daysLate` | {days, plural, one {# day late} other {# days late}} | Row | 25 | `days` |
+| `gp.due.dueOn` | Due {date} | Row | 20 | `date` |
+| `gp.due.createCollect` | Create COLLECT | Row action | 20 | — |
+| `gp.due.extend` | Extend | Row action (GP-050) | 10 | — |
+| `gp.due.empty` | Nothing is overdue and nothing is due in the next 7 days. | Empty | 70 | — |
+| `gp.due.emptyFiltered` | No due items match these filters | Filtered empty | 40 | — |
+| `gp.due.collectCreated` | COLLECT created for {unit} | Toast | 40 | `unit` |
+| `gp.handover.title` | Hand over: {rental} | S07 | 40 | `rental` |
+| `gp.handover.step` | Step {n} of 5: {name} | Step header | 40 | `n`, `name` |
+| `gp.handover.stepScan` | Scan | Step name | 10 | — |
+| `gp.handover.stepAccessories` | Accessories | Step name | 15 | — |
+| `gp.handover.stepCondition` | Condition | Step name | 15 | — |
+| `gp.handover.stepAck` | Acknowledge | Step name | 15 | — |
+| `gp.handover.stepDone` | Done | Step name | 10 | — |
+| `gp.handover.unitOf` | {unit} ({n} of {total}) | Per-unit steps | 40 | `unit`, `n`, `total` |
+| `gp.handover.scanProgress` | {scanned} of {total} scanned | Live region | 30 | `scanned`, `total` |
+| `gp.handover.scanOk` | {unit} matched. | Success text (with haptic and sound) | 30 | `unit` |
+| `gp.handover.scanMismatch` | Wrong unit. {scanned} is not on this handover. Scan {expected}. | Mismatch (GP-046) | 80 | `scanned`, `expected` |
+| `gp.handover.scanNotFound` | No unit found for this code | Same for unknown or other-org codes (CAT-029) | 40 | — |
+| `gp.handover.scanDuplicate` | {unit} is already scanned. | Duplicate | 40 | `unit` |
+| `gp.handover.rescan` | Re-scan | Button | 12 | — |
+| `gp.handover.manual` | Enter serial instead | Link | 25 | — |
+| `gp.handover.manualReason` | Label unreadable | Recorded reason (GP-011) | 25 | — |
+| `gp.handover.resumed` | Picked up where you left off: {scanned} of {total} scanned. | After app kill (GP-044) | 70 | `scanned`, `total` |
+| `gp.handover.accessoriesTitle` | Accessories issued | Step 2 | 25 | — |
+| `gp.handover.accMissing` | {item} is required and not issued. | Inline | 50 | `item` |
+| `gp.handover.accWaiveNeeds` | Needs operations to waive | `DisabledReason` for warehouse | 35 | — |
+| `gp.handover.accWaiveReason` | Reason for waiving {item} | Operations field | 40 | `item` |
+| `gp.handover.condEvidence` | {count} of {required} photos taken | Counter | 35 | `count`, `required` |
+| `gp.handover.condMissing` | Add {n, plural, one {# more photo} other {# more photos}} to continue | `EVIDENCE_MISSING` | 50 | `n` |
+| `gp.handover.ackTitle` | Recipient acknowledgement | Step 4 | 30 | — |
+| `gp.handover.ackStatement` | {name} confirms they received {unit} and the items listed. | Statement | 80 | `name`, `unit` |
+| `gp.handover.ackSign` | Sign here | Signature area label | 15 | — |
+| `gp.handover.ackTyped` | Type full name instead | Equal alternative (GP-047) | 30 | — |
+| `gp.handover.ackName` | Full name | Field | 15 | — |
+| `gp.handover.ackSendLink` | Send acknowledgement link | Secondary | 30 | — |
+| `gp.handover.ackLinkSent` | Link sent to {email}. Custody moves to the recipient when they confirm. | Confirmation | 90 | `email` |
+| `gp.handover.complete` | Complete handover | Primary | 25 | — |
+| `gp.handover.next` | Next | Primary | 10 | — |
+| `gp.handover.doneSummary` | {done} handed over · {queued} queued · {failed} need attention | Done step | 60 | `done`, `queued`, `failed` |
+| `gp.handover.lineFailed` | {unit} needs attention: {reason}. The other units were handed over. | Per-line failure (GP-045) | 90 | `unit`, `reason` |
+| `gp.handover.review` | Review | Button | 10 | — |
+| `gp.return.title` | Return: {rental} | S08 | 40 | `rental` |
+| `gp.return.scanProgress` | {scanned} of {total} returned | Live region | 30 | `scanned`, `total` |
+| `gp.return.scanOk` | {unit} received. | Success | 30 | `unit` |
+| `gp.return.mismatch` | Wrong unit. {scanned} isn't on this return. | Mismatch | 55 | `scanned` |
+| `gp.return.alreadyIn` | {unit} is already returned. | Duplicate | 40 | `unit` |
+| `gp.return.accessoriesTitle` | Accessories received | Step 2 | 25 | — |
+| `gp.return.accMissing` | {item} is missing. This is recorded for review. Nothing is charged. | GP-023 | 80 | `item` |
+| `gp.return.moved` | {unit} moved to inspection | Step 3 | 40 | `unit` |
+| `gp.return.partial` | {returned} of {total} units returned. {remaining} still out. | Footer | 60 | `returned`, `total`, `remaining` |
+| `gp.return.done` | Done | Primary | 10 | — |
+| `gp.inspect.title` | Inspect: {unit} | S09 | 40 | `unit` |
+| `gp.inspect.grade` | Condition grade | Field | 20 | — |
+| `gp.inspect.addFinding` | Add finding | Button | 20 | — |
+| `gp.inspect.markReady` | Mark ready | Primary | 15 | — |
+| `gp.inspect.blockers` | Can't mark ready yet | `DisabledReason` heading | 30 | — |
+| `gp.inspect.blockerNotPassed` | The latest inspection has not passed | Blocker | 50 | — |
+| `gp.inspect.blockerDiscrepancy` | {count, plural, one {# open discrepancy} other {# open discrepancies}} | Blocker | 40 | `count` |
+| `gp.inspect.blockerFinding` | {count, plural, one {# undecided finding} other {# undecided findings}} | Blocker | 40 | `count` |
+| `gp.inspect.failedHold` | Inspection failed. This unit stays out of stock until a repair path is chosen. | GP-028 | 90 | — |
+| `gp.inspect.readyDone` | {unit} is available | Toast | 30 | `unit` |
+| `gp.ack.title` | Confirm you received this device | S10 heading | 45 | — |
+| `gp.ack.device` | {model} | Device line | 50 | `model` |
+| `gp.ack.serial` | Serial {serial} | Device line | 35 | `serial` |
+| `gp.ack.accessories` | Included: {items} | Accessories | 70 | `items` |
+| `gp.ack.terms` | Terms version {version} | Terms line | 30 | `version` |
+| `gp.ack.readTerms` | Read the terms | Link | 20 | — |
+| `gp.ack.name` | Your full name | Field | 20 | — |
+| `gp.ack.nameRequired` | Enter your full name to continue | Field error | 40 | — |
+| `gp.ack.statement` | By confirming, you say you received this device and the items listed. | Above button | 80 | — |
+| `gp.ack.confirm` | I received this | Primary | 20 | — |
+| `gp.ack.pending` | Confirming… | Pending | 15 | — |
+| `gp.ack.done` | Thank you. Your receipt is recorded. | Done state | 45 | — |
+| `gp.ack.invalid` | This link is no longer valid | Neutral page (GP-018) | 40 | — |
+| `gp.deposit.title` | Deposit | S11 | 15 | — |
+| `gp.deposit.held` | Held | Column | 10 | — |
+| `gp.deposit.released` | Released | Column | 12 | — |
+| `gp.deposit.adjusted` | Adjusted | Column | 12 | — |
+| `gp.deposit.remaining` | Remaining | Column | 12 | — |
+| `gp.deposit.empty` | No deposit recorded yet | Empty | 30 | — |
+| `gp.deposit.record` | Record deposit | Primary | 20 | — |
+| `gp.deposit.reference` | Payment reference | Field | 20 | — |
+| `gp.deposit.allocation` | Allocated {allocated} of {total} | Split helper | 40 | `allocated`, `total` |
+| `gp.deposit.release` | Release | Button | 10 | — |
+| `gp.deposit.releaseBlockedNotReturned` | Release after this unit is returned | `DisabledReason` | 45 | — |
+| `gp.deposit.releaseBlockedOpen` | Resolve {count, plural, one {# open item} other {# open items}} first | `DisabledReason` | 45 | `count` |
+| `gp.deposit.releaseOverRemaining` | The release can't be more than {remaining} | Field error | 50 | `remaining` |
+| `gp.deposit.propose` | Propose deduction | Secondary | 25 | — |
+| `gp.deposit.reason` | Reason | Field | 10 | — |
+| `gp.deposit.linkedTo` | Linked to {item} | Field | 40 | `item` |
+| `gp.deposit.pending` | {amount} deduction is waiting for approval by another user | `ApprovalBanner` (GP-055) | 70 | `amount` |
+| `gp.deposit.approve` | Approve deduction | Button | 20 | — |
+| `gp.deposit.approveOwnReason` | You proposed this. Another user must approve it. | `DisabledReason` | 55 | — |
+| `gp.deposit.reverse` | Reverse entry | Danger | 15 | — |
+| `gp.deposit.reverseConfirm` | Reverse this entry? A reversal is added. The original stays in the ledger. | `ConfirmDangerous` | 90 | — |
+| `gp.deposit.saved` | Deposit updated | Toast | 20 | — |
+
+### 6.6 Accessibility checklist
+
+| Check | GP-S01 | GP-S02 | GP-S03 | GP-S04 | GP-S05 | GP-S06 | GP-S07 | GP-S08 | GP-S09 | GP-S10 | GP-S11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Focus order defined | ✓ heading → New rental → table | ✓ focus moves to the step heading on change | ✓ model select → list → Next | ✓ alert first, then alternatives | ✓ header → next steps → lines | ✓ heading → sections | ✓ step heading each step | ✓ | ✓ checklist → findings → Mark ready | ✓ title → name field → confirm | ✓ |
+| Keyboard path (web) | ✓ row Enter opens | ✓ all steps by keyboard | ✓ Space toggles unit | ✓ | ✓ | ✓ row actions in menu | n/a (mobile) | n/a | ✓ (web variant) | ✓ | ✓ |
+| Accessible names / labels | ✓ | ✓ `aria-current="step"` | ✓ "GL-000233, not available: reserved 15 Nov to 30 Dec" | ✓ `role="alert"` | ✓ | ✓ | ✓ `accessibilityLabel` per control | ✓ | ✓ | ✓ | ✓ amounts read in full |
+| Status changes announced (polite live region) | ✓ | ✓ preview updating / updated | ✓ selected count | ✓ | ✓ cancel, render | ✓ | ✓ scan result, queued, synced | ✓ | ✓ | ✓ done | ✓ |
+| Touch targets ≥ 48dp / ≥ 24px web, 44px primary | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ 48dp, primary 56dp | ✓ | ✓ | ✓ 44px | ✓ |
+| Tokens only; contrast passes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| State never by colour alone (icon + text) | ✓ status chips | ✓ | ✓ ineligible has text | ✓ | ✓ | ✓ overdue has text | ✓ ✓/✗ plus text; haptic; sound | ✓ | ✓ | ✓ | ✓ pending has text |
+| Reduced motion respected | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ no scan laser animation; static frame | ✓ | ✓ | ✓ | ✓ |
+| Text scales to 200% without clipping | ✓ | ✓ | ✓ | ✓ | ✓ table scrolls | ✓ | ✓ unit list wraps | ✓ | ✓ | ✓ | ✓ |
+| Errors associated with fields | n/a | ✓ | n/a | n/a | n/a | n/a | ✓ evidence count, name | n/a | ✓ | ✓ `aria-describedby` | ✓ |
+| Scanning has a manual alternative | n/a | n/a | n/a | n/a | n/a | n/a | ✓ "Enter serial instead" | ✓ | n/a | n/a | n/a |
+| A signature has a typed-name alternative | n/a | n/a | n/a | n/a | n/a | n/a | ✓ GP-047 | n/a | n/a | ✓ typed name is the only method | n/a |
+
+### 6.7 Responsive behaviour
+
+| Screen | Web xl ≥1280 | Web lg 1024 | Web md 768 | Web < md | Link 360–480 | Mobile compact < 380dp | Mobile regular |
+|---|---|---|---|---|---|---|---|
+| GP-S01 | Table, all columns | hides "Dates" detail | hides customer column (under ID) | card list | n/a | card list, one column | card list |
+| GP-S02 | Wizard 960px with preview side panel | same | preview below the list | single column, sticky "Next" | n/a | n/a (web only) | n/a |
+| GP-S03 | Two columns with preview | list + preview below | list only; preview in step 5 | list only | n/a | n/a | n/a |
+| GP-S04 | Alert + two columns | same | one column | one column | n/a | n/a | n/a |
+| GP-S05 | Two columns (lines · next/deposit) | same | one column | one column, lines as cards | n/a | one column, lines as cards | one column |
+| GP-S06 | Table | table without customer column | card rows | card rows | n/a | card rows | card rows |
+| GP-S07 | n/a (mobile only) | n/a | n/a | n/a | n/a | one column; camera 40% height; list scrolls | camera 45% height; list below |
+| GP-S08 | n/a | n/a | n/a | n/a | n/a | one column | one column |
+| GP-S09 | Two columns (checklist · findings) | same | one column | one column | n/a | one column | one column |
+| GP-S10 | n/a | n/a | n/a | n/a | one column, 44px controls | n/a | n/a |
+| GP-S11 | Table with ledger beside | table + ledger below | one column | cards | n/a | n/a | n/a |
+
+### 6.8 Offline and permission variants
+
+For each role cell: `full` · `read-only` · `disabled (reason)` · `hidden`.
+
+| Screen | Works offline? | Actions showing "Needs connection" | owner | operations | warehouse | technician |
+|---|---|---|---|---|---|---|
+| GP-S01 | Read (synced copy) | New rental | full | full | read-only | hidden |
+| GP-S02 | Steps 1 to 4 from the replica; no reserve | Reserve, price preview | full | full | hidden | hidden |
+| GP-S03 | Read (replica) | Reserve (on S02) | full | full | hidden | hidden |
+| GP-S04 | No (server result) | Reserve with alternative | full | full | hidden | hidden |
+| GP-S05 | Read (synced copy) | Create DELIVER/COLLECT, Cancel, Contract PDF | full | full | read-only, no money | hidden |
+| GP-S06 | Read (synced copy) | Create COLLECT, Extend | full | full | read-only | hidden |
+| GP-S07 | **Yes**, all steps; commands queue (CMD-016) | Send acknowledgement link | full | full | full for assigned actions; waiver disabled (needs operations) | hidden |
+| GP-S08 | **Yes**, all steps; commands queue | none | full | full | full for assigned actions | hidden |
+| GP-S09 | Record: yes. Mark ready: no | Mark ready | full | full | hidden | full for assigned INSPECT only |
+| GP-S10 | No | I received this | n/a (recipient) | n/a | n/a | n/a |
+| GP-S11 | Read (synced copy) | Record, Release, Propose, Approve | full (approve if not proposer) | rental-level, no approve | hidden | hidden |
+
+A revoked permission while commands are queued: the queued item is rejected with `FORBIDDEN` on upload (CMD-021), stays visible in the outbox, and the physical fact is kept as a discrepancy where CMD-022 applies.
+
+### 6.9 Instrumentation
+
+`rental_reserved`, `reserve_conflict` (alternatives shown, alternative chosen), `contract_rendered`, `handover_started`, `handover_completed` (time from first scan, queued or not), `handover_line_failed`, `acknowledgement_received` (method: `signature` or `link_ack`), `return_scanned`, `unit_marked_ready`, `deposit_released`. These feed activation and the north-star metric (PRD §8.1). No names, emails, serials or amounts in events.
 
 ## 7. Acceptance tests
 
-| ID | Given / When / Then | Proves |
-|---|---|---|
-| GPT-001 | **Given** a monthly policy of ₹1,500/unit effective from 1 Nov **when** a 2-line draft runs 1 Nov–31 Dec **then** the preview shows ₹3,000 per line (₹1,500 × 2 months) with that rationale, and the expected deposit. | GP-001, GP-002 |
-| GPT-002 | **Given** a draft containing unit U **when** another rental reserves U for overlapping dates **then** that reservation succeeds (drafts hold nothing). | GP-003 |
-| GPT-003 | **Given** a 3-line draft whose line 2 overlaps an existing reservation **when** it is reserved **then** `409 RESERVATION_CONFLICT` names line 2, lists ≤5 alternatives, and **no** reservation exists for lines 1 or 3. | GP-004, GP-005 |
-| GPT-004 | **Given** two operators **when** they reserve the same unit for overlapping dates concurrently **then** exactly one succeeds and the other gets `RESERVATION_CONFLICT`. | GP-005, §5.2 |
-| GPT-005 | **Given** units in `inspection`, `repair`, `retired`, or with readiness not passed **when** units are picked **then** they are not selectable, and a direct reserve command is rejected. | GP-006 |
-| GPT-006 | **Given** a reserved rental **when** it is cancelled **then** the status is `cancelled` and the units are reservable again. **Given** one line was dispatched **when** cancel is sent **then** `INVALID_TRANSITION` is returned. | GP-007 |
-| GPT-007 | **Given** a 3-line rental **when** line 1 is dispatched, then lines 1 and 2 are returned **then** the status goes `active` → `partially_returned` → (line 3 returned) `completed`. | GP-008 |
-| GPT-008 | **Given** a reserved rental **when** DELIVER is proposed with an assignee **then** the action is `approved` and `assigned` and appears in that user's "My actions". | GP-009 |
-| GPT-009 | **Given** a DELIVER for unit A **when** unit B's label is scanned (offline) **then** the SDK shows `SERIAL_MISMATCH` instantly, and the server also rejects it if forced. | GP-010 |
-| GPT-010 | **Given** an unreadable label **when** the serial is selected manually with the reason **then** the movement records method "manual" and the reason. | GP-011 |
-| GPT-011 | **Given** a model requiring a charger **when** handover completes without the charger issued and with no waiver **then** completion is blocked. With `accessory.waiveAtDispatch` and a reason, it completes. | GP-012 |
-| GPT-012 | **Given** an org policy of 4 photos **when** `handover.complete` is sent with 2 **then** `EVIDENCE_MISSING` is returned. | GP-013 |
-| GPT-013 | **Given** an offline handover with 4 captured photos **when** the network returns **then** the photos upload before `handover.complete`, which is then accepted. | GP-014 |
-| GPT-014 | **Given** a completed handover **when** custody is queried **then** the custodian is the delivering staff member, the asset is `out`, and one movement row exists. | GP-015, GP-019 |
-| GPT-015 | **Given** a handover awaiting acknowledgement **when** the recipient signs on device **then** custody moves to the recipient with name, method and server time recorded. | GP-016 |
-| GPT-016 | **Given** an issued acknowledgement link **when** it is opened **then** only that handover's device, accessories and terms version are visible. **When** it is used once **then** a second use shows "no longer valid". | GP-017, GP-018 |
-| GPT-017 | **Given** an expired or revoked link, or one forwarded after use **when** it is opened **then** a neutral invalid page shows, with zero rental data in the HTML or API responses. | GP-018, §5.2 link forwarded |
-| GPT-018 | **Given** any custody change in this spec **when** the DB is inspected **then** a movement row exists, the projection matches the latest movement, and an `UPDATE`/`DELETE` on movements fails for `app_user`. | GP-019 |
-| GPT-019 | **Given** org timezone Asia/Kolkata and a line ending yesterday local time **when** the due list loads **then** the line is shown as overdue with "Create COLLECT". | GP-020 |
-| GPT-020 | **Given** a 3-line active rental **when** COLLECT is created for line 2 only **then** only line 2 is on the action, and lines 1 and 3 stay active. | GP-021 |
-| GPT-021 | **Given** a COLLECT for unit A **when** A is scanned in **then** custody returns to the warehouse, the return time is recorded, and A's state is `inspection`. Scanning unit C (not on the rental) → `SERIAL_MISMATCH`. | GP-022 |
-| GPT-022 | **Given** a laptop issued with a charger **when** it is returned without the charger **then** an accessory discrepancy exists on the line, the asset is in `inspection`, and **no** ledger entry was created. | GP-023, §5.2 missing charger |
-| GPT-023 | **Given** a 2-line rental with a deposit allocated per line **when** only line 1 is returned **then** releasing line 2's deposit is rejected. | GP-024, GP-030 |
-| GPT-024 | **Given** an asset in `inspection` **when** a reserve is attempted for it **then** it is rejected as ineligible. | GP-025 |
-| GPT-025 | **Given** an inspection with a damage finding **when** it is recorded **then** the finding is stored as undecided with evidence refs. | GP-026 |
-| GPT-026 | **Given** an open accessory discrepancy **when** "Mark ready" is attempted **then** `INVALID_TRANSITION` lists the discrepancy. After it is resolved and the inspection passes, the asset becomes `available`. | GP-027 |
-| GPT-027 | **Given** a failed inspection **when** the asset is queried **then** it stays `inspection` and is unavailable. | GP-028 |
-| GPT-028 | **Given** a ₹10,000 deposit across 2 lines **when** it is recorded **then** one `deposit_held` entry exists with the per-line allocation. | GP-029 |
-| GPT-029 | **Given** line 1 returned and clean **when** a release above its remaining held amount is sent **then** it is rejected. An exact amount is accepted. | GP-030 |
-| GPT-030 | **Given** an operator proposes a ₹1,200 charger deduction **when** the same operator tries to approve it **then** the result is `FORBIDDEN`. **When** the owner approves it **then** a `deposit_adjusted` entry is created. | GP-031 |
-| GPT-031 | **Given** a ₹5,000 remaining line deposit **when** two different release commands of ₹5,000 run concurrently **then** exactly one succeeds. **When** the same release command is resent **then** there is no second entry. | GP-032, §5.2 refund repeated |
-| GPT-032 | **Given** a wrong adjustment **when** it is corrected **then** a reversal entry exists, the original is unchanged, and `UPDATE`/`DELETE` on the ledger fails for `app_user`. | GP-033 |
-| GPT-033 | **Given** a reserve, an acknowledgement and a return **when** the outbox is relayed **then** 3 system emails are queued to the verified billing contact, and a rolled-back reserve produces none. | GP-034 |
-| GPT-034 | **Given** each role in §3 **when** it sends each command outside its permissions **then** `FORBIDDEN` is returned and audited. A technician may mark ready only on their assigned INSPECT. | §3 (all GP commands), GP-027 |
-| GPT-035 | **Given** org A's rental IDs **when** a user from org B sends any command in this spec with those IDs **then** the record is not found or forbidden, and no data is leaked. | GP-004, GP-019, GP-030 |
+| ID | Type | Given / When / Then | Proves |
+|---|---|---|---|
+| GPT-001 | unit | **Given** a monthly policy of ₹1,500/unit effective from 1 Nov **when** a 2-line draft runs 1 Nov–31 Dec **then** the preview shows ₹3,000 per line (₹1,500 × 2 months) with that rationale, and the expected deposit. | GP-001, GP-002 |
+| GPT-002 | integration | **Given** a draft containing unit U **when** another rental reserves U for overlapping dates **then** that reservation succeeds (drafts hold nothing). | GP-003 |
+| GPT-003 | integration | **Given** a 3-line draft whose line 2 overlaps an existing reservation **when** it is reserved **then** `409 RESERVATION_CONFLICT` names line 2, lists ≤5 alternatives, and **no** reservation exists for lines 1 or 3. | GP-004, GP-005 |
+| GPT-004 | integration | **Given** two operators **when** they reserve the same unit for overlapping dates concurrently **then** exactly one succeeds and the other gets `RESERVATION_CONFLICT`. | GP-005, §5.2 |
+| GPT-005 | integration | **Given** units in `inspection`, `repair`, `retired`, or with readiness not passed **when** units are picked **then** they are not selectable, and a direct reserve command is rejected. | GP-006 |
+| GPT-006 | integration | **Given** a reserved rental **when** it is cancelled **then** the status is `cancelled` and the units are reservable again. **Given** one line was dispatched **when** cancel is sent **then** `INVALID_TRANSITION` is returned. | GP-007 |
+| GPT-007 | integration | **Given** a 3-line rental **when** line 1 is dispatched, then lines 1 and 2 are returned **then** the status goes `active` → `partially_returned` → (line 3 returned) `completed`. | GP-008 |
+| GPT-008 | integration | **Given** a reserved rental **when** DELIVER is proposed with an assignee **then** the action is `approved` and `assigned` and appears in that user's "My actions". | GP-009 |
+| GPT-009 | e2e-mobile | **Given** a DELIVER for unit A **when** unit B's label is scanned (offline) **then** the SDK shows `SERIAL_MISMATCH` instantly, and the server also rejects it if forced. | GP-010 |
+| GPT-010 | e2e-mobile | **Given** an unreadable label **when** the serial is selected manually with the reason **then** the movement records method "manual" and the reason. | GP-011 |
+| GPT-011 | integration | **Given** a model requiring a charger **when** handover completes without the charger issued and with no waiver **then** completion is blocked. With `accessory.waiveAtDispatch` and a reason, it completes. | GP-012 |
+| GPT-012 | integration | **Given** an org policy of 4 photos **when** `handover.complete` is sent with 2 **then** `EVIDENCE_MISSING` is returned. | GP-013 |
+| GPT-013 | e2e-mobile | **Given** an offline handover with 4 captured photos **when** the network returns **then** the photos upload before `handover.complete`, which is then accepted. | GP-014 |
+| GPT-014 | integration | **Given** a completed handover **when** custody is queried **then** the custodian is the delivering staff member, the asset is `out`, and one movement row exists. | GP-015, GP-019 |
+| GPT-015 | e2e-mobile | **Given** a handover awaiting acknowledgement **when** the recipient signs on device **then** custody moves to the recipient with name, method and server time recorded. | GP-016 |
+| GPT-016 | e2e-web | **Given** an issued acknowledgement link **when** it is opened **then** only that handover's device, accessories and terms version are visible. **When** it is used once **then** a second use shows "no longer valid". | GP-017, GP-018 |
+| GPT-017 | e2e-web | **Given** an expired or revoked link, or one forwarded after use **when** it is opened **then** a neutral invalid page shows, with zero rental data in the HTML or API responses. | GP-018, §5.2 link forwarded |
+| GPT-018 | integration | **Given** any custody change in this spec **when** the DB is inspected **then** a movement row exists, the projection matches the latest movement, and an `UPDATE`/`DELETE` on movements fails for `app_user`. | GP-019 |
+| GPT-019 | integration | **Given** org timezone Asia/Kolkata and a line ending yesterday local time **when** the due list loads **then** the line is shown as overdue with "Create COLLECT". | GP-020 |
+| GPT-020 | integration | **Given** a 3-line active rental **when** COLLECT is created for line 2 only **then** only line 2 is on the action, and lines 1 and 3 stay active. | GP-021 |
+| GPT-021 | e2e-mobile | **Given** a COLLECT for unit A **when** A is scanned in **then** custody returns to the warehouse, the return time is recorded, and A's state is `inspection`. Scanning unit C (not on the rental) → `SERIAL_MISMATCH`. | GP-022 |
+| GPT-022 | e2e-mobile | **Given** a laptop issued with a charger **when** it is returned without the charger **then** an accessory discrepancy exists on the line, the asset is in `inspection`, and **no** ledger entry was created. | GP-023, §5.2 missing charger |
+| GPT-023 | integration | **Given** a 2-line rental with a deposit allocated per line **when** only line 1 is returned **then** releasing line 2's deposit is rejected. | GP-024, GP-030 |
+| GPT-024 | integration | **Given** an asset in `inspection` **when** a reserve is attempted for it **then** it is rejected as ineligible. | GP-025 |
+| GPT-025 | integration | **Given** an inspection with a damage finding **when** it is recorded **then** the finding is stored as undecided with evidence refs. | GP-026 |
+| GPT-026 | integration | **Given** an open accessory discrepancy **when** "Mark ready" is attempted **then** `INVALID_TRANSITION` lists the discrepancy. After it is resolved and the inspection passes, the asset becomes `available`. | GP-027 |
+| GPT-027 | integration | **Given** a failed inspection **when** the asset is queried **then** it stays `inspection` and is unavailable. | GP-028 |
+| GPT-028 | integration | **Given** a ₹10,000 deposit across 2 lines **when** it is recorded **then** one `deposit_held` entry exists with the per-line allocation. | GP-029 |
+| GPT-029 | integration | **Given** line 1 returned and clean **when** a release above its remaining held amount is sent **then** it is rejected. An exact amount is accepted. | GP-030 |
+| GPT-030 | integration | **Given** an operator proposes a ₹1,200 charger deduction **when** the same operator tries to approve it **then** the result is `FORBIDDEN`. **When** the owner approves it **then** a `deposit_adjusted` entry is created. | GP-031 |
+| GPT-031 | integration | **Given** a ₹5,000 remaining line deposit **when** two different release commands of ₹5,000 run concurrently **then** exactly one succeeds. **When** the same release command is resent **then** there is no second entry. | GP-032, §5.2 refund repeated |
+| GPT-032 | integration | **Given** a wrong adjustment **when** it is corrected **then** a reversal entry exists, the original is unchanged, and `UPDATE`/`DELETE` on the ledger fails for `app_user`. | GP-033 |
+| GPT-033 | integration | **Given** a reserve, an acknowledgement and a return **when** the outbox is relayed **then** 3 system emails are queued to the verified billing contact, and a rolled-back reserve produces none. | GP-034 |
+| GPT-034 | integration | **Given** each role in §3 **when** it sends each command outside its permissions **then** `FORBIDDEN` is returned and audited. A technician may mark ready only on their assigned INSPECT. | §3 (all GP commands), GP-027 |
+| GPT-035 | integration | **Given** org A's rental IDs **when** a user from org B sends any command in this spec with those IDs **then** the record is not found or forbidden, and no data is leaked. | GP-004, GP-019, GP-030 |
+| GPT-036 | integration | **Given** a reserved rental under terms v3 with one acknowledged handover (signer Riya Sharma, method `signature`) **when** `contract.render` runs **then** the stored PDF states the terms version "3", the customer, lines, dates, rate basis, expected deposit, "accepted by Riya Sharma" and the server timestamp of the acknowledgement. **Given** no acknowledgement yet **then** it states "not accepted yet". **Given** a `draft` rental **then** `INVALID_TRANSITION`. | GP-035 |
+| GPT-037 | integration | **Given** rental A reserved and accepted under terms v3 **when** v4 becomes the active template, then rental B is reserved, and A's contract is rendered again **then** A's documents are byte-identical to before (same SHA-256) and still say v3, B is pinned to v4, and no earlier revision of A changed. | GP-036 |
+| GPT-038 | integration | **Given** a `contract.render` command **when** it is replayed with the same `command_id`, and again for the same rental, version and acceptance state **then** one document exists. **When** acceptance state changes **then** a new revision is added and the old one remains. A warehouse user gets `FORBIDDEN` (audited). A user of org B gets not-found. **Given** no active template **then** `TERMS_TEMPLATE_MISSING`. | GP-037, GP-035 |
+| GPT-039 | e2e-web | **Given** the device is offline **when** S05 loads **then** "Contract PDF" is disabled with `common.needsConnection`. **Given** `TERMS_TEMPLATE_MISSING` **then** the error shows `gp.error.termsMissing`, and reserve, handover and return still succeed. | GP-037 |
+| GPT-040 | e2e-mobile | **Given** each role on the mobile app **when** its Rentals screens are opened **then** no control for create, reserve or cancel exists for any role; owner and operations see list, detail and due read-only; warehouse sees the same with no money; a technician has no Rentals tab and a deep link shows "Not available". | GP-038 |
+| GPT-041 | e2e-web | **Given** operations on web **when** they open `/rentals/new` **then** the wizard loads. **Given** warehouse and technician **when** they open `/rentals/new` **then** the Not available page shows, and a direct `rental.createDraft` call returns `FORBIDDEN`. | GP-038 |
+| GPT-042 | e2e-web | **Given** a model with units in `available`, `inspection`, `repair`, `retired`, `lost`, readiness not passed, and one reserved 15 Nov to 30 Dec **when** the picker opens for 1 Nov to 31 Jan **then** all units are listed, only the available ones are selectable, and each other unit shows its reason as text, including the rental ID and dates for the reserved one. | GP-039 |
+| GPT-043 | e2e-web | **Given** a preview for 1 Nov to 31 Dec at ₹1,500/month **when** the end date changes to 31 Jan **then** the previous figures are marked out of date, "Reserve" is disabled with `gp.preview.stale` until the new preview (₹4,500 per line) arrives, and a polite live region announces "Updating price…" then the result. | GP-040 |
+| GPT-044 | e2e-web | **Given** operator A's reserve loses a race on line 2 **when** `RESERVATION_CONFLICT` returns **then** the alert "No units were reserved" stays, line 2 shows its reason, alternatives are listed, entered data is kept, choosing an alternative replaces only line 2 and re-runs the preview, and the retried reserve (new `command_id`) succeeds. | GP-041, GP-004 |
+| GPT-045 | unit | **Given** the command registry, the permission matrix and the spec set **when** they are searched for `rental.confirm` **then** there is no match, and `rental.reserve` is the only command whose success sets `reserved` from `draft`. | GP-042 |
+| GPT-046 | integration | **Given** scenario #2 at handover level: warehouse user W completes handover H (unit U) offline, and the same `handover.complete` is uploaded **twice** **when** the second upload carries the same `command_id` **then** the original result is returned. **When** a second device uploads it with a different `command_id` and identical facts **then** the original result is returned without a discrepancy. **When** the facts differ (another actor or unit) **then** `INVALID_TRANSITION` and one `custody_fact_rejected` discrepancy. In all cases exactly **one** custody movement and one `out` transition exist for U. | GP-043, GP-015, GP-019 |
+| GPT-047 | e2e-mobile | **Given** a DELIVER for 20 laptops **when** 12 are scanned and the app process is killed, then reopened **then** the stepper opens on the same action at Scan with 12 restored ("Picked up where you left off"), no unit is asked for again, and scanning the remaining 8 enables Next. Repeat with the phone offline for the whole run. | GP-044 |
+| GPT-048 | integration | **Given** a DELIVER with 3 lines whose per-line `handover.complete` commands upload together and line 2 is rejected `STALE_STATE` **when** the server processes them **then** lines 1 and 3 have custody movements and `out`, line 2 has none and a `custody_fact_rejected` discrepancy, the action stays `executing`, and the device shows `gp.handover.lineFailed` for line 2 only. | GP-045, GP-015 |
+| GPT-049 | e2e-mobile | **Given** the scan step **when** a correct serial and then a wrong one are scanned **then** each result is reported by text, a haptic call and a sound call (distinct patterns for mismatch); with sound off, text and haptic remain; in a greyscale screenshot the mismatch is still identifiable by text and icon; the mismatch text names both the scanned and expected unit. | GP-046, GP-010 |
+| GPT-050 | e2e-mobile | **Given** the acknowledgement step **when** the recipient chooses "Type full name instead" and types "Riya Sharma" **then** the movement records method `signature` with signer name and kind `typed`, identical to the drawn path's output shape; the whole step is completed with a screen reader and no drawing. | GP-047, GP-016 |
+| GPT-051 | e2e-mobile | **Given** the phone is offline **when** a handover is completed **then** the unit shows its last server-confirmed custody and state plus "Handover queued: saved on this device", is not shown as `out` or acknowledged, and changes to "Synced" and the new state only after upload. | GP-048 |
+| GPT-052 | integration | **Given** a reserved rental **when** DELIVER is proposed **then** the action is `approved` with approver `system`, reason `reserved_rental` and an `auto_approved` event with the policy version. **Given** an active rental **when** COLLECT or RETURN is proposed **then** the reason is `active_rental`. | GP-049, GP-009, GP-021 |
+| GPT-053 | e2e-web | **Given** the extensions route is registered **when** operations open the due list **then** each row offers "Extend" opening that flow with the rental and line preselected; warehouse sees no "Extend". **Given** the route is not registered **then** "Extend" is not shown. | GP-050 |
+| GPT-054 | integration | **Given** an overdue line **when** its unit is scanned in **then** the row leaves the due list with no other action. **Given** the database and API **when** inspected **then** no due-list table exists and no endpoint exists to assign, comment on, snooze or dismiss a row. | GP-051, GP-020 |
+| GPT-055 | e2e-web | **Given** an active acknowledgement link **when** it is opened at 360 px **then** the page shows model, serial, accessories, terms version and a way to read the terms; "I received this" is disabled until a full name is entered; after confirming, only "Thank you. Your receipt is recorded." shows and no other data; reopening shows `gp.ack.invalid`. | GP-052, GP-016, GP-018 |
+| GPT-056 | integration | **Given** a `handover_ack` link **when** `handover.acknowledge` is submitted with an empty name **then** `VALIDATION_FAILED` and the use is not consumed (LNK-025). **When** two submissions with names race **then** exactly one commits (LNK-024), and one custody movement exists. **Given** a link for handover H **when** it is used on handover H2 **then** `LINK_INVALID`. | GP-052, GP-017 |
+| GPT-057 | a11y | **Given** the wizard (S02 to S04) on web, and the stepper (S07) on iOS and Android with screen readers **when** the user moves between steps **then** focus lands on the new step's heading, "Step n of N: name" is announced, scan and preview results are announced in a polite live region, all steps are reachable by keyboard (web), and axe reports no violations at 200% text. | GP-053 |
+| GPT-058 | e2e-mobile | **Given** a unit in `inspection` with one open `accessory_missing` discrepancy and one undecided finding **when** S09 opens **then** "Mark ready" is disabled and the blockers are listed as visible text. **Given** an AI flag **then** it appears only in the "AI suggestion" panel and does not clear any blocker. A technician sees "Mark ready" only on their assigned INSPECT. | GP-054, GP-027 |
+| GPT-059 | e2e-web | **Given** a pending ₹1,200 adjustment proposed by operations **when** the proposer opens S11 **then** `gp.deposit.pending` shows with no Approve control and the reason is visible text. **When** the owner opens it **then** Approve is enabled. Amounts read in full by a screen reader; warehouse cannot see the panel. | GP-055, GP-031 |
+| GPT-060 | visual | **Given** each screen in §6.4 **when** snapshots are taken for loading, empty, populated, offline, queued, rejected, conflict and disabled-with-reason states (web xl/md/sm; mobile compact/regular; link 360) **then** they match the approved baselines. | GP-038, GP-041, GP-048, GP-054, GP-055 |
+| GPT-061 | e2e-mobile | **Given** a warehouse user with a handover completed offline **when** an owner changes their role to technician before upload **then** the queued commands are rejected `FORBIDDEN` (CMD-021), remain visible in the outbox, and a discrepancy is kept where CMD-022 applies. **Given** the same user offline with the role unchanged **then** scan, accessories, condition and signature all work, and Reserve does not exist anywhere. | GP-015, GP-048 |
+| GPT-062 | e2e-mobile | **Given** a COLLECT for 2 of a rental's 3 lines, one unit without its charger **when** the units are scanned in and accessories recorded **then** each unit shows "moved to inspection", the missing charger shows as an `accessory_missing` discrepancy with "Nothing is charged", the footer shows "2 of 2 returned" for this action, line 3 is untouched, and no ledger entry exists. | GP-022, GP-023, GP-024 |
+
+Coverage notes:
+- Happy paths and failure paths: GPT-001…035 (domain), GPT-036…062 (contract, UI, handover robustness).
+- Offline behaviour: GPT-009, GPT-013, GPT-047, GPT-051, GPT-061.
+- Revoked permission: GPT-034, GPT-061.
+- Tenant isolation: GPT-035, GPT-038, GPT-056.
+- §5.2 scenarios: #1 GPT-004; #2 GPT-046 (with CMT-012); #3 GPT-009, GPT-021, GPT-049; #4 GPT-022, GPT-062; #10 GPT-031; #11 GPT-016, GPT-017, GPT-055, GPT-056.
+- UI states from §6.4: GPT-039, GPT-040, GPT-042…044, GPT-050, GPT-051, GPT-055, GPT-058, GPT-059, GPT-060.
+
+Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y), Playwright screenshots (visual).
 
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|
-| OQ-01 | Acknowledgement link lifetime | 72 hours | |
-| OQ-02 | Default acknowledgement method per org | On-device signature; link as fallback | |
-| OQ-03 | Deposit allocation across lines when entered as one amount | Equal split, editable before recording | |
-| OQ-04 | Is the return day billable when returned after a cut-off hour? | Billable if returned after 18:00 org time (configurable) | |
-| OQ-05 | Number of alternatives shown on conflict | 5 | |
-| OQ-06 | ADR-0001 review question (founder): explain why the exclusion constraint is safe at `READ COMMITTED` | — | |
+| GP-OQ-01 | Acknowledgement link lifetime | 72 hours | |
+| GP-OQ-02 | Default acknowledgement method per org | On-device signature; link as fallback | |
+| GP-OQ-03 | Deposit allocation across lines when entered as one amount | Equal split, editable before recording | |
+| GP-OQ-04 | Is the return day billable when returned after a cut-off hour? | Billable if returned after 18:00 org time (configurable) | |
+| GP-OQ-05 | Number of alternatives shown on conflict | 5 | |
+| GP-OQ-06 | ADR-0001 review question (founder): explain why the exclusion constraint is safe at `READ COMMITTED` | — | |
+| GP-OQ-07 | Who "accepts" the terms: the first recipient who acknowledges (as in the prototype, "accepted by Riya Sharma"), or an authorised contact of the customer before dispatch? | The first handover acknowledgement of the rental records acceptance (GP-035). A pre-dispatch customer sign-off is a later option. | |
+| GP-OQ-08 | Does the approval point "cancellation after reservation" (WSP-023) apply to `rental.cancel` of a `reserved` rental? GP-007 says it cancels directly. | Yes when the point is on: cancel becomes a proposal needing a second user. Needs a change to GP-007 once decided. | |
+| GP-OQ-09 | A second `handover.complete` for the same line with different `command_id` and identical facts: silent success, or also a discrepancy? | Silent success, no discrepancy (GP-043). Different facts always create one. | |
+| GP-OQ-10 | A warehouse user at the customer's door finds the charger missing. Can they request a waiver (offline), or must operations waive before the trip? | Operations waives online beforehand or the line waits; warehouse sees "Needs operations to waive". Revisit after field feedback. | |
+| GP-OQ-11 | Who writes and versions the terms template text in P0? | One platform default template (with org name and address) seeded in code, versioned by release. Per-org editing is CFG-02 (P1). | |
+| GP-OQ-12 | One acknowledgement link per handover (= per line), or one per recipient covering their units? | Per handover (matches GP-017 and LNK-008). A "send all links" button sends one per recipient email. | |
+| GP-OQ-13 | Maximum units in one batch scan | 100 per action (tested at 20, GP-044) | |
+| GP-OQ-14 | Contract PDF language | English only in P0; Hindi when ADR-0016 ships it | |
+| GP-OQ-15 | May operations create COLLECT from the due list on mobile? | No in P0: the mobile due list is read-only; creating is on web (online-only command) | |
 
 ## 9. Traceability
 
-All 34 requirements (GP-001…034) are proven by at least one test (GPT-001…035). The §3 permission table is proven by GPT-034. Tenant isolation is proven by GPT-035. No orphan tests.
+All 55 requirements (GP-001…055) are proven by at least one test (GPT-001…062). The §3 permission table is proven by GPT-034, GPT-041 and GPT-061. Tenant isolation is proven by GPT-035, GPT-038 and GPT-056. UI states in §6.4 are covered by the tests listed under §7. Every test proves at least one requirement; no orphan tests. Every screen (GP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+
+Requirements verified by design review: none. GP-053 is proven by an a11y test (GPT-057).
