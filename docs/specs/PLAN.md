@@ -1,0 +1,139 @@
+# Spec programme plan
+
+- **Status:** Accepted by founder, 2026-10-27. All H-1…H-22 defaults accepted. Execution: Wave 0 + 1 first, then founder review, then Waves 2–5.
+- **Rule:** P0 features get **full** specs; P1/P2 features get **outline** specs. Every PRD requirement ID is owned by exactly one spec ([COVERAGE.md](COVERAGE.md)).
+- **UI libraries:** shadcn/ui on web (Radix primitives); React Native Reusables + NativeWind on mobile (RN CLI). Shared tokens come from `packages/tokens`.
+- **Email intake stays banned** ([scope-and-guardrails §2](../product/scope-and-guardrails.md#2-employer-non-overlap-hard-rule)).
+
+## 1. Fixes this programme makes to existing docs
+
+| # | Finding | Fix (wave) |
+|---|---|---|
+| 1 | Specs list PRD IDs as "drivers", so many IDs are claimed twice | Headers split into **PRD IDs owned** / **PRD IDs contributed** (0, 5) |
+| 2 | `OQ-01` collides across specs | Namespace as `<PFX>-OQ-nn` (5) |
+| 3 | AI orchestration / MVP slice are numbered #12/#13 in the log but #11/#14 elsewhere | Align to the decision log (5) |
+| 4 | shadcn, RNR, NativeWind, router, i18n and workbench have no ADR | ADR-0015 UI stack + tokens, ADR-0016 i18n + content (1); ADR-0017 AI intake (3) |
+| 5 | RNR is documented mainly for Expo; we use RN CLI | Spike `spikes/rn-reusables-cli/` before the design system is Approved (1) |
+| 6 | GP owns RNT-09 but has no contract-PDF/terms requirement; RNT-03 belongs with pricing | GP gains GP-035+; RNT-03 moves to rental-finance (2) |
+| 7 | AST-03 `reserved` / `returning` look derived | H-6: stored vs derived states, fixed in [_vocabulary.md](_vocabulary.md) (0) |
+| 8 | Gate 1 needs research notes | Each writer adds `docs/research/<spec>.md`; required before Approved, not before Draft (all) |
+| 9 | COM-06/07/08 and AI-07 conflict with the guardrails | Outlines record RESHAPE / PARKED verdicts (2b) |
+
+## 2. Spec map
+
+### 2.1 P0 full specs (19)
+
+| # | Spec | Req / test | Platforms | Wave |
+|---|---|---|---|---|
+| 1 | `commands-and-sync` (exists, add UI depth) | CMD / CMT | M, W | 1 |
+| 2 | `design-system` | DS / DST | M, W, L | 1 |
+| 3 | `app-shell` | SHL / SHT | M, W, L | 1 |
+| 4 | `workspace-and-team` | WSP / WST | W (M: profile) | 2 |
+| 5 | `asset-catalog` | CAT / CTT | M, W | 2 |
+| 6 | `customers` | CUR / CUT | W, M | 2 |
+| 7 | `secure-links` | LNK / LNT | L, W | 2 |
+| 8 | `smart-actions` | SA / SAT | M, W | 2 |
+| 9 | `rental-golden-path` (exists, add UI depth) | GP / GPT | M, W, L | 2 |
+| 10 | `evidence-video-ai` (exists, add UI depth) | EVD / EVT, AIC / AIT | M, W, L | 2 |
+| 11 | `service-and-replacement` | SVC / SVT | L, M, W | 3 |
+| 12 | `extensions` | EXN / EXT | W, M, L | 3 |
+| 13 | `vendors` | VEN / VET | W, M, L | 3 |
+| 14 | `rental-finance` | RF / RFT | W | 3 |
+| 15 | `ai-intake` | ITK / ITT | W, M | 3 |
+| 16 | `notifications` | NTF / NTT | W, M | 3 |
+| 17 | `search-and-history` | SRH / SRT | M, W | 3 |
+| 18 | `home-and-reports` | HOM / HMT | M, W | 4 |
+| 19 | `onboarding-and-import` | ONB / ONT | W, M | 4 |
+
+M = mobile (RN CLI) · W = web admin · L = external link page.
+
+### 2.2 P1/P2 outline specs (13, status "Outline", Wave 2b)
+
+| # | Spec | Prefix |
+|---|---|---|
+| O1 | `data-export-and-integrations` | DXI |
+| O2 | `branches-and-stock-locations` | BRS |
+| O3 | `asset-lifecycle-advanced` | ALA |
+| O4 | `corporate-client-access` | CCA |
+| O5 | `recurring-billing-and-swaps` | RBS |
+| O6 | `payments-and-tax-invoices` | PTI |
+| O7 | `booking-storefront` | BKS |
+| O8 | `policies-templates-and-custom-roles` | PTR |
+| O9 | `courier-and-bulk-handover` | CBH |
+| O10 | `insights-and-analytics` | INS |
+| O11 | `parts-and-purchasing` | PPU |
+| O12 | `reminders-and-channels` | RCH |
+| O13 | `ai-assistants-advanced` | AAD |
+
+Ownership per PRD ID: [COVERAGE.md](COVERAGE.md). Scenario owners (PRD §5.2): COVERAGE.md §2.
+
+## 3. Design-system composites (defined in `design-system`, referenced by feature specs)
+
+`StatusChip` · `StateBadge` · `RecordHeader` + `DetailLayout` · `PrimaryActionBar` + `DisabledReason` · `ConfirmDangerous` · `AssetCard` · `ScanSheet` (mobile) / `ScanField` (web) · `AccessoryChecklist` · `EvidenceCapture` / `EvidenceUploader` / `EvidenceGrid` · `AISuggestionPanel` + `AIProposalCard` · `ActionTimeline` (event log, **no input box**) · `MoneyAmount` + `PriceBreakdown` · `ApprovalBanner` · `ConflictAlternatives` · `DiscrepancyList` · `OrgDate` / `DateRangeField` · `SignaturePad` (typed-name alternative mandatory) · `CountTile` · `EmptyState` / `ErrorState` / `LoadingSkeleton` / `OfflineBanner` / `StaleLabel` · `LinkPageShell` + `OtpStep` · `DataTable` (web) / `RecordList` (mobile). No board or kanban views anywhere.
+
+Names and slot structure are identical on web and mobile; implementations are separate per platform.
+
+## 4. Waves
+
+| Wave | Writers | Output |
+|---|---|---|
+| 0 | Integrator | `_template.md`, `_outline-template.md`, `README.md` index, `COVERAGE.md`, `_vocabulary.md`, this plan |
+| 1 | DS writer (+ ADR-0015/0016 + spike brief) · SHL writer · CMD UI-deepen writer | 3 specs |
+| — | **Founder review of the foundation** | — |
+| 2 | WSP, CAT, CUR, LNK, SA, GP-deepen, EVD-deepen | Core domain |
+| 2b | Outline writer A (O1–O7) · Outline writer B (O8–O13) | 13 outlines |
+| 3 | SVC, EXN, VEN, RF, ITK (+ ADR-0017), NTF, SRH | Dependent features |
+| 4 | HOM, ONB | Aggregators |
+| 5 | Integrator | Merge registries, rename open-question IDs, owned/contributed headers, index/coverage/AGENTS/decision log/TECH-STACK updates, run checks, grilling pass |
+
+**Single-writer files:**
+
+| File | Writer | Rule |
+|---|---|---|
+| `_template.md`, `_outline-template.md`, `README.md`, `COVERAGE.md`, `_vocabulary.md`, `PLAN.md` | Integrator | Other specs propose changes in their own §5.z |
+| `commands-and-sync/spec.md` §5.1, §5.2 registries | CMD writer (Wave 1), then integrator | Feature specs list additions in their §5.x |
+| `workspace-and-team` role × permission matrix | WSP writer, then integrator | Feature specs list permission keys in §5.x |
+| `design-system` composite inventory | DS writer, then integrator | Feature specs list needs in §5.y |
+| `AGENTS.md`, `docs/architecture/*` | Integrator | — |
+| `docs/product/*` | Nobody | PRD conflicts become open questions |
+
+Writers touch only `docs/specs/<own>/`, `docs/research/<own>.md` and their assigned ADR or spike files.
+
+## 5. Founder decisions (defaults accepted 2026-10-27)
+
+| ID | Decision |
+|---|---|
+| H-1 | Each PRD ID is **owned** by exactly one spec; other specs list it as **contributed** |
+| H-2 | Light and dark tokens; follow the system setting; both contrast-checked |
+| H-3 | shadcn on **Radix** primitives (parity with RNR's `@rn-primitives`) |
+| H-4 | Inter + Noto Sans Devanagari fallback; JetBrains Mono for serials and IDs |
+| H-5 | One placeholder primary hue behind a semantic token (brand is provisional) |
+| H-6 | Stored asset states: `available, out, inspection, repair, retired, lost`. `reserved` and `returning` are **derived labels** |
+| H-7 | TanStack Router, TanStack Table (manual mode), react-hook-form + zod (from `packages/contracts`), Storybook workbench (in ADR-0015) |
+| H-8 | i18next + ICU messages; keys `<pfx>.<screen>.<element>` (ADR-0016) |
+| H-9 | Hide tabs with zero read scope (a technician has no Rentals tab) |
+| H-10 | Rental creation and reservation are **web only** in P0; mobile does field work |
+| H-11 | E2E tools: Maestro (mobile), Playwright (web) |
+| H-12 | The QR payload is an opaque `https://<domain>/q/<public_code>`, never the serial. The staff app resolves it to the asset; a browser shows the report page |
+| H-13 | A non-recipient reporter can submit, flagged "Unverified reporter". They see no customer data, and need an OTP to view status |
+| H-14 | Demo data lives in a separate demo workspace |
+| H-15 | Import brings units in as available / repair / retired. Units already with customers go through an "opening handover" (method `opening_balance`) |
+| H-16 | COM-06 RESHAPE (branding fields only) · COM-07 RESHAPE (outbound transactional only) · COM-08 PARKED-DROP · AI-07 PARKED pending IP review |
+| H-17 | Whole billable periods in P0; proration is P1 (FIN-06) |
+| H-18 | Late-return charges accrue as "estimated" and post only after approval |
+| H-19 | Open-question IDs renamed to `<PFX>-OQ-nn` in Wave 5 |
+| H-20 | `scripts/spec-check/` docs tooling is allowed before any spec is Approved |
+| H-21 | Research notes are required before Approved, not before Draft |
+| H-22 | Multi-org users are allowed; one active org at a time, with a switcher |
+
+## 6. Verification (run after every wave)
+
+| Check | Fails when |
+|---|---|
+| Coverage | A PRD ID has 0 or more than 1 owner, or a P0 ID is owned by an outline (exception: AI-09 in EVD) |
+| Traceability | A requirement has no test and no "verified by review", or a test proves nothing |
+| ID uniqueness | Duplicate IDs, an unregistered prefix, a collision with PRD prefixes, or a bare `OQ-` |
+| Links | A relative file or anchor is broken |
+| Registries | A command or error code used in a spec is missing from the CMD §5.1 / §5.2 registries |
+| UI completeness | A screen ID is missing from the states matrix, component map, a11y, responsive or permission tables; or a composite is not in the DS inventory |
+| Non-overlap lint | `ticket|inbox|kanban|board|comment|chat|thread|to-?do|reply|email intake` appears outside Out-of-scope / non-overlap sections (warning) |
