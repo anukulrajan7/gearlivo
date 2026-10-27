@@ -248,23 +248,23 @@ body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:
 .top{background:color-mix(in srgb,var(--background) 85%,transparent);backdrop-filter:blur(8px)}
 .orgsw{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 10px;border:1px solid var(--border);border-radius:8px}
 .seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--muted);gap:2px}
-.seg span{font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;color:var(--muted-fg)}
+.seg span{font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;color:var(--muted-fg);white-space:nowrap}
 .seg span.on{background:var(--card);color:var(--foreground);box-shadow:var(--shadow-sm)}
 .ahead .t{font-size:22px;letter-spacing:-.02em}
 .phone .scr{background:var(--background)}
 .pbody .card{border-radius:16px}
 .meter{display:flex;align-items:center;gap:8px;font-size:12px}.meter .prog{flex:1}
 .kpi{display:flex;flex-direction:column;gap:2px}.kpi .v{font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart{width:100%;max-width:760px;height:auto;display:block;overflow:visible}
 .chart .grid{stroke:var(--border);stroke-width:1}
 .chart .axis{fill:var(--muted-fg);font-size:11px;font-family:var(--sans)}
-.chart .val{fill:var(--foreground);font-size:12px;font-weight:600;font-family:var(--sans);font-variant-numeric:tabular-nums}
+.chart .val{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;fill:var(--foreground);font-size:12px;font-weight:600;font-family:var(--sans);font-variant-numeric:tabular-nums}
 .chart .bar{fill:var(--chart)}
 .chart .bar:hover,.chart .hit:hover+.bar{opacity:.85}
 .chart .line{fill:none;stroke:var(--chart);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .chart .area{fill:var(--chart-soft);opacity:.6}
 .chart .ref{stroke:var(--muted-fg);stroke-width:1.5;stroke-dasharray:4 4}
-.chart .reflab{fill:var(--muted-fg);font-size:11px;font-weight:600;font-family:var(--sans)}
+.chart .reflab{paint-order:stroke;stroke:var(--card);stroke-width:4px;fill:var(--muted-fg);font-size:11px;font-weight:600;font-family:var(--sans)}
 .chart .dot{fill:var(--chart);stroke:var(--card);stroke-width:2}
 .chart .hit{fill:transparent;cursor:crosshair}
 .chart .xh{stroke:var(--muted-fg);stroke-width:1;opacity:0}
@@ -363,6 +363,9 @@ details.tv table{margin-top:8px}
       </div>
       <div class="grp" role="group" aria-label="Network"><label>Network</label>
         <button class="ctl" data-net="online">Online</button><button class="ctl" data-net="offline">Offline</button>
+      </div>
+      <div class="grp" role="group" aria-label="Phase"><label>Phase</label>
+        <button class="ctl" data-phase="now" title="P0: what we build first">Now</button><button class="ctl" data-phase="future" title="P1/P2 outline specs">Future</button><button class="ctl" data-phase="all">All</button>
       </div>
       <div class="grp" role="group" aria-label="Palette"><label>Palette</label>
         <button class="ctl" data-pal="indigo" title="Sand neutrals + ink buttons + indigo accent (recommended)">Ink + Indigo</button><button class="ctl" data-pal="jade" title="Sand neutrals + jade primary">Sand + Jade</button><button class="ctl" data-pal="iris" title="Slate neutrals + iris primary + dark sidebar">Graphite + Iris</button><button class="ctl" data-pal="teal" title="Original v1 palette">v1 Teal</button>
@@ -819,28 +822,230 @@ add({ch:'Handover',t:'Recipient device page',id:'recipient-page',spec:'secure-li
   '<div class="banner ok">'+ic('check')+'<div>Thanks Asha — receipt confirmed.</div></div><h2>Your devices</h2><div class="card tight col"><div class="row between"><b>Dell Latitude 5440</b>'+SB('active')+'</div><div class="xs muted">…92X6 · return by 31 Jan 2027 · charger, bag</div><div class="col g4" style="margin-top:8px"><button class="btn btn-s" data-go="report">Report a problem</button><button class="btn btn-s">Request extension</button><button class="btn btn-s">Request return</button></div></div>'
   +'<h3>Your requests</h3><div class="card tight row between"><span class="small">Extension to 28 Feb</span>'+B('warning','Waiting for approval','clock')+'</div>'})});
 
+/* ───────────── charts (dataviz skill: single-series, one hue, dashed labelled reference, hover tooltips, table view) ───────────── */
+function rbar(x,y,w,h,r){ if(w<=0) return ''; r=Math.min(r,w,h/2); return `M${x},${y}h${w-r}a${r},${r} 0 0 1 ${r},${r}v${h-2*r}a${r},${r} 0 0 1 -${r},${r}h-${w-r}z`; }
+function barsH(rows,{max=100,fmt=v=>v+'%',target=null,targetLabel='',w=640,label='Chart'}={}){
+  const lh=40,top=12,left=168,right=64,bh=16,h=top+rows.length*lh+26,pw=w-left-right,x=v=>left+v/max*pw;
+  let g=''; [0,.25,.5,.75,1].forEach(f=>{const xx=left+f*pw; g+=`<line class="grid" x1="${xx}" x2="${xx}" y1="${top-4}" y2="${h-22}"/><text class="axis" x="${xx}" y="${h-6}" text-anchor="middle">${fmt(Math.round(f*max*10)/10)}</text>`;});
+  if(target!==null){ const tx=x(target); g+=`<line class="ref" x1="${tx}" x2="${tx}" y1="${top-8}" y2="${h-22}"/>`; }
+  rows.forEach((r,k)=>{ const y=top+k*lh+(lh-bh)/2; g+=`<text class="axis" x="${left-12}" y="${y+bh-3}" text-anchor="end" style="fill:var(--foreground);font-size:12px">${r[0]}</text>`
+    +`<rect class="hit" x="${left}" y="${y-8}" width="${pw}" height="${bh+16}" data-tip="${r[0]}: ${fmt(r[1])}${r[2]?' · '+r[2]:''}"/>`
+    +`<path class="bar" d="${rbar(left,y,x(r[1])-left,bh,4)}"/><text class="val" x="${x(r[1])+8}" y="${y+bh-3}">${fmt(r[1])}</text>`; });
+  if(target!==null){ const tx=x(target); g+=`<text class="reflab" x="${tx+6}" y="${top+2}">${targetLabel}</text>`; }
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${g}</svg>`;
+}
+function lineChart(pts,{min=0,max=100,fmt=v=>v+'%',target=null,targetLabel='',w=640,h=220,label='Chart'}={}){
+  const l=40,r=24,t=16,b=28,pw=w-l-r,ph=h-t-b,n=pts.length,X=i=>l+i*(pw/(n-1)),Y=v=>t+ph-(v-min)/(max-min)*ph;
+  let g=''; [0,.25,.5,.75,1].forEach(f=>{const v=min+f*(max-min),yy=Y(v); g+=`<line class="grid" x1="${l}" x2="${w-r}" y1="${yy}" y2="${yy}"/><text class="axis" x="${l-8}" y="${yy+4}" text-anchor="end">${fmt(Math.round(v))}</text>`;});
+  pts.forEach((p,i)=>{ if(i%2===0||i===n-1) g+=`<text class="axis" x="${X(i)}" y="${h-8}" text-anchor="middle">${p[0]}</text>`; });
+  const d=pts.map((p,i)=>(i?'L':'M')+X(i)+','+Y(p[1])).join('');
+  g+=`<path class="area" d="${d}L${X(n-1)},${Y(min)}L${X(0)},${Y(min)}z"/><path class="line" d="${d}"/>`;
+  if(target!==null){ g+=`<line class="ref" x1="${l}" x2="${w-r}" y1="${Y(target)}" y2="${Y(target)}"/><text class="reflab" x="${w-r}" y="${Y(target)-6}" text-anchor="end">${targetLabel}</text>`; }
+  const last=pts[n-1]; g+=`<circle class="dot" cx="${X(n-1)}" cy="${Y(last[1])}" r="5"/><text class="val" x="${X(n-1)-8}" y="${Y(last[1])-12}" text-anchor="end">${fmt(last[1])}</text>`;
+  g+=`<line class="xh" x1="0" x2="0" y1="${t}" y2="${t+ph}"/>`;
+  pts.forEach((p,i)=>{ g+=`<rect class="hit" x="${X(i)-pw/(n-1)/2}" y="${t}" width="${pw/(n-1)}" height="${ph}" data-cx="${X(i)}" data-tip="${p[0]}: ${fmt(p[1])}"/>`; });
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">${g}</svg>`;
+}
+const tv=(heads,rows)=>`<details class="tv"><summary>Table view</summary><table class="tbl"><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td class="num">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
+function kpi(l,v,d,role){ return `<div class="tile" style="cursor:default"><div class="l">${l}</div><div class="v" style="${role?`color:var(--${role}-sf)`:''}">${v}</div>${d?`<div class="d">${d}</div>`:''}</div>`; }
+const ph=(text)=>`<span class="future" style="margin-left:8px">${text}</span>`;
+
+/* tooltip + crosshair */
+(function(){ const tip=document.createElement('div'); tip.className='tip'; tip.setAttribute('role','tooltip'); document.body.appendChild(tip);
+  document.addEventListener('mouseover',e=>{ const t=e.target.closest('[data-tip]'); if(!t) return; tip.textContent=t.dataset.tip; tip.classList.add('on');
+    if(t.dataset.cx){ const xh=t.ownerSVGElement&&t.ownerSVGElement.querySelector('.xh'); if(xh){ xh.setAttribute('x1',t.dataset.cx); xh.setAttribute('x2',t.dataset.cx); xh.style.opacity=.6; } } });
+  document.addEventListener('mousemove',e=>{ if(tip.classList.contains('on')){ tip.style.left=e.clientX+'px'; tip.style.top=e.clientY+'px'; } });
+  document.addEventListener('mouseout',e=>{ const t=e.target.closest('[data-tip]'); if(!t) return; tip.classList.remove('on'); const xh=t.ownerSVGElement&&t.ownerSVGElement.querySelector('.xh'); if(xh) xh.style.opacity=0; });
+})();
+
+/* frame for corporate client portal (CUS-05) */
+function clientFrame(body){ return `<div class="browser reveal"><div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">clients.gearlivo.in/northwind</div></div><div class="app" data-theme="${st.theme}" data-palette="${st.palette}"><div class="top" style="padding:0 24px"><div class="row"><div class="logo" style="width:28px;height:28px;border-radius:8px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">N</div><b>Northwind Tech</b><span class="muted small">· devices rented from Acme Rentals</span></div><span class="grow"></span><span class="small muted">Read-only view</span></div><div class="wmain">${body}</div></div></div>`; }
+
+/* ───────────── FUTURE SCREENS (P1 / P2 outlines) ───────────── */
+add({ch:'Roadmap',ph:'map',t:'Now → Next → Later',id:'roadmap',spec:'spec-programme',ids:'PLAN.md · COVERAGE.md · 13 outline specs',
+ notes:['P0 = what we build first (19 full specs). P1/P2 = outline specs: intent, rules and risks captured so nothing is forgotten.','Every future item must still pass the non-overlap check before it is promoted to a full spec.','Click any item to open its future screen.'],
+ render:()=>`<div class="roadmap reveal">
+  <div class="lane"><div class="k" style="color:#15803d">Now · P0</div><h3>Run the rental, end to end</h3><p class="small" style="color:var(--ink-2)">19 full specs · the screens you saw before this chapter.</p>
+   ${[['Sign-in, team, roles','WSP · SHL','team'],['Assets, QR, scan','CAT','assets'],['Rent → handover → return','GP','rental-detail'],['Smart Actions & approvals','SA','actions-w'],['Evidence, video, AI flags','EVD · AIC','inspection'],['Service, extensions, vendors','SVC · EXN · VEN','replace'],['Deposits, statements, notices','RF · NTF','finance'],['Offline sync, honest status','CMD','outbox']].map(x=>`<div class="it" data-go="${x[2]}"><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}</div>
+  <div class="lane"><div class="k" style="color:#6d28d9">Next · P1</div><h3>Run the business better</h3><p class="small" style="color:var(--ink-2)">After paying pilots prove P0.</p>
+   ${[['Fleet insights & utilization','INS','insights'],['Vendor scorecards, repeat failures','INS','vendor-score'],['Receivables aging, recurring billing','INS · RBS','receivables'],['Payment links (UPI/card)','PTI','pay-link'],['Swap / upgrade with proration','RBS','swap'],['Corporate client viewer','CCA','client-view'],['Warranty & maintenance reminders','ALA','warranty'],['Document OCR, voice notes','AAD','doc-ocr'],['Custom roles, templates, policies','PTR','policies'],['Tally / Zoho export','DXI','integrations'],['Scheduled reminders','RCH','reminders'],['Hindi interface','ADR-0016','hindi']].map(x=>`<div class="it" data-go="${x[2]}"><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}</div>
+  <div class="lane"><div class="k" style="color:#b45309">Later · P2</div><h3>Grow beyond one warehouse</h3><p class="small" style="color:var(--ink-2)">Only when retention justifies it.</p>
+   ${[['Branches & stock transfers','BRS','branches'],['Public booking storefront','BKS','storefront'],['Bulk & courier handover','CBH','bulk-handover'],['Depreciation, new categories','ALA','warranty'],['Webhooks & public API','DXI','integrations']].map(x=>`<div class="it" data-go="${x[2]}"><div><b>${x[0]}</b><span>${x[1]}</span></div></div>`).join('')}
+   <div class="k" style="color:var(--ink-2);margin-top:16px">Parked</div>
+   <div class="it parked"><div><b>AI phone receptionist</b><span>AI-07 · pending IP review</span></div></div>
+   <div class="it parked"><div><b>Two-way messaging sync</b><span>COM-08 · dropped (non-overlap)</span></div></div></div>
+ </div>`});
+
+add({ch:'Future · Insights',ph:'P1',t:'Fleet insights',id:'insights',spec:'insights-and-analytics',ids:'RPT-04 · INS (outline)',
+ notes:['Utilization has an explicit denominator: billable days ÷ rentable days (repair and inspection excluded) — RPT-04.','One series per chart, one hue. The target is a dashed, labelled line — identity never depends on colour alone.','Hover any bar or week for exact values; every chart has a table view.'],
+ render:()=>web({url:'/insights',active:'Reports',body:
+  `<div class="pagehead"><div><div class="eyebrow">Insights ${ph('P1')}</div><h1>Fleet utilization</h1><div class="sub">Billable days ÷ rentable days · repair & inspection days excluded</div></div><div class="row"><div class="seg"><span>7 days</span><span class="on">30 days</span><span>90 days</span></div><button class="btn btn-s btn-sm">Export CSV</button></div></div>`
+  +`<div class="grid4">${kpi('Utilization','71%','<b>+4 pts</b> vs September')}${kpi('Days to re-rent','3.2','median, after return')}${kpi('Repair turnaround','4.6 d','median, all vendors')}${kpi('Revenue / unit','₹1,380','per month, active fleet')}</div>`
+  +`<div class="col g16"><div class="card col"><div class="row between"><h2>By model · last 30 days</h2><span class="xs muted">5 models</span></div>`
+  +barsH([['MacBook Air M2',86,'38 units'],['Dell Latitude 5440',78,'142 units'],['HP EliteBook 840',69,'96 units'],['Lenovo T14',58,'71 units'],['Dell 24" monitor',41,'65 units']],{target:75,targetLabel:'Target 75%',label:'Utilization by model'})
+  +tv(['Model','Utilization','Units'],[['MacBook Air M2','86%','38'],['Dell Latitude 5440','78%','142'],['HP EliteBook 840','69%','96'],['Lenovo T14','58%','71'],['Dell 24" monitor','41%','65']])+`</div>`
+  +`<div class="card col"><div class="row between"><h2>Weekly trend · 12 weeks</h2><span class="xs muted">whole fleet</span></div>`
+  +lineChart([['W31',62],['W32',64],['W33',63],['W34',66],['W35',68],['W36',67],['W37',70],['W38',69],['W39',72],['W40',71],['W41',73],['W42',71]],{min:50,max:80,target:75,targetLabel:'Target 75%',label:'Utilization trend'})
+  +tv(['Week','Utilization'],[['W31','62%'],['W36','67%'],['W40','71%'],['W41','73%'],['W42','71%']])+`</div></div>`
+  +`<div class="banner info">${ic('chart')}<div><b>Monitors drag utilization down.</b> 38 of 65 monitors were idle for 30+ days. Consider bundling them with laptop rentals.</div></div>`})});
+
+add({ch:'Future · Insights',ph:'P1',t:'Vendor scorecard & repeat failures',id:'vendor-score',spec:'insights-and-analytics',ids:'VND-07 · RPT-05 · SRV-07 · INS (outline)',
+ notes:['Scorecards use clear denominators and exclude incomplete jobs (RPT-05).','Repeat failures by model/serial help decide what to stop buying (SRV-07).','No ratings or comments on vendors — just measured facts.'],
+ render:()=>web({url:'/insights/vendors',active:'Reports',body:
+  `<div class="pagehead"><div><div class="eyebrow">Insights ${ph('P1')}</div><h1>Vendors & repairs</h1><div class="sub">Last 90 days · completed jobs only</div></div></div>`
+  +`<div class="card" style="padding:0"><table class="tbl"><thead><tr><th>Vendor</th><th>Jobs</th><th>On time</th><th style="width:260px">Avg turnaround</th><th>Repeat repair</th><th>Avg cost</th></tr></thead><tbody>`
+  +[['FixIt Services',18,'89%',4.1,'6%','₹3,150'],['LapCare Hyd',11,'64%',5.3,'18%','₹2,400'],['QuickFix Labs',7,'71%',6.0,'14%','₹2,050']].map(v=>`<tr><td><b>${v[0]}</b></td><td class="num">${v[1]}</td><td class="num">${v[2]}</td><td><div class="meter"><div class="prog" style="height:8px"><i style="width:${v[3]/8*100}%;background:var(--chart)"></i></div><span class="num">${v[3]} d</span></div></td><td class="num">${v[4]}</td><td class="num">${v[5]}</td></tr>`).join('')
+  +`</tbody></table></div><div class="col g16"><div class="card col"><h2>Repeat failures by model</h2>`
+  +barsH([['MacBook Air M2 · charging',5],['Dell 5440 · keyboard',3],['HP 840 · battery',2],['Lenovo T14 · hinge',1]],{max:6,fmt:v=>v+'',label:'Repeat failures'})
+  +tv(['Model · fault','Repeats'],[['MacBook Air M2 · charging','5'],['Dell 5440 · keyboard','3'],['HP 840 · battery','2'],['Lenovo T14 · hinge','1']])
+  +`</div><div class="card col"><h2>Worth a look</h2><div class="banner warn">${ic('alert')}<div>GL-000207 has been repaired <b>3 times</b> in 6 months. Total repair cost ₹9,800 vs current value ₹38,000.</div></div><button class="btn btn-s btn-sm" style="align-self:flex-start" data-go="warranty">Review lifecycle</button></div></div>`})});
+
+add({ch:'Future · Money',ph:'P1',t:'Receivables aging & recurring billing',id:'receivables',spec:'recurring-billing-and-swaps',ids:'RPT-06 · RNT-10 · FIN-06 · RBS / INS (outlines)',
+ notes:['Totals always distinguish billed, estimated and collected (RPT-06).','Recurring billing periods never overlap or duplicate; a mid-term swap is prorated as a separate, explained line (RNT-10, FIN-06).','External accounting stays the statutory source of truth.'],
+ render:()=>web({url:'/finance/receivables',active:'Finance',body: st.role!=='owner'?denied('Receivables'):
+  `<div class="pagehead"><div><div class="eyebrow">Finance ${ph('P1')}</div><h1>Receivables</h1><div class="sub">As of 28 Oct · INR</div></div><button class="btn btn-s btn-sm">Export for Tally</button></div>`
+  +`<div class="grid4">${kpi('Billed (Oct)','₹12.4 L')}${kpi('Collected','₹10.1 L','','success')}${kpi('Overdue','₹2.3 L','','danger')}${kpi('Estimated late fees','₹18,500','not billed yet','warning')}</div>`
+  +`<div class="col g16"><div class="card col"><h2>Aging · overdue amount</h2>`+barsH([['0–30 days',3.6,'14 invoices'],['31–60 days',1.2,'5 invoices'],['61–90 days',0.45,'2 invoices'],['90+ days',0.3,'1 invoice']],{max:4,fmt:v=>'₹'+v+' L',label:'Receivables aging'})
+  +tv(['Bucket','Amount','Invoices'],[['0–30','₹3.6 L','14'],['31–60','₹1.2 L','5'],['61–90','₹0.45 L','2'],['90+','₹0.3 L','1']])
+  +`</div><div class="card col"><h2>Billing schedule · R-1042</h2><table class="tbl"><thead><tr><th>Period</th><th>Status</th><th style="text-align:right">Amount</th></tr></thead><tbody>
+   <tr><td>1–30 Nov</td><td>${B('success','Billed','check')}</td><td class="num" style="text-align:right">${money(30000)}</td></tr>
+   <tr><td>Swap GL-000207 → GL-000240 (14 Nov)</td><td>${B('neutral','Prorated','swap')}</td><td class="num" style="text-align:right">−${money(750)}</td></tr>
+   <tr><td>1–31 Dec</td><td>${B('info','Scheduled','cal')}</td><td class="num" style="text-align:right">${money(30000)}</td></tr>
+   <tr><td>1–31 Jan</td><td>${B('info','Scheduled','cal')}</td><td class="num" style="text-align:right">${money(30000)}</td></tr></tbody></table><p class="xs muted">Periods are generated once; reruns never duplicate a period.</p></div></div>`})});
+
+add({ch:'Future · Money',ph:'P1',t:'Payment link (customer)',id:'pay-link',spec:'payments-and-tax-invoices',ids:'FIN-07 · FIN-10 (P2) · PTI (outline)',
+ notes:['A gateway payment link on the invoice — UPI, card, net banking.','Repeated gateway callbacks never double-post (idempotent, FIN-07).','Tax-compliant invoices (FIN-10) only after a domain expert reviews requirements.'],
+ render:()=>linkp({purpose:'Pay invoice INV-0042',body:
+  `<div class="eyebrow">Invoice ${ph('P1')}</div><h2 style="font-size:28px" class="num">${money(120000)}</h2><p class="small muted">Northwind Tech · November rent, R-1042 · due 10 Nov</p>`
+  +`<div class="card tight col">${[['UPI','Pay with any UPI app',1],['Card','Visa, Mastercard, RuPay',0],['Net banking','All major banks',0]].map(m=>`<div class="check ${m[2]?'done':''}"><div class="box">${m[2]?ic('check'):''}</div><div class="grow"><b>${m[0]}</b><div class="xs muted">${m[1]}</div></div></div>`).join('')}</div>`
+  +`<button class="btn btn-p btn-lg">Pay ${money(120000)}</button><p class="xs muted" style="text-align:center">${ic('shield')} Secured by the payment gateway. If you're charged twice, Acme Rentals records it once and refunds the duplicate.</p>`})});
+
+add({ch:'Future · Money',ph:'P1',t:'Swap / upgrade with proration',id:'swap',spec:'recurring-billing-and-swaps',ids:'RNT-11 · FIN-06 · RBS (outline)',
+ notes:['Upgrade 5 laptops mid-term: the price delta and proration are shown before approval.','Old and new units overlap safely: both custody chains are tracked until the old ones are collected.'],
+ render:()=>web({url:'/rentals/R-1042/upgrade',active:'Rentals',body:
+  `<div class="pagehead"><div><div class="eyebrow">Rentals ${ph('P1')}</div><h1>Upgrade 5 units · R-1042</h1><div class="sub">Dell Latitude 5440 (i5) → Dell Latitude 7440 (i7) from 15 Nov</div></div>${B('warning','Needs approval','lock')}</div>`
+  +`<div class="grid2"><div class="card col"><h2>Price change</h2><table class="tbl"><tbody><tr><td>5 × new rate ₹2,100 − ₹1,500</td><td class="num" style="text-align:right">+${money(3000)} / mo</td></tr><tr><td>Prorated 15–30 Nov (16 days)</td><td class="num" style="text-align:right">+${money(1600)}</td></tr><tr><td><b>Next invoice</b></td><td class="num" style="text-align:right"><b>${money(31600)}</b></td></tr></tbody></table></div>`
+  +`<div class="card col"><h2>Plan</h2><ol class="tl"><li><span class="dot"></span><div><b>Reserve 5 × Latitude 7440</b><div class="small muted">5 available from 14 Nov</div></div></li><li><span class="dot"></span><div><b>DELIVER new + COLLECT old</b><div class="small muted">same visit, per recipient</div></div></li><li><span class="dot"></span><div><b>Old units → inspection</b><div class="small muted">deposit carries over</div></div></li></ol>${onlineBtn('Propose upgrade','btn-p','approval')}</div></div>`})});
+
+add({ch:'Future · Customers',ph:'P1',t:'Corporate client viewer',id:'client-view',spec:'corporate-client-access',ids:'CUS-05 · CUS-06 (P2) · CCA (outline)',
+ notes:['The client\'s IT admin sees only their own company\'s devices — read-only.','Requests are typed buttons (return, extension, report a problem). No portal inbox, no messaging.','Approval hierarchy for large clients (CUS-06) is P2.'],
+ render:()=>clientFrame(
+  `<div class="pagehead"><div><div class="eyebrow">Your devices ${ph('P1')}</div><h1>Northwind Tech</h1><div class="sub">40 devices · 3 contracts · next return 31 Jan</div></div><button class="btn btn-s btn-sm">Download allocation (CSV)</button></div>`
+  +`<div class="grid4">${kpi('Active devices','40')}${kpi('Due this month','3','','warning')}${kpi('Open requests','2')}${kpi('Departments','4')}</div>`
+  +`<div class="card" style="padding:0"><table class="tbl"><thead><tr><th>Employee</th><th>Department</th><th>Device</th><th>Since</th><th>Return by</th><th></th></tr></thead><tbody>`
+  +[['Riya Sharma','Engineering','Dell Latitude 5440 · …4Q3','1 Nov','31 Jan'],['Kabir Mehta','Design','MacBook Air M2 · …1XK','1 Aug','31 Jan'],['Asha Iyer','Engineering','Dell Latitude 5440 · …92X6','28 Oct','31 Jan'],['Vikram Rao','Sales','HP EliteBook 840 · …31A','12 Sep','11 Nov']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="mono small">${r[2]}</td><td class="num">${r[3]}</td><td class="num">${r[4]}</td><td><button class="btn btn-sm btn-s">Request return</button></td></tr>`).join('')
+  +`</tbody></table></div>`)});
+
+add({ch:'Future · Assets',ph:'P1',t:'Warranty, maintenance & depreciation',id:'warranty',spec:'asset-lifecycle-advanced',ids:'AST-10 · AST-12 (P2) · AST-09 · CFG-04 (P2) · ALA (outline)',
+ notes:['Upcoming warranty expiry and preventive maintenance produce actionable alerts — each row leads to a typed action.','Depreciation and write-offs are auditable and finance-approved (P2).','New categories (cameras, AV) keep the same asset state rules (P2).'],
+ render:()=>web({url:'/assets/lifecycle',active:'Assets',body:
+  `<div class="pagehead"><div><div class="eyebrow">Assets ${ph('P1')} ${ph('P2')}</div><h1>Lifecycle</h1><div class="sub">Warranty, maintenance and value</div></div><div class="seg"><span class="on">Laptops</span><span>Monitors</span><span>Cameras <b style="font-size:9px">P2</b></span></div></div>`
+  +`<div class="grid3">${kpi('Warranties ending in 30 days','14','','warning')}${kpi('Battery checks due','22')}${kpi('Fleet book value','₹1.38 Cr','straight-line, 3 years')}</div>`
+  +`<div class="card" style="padding:0"><table class="tbl"><thead><tr><th>Asset</th><th>Model</th><th>Due</th><th>What</th><th></th></tr></thead><tbody>`
+  +[['GL-000045','Lenovo T14','3 Nov','Warranty ends','Extend warranty'],['GL-000118','Dell Latitude 5440','5 Nov','Battery health check','Create INSPECT'],['GL-000207','MacBook Air M2','—','3 repairs in 6 months','Propose retire']].map(r=>`<tr><td class="mono"><b>${r[0]}</b></td><td>${r[1]}</td><td class="num">${r[2]}</td><td>${r[3]}</td><td><button class="btn btn-sm btn-s">${r[4]}</button></td></tr>`).join('')
+  +`</tbody></table></div>`})});
+
+add({ch:'Future · AI',ph:'P1',t:'Document OCR & voice notes',id:'doc-ocr',spec:'ai-assistants-advanced',ids:'AI-06 · AI-05 · AI-07 (parked) · AAD (outline)',
+ notes:['Fields extracted from an uploaded PO or contract — each with confidence and a link to its source spot. Humans confirm.','Voice notes in Hindi/English are transcribed and normalised; numbers, dates and addresses must be confirmed.','Only documents uploaded in a Gearlivo form — never email attachments (non-overlap).'],
+ render:()=>web({url:'/intake/documents',active:'Rentals',body:
+  `<div class="pagehead"><div><div class="eyebrow">AI intake ${ph('P1')}</div><h1>Review extracted fields</h1><div class="sub">Northwind_PO_Nov.pdf · uploaded by Dev Singh</div></div>${B('ai','AI extraction · needs review','spark')}</div>`
+  +`<div class="grid2"><div class="card flat" style="min-height:300px;position:relative"><div class="xs muted">Page 1 of 2</div><div style="margin-top:16px;display:grid;gap:10px">${['PURCHASE ORDER #NW-2210','Qty 20 · Laptop i5/16GB/512GB','Period 01-11-2026 to 31-01-2027','Rate ₹1,500 per unit per month'].map((l,k)=>`<div style="padding:6px 8px;border-radius:6px;${k?'outline:2px solid var(--ai-b);':''}">${l}</div>`).join('')}</div></div>`
+  +`<div class="card col">${[['PO number','NW-2210','0.98'],['Quantity','20','0.97'],['Start date','1 Nov 2026','0.93'],['End date','31 Jan 2027','0.91'],['Rate','₹1,500 / unit / month','0.88']].map(f=>`<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="small muted">${f[0]}</span><b class="num">${f[1]}</b><span class="xs muted">conf ${f[2]}</span></div>`).join('')}<div class="row"><button class="btn btn-p btn-sm" data-go="rental-new">Create draft rental</button><button class="btn btn-s btn-sm">Edit fields</button></div></div></div>`
+  +`<div class="grid2"><div class="card col"><h2>Voice note ${B('ai','Transcribed','spark')}</h2><p class="small">"Bhaiya, GL-000207 ka charger kaam nahi kar raha, kal subah tak replacement chahiye."</p><p class="small muted">Normalised: Charger for GL-000207 not working; replacement needed by tomorrow morning.</p><div class="banner warn">${ic('alert')}<div>Confirm before proposing: device <b>GL-000207</b>, needed by <b>29 Oct, 10:00</b>.</div></div></div>`
+  +`<div class="card col parked" style="opacity:.75"><h2>${ic('lock')} AI phone receptionist</h2><p class="small muted">AI-07 is <b>parked</b> pending your employment/IP review. If ever built: intake and FAQs only, discloses it is an AI, hands off to a human.</p></div></div>`})});
+
+add({ch:'Future · Admin',ph:'P1',t:'Custom roles, templates & policies',id:'policies',spec:'policies-templates-and-custom-roles',ids:'CFG-02 · ACT-08 · ACT-09 · PTR (outline)',
+ notes:['Custom roles are composed from existing permissions — no new powers can be invented in the UI.','Action templates prefill checklists per equipment type without changing the state machine.','Policies can be SIMULATED on last month\'s data before they go live (ACT-08). No escalation trees.'],
+ render:()=>web({url:'/settings/policies',active:'Settings',body: st.role!=='owner'?denied('Settings'):
+  `<div class="pagehead"><div><div class="eyebrow">Settings ${ph('P1')}</div><h1>Roles, templates & policies</h1></div></div>`
+  +`<div class="grid3" style="grid-template-columns:1fr 1fr 1fr"><div class="card col"><h2>Custom role</h2><b>Senior warehouse</b><p class="xs muted">Based on Warehouse, plus:</p>${['accessory.waiveAtDispatch','label.print','asset.markLost'].map(k=>`<div class="check done"><div class="box">${ic('check')}</div><span class="mono small">${k}</span></div>`).join('')}<p class="xs muted">Only existing permissions can be added.</p></div>`
+  +`<div class="card col"><h2>DELIVER template · Laptop</h2>${['Charger + cable','Bag','Lid, screen, keyboard photos','Serial label photo','Recipient signature'].map(k=>`<div class="check done"><div class="box">${ic('check')}</div><span class="small">${k}</span></div>`).join('')}</div>`
+  +`<div class="card col"><h2>Policy</h2><p class="small">Create COLLECT <b>2 working days</b> after the rental end date.</p><div class="banner info">${ic('chart')}<div><b>Simulation on October:</b> would have created 14 COLLECTs; 3 would be overdue today.</div></div>${onlineBtn('Activate policy','btn-p')}</div></div>`})});
+
+add({ch:'Future · Admin',ph:'P1',t:'Integrations & exports',id:'integrations',spec:'data-export-and-integrations',ids:'FND-07 · FIN-08 · CFG-03 (P2) · DXI (outline)',
+ notes:['Monthly Tally/Zoho exports keep external accounting the source of statutory truth (FIN-08).','Full workspace export for the owner (FND-07).','Webhooks (P2): signed, retried, versioned events — scoped access, audited.'],
+ render:()=>web({url:'/settings/integrations',active:'Settings',body: st.role!=='owner'?denied('Integrations'):
+  `<div class="pagehead"><div><div class="eyebrow">Settings ${ph('P1')} ${ph('P2')}</div><h1>Integrations & exports</h1></div></div>`
+  +`<div class="grid3">${[['Tally Prime','Monthly XML export of invoices & payments','Connected',1],['Zoho Books','Sync customers, invoices, payments','Connect',0],['Full export','All records as CSV + JSON (owner only)','Request export',0]].map(i=>`<div class="card col"><h2>${i[0]}</h2><p class="small muted">${i[1]}</p>${i[3]?B('success','Connected','check'):`<button class="btn btn-s btn-sm" style="align-self:flex-start">${i[2]}</button>`}</div>`).join('')}</div>`
+  +`<div class="card col"><div class="row between"><h2>Webhooks ${ph('P2')}</h2><button class="btn btn-s btn-sm">Add endpoint</button></div><table class="tbl"><thead><tr><th>Endpoint</th><th>Events</th><th>Version</th><th>Last delivery</th></tr></thead><tbody><tr><td class="mono small">https://erp.acme.in/hooks/gearlivo</td><td class="small">rental.reserved, handover.acknowledged</td><td class="mono">v1</td><td>${B('success','200 · 2m ago','check')}</td></tr></tbody></table><p class="xs muted">Signed with a per-endpoint secret · retried with backoff · each event carries a version.</p></div>`})});
+
+add({ch:'Future · Admin',ph:'P1',t:'Scheduled reminders',id:'reminders',spec:'reminders-and-channels',ids:'COM-05 · VND-06 · AI-08 · COM-06/07 (reshaped) · RCH (outline)',
+ notes:['Fixed reminder types with timing and throttles — not a template editor or campaign tool (COM-06 reshaped to branding only).','AI can DRAFT a reminder; a human approves before it is sent (AI-08).','WhatsApp/SMS stay off until consent + DLT registration are done (COM-07). Never two-way.'],
+ render:()=>web({url:'/settings/reminders',active:'Settings',body:
+  `<div class="pagehead"><div><div class="eyebrow">Notices ${ph('P1')}</div><h1>Scheduled reminders</h1><div class="sub">Outbound only · replies are never read</div></div></div>`
+  +`<div class="card col">${[['Return due soon','3 days before end date · 09:00','on'],['Return overdue','Daily at 09:00, max 3 times','on'],['Invoice due','2 days before due date','on'],['Vendor promise overdue','1 day after promised date','off']].map(r=>`<div class="row" style="padding:10px 0;border-bottom:1px solid var(--border)"><div class="grow"><b>${r[0]}</b><div class="small muted">${r[1]}</div></div>${r[2]==='on'?B('success','On','check'):B('neutral','Off','x')}</div>`).join('')}</div>`
+  +`<div class="grid2"><div class="card col" style="border-color:var(--ai-b)"><div class="row between"><h2>Draft for approval</h2>${B('ai','AI draft','spark')}</div><p class="small">"Hi Riya, your Dell Latitude (…4Q3) is due back on 31 Jan. Reply-free notice — to extend, use the link in your device page."</p><div class="row"><button class="btn btn-sm btn-p">Approve</button><button class="btn btn-sm btn-s">Edit</button></div></div>`
+  +`<div class="card col"><h2>Channels</h2><div class="row between"><span>Email (system)</span>${B('success','Active','check')}</div><div class="row between"><span>WhatsApp</span>${B('neutral','Needs consent + DLT setup','lock')}</div><div class="row between"><span>SMS</span>${B('neutral','Needs DLT registration','lock')}</div></div></div>`})});
+
+add({ch:'Future · Admin',ph:'P1',t:'Hindi interface',id:'hindi',spec:'design-system',ids:'ADR-0016 · DS i18n rules · PRD §2.2',
+ notes:['Same screens, Hindi strings via ICU messages. Serials, amounts and action codes stay in Latin digits.','Layouts are designed for ~40% longer text, so nothing clips.','Stored contract meaning never changes with language (PRD §3.4).'],
+ render:()=>phone({title:'मेरे एक्शन',active:'Actions',body:
+  `<div class="row between"><span class="eyebrow">भाषा: हिन्दी ${ph('P1')}</span></div><h3 style="color:var(--danger-sf)">देरी से</h3>`
+  +`<button class="card tight row" style="text-align:left;width:100%"><div class="grow col g4"><div class="row"><span class="mono xs" style="font-weight:600">COLLECT</span>${B('danger','देरी से','alert',1)}</div><div style="font-weight:600">R-1031 · Northwind Tech</div><div class="small muted">4 लैपटॉप · 3 दिन देर</div></div></button>`
+  +`<h3>आज</h3><button class="card tight row" style="text-align:left;width:100%" data-go="handover-scan"><div class="grow col g4"><div class="row"><span class="mono xs" style="font-weight:600">DELIVER</span>${B('info','सौंपा गया','users')}</div><div style="font-weight:600">R-1042 · Northwind Tech</div><div class="small muted">20 लैपटॉप · आज 15:00 तक</div></div></button>`
+  +`<div class="offl" style="margin:0">${ic('clock')}<span>कतार में: इस डिवाइस पर सेव है</span></div>`})});
+
+add({ch:'Future · Growth',ph:'P2',t:'Branches & stock transfer',id:'branches',spec:'branches-and-stock-locations',ids:'FND-08 · AST-11 · BRS (outline)',
+ notes:['A transfer needs sending AND receiving evidence — per serial (AST-11).','Cross-branch movements keep full custody history; staff permissions can differ per branch (FND-08).'],
+ render:()=>web({url:'/branches/transfers/TR-007',active:'Assets',body:
+  `<div class="pagehead"><div><div class="eyebrow">Branches ${ph('P2')}</div><h1>Transfer TR-007 · Hyderabad → Bengaluru</h1><div class="sub">12 units · courier Delhivery · AWB 7731 2290</div></div>${B('warning','1 discrepancy','alert')}</div>`
+  +`<div class="grid3">${kpi('Sent','12','scanned out in Hyderabad')}${kpi('Received','11','scanned in Bengaluru','success')}${kpi('Missing','1','GL-000233','danger')}</div>`
+  +`<div class="card col"><ol class="tl"><li><span class="dot"></span><div><b>Packed & scanned out</b><div class="small muted">Arjun K · Hyderabad WH · 26 Oct 16:10 · 12 serials · 3 photos</div></div></li><li><span class="dot"></span><div><b>Courier pickup</b><div class="small muted">Delhivery · pickup photo attached · 26 Oct 18:00</div></div></li><li><span class="dot"></span><div><b>Received & scanned in</b><div class="small muted">Meera N · Bengaluru WH · 28 Oct 11:30 · 11 of 12</div></div></li></ol><div class="banner dng">${ic('alert')}<div>GL-000233 not received. Custody stays with the courier until resolved.</div></div></div>`})});
+
+add({ch:'Future · Growth',ph:'P2',t:'Public booking storefront',id:'storefront',spec:'booking-storefront',ids:'RNT-12 · BKS (outline)',
+ notes:['Availability and price come from the same reservation rules as staff use — no double-selling across channels.','A booking becomes a DRAFT rental for staff to confirm; nothing is promised automatically.'],
+ render:()=>`<div class="browser reveal"><div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">rent.acmerentals.in</div></div><div class="app" data-theme="${st.theme}" data-palette="${st.palette}"><div class="wmain" style="max-width:960px;margin:0 auto">`
+  +`<div class="pagehead"><div><div class="eyebrow">Acme Rentals ${ph('P2')}</div><h1 style="font-size:30px">Laptops for your team, delivered in Hyderabad</h1><div class="sub">Monthly plans · charger & bag included · replacement within 24h</div></div></div>`
+  +`<div class="grid3">${[['Dell Latitude 5440','i5 · 16 GB · 512 GB',1500,38],['MacBook Air M2','M2 · 8 GB · 256 GB',3200,6],['HP EliteBook 840','i7 · 16 GB · 512 GB',2100,21]].map(p=>`<div class="card col"><div class="thumb">${ic('laptop')}</div><h2>${p[0]}</h2><div class="small muted">${p[1]}</div><div class="row between"><b class="num" style="font-size:20px">${money(p[2])}<span class="small muted" style="font-weight:400">/mo</span></b>${B('success',p[3]+' available','check')}</div><button class="btn btn-p btn-sm">Request booking</button></div>`).join('')}</div>`
+  +`<p class="xs muted">Availability updates live from Acme's inventory. Bookings are confirmed by the Acme team.</p></div></div></div>`});
+
+add({ch:'Future · Growth',ph:'P2',t:'Bulk & courier handover',id:'bulk-handover',spec:'courier-and-bulk-handover',ids:'HND-08 · HND-07 (P1) · CBH (outline)',
+ notes:['50 laptops for one corporate batch — still one custody proof per serial (HND-08).','Courier/delivery-partner proof can be attached and attributed (HND-07).'],
+ render:()=>phone({title:'Bulk handover',back:'my-actions',active:'Actions',body:
+  `<div class="row between"><span class="eyebrow">Helio Edu · R-1050 ${ph('P2')}</span></div><div class="card tight col"><div class="row between"><b>Scanned</b><span class="num">37 / 50</span></div><div class="prog"><i style="width:74%"></i></div><div class="xs muted">Keep scanning — each serial gets its own proof.</div></div>`
+  +`<div class="viewfinder" style="height:160px"><div class="fr" style="width:160px;height:90px"></div><div class="laser"></div><div class="lab">Continuous scan</div></div>`
+  +`<div class="card tight col"><b>Courier proof</b><div class="row between small"><span>Delhivery · AWB 7731 2301</span>${B('success','Pickup photo','cam')}</div></div>`
+  +`<div class="card tight col">${['GL-000301','GL-000302','GL-000303'].map(s=>`<div class="row between"><span class="mono">${s}</span>${B('success','Proof','check')}</div>`).join('')}<div class="xs muted">+ 34 more</div></div>`,
+  pab:`<button class="btn btn-p btn-lg">Continue scanning</button>`})});
+
+add({ch:'Customers',t:'Customers & recipients',id:'customers',spec:'customers',ids:'CUS-01 · CUS-02 · CUS-03 · CUR-S01 · §5.2 #12',
+ notes:['A customer is the paying business; recipients are its employees who hold devices (CUS-02).','Contacts are versioned. Only VERIFIED contacts get notices, codes and links — a change is verified by a code to the new email (§5.2 #12).','No CRM pipeline, no deal stages, no notes thread (non-overlap).'],
+ render:()=>web({url:'/customers/northwind',active:'Customers',body: (st.role==='warehouse'||st.role==='technician')?denied('Customers'):
+  `<div class="pagehead"><div><div class="eyebrow">Customers</div><h1>Northwind Tech Pvt Ltd</h1><div class="sub">GSTIN 36AABCN1234K1Z5 · Hyderabad · customer since Aug 2026</div></div><div class="row"><button class="btn btn-s btn-sm">Edit</button><button class="btn btn-p btn-sm" data-go="rental-new">New rental</button></div></div>`
+  +`<div class="grid4">${kpi('Active devices','40')}${kpi('Rentals','3')}${kpi('Recipients','38')}${st.role==='owner'?kpi('Balance due','₹1,20,000','','danger'):kpi('Balance','Hidden','owner only')}</div>`
+  +`<div class="grid2"><div class="card" style="padding:0"><table class="tbl"><thead><tr><th>Recipient</th><th>Devices</th><th>Contact</th><th>Status</th></tr></thead><tbody>`
+  +[['Riya Sharma',1,'riya@northwind.in','verified'],['Kabir Mehta',1,'kabir@northwind.in','verified'],['Asha Iyer',1,'asha.iyer@northwind.in','pending'],['Vikram Rao',1,'vikram@northwind.in','verified']].map(r=>`<tr><td><b>${r[0]}</b></td><td class="num">${r[1]}</td><td class="small">${r[2]}</td><td>${r[3]==='verified'?B('success','Verified','check'):B('warning','Verification pending','clock')}</td></tr>`).join('')
+  +`</tbody></table></div><div class="card col"><h2>Contact history · billing</h2><ol class="tl"><li><span class="dot"></span><div><b>accounts@northwind.in</b> ${B('success','Active · verified','check')}<div class="small muted">Verified by code · 12 Oct · by Dev Singh</div></div></li><li><span class="dot"></span><div><b>finance@northwind.in</b> ${B('neutral','Replaced','x')}<div class="small muted">1 Aug – 12 Oct</div></div></li></ol><p class="xs muted">Pending notices keep going to the verified address until a new one is verified.</p></div></div>`})});
+
 /* ───────────── order (chapters) ───────────── */
-const ORDER = ['signin','code','create-ws','setup','import','home-w','home-m','assets','asset-detail','scan','labels','rental-new','conflict','rental-detail','my-actions','handover-scan','handover-evidence','handover-ack','ack-link','recipient-page','return','inspection','deposit','actions-w','approval','report','ai-intake','replace','extend','vendor-assign','vendor-link','finance','notices','palette','team','approvals-settings','outbox','never'];
+const ORDER = ['signin','code','create-ws','setup','import','home-w','home-m','assets','asset-detail','scan','labels','customers','rental-new','conflict','rental-detail','my-actions','handover-scan','handover-evidence','handover-ack','ack-link','recipient-page','return','inspection','deposit','actions-w','approval','report','ai-intake','replace','extend','vendor-assign','vendor-link','finance','notices','palette','team','approvals-settings','outbox',
+  'roadmap','insights','vendor-score','receivables','pay-link','swap','client-view','warranty','doc-ocr','policies','integrations','reminders','hindi','branches','storefront','bulk-handover','never'];
 const BY = Object.fromEntries(S.map(s=>[s.id,s]));
-const SEQ = ORDER.map(id=>BY[id]);
+BY['never'].ph='*';
+const phaseOf = s => s.ph||'P0';
+function seq(){ return ORDER.map(id=>BY[id]).filter(s=>{ const p=phaseOf(s); if(p==='*'||st.phase==='all') return true; return st.phase==='now' ? p==='P0' : p!=='P0'; }); }
+const PH_LABEL = {P0:'P0 · Building now',P1:'P1 · Next',P2:'P2 · Later',map:'Roadmap','*':'Guardrails'};
+const PH_CLASS = {P0:'p0',P1:'p1',P2:'p2',map:'p1','*':'p0'};
 
 /* ───────────── rendering ───────────── */
 function renderTOC(){
-  let html='',ch='';
-  SEQ.forEach((s,k)=>{ if(s.ch!==ch){ if(ch) html+='</ol>'; ch=s.ch; html+='<h3>'+ch+'</h3><ol>'; }
-    html+='<li><button data-idx="'+k+'" '+(k===st.i?'aria-current="true"':'')+'><span class="n">'+String(k+1).padStart(2,'0')+'</span>'+s.t+'</button></li>'; });
+  const L=seq(); let html='',ch='';
+  L.forEach((s,k)=>{ if(s.ch!==ch){ if(ch) html+='</ol>'; ch=s.ch; html+='<h3>'+ch+'</h3><ol>'; }
+    const p=phaseOf(s); html+='<li><button data-idx="'+k+'" '+(k===st.i?'aria-current="true"':'')+'><span class="n">'+String(k+1).padStart(2,'0')+'</span>'+s.t+(p==='P1'||p==='P2'?'<span class="ph">'+p+'</span>':'')+'</button></li>'; });
   document.getElementById('toc').innerHTML = html+'</ol>';
 }
-function renderNotes(s){
+function renderNotes(s,L){
   const status = STATUS[s.spec]||'planned';
-  const link = s.spec==='scope-and-guardrails' ? REPO+'product/scope-and-guardrails.md' : SPEC(s.spec);
+  const link = s.spec==='scope-and-guardrails' ? REPO+'product/scope-and-guardrails.md' : (s.spec==='spec-programme' ? REPO+'specs/PLAN.md' : SPEC(s.spec));
   let tryIt='';
   if(s.id==='handover-scan') tryIt='Click "Simulate wrong scan".';
   if(s.id==='rental-new') tryIt='Click "Reserve 3 units" to see the database decide a race.';
-  if(['home-w','home-m','team','deposit','rental-new','approval'].includes(s.id)) tryIt=(tryIt?tryIt+' ':'')+'Switch the Role in the toolbar.';
+  if(['insights','vendor-score','receivables'].includes(s.id)) tryIt='Hover the bars and the trend line; open "Table view".';
+  if(['home-w','home-m','team','deposit','rental-new','approval','receivables'].includes(s.id)) tryIt=(tryIt?tryIt+' ':'')+'Switch the Role in the toolbar.';
   if(['handover-ack','handover-evidence','rental-new','home-m'].includes(s.id)) tryIt=(tryIt?tryIt+' ':'')+'Toggle Offline.';
+  if(s.id==='roadmap') tryIt='Click any item to jump to its screen. Use the Phase filter to show only Now or only Future.';
   document.getElementById('notes').innerHTML =
-    '<div class="k reveal">Screen '+String(st.i+1).padStart(2,'0')+' / '+SEQ.length+'</div><h2 class="reveal">'+s.t+'</h2>'
+    '<div class="k reveal">Screen '+String(st.i+1).padStart(2,'0')+' / '+L.length+'</div><h2 class="reveal">'+s.t+'</h2>'
     +'<div class="spec reveal reveal-2"><a href="'+link+'" target="_blank" rel="noopener">'+s.spec+'</a><span class="stamp st-'+status+'">'+STATUS_LABEL[status]+'</span></div>'
     +'<div class="ids reveal reveal-2">'+s.ids+'</div>'
     +(tryIt?'<div class="try reveal reveal-3"><b>Try it:</b> '+tryIt+'</div>':'')
@@ -848,42 +1053,44 @@ function renderNotes(s){
     +'<div class="never"><b>Guardrail</b><br>Typed rental operations only — no tickets, tasks, chat or email features.</div>';
 }
 function render(){
-  const s = SEQ[st.i];
-  document.getElementById('chk').textContent = 'Chapter · '+s.ch;
+  const L=seq(); if(st.i>=L.length) st.i=0; const s=L[st.i]; const p=phaseOf(s);
+  document.getElementById('chk').innerHTML = 'Chapter · '+s.ch+'<span class="phase '+PH_CLASS[p]+'">'+PH_LABEL[p]+'</span>';
   document.getElementById('cht').textContent = s.t;
   document.getElementById('canvas').innerHTML = s.render();
-  document.getElementById('prog').style.width = ((st.i+1)/SEQ.length*100)+'%';
-  renderTOC(); renderNotes(s);
+  document.getElementById('prog').style.width = ((st.i+1)/L.length*100)+'%';
+  renderTOC(); renderNotes(s,L);
   document.querySelectorAll('[data-role]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===st.role));
   document.querySelectorAll('[data-net]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.net==='offline')===st.offline));
   document.querySelectorAll('[data-pal]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pal===st.palette));
-  document.querySelectorAll('[data-theme]').forEach(b=>{ if(b.classList.contains('ctl')) b.setAttribute('aria-pressed',b.dataset.theme===st.theme); });
+  document.querySelectorAll('[data-phase]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.phase===st.phase));
+  document.querySelectorAll('.ctl[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===st.theme));
   const rb=document.getElementById('reserveBtn'); if(rb) rb.onclick=()=>{ rb.disabled=true; rb.textContent='Reserving…'; setTimeout(()=>go('conflict'),900); };
   const bs=document.getElementById('badScan'); if(bs) bs.onclick=()=>{ st.scanBad=!st.scanBad; render(); };
   history.replaceState(null,'','#'+s.id);
 }
-function go(id){ const k=ORDER.indexOf(id); if(k>=0){ st.i=k; render(); document.getElementById('stage').scrollTo({top:0,behavior:'smooth'}); } }
+function go(id){ let L=seq(); let k=L.findIndex(s=>s.id===id); if(k<0 && BY[id]){ st.phase='all'; L=seq(); k=L.findIndex(s=>s.id===id); } if(k>=0){ st.i=k; render(); document.getElementById('stage').scrollTo({top:0,behavior:'smooth'}); } }
 
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-go],[data-idx],[data-role],[data-net],[data-pal],.ctl[data-theme]');
+  const t=e.target.closest('[data-go],[data-idx],[data-role],[data-net],[data-pal],[data-phase],.ctl[data-theme]');
   if(!t) return;
   if(t.dataset.idx!==undefined){ st.i=+t.dataset.idx; render(); return; }
   if(t.dataset.role){ st.role=t.dataset.role; render(); return; }
   if(t.dataset.net){ st.offline=t.dataset.net==='offline'; render(); return; }
   if(t.dataset.pal){ st.palette=t.dataset.pal; try{localStorage.setItem('gl-palette',st.palette)}catch(_){}; render(); return; }
+  if(t.dataset.phase){ const cur=seq()[st.i]&&seq()[st.i].id; st.phase=t.dataset.phase; const L=seq(); const k=L.findIndex(s=>s.id===cur); st.i=k>=0?k:0; render(); return; }
   if(t.classList.contains('ctl')&&t.dataset.theme){ st.theme=t.dataset.theme; render(); return; }
   if(t.dataset.go && !t.disabled){ e.preventDefault(); go(t.dataset.go); }
 });
 document.getElementById('prev').onclick=()=>{ if(st.i>0){st.i--;render();} };
-document.getElementById('next').onclick=()=>{ if(st.i<SEQ.length-1){st.i++;render();} };
+document.getElementById('next').onclick=()=>{ if(st.i<seq().length-1){st.i++;render();} };
 document.addEventListener('keydown',e=>{
   if(e.target.closest('input,textarea')) return;
   if(e.key==='ArrowRight'){ document.getElementById('next').click(); }
   if(e.key==='ArrowLeft'){ document.getElementById('prev').click(); }
 });
 try{ const sp=localStorage.getItem('gl-palette'); if(sp) st.palette=sp; }catch(_){}
-const start = ORDER.indexOf(location.hash.slice(1)); if(start>=0) st.i=start;
-window.addEventListener('hashchange',()=>{ const k=ORDER.indexOf(location.hash.slice(1)); if(k>=0 && k!==st.i){ st.i=k; render(); } });
+{ const id=location.hash.slice(1); const k=seq().findIndex(s=>s.id===id); if(k>=0) st.i=k; }
+window.addEventListener('hashchange',()=>{ const id=location.hash.slice(1); const L=seq(); const k=L.findIndex(s=>s.id===id); if(k>=0 && k!==st.i){ st.i=k; render(); } else if(k<0 && BY[id]) go(id); });
 render();
 </script>
 </body>
