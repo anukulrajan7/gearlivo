@@ -55,12 +55,12 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | O5 | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | `RBS` | Outline |
 | O6 | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) | `PTI` | Outline |
 | O7 | [booking-storefront](booking-storefront/spec.md) | `BKS` | Outline |
-| O8 | policies-templates-and-custom-roles | `PTR` | Planned |
-| O9 | courier-and-bulk-handover | `CBH` | Planned |
-| O10 | insights-and-analytics | `INS` | Planned |
-| O11 | parts-and-purchasing | `PPU` | Planned |
-| O12 | reminders-and-channels | `RCH` | Planned |
-| O13 | ai-assistants-advanced | `AAD` | Planned |
+| O8 | [policies-templates-and-custom-roles](policies-templates-and-custom-roles/spec.md) | `PTR` | Outline |
+| O9 | [courier-and-bulk-handover](courier-and-bulk-handover/spec.md) | `CBH` | Outline |
+| O10 | [insights-and-analytics](insights-and-analytics/spec.md) | `INS` | Outline |
+| O11 | [parts-and-purchasing](parts-and-purchasing/spec.md) | `PPU` | Outline |
+| O12 | [reminders-and-channels](reminders-and-channels/spec.md) | `RCH` | Outline |
+| O13 | [ai-assistants-advanced](ai-assistants-advanced/spec.md) | `AAD` | Outline |
 
 ### Future full specs, IP-gated (H-23)
 
