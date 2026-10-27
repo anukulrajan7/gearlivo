@@ -10,7 +10,10 @@ The full loop is in [`.claude/skills/spec-driven/SKILL.md`](../../.claude/skills
 
 | File | Purpose |
 |---|---|
-| [PLAN.md](PLAN.md) | Accepted programme plan: waves, decisions H-1…H-22, verification |
+| **[REVIEW-GUIDE.md](REVIEW-GUIDE.md)** | **Start here:** reading order, blockers, high-impact items, spikes, how to approve |
+| [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) | All 270 undecided open questions with proposed defaults (generated) |
+| [INTEGRATION-QUEUE.md](INTEGRATION-QUEUE.md) | Cross-spec changes applied in Wave 5 (53 items; 4 left for founder or approval) |
+| [PLAN.md](PLAN.md) | Accepted programme plan: waves, decisions H-1…H-26, verification |
 | [COVERAGE.md](COVERAGE.md) | Owner spec for each of the 110 PRD IDs; §5.2 scenario owners |
 | [_vocabulary.md](_vocabulary.md) | Canonical states, roles, ID formats, composites, reserved command names |
 | [_template.md](_template.md) | Full spec template (EARS + Given/When/Then + 9-part UI/UX) |
