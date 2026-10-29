@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/courier-and-bulk-handover.md)
 - **PRD IDs owned:** HND-07 (P1), HND-08 (P2), per [COVERAGE.md](../COVERAGE.md)
 - **Reserved prefix:** `CBH-` (requirements, when promoted) · key rules `CBH-K`
 - **Non-overlap verdict:** **CLEAR with limits.** Both features are typed handover operations on serialized assets. The courier is **not** a user and not a participant in a conversation. Limits are in §5.

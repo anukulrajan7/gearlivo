@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/parts-and-purchasing.md)
 - **PRD IDs owned:** SRV-08 (P2), VND-08 (P2), per [COVERAGE.md](../COVERAGE.md)
 - **Reserved prefix:** `PPU-` (requirements, when promoted) · key rules `PPU-K`
 - **Non-overlap verdict:** **CLEAR with limits.** Parts, warranty claims and purchase orders exist only to serve rental repair and fleet purchase. This is not a procurement suite, an ERP or accounting. Limits are in §5.

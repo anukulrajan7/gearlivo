@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/reminders-and-channels.md)
 - **PRD IDs owned:** VND-06 (P1), COM-05 (P1), COM-06 (P1), COM-07 (P1), AI-08 (P1), per [COVERAGE.md](../COVERAGE.md). COM-08 belongs to [rental-messaging](../rental-messaging/spec.md) and AI-07 to [ai-voice-receptionist](../ai-voice-receptionist/spec.md); neither is owned here.
 - **Reserved prefix:** `RCH-` (requirements, when promoted) · key rules `RCH-K`
 - **Non-overlap verdict:** **RESHAPE** (H-16).

@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/policies-templates-and-custom-roles.md)
 - **PRD IDs owned:** ACT-08 (P1), ACT-09 (P1), ACT-10 (P2), CFG-02 (P1), per [COVERAGE.md](../COVERAGE.md)
 - **Reserved prefix:** `PTR-` (requirements, when promoted) · key rules `PTR-K`
 - **Non-overlap verdict:** **RESHAPE.** No generic SLA engine, no escalation trees, no workflow builder. Policies are per-type due offsets and overdue surfacing, simulated before activation. Custom roles are composed from existing permissions only. ACT-10 (P2) is reshaped to "follow-on proposals" and is **PARKED** until evidence exists (see §5).

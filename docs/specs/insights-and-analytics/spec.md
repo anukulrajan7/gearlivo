@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/insights-and-analytics.md)
 - **PRD IDs owned:** SRV-07 (P1), VND-07 (P1), FIN-09 (P2), RPT-04 (P1), RPT-05 (P1), RPT-06 (P1), per [COVERAGE.md](../COVERAGE.md)
 - **Reserved prefix:** `INS-` (requirements, when promoted) · key rules `INS-K`
 - **Non-overlap verdict:** **CLEAR**, with explicit denominators. Every metric states what it counts, over what period, and what it leaves out. These are read-only views of rental records. They create nothing.

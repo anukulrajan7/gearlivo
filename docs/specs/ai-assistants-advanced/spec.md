@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/ai-assistants-advanced.md)
 - **PRD IDs owned:** AI-05 (P1), AI-06 (P1), AI-10 (P2), per [COVERAGE.md](../COVERAGE.md). AI-07 belongs to [ai-voice-receptionist](../ai-voice-receptionist/spec.md) and AI-08 to [reminders-and-channels](../reminders-and-channels/spec.md); neither is owned here.
 - **Reserved prefix:** `AAD-` (requirements, when promoted) · key rules `AAD-K`
 - **Non-overlap verdict:** **CLEAR with limits.**
