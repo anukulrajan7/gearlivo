@@ -4,6 +4,7 @@
 - **Author role:** CTO reviewer
 - **Date:** 2026-10-29
 - **Scope:** technical only. Vision, pricing, positioning and GTM belong to the PM and Marketing reviews.
+- **Timing update:** the founder now targets launch around 2026-12-29. See **§8** for the 8-week v0 plan. §5 stays the plan for the full architecture.
 - **Status:** Input to the Wave 7 integrator synthesis. **Every recommendation here is a recommendation. The founder decides.**
 - **Read:** the programme files, architecture and all ADRs, standards README, PRD, guardrails, and §1/§2/§4/§8 of ten specs.
 
@@ -228,3 +229,131 @@ I am not answering it. **Why it matters:**
 | 8 | Trial and the end of a subscription | 14-day trial. Then `read_only` for 30 days (returns and exports still work). Then deletion warnings at 30, 7 and 1 days before deletion at 90 days. The evidence retention exception is set in spec #2. |
 | 9 | Support access model | Owner-granted, 24-hour, read-only, and logged in the tenant's audit log. Writes happen only through a logged break-glass runbook, and the owner is told afterwards. |
 | 10 | Where telemetry lives | A first-party `analytics` schema in the same Postgres with no personal data, read through SQL views. No new service and no ADR until volume demands it. |
+
+---
+
+## 8. 8-week launch plan (founder target added 2026-10-29)
+
+**Target:** public launch around **2026-12-29**, and **₹20,000/month net** of running costs by around **2027-02-28**. This overrides the timing in §5. §5 is still the right plan for the full architecture. This section is a thinner "v0" that comes before it.
+
+**Hard gate:** **B1 (the employment/IP check) must be cleared before launch.** Book the review this week. Until it clears, every line of code is at risk (§4). If B1 is not clear by about 2026-12-20, the launch moves. Run the trademark/domain check at the same time, before any QR label is printed (risk #4).
+
+### 8.1 Is 8 weeks realistic?
+
+**At ~12 hours a week: no. At ~25 hours a week, for a web-only, online-only v0: just possible, with no slack.**
+
+| Work (v0 slice below) | Hours |
+|---|---|
+| Approve the v0 subsets, answer their OQs, write 2 ADR amendments (§8.2), B1 paperwork | 12–16 |
+| Repo, CI, Postgres + RLS + Better Auth, command pipeline, deploy, pgBackRest, two-org tenancy test | 20–25 |
+| Workspace, invites, roles (subset) | 12–15 |
+| Models, units, states, QR label PDF, phone-browser scan | 15–20 |
+| Customers and recipients | 6–8 |
+| CSV import with preflight and dry run (no revert UI) | 15–20 |
+| Rental: draft, reserve (exclusion constraint), handover, partial return, inspection, deposit, due/overdue list, contract PDF | 35–45 |
+| Money: price policies, rent from start date, manual payments, balance, draft invoice PDF; extend end date with price delta | 20–25 |
+| Home counts, the essential emails | 8–10 |
+| Sellability surfaces (plan state, Terms acceptance, deletion request, privacy page, events table) | 8–12 |
+| §5.2 tests for v0, restore drill, pilot fixes | 15–20 |
+| **Total** | **~166–216 hours** |
+
+- **At 12 h/week:** 14–18 weeks. That is a March 2027 launch, not December.
+- **At 20 h/week:** 8–11 weeks.
+- **At 25 h/week:** 7–9 weeks.
+
+So 8 weeks needs about 25 focused hours a week next to a full-time job, with AI coding help, no illness and no scope creep. There is a second time sink after launch: concierge onboarding of 15–20 orgs at ~3 h each is ~50–60 h in Jan–Feb, on top of bug fixing.
+
+**Recommendation (the founder decides):** commit to the cut in §8.2. Set a **go/no-go check on 2026-12-08**: reserve, handover and return must work end to end on the server. If they don't, move the launch rather than cut tests on reservation or money.
+
+### 8.2 The thinnest slice a stranger would pay for: "v0, web-only, online-only"
+
+**What a buyer gets:** "Know every laptop's state, who has it, what's due back and what's owed, from your phone browser or laptop. No double booking. Photos at handover and return."
+
+**Two stack changes. Each needs an ADR amendment before code. Recommendations only:**
+1. **Defer PowerSync and offline (ADR-0004), and defer the RN CLI app (ADR-0007).**
+   - v0 is the React web admin, responsive for phones, with an online-only command path.
+   - The SDK stays the only data layer, behind the `SyncAdapter` boundary (ADR-0012). Adapter #0 is "online fetch". PowerSync comes back as adapter #1 later, so screens don't change.
+   - **Tradeoff:** no basement handovers without signal, and no native camera app.
+2. **One Mumbai VPS (app + Postgres together) instead of two (ADR-0011).** pgBackRest still goes to R2.
+   - **Tradeoff:** cheaper and simpler, but the database shares a box with the app. Split it at ~30 orgs or on the first performance problem.
+
+| Spec | In v0 (subset) | Out of v0 |
+|---|---|---|
+| commands-and-sync | Envelope, idempotency, `can()`, transaction order, error registry (CMD-001, 004, 006, 008–012, 017, 025, 026, 031, 032) | Offline queue, outbox UI, sync rules (CMD-007, 014–016, 018–023, 027–030, 033–050) |
+| workspace-and-team | WSP-001..016, 019–021, 023–025 (with the solo-owner rule from question 4), 030–032 | Sessions UI beyond sign-out, mobile profile |
+| app-shell / design-system | Web frame, shadcn defaults + tokens, `StatusChip`, `ConfirmDangerous`, `MoneyAmount`, `DataTable` | Mobile shell, presence, workbench, Storybook gates |
+| asset-catalog | Models, units, stored states (H-6), QR label PDF, browser-camera scan, manual serial entry | Photos on asset record beyond one, batch tools |
+| customers | Customer, recipient, one email contact | Contact verification flows beyond email, DLT |
+| onboarding-and-import | CSV assets + customers, mapping, preflight, dry run, commit, opening handover (H-15), checklist | Demo workspace, revert UI, saved templates |
+| rental-golden-path | Draft, reserve (exclusion), handover with checklist + photos + **typed-name acknowledgement on the device**, partial return, accessory reconciliation, inspection → available/repair, deposit record/release, due/overdue list, one platform contract PDF | Link acknowledgement, video, batch scan of 100 |
+| smart-actions | DELIVER, COLLECT, RETURN, INSPECT created already approved and assigned (lifecycle stored, UI collapsed) | REPAIR/REPLACE flows, suggestions, approvals UI beyond deposit/charge |
+| rental-finance | Monthly price policy per model, rent from start date (H-25), charges with approval, manual payments, balance, draft invoice PDF | Statements in 7 locales, receivables views |
+| extensions | Extend or shorten end date, price delta, conflict check | Customer extension requests, links |
+| notifications | Sign-in OTP, invite, "return due" and "overdue" emails | Delivery-log UI, retries UI, preferences UI |
+| home-and-reports | Counts (available, out, reserved, overdue, repair), due list, CSV export | Exceptions panel, severity |
+| New sellability bits | Org `plan_state` (trial/active/read_only) set by the founder, plan limits checked on asset create and invite, Terms + Privacy acceptance record at signup, web deletion-request page, first-party `analytics` events table | Billing UI, gateway, console |
+| **Entirely out** | — | secure-links, vendors, service-and-replacement, evidence video + AI, ai-intake, search-and-history UI (list filters only), 6 extra languages, rental-messaging, ai-voice-receptionist, all outlines |
+
+**v0 §5.2 tests that must pass:** #1 two staff reserve the same device, #3 wrong serial, #4 missing charger, #9 extension into the next renter, #10 repeated deposit refund and payment retry, plus the two-org tenancy suite. #2 and #11 are not reachable in v0.
+
+**Week plan** (starting 2026-11-02; code freeze 2026-12-22):
+
+| Week | Goal |
+|---|---|
+| 0 (now) | Book B1, approve v0 subsets, write the 2 ADR amendments |
+| 1 | Skeleton: auth, RLS, one command, deploy, backup |
+| 2 | Workspace, team, assets, labels |
+| 3 | Customers, CSV import |
+| 4 | Draft, price policy, reserve |
+| 5 | Handover, return, inspection, photos |
+| 6 | Deposit, payments, invoice PDF, extend |
+| 7 | Home, emails, plan state, Terms, events; 3 friendly pilots |
+| 8 | Tests, restore drill, fixes, go-live only if B1 is clear |
+
+### 8.3 Do it by hand instead of building it
+
+| Need | Manual or concierge way |
+|---|---|
+| Onboarding | The founder runs the import with the operator on a screen share, and prints labels for them |
+| Subscription billing | A GST invoice from an accounting tool, paid by UPI/NEFT. The founder sets `plan_state` |
+| Dunning, cancel | A phone call or WhatsApp from the founder's business number. Export by CSV, then deletion by runbook |
+| Support | A phone or WhatsApp number outside the product, plus a help page. No in-product ticket or chat |
+| Support access | Owner consent in writing; a logged break-glass runbook |
+| Customer acknowledgement links | A typed name and signature on the staff device |
+| Vendor repairs | Unit set to `repair` with a note; the founder adds vendor links later |
+| Demo | The clickable prototype and a walkthrough video |
+| Reminders beyond "due" and "overdue" | The operator calls, using the due list |
+| Status page and monitoring | Hosted free tiers |
+
+### 8.4 Monthly running cost at about 15 orgs
+
+**Assumptions:**
+- v0 as in §8.2. Photos only, AI off, email only.
+- Each org is Starter-sized: ~70 handover/return/inspection events a month × 6 photos × 0.3 MB ≈ 130 MB.
+- ₹85 to the dollar.
+- VPS, email, monitoring and gateway prices are **unverified estimates**; only the R2 prices were checked (§2.1).
+
+| Item | v0 (lean) | If kept to ADR-0011 + paid tiers | Notes |
+|---|---|---|---|
+| App server(s) | ₹2,500–4,500 (1 Mumbai VPS, 4 vCPU / 8–16 GB) | ₹5,000–9,000 (2 VPS) | Unverified typical prices |
+| Postgres | ₹0 (on the VPS) | ₹4,000–8,000 if managed | Self-hosted per ADR-0002 |
+| PowerSync | ₹0 (deferred) | ₹0 licence; compute on VPS-db | Self-hosted Open Edition |
+| R2 photos | ₹0 (15 × 130 MB ≈ 2 GB/month; inside the 10 GB free tier for ~4 months) | ~₹15/month for every extra 10 GB | $0.015/GB-month |
+| R2 backups | ~₹30–60 (~20–40 GB WAL + full backups) | same | |
+| Video (not in v0) | ₹0 | 15 × 3 GB = 45 GB/month, so about +₹55 per month, growing each month | Grows with retention |
+| AI | ₹0 (off) | ~₹375 intake (15 × 50 × ₹0.5); condition checks ₹2–5 each | ADR-0017 target; spike decides |
+| SMS / WhatsApp | ₹0 (email only) | ~₹900 (15 × 300 × ~₹0.2) + DLT setup | P1, unverified |
+| Email (Resend) | ₹0–1,700 (~1,500 emails/month; free tier may suffice) | ~₹1,700 | Unverified tiers |
+| Domain | ~₹100–200 (.com + .in, yearly cost spread) | same | |
+| Monitoring (Sentry, uptime, status page) | ₹0 (free tiers) | ₹2,000–4,000 | Unverified |
+| Payment gateway | ₹0 (direct UPI/NEFT) | ~₹450–500 (~2% of ~₹24k) | Unverified rate |
+| Play Store / Apple | ₹0 (web-only v0) | $25 once / $99 a year later | |
+| **Total** | **~₹3,000–6,500 / month** | **~₹14,000–25,000 / month** | |
+
+**What this means for ₹20,000 net:**
+- **Gross needed:** at lean costs, ₹20k net needs ~₹23–27k gross per month before tax.
+- **Starter only:** at ₹1,499, that's **~16–18 paying orgs**. 15 orgs gives ~₹22.5k gross and ~₹16–19.5k net, just short.
+- **Some Growth:** a few Growth plans at ₹3,999 close the gap.
+- **GST:** if Gearlivo is GST-registered, the price may include 18% GST, which shrinks net further.
+
+This is a pricing and sales question for the PM and Marketing reviews. The technical point: **keep the lean column** until there are more than ~30 orgs. With the full architecture and paid tiers, running costs alone could eat most of the target.
