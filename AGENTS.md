@@ -47,6 +47,10 @@ Full rules: [`docs/product/scope-and-guardrails.md`](docs/product/scope-and-guar
 - **Migrations:** new tables get `org_id`, `ENABLE` + `FORCE ROW LEVEL SECURITY`, and a policy, in the same migration.
 - **PowerSync sync rules** are security code. Any change needs a matching leak test.
 
+## Code standards
+
+[`docs/standards/`](docs/standards/README.md) is the single source for how code is written (TypeScript, React web, React Native, Hono backend, Postgres and migrations, testing, security). Rule IDs (`STD-API-04`, `STD-DB-10`) are cited in reviews. Status: **Draft** until the founder approves them; they never override an Accepted ADR or the rules above.
+
 ## Conventions
 
 - Record significant technical decisions as ADRs using [`docs/architecture/adr/0000-template.md`](docs/architecture/adr/0000-template.md).

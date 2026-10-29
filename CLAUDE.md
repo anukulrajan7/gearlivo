@@ -9,4 +9,12 @@
 | Glossary / domain language | `mattpocock-skills:domain-modeling` |
 | Approved spec → task plan | `writing-plans` |
 | Tests first | `mattpocock-skills:tdd` |
-| Review: standards + spec | `mattpocock-skills:code-review` |
+| Review: standards + spec | `mattpocock-skills:code-review` + `gearlivo-review` |
+| Which coding standard applies | `gearlivo-standards` (index of `docs/standards/`) |
+| Add a write command | `gearlivo-add-command` |
+| Write a migration or RLS policy | `gearlivo-write-migration` |
+| Build a web or mobile screen | `gearlivo-build-screen` |
+| Write tests for a requirement ID | `gearlivo-write-tests` |
+| Commit message / PR description | `gearlivo-commit` |
+
+Path-scoped rules in `.claude/rules/` load automatically when matching files are touched.
