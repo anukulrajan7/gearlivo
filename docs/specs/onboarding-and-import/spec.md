@@ -3,15 +3,16 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-28
+- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 2, 3 and 5): eight-item checklist with `set_rates`, first-rental quick start ONB-S10, import fast lane, `.xlsx`. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones (ONB-047…055) carry a tag `v1` or `v1.x`. Recommendation 4 (WSP-S03 merge, start choices) belongs to workspace-and-team and is not applied here.
 - **PRD IDs owned:** FND-03, FND-04
-- **PRD IDs contributed:** AST-02 (duplicate serial handling on import), CUS-01 (customer import and possible-duplicate warnings), AST-09 (batch asset creation, P1: mention only, see §2)
+- **PRD IDs contributed:** AST-02 (duplicate serial handling on import), CUS-01 (customer import and possible-duplicate warnings), AST-09 (batch asset creation, P1: mention only, see §2), RNT-01 and RNT-03 (the first-rental quick start sends the normal commands; rental-finance and rental-golden-path own the behaviour)
 - **§5.2 scenarios tested:** none directly. ONB-028 and ONB-029 apply the "retries never double-commit" invariant (§5.1 #7) to imports.
 - **Research:** [`docs/research/onboarding-and-import.md`](../../research/onboarding-and-import.md), non-overlap verdict CLEAR
 - **ADRs:** [0004 sync and write paths](../../architecture/adr/0004-sync-powersync-and-write-paths.md) · [0009 object storage](../../architecture/adr/0009-object-storage-r2.md) · [0010 jobs, outbox, email](../../architecture/adr/0010-jobs-outbox-email.md) · [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) · [0015 UI stack](../../architecture/adr/0015-ui-stack-and-tokens.md) (Proposed) · [0016 i18n](../../architecture/adr/0016-i18n-and-content.md) (Proposed)
 - **Depends on specs:** [commands-and-sync](../commands-and-sync/spec.md), [design-system](../design-system/spec.md), [app-shell](../app-shell/spec.md), [workspace-and-team](../workspace-and-team/spec.md), [asset-catalog](../asset-catalog/spec.md), [customers](../customers/spec.md), [rental-golden-path](../rental-golden-path/spec.md)
 - **Platforms:**
-  - Web admin: full (checklist, demo workspace, import wizard, history, revert).
-  - Mobile: the setup checklist only (read-only list with deep links; import steps say "Continue on web").
+  - Web admin: full (checklist, demo workspace, import wizard, history, revert, first-rental quick start).
+  - Mobile: the setup checklist only (read-only list with deep links; import steps and the quick start say "Continue on web").
 - **Prefixes:** requirements `ONB-` · tests `ONT-` · screens `ONB-S` · open questions `ONB-OQ-` · copy namespace `onb.`
 - **Design system version:** design-system Draft 2026-10-27
 
@@ -29,12 +30,13 @@ Today this is a spreadsheet re-typed by hand, or a paid implementation partner.
 
 | In | Out (and where it goes) |
 |---|---|
-| Fixed, system-computed setup checklist of seven items; progress derived from data (FND-03) | A checklist or to-do builder; custom steps; manual ticking (§2.1) |
+| Fixed, system-computed setup checklist of eight items; progress derived from data (FND-03) | A checklist or to-do builder; custom steps; manual ticking (§2.1) |
 | Demo workspace: a separate org with fictional data; create, open, remove (H-14) | Mixing demo and real data; "reset demo to sample data" (remove and create again) |
-| CSV import of assets, customers and recipients (FND-04) | Excel `.xlsx`/`.xls` upload → ONB-OQ-08. Import of rentals history, payments, receivables → ONB-OQ-01 |
+| CSV import of assets, customers and recipients (FND-04); from v1.x also `.xlsx` workbooks (ONB-053) | `.xls`, `.xlsm`, password-protected workbooks and formula evaluation. Import of rentals history, payments, receivables → ONB-OQ-01 |
 | Upload, column mapping with a saved template per org, preflight, dry run, commit job, result report, revert | Update-in-place or merge of existing records (import only creates) |
 | Explicit duplicate policy per row: skip, keep first, reject file (AST-02) | Silent merge of any kind |
 | Opening handover step for units already with customers, method `opening_balance` (H-15) | Importing money: deposits held, balances, payments (ONB-OQ-01). Scan or signature of the opening handover (optional, later) |
+| First-rental quick start (ONB-S10): customer, recipient, rate, dates and units on one page, sending the normal commands | A new "rental" command or any shortcut that skips a check of rental-golden-path or rental-finance |
 | Downloadable sample CSV templates; link to the free inventory sheet (PRD §7.2) | Hosting or generating the lead-magnet sheet (marketing site) |
 | Parsers for RFC 4180 CSV, Indian dates, Indian number grouping, Excel CSV quirks, UTF-8 names in any script (H-24) | Other file formats; other date orders (no `MM/DD`) |
 | Batch asset creation from the form with partial-error reporting (AST-09, P1) | Only mentioned: the P1 `asset-lifecycle-advanced` outline reuses this spec's CSV engine and preflight |
@@ -46,7 +48,7 @@ Today this is a spreadsheet re-typed by hand, or a paid implementation partner.
 |---|---|
 | Could any object here exist without a specific asset or rental? | The checklist, import jobs and the demo workspace are **account setup**, not work items. They cannot be assigned, discussed, or tracked as a task. Every import row creates a typed record (unit, customer, recipient, rental line) or is reported and discarded. The checklist items are a **fixed set computed from data**, not objects anyone creates. |
 | Can people send free-form messages to each other here? | No. There is no comment on an import, a row or a checklist item. Row issues are system-generated codes with fixed wording. The error report is a CSV download. |
-| Would this look at home in a generic project or helpdesk tool? | A generic "getting started" checklist would. The shape here is not generic: the seven items are rental-specific, not editable, and tick themselves from real data. No custom steps, assignees, due dates or notes exist. |
+| Would this look at home in a generic project or helpdesk tool? | A generic "getting started" checklist would. The shape here is not generic: the eight items are rental-specific, not editable, and tick themselves from real data. No custom steps, assignees, due dates or notes exist. |
 
 | Drift risk | Reshape that keeps it safe |
 |---|---|
@@ -54,6 +56,16 @@ Today this is a spreadsheet re-typed by hand, or a paid implementation partner.
 | Import rows get comments, or "assign this row to a teammate" | Rows have issue codes and decisions (skip, keep first, reject file) only. No assignment, no notes. |
 | Import by emailing a spreadsheet to Gearlivo | Out. Upload is a file picker on the web. No inbox, no parsing of email. |
 | Demo workspace becomes a shared team sandbox with chat | One demo workspace per user, one member, no invites (ONB-010). |
+
+### 2.2 Prototype drift (spec clarifications, 2026-10-29)
+
+The prototype (`docs/prototype/index.html`) is a mock and is **not edited** by this spec. Where it differs, the spec stands and the prototype is fixed when the specs change (prototype README).
+
+| Prototype shows | Spec says | Clarification |
+|---|---|---|
+| A setup checklist of **6** items | ONB-001 lists **8** items. It was 7 before Wave 7: the prototype omits `print_labels`, and `set_rates` is new | ONB-S01 and ONB-001 are the reference. The prototype is out of date, not the spec |
+| A label sheet that prints a serial suffix ("…3192X") | CAT-026: a label shows the QR, business ID, organization name and model name, and **never prints or encodes the serial** (founder decision D-11: opaque code only) | Do not copy the suffix. The `print_labels` item and its sample copy show no serial |
+| Inter loaded from the Google Fonts CDN | DS-009 and design-system C.1: fonts are self-hosted and bundled | The CDN link is a mock-only shortcut. The apps and the public site must not request a third-party font host |
 
 ## 3. Roles and permissions
 
@@ -72,11 +84,11 @@ An import needs `import.run` **and** the permission of each thing it creates (ON
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
-| ONB-001 | The system shall show a setup checklist of exactly seven items, in this fixed order: `workspace`, `invite_team`, `add_models`, `add_assets`, `add_customer`, `print_labels`, `first_rental`. No command shall add, remove, rename, reorder, assign or date an item. | ubiquitous | FND-03 |
-| ONB-002 | The system shall derive each item's done state from organization data only, using the rules in the table below, and shall provide no command that marks an item done. | ubiquitous | FND-03 |
+| ONB-001 | The system shall show a setup checklist of exactly eight items, in this fixed order: `workspace`, `invite_team`, `add_models`, `add_assets`, `set_rates`, `add_customer`, `print_labels`, `first_rental`. No command shall add, remove, rename, reorder, assign or date an item. (amended 2026-10-29, Wave 7) | ubiquitous | FND-03 |
+| ONB-002 | The system shall derive each item's done state from organization data only, using the rules in the table below, and shall provide no command that marks an item done. `set_rates` reads the price policies of rental-finance and writes none; a policy is created only by `pricePolicy.create` (RF-002), by a user with `pricePolicy.manage`. (amended 2026-10-29, Wave 7) | ubiquitous | FND-03 |
 | ONB-003 | When a command changes data that an item reads, the system shall update the item within 5 seconds, and the updated progress shall reach mobile devices through sync as one read-only row per organization. | event | FND-03 |
-| ONB-004 | When both `add_assets` and `first_rental` are done in a real (non-demo) organization, the system shall mark the organization **activated**, once, and record the time. `invite_team`, `add_models`, `add_customer` and `print_labels` shall not be required for activation. | event | FND-03, §8.1 |
-| ONB-005 | Each item that is not done shall offer one action that opens the flow that completes it (models, import, customer form, labels, new rental, team). `invite_team` shall be labelled "Optional". | ubiquitous | FND-03 |
+| ONB-004 | When both `add_assets` and `first_rental` are done in a real (non-demo) organization, the system shall mark the organization **activated**, once, and record the time. `invite_team`, `add_models`, `add_customer` and `print_labels` shall not be required for activation. `set_rates` is not a separate gate: a handover cannot exist without a priced rental (RF-011). (amended 2026-10-29, Wave 7) | event | FND-03, §8.1 |
+| ONB-005 | Each item that is not done shall offer one action that opens the flow that completes it (models, import, customer form, labels, new rental, team). `invite_team` shall be labelled "Optional". `set_rates` shall open rental-finance "Add rate" (RF-S01) for a user with `pricePolicy.manage`; for any other user it shall show `DisabledReason` "Ask an owner to set rates". `first_rental` shall open the quick start (ONB-S10) when the organization has no non-voided rental, and otherwise the latest `reserved` rental (GP-S05) with "Hand over now". (amended 2026-10-29, Wave 7) | ubiquitous | FND-03 |
 | ONB-006 | The system shall show the checklist to `owner` and `operations` only. A user may hide the checklist card for themselves and reopen it from the Home help menu or More tab. On mobile the checklist shall be read-only, and items whose flow is web-only shall say "Continue on web". | ubiquitous | FND-03 |
 
 Item rules (ONB-002). Voided rows (ONB-040) and demo data never count.
@@ -87,8 +99,9 @@ Item rules (ONB-002). Voided rows (ONB-040) and demo data never count.
 | `invite_team` | There is at least one other active member, or one pending invite |
 | `add_models` | At least one model that is not archived |
 | `add_assets` | At least one unit whose state is not `retired` |
+| `set_rates` | At least one price policy of a non-archived model has the status `active` or `scheduled` ([rental-finance](../rental-finance/spec.md) RF-S01). An `ended` policy does not count. This spec only reads policies; creating one is `pricePolicy.create` (RF-002) |
 | `add_customer` | At least one customer |
-| `print_labels` | At least one `label_generated` audit event ([asset-catalog](../asset-catalog/spec.md) CAT-027) |
+| `print_labels` | At least one `label_generated` audit event ([asset-catalog](../asset-catalog/spec.md) CAT-027). The label never shows the serial (CAT-026; §2.2) |
 | `first_rental` | At least one rental line has been handed over (`handover.complete`) with a method other than `opening_balance` (ONB-OQ-04) |
 
 ### 4.2 Demo workspace (H-14)
@@ -106,7 +119,7 @@ Item rules (ONB-002). Voided rows (ONB-040) and demo data never count.
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
-| ONB-013 | When `import.upload` receives a file, the system shall accept only a delimited-text file of at most 10 MB and 10,000 data rows (ONB-OQ-03). If the file is larger, it shall reject it with `IMPORT_TOO_LARGE`. If it is not delimited text (for example `.xlsx`, `.pdf`, binary) or has no header row, it shall reject it with `IMPORT_FILE_INVALID` and suggest "Save as CSV (UTF-8)". | event | FND-04 |
+| ONB-013 | When `import.upload` receives a file, the system shall accept a delimited-text file and, from v1.x, a `.xlsx` workbook (ONB-053), of at most 10 MB and 10,000 data rows (ONB-OQ-03). If the file is larger, it shall reject it with `IMPORT_TOO_LARGE`. If it is any other format (for example `.xls`, `.xlsm`, `.pdf`, binary) or has no header row, it shall reject it with `IMPORT_FILE_INVALID` and suggest "Save as CSV (UTF-8) or Excel .xlsx". (amended 2026-10-29, Wave 7) | event | FND-04 |
 | ONB-014 | The system shall parse files as RFC 4180 CSV (quoted fields, doubled quotes, line breaks inside quotes, CR, LF or CRLF line ends, ignored blank trailing lines). It shall detect the encoding from a UTF-8 or UTF-16 byte-order mark, else strict UTF-8, else Windows-1252 with a visible warning. It shall detect the delimiter (comma, semicolon or tab) from the first 20 lines. The user shall be able to override both. A row with the wrong number of fields shall become a row error. The system shall never replace undecodable bytes silently. | ubiquitous | FND-04, H-24 |
 | ONB-015 | The system shall accept text in any script (for example Devanagari, Telugu, Tamil, Kannada, Bengali), normalise it to Unicode NFC, trim it, remove zero-width and control characters (keeping ZWJ and ZWNJ inside words), and apply the length limits of the owning spec in Unicode characters. | ubiquitous | H-24 |
 | ONB-016 | The system shall read dates as `DD/MM/YYYY`, `DD-MM-YYYY`, `DD.MM.YYYY`, `DD-MM-YY`, `D/M/YY` and `YYYY-MM-DD`, with Latin or other Unicode decimal digits. It shall never read a date as month-first. A two-digit year 00–69 shall mean 2000–2069 and 70–99 shall mean 1970–1999. An impossible date (for example 31/02/2025) shall be a row error `ROW_BAD_DATE`. | ubiquitous | FND-04, H-24 |
@@ -118,7 +131,7 @@ Item rules (ONB-002). Voided rows (ONB-040) and demo data never count.
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
 | ONB-019 | When a file is uploaded, the system shall suggest a column mapping from normalised header names, show the first 5 rows as they will be read, and require every mandatory field to be mapped or given a constant for all rows (for example condition `B`, or stock location "Main store"). It shall let the user map file values to allowed values (for example "New" to grade `A`, "Faulty" to state `repair`, "With client" to *with customer*). It shall list every ignored column by name. It shall not proceed with a mandatory field unmapped. | event | FND-04 |
-| ONB-020 | When a user with `import.run` submits `importTemplate.save`, the system shall store the mapping, value maps, constants, delimiter and encoding under a name, per organization and import kind (saving the same name replaces it, with an audit event). When a later file has the same normalised header set, the system shall offer the template pre-applied. A template shall contain no row data. | event | FND-04 |
+| ONB-020 | When a user with `import.run` submits `importTemplate.save`, the system shall store the mapping, value maps, constants, delimiter and encoding under a name, per organization and import kind (saving the same name replaces it, with an audit event). When a later file has the same normalised header set, the system shall offer the template pre-applied. A template shall contain no row data. When a later file has the same normalised header set as a saved template, or the same headers as the sample templates of ONB-045, the system shall show the mapping pre-applied and collapsed ("We matched your columns", with "Change mapping"), so a matching file can go straight to the check. The mandatory-field rule of ONB-019 still applies to a pre-applied mapping. (amended 2026-10-29, Wave 7) | event | FND-04 |
 
 ### 4.5 Preflight, duplicates and dry run
 
@@ -130,7 +143,7 @@ Item rules (ONB-002). Voided rows (ONB-040) and demo data never count.
 | ONB-024 | When a row's normalised serial matches an existing unit that is not `retired`, the system shall mark it `ROW_SERIAL_EXISTS` naming the existing business ID, and require `skip` or `reject_file`. It shall leave the existing unit unchanged. When the match is a `retired` unit (CAT-009 allows it), the row shall be a warning, not an error. | event | AST-02, FND-04 |
 | ONB-025 | When a customer row matches an existing customer, or another row, by normalised legal name or GSTIN (CUR-003), the system shall mark it a possible duplicate and require a decision: for a match with existing data `skip` or `create_anyway`; for a match inside the file `skip`, `keep_first` or `create_anyway`; or `reject_file`. When a recipient row repeats an employee ID of an active recipient of the same customer (CUR-007), it shall be a row error. The system shall never merge. | event | CUS-01, FND-04 |
 | ONB-026 | When an asset row names a model that does not exist in the organization, the system shall apply the file's model policy: `reject_rows` marks those rows `ROW_MODEL_NOT_FOUND`; `create_models` creates the model (CAT-002 matching rules) with the category from the file or a constant, and is allowed only for a user with `model.manage`. A name matching more than one model shall be `ROW_MODEL_AMBIGUOUS`. The new models shall be listed in the dry-run report before commit. | event | FND-04, AST-01 |
-| ONB-027 | When validation finishes, the system shall show a dry-run report: counts by outcome (to create, to skip, errors), models to create, rows for opening handover, and a `plan_hash` over file, mapping and decisions. The user shall confirm it explicitly before commit. | event | FND-04 |
+| ONB-027 | When validation finishes, the system shall show a dry-run report: counts by outcome (to create, to skip, errors), models to create, rows for opening handover, and a `plan_hash` over file, mapping and decisions. The user shall confirm it explicitly before commit. Where the check and review screens are merged (ONB-054), the report and the commit button share one screen and the button is the explicit confirmation. (amended 2026-10-29, Wave 7) | event | FND-04 |
 
 ### 4.6 Commit and result
 
@@ -172,9 +185,23 @@ Item rules (ONB-002). Voided rows (ONB-040) and demo data never count.
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
-| ONB-044 | The import wizard shall show its steps (upload, map, check, review, import, report), keep the user's choices when moving back, warn before leaving with unsaved choices, and disable every import and demo action while offline with "Needs connection" (CMD-005). Progress of a running commit shall be shown and shall survive a page reload. | ubiquitous | FND-04 |
+| ONB-044 | The import wizard shall show its steps (upload, map, check, review, import, report), keep the user's choices when moving back, warn before leaving with unsaved choices, and disable every import and demo action while offline with "Needs connection" (CMD-005). Progress of a running commit shall be shown and shall survive a page reload. It shows five steps when check and review are merged (ONB-054), and six otherwise; the announced "Step n of N" uses the real N. (amended 2026-10-29, Wave 7) | ubiquitous | FND-04 |
 | ONB-045 | The system shall offer downloadable sample CSV templates for assets, customers, recipients and opening handover, each with a header row and 3 example rows (including a non-English name, an Indian-format date and an Indian-format amount) that pass preflight without errors. It shall show a link to the free inventory sheet, which opens outside the app and sends no organization data. | ubiquitous | FND-04, §7.2 |
 | ONB-046 | The wizard, checklist, demo screens and every issue message shall be available in all seven locales (H-24). Serials, dates in the file and amounts shall show in Latin digits. Values from the file shall be shown as uploaded, never translated. | ubiquitous | H-24 |
+
+### 4.11 Wave 7 additions (2026-10-29)
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| ONB-047 | While `first_rental` is not done, the checklist shall show next to it, as text, which of `add_assets`, `set_rates` and `add_customer` are still missing ("Needs: a rate, a customer"). The text is derived from the rules of ONB-002. The `first_rental` action stays enabled and opens ONB-S10, which resolves the missing items on one page. The system shall not hide an unmet prerequisite behind a failed preview: without a rate the preview fails with `NO_PRICE_POLICY` (rental-finance RF-011). `v1`. | state | FND-03, RNT-03 |
+| ONB-048 | Where an organization has at least one available unit, the system shall offer the first-rental quick start (ONB-S10) to `owner` and `operations`, on the web only (H-10): one page with the sections customer, recipient, rate, and dates and units, a price preview, and one primary "Reserve N units". It is GP-S02 in quick mode (GP-066): the same preview (GP-040), the same checks and the same records as the normal flow. Where no unit is available, it shall show the missing prerequisite with a link to the import (ONB-S03) instead of the form. `v1`. | event | FND-03, RNT-01 |
+| ONB-049 | The quick start shall create records only by sending existing commands, in this order, each with its own client `command_id` that is kept for the life of the page: `customer.create` (or an existing customer chosen), `recipient.create`, `pricePolicy.create` (only when the model has no policy for the basis), `rental.createDraft`, then `rental.reserve` with the `preview_hash`. It shall add no command, no combined endpoint and no state. If a step is rejected, the page shall name the step, keep the earlier results, and on retry resend only the failed step with its original `command_id`. A reload shall rebuild progress from the records that exist. A user who leaves after a step keeps what that step created, and the normal flow shows it. A `POSSIBLE_DUPLICATE` warning (CUR-003) shall be shown with "Use existing customer". `v1`. | ubiquitous | FND-03, §5.1 #7 |
+| ONB-050 | The rate section shall list the models of the chosen units. For a model with no policy for the chosen basis (default `monthly`), a user with `pricePolicy.manage` shall be able to enter the rate in rupees (and optionally an expected deposit and a late fee, defaults per RF-001), and the page shall create it with `pricePolicy.create` effective from the rental's start date. For a model that already has a policy, the page shall show it read-only with "Change rate" linking to RF-S02 and shall never supersede from the quick start. A user without `pricePolicy.manage` shall see the existing rate, or `DisabledReason` "Ask an owner to set the rate" when there is none, and Reserve shall stay disabled with that reason. If the preview still fails with `NO_PRICE_POLICY`, the page shall show `rf.error.noPolicy` for the named lines. `v1`. | event | RNT-03, FIN-01 |
+| ONB-051 | The customer section shall take the legal name, the billing contact's name and email (phone optional), after offering a search of existing customers. The recipient section shall default to "{name} receives the laptops" (the billing contact) and then create the recipient with `recipient.create` (CUR-007); the user may enter another recipient instead. The page shall mark no contact verified: the verification codes of CUR-001 and CUR-015 are sent as usual and shown as "Pending verification"; reserving does not wait for them, and transactional notices still go only to a verified contact (GP-034). `v1`. | ubiquitous | CUS-01, CUS-02 |
+| ONB-052 | When `rental.reserve` succeeds in the quick start, the page shall show the rental with "Hand over now" (GP-063, opening GP-S12) as the primary action and "Later". The organization is activated only by a real handover (ONB-004), never by reserving. `v1`. | event | FND-03, HND-01 |
+| ONB-053 | When `import.upload` receives a `.xlsx` workbook, the system shall read it into rows and then run the same mapping, preflight, dry run and commit as for CSV. It shall read the first visible sheet that has data (the user may pick another visible sheet); read stored cell values only and never evaluate a formula or follow an external link; read dates by the workbook's date system and number format and pass them on as plain dates; pass money and numbers on as exact decimal text, never as floating point; list hidden rows and columns in the file facts instead of dropping them silently; and enforce the row limit of ONB-013, a limit of 50 columns, and limits on unpacked size and entry count. It shall reject `.xls`, macro-enabled `.xlsm`, password-protected, corrupt and externally linked workbooks with `IMPORT_FILE_INVALID`. It shall parse XML with external entities and DTDs disabled. Encoding and delimiter detection (ONB-014) do not apply; the file facts show "Excel workbook · sheet {name}". The stored file and the report rules of ONB-018 are unchanged. `v1.x`. | event | FND-04, H-24 |
+| ONB-054 | When `import.validate` finishes with no row in `error` or `warning`, no undecided duplicate, no unknown-model decision and no row skipped by decision, the wizard shall show check and review as one screen (the ONB-S05 route redirects to ONB-S06): the dry-run counts, "Nothing has been saved yet", and the commit button as the explicit confirmation (ONB-027). The wizard shall then show five steps ("Step 3 of 5: Check and review"). Where the file has opening-handover rows, the screen shall keep the "I have reviewed this" confirmation, because those rows create custody. When any issue exists, the two screens stay separate. The commit rules (ONB-028…032) are unchanged. `v1`. | state | FND-04 |
+| ONB-055 | When an import of assets commits, the report shall offer "Rent one of these now" as the primary next step, opening ONB-S10 with the model of the first created available unit preselected, ahead of "Print labels". `v1`. | event | FND-03, FND-04 |
 
 ## 5. Commands
 
@@ -198,11 +225,12 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). All are **o
 | CMD §5.2 errors | `422 IMPORT_HAS_ERRORS` (`onb.error.importHasErrors`) · `409 IMPORT_NOT_REVERTIBLE` (`onb.error.notRevertible`) · `422 DUPLICATE_SERIAL_IN_FILE` (`onb.error.dupSerialInFile`) · `422 IMPORT_FILE_INVALID` (`onb.error.fileInvalid`) · `413 IMPORT_TOO_LARGE` (`onb.error.tooLarge`) · `409 IMPORT_STALE` (`onb.error.stale`) · `409 IMPORT_IN_PROGRESS` (`onb.error.inProgress`) · `409 DEMO_EXISTS` (`onb.error.demoExists`) · `403 DEMO_WORKSPACE_RESTRICTED` (`onb.error.demoRestricted`). `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED`, `INVALID_TRANSITION`, `RATE_LIMITED` are reused. |
 | Permission keys | `import.run` (owner, operations) · `import.revert` (owner) · `demo.manage` (owner). Add to workspace-and-team Appendix A as a new group "A.9 Onboarding and import". |
 | Audit events | `import_uploaded`, `import_committed`, `import_failed`, `import_reverted`, `import_template_saved`, `demo_created`, `demo_removed` |
+| Wave 7 (2026-10-29) | **None.** The quick start sends `customer.create`, `recipient.create`, `pricePolicy.create`, `rental.createDraft` and `rental.reserve` as registered; `.xlsx` reuses `import.upload` and `IMPORT_FILE_INVALID`. No new command, error code or permission key. The quick start needs `customer.manage`, `recipient.manage`, `rental.createDraft` and `rental.reserve`, plus `pricePolicy.manage` only for the rate section. Read `onboarding.progress` gains the item `set_rates` and a `needs` list for `first_rental` |
 
 ### 5.y Design-system requests
 
-- `WizardSteps` (new composite, W): ordered steps with current, done and blocked states; announces "Step 3 of 6: Check"; steps are links only for done steps. Needed by ONB-S03..S07.
-- `FileDropzone` (new composite, W): a button plus drop target for one file; keyboard-operable; shows file name, size and an error; never the only way to pick a file.
+- `WizardSteps` (composite, W; E.7): ordered steps with current, done and blocked states; announces "Step 3 of 6: Check"; steps are links only for done steps. Needed by ONB-S03..S07. Wave 7: N comes from data (five steps when ONB-054 applies) and the `compact` variant (DS-054).
+- `FileDropzone` (composite, W; E.7): a button plus drop target for one file; keyboard-operable; shows file name, size and an error; never the only way to pick a file. Wave 7: shows `accept` (`.csv`, `.xlsx`), `maxBytes` and `maxRows` as text (DS-054).
 - `StateBadge` mappings for the new enums (import status, row outcome, demo status): see §5.z.
 - `DataTable` virtualised mode (already requested by CMD-040) is used for up to 10,000 rows. Server-side paging and filtering, never client-side.
 - Reuse: `ConfirmDangerous`, `DisabledReason`, `EmptyState`, `ErrorState`, `LoadingSkeleton`, `StateBadge`, `CountTile`, `RecordHeader`, `PrimaryActionBar`, `ScanField` (optional, to fix a serial cell), `OrgDate`, `MoneyAmount`, `OfflineBanner`, `StaleLabel`.
@@ -216,7 +244,7 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). All are **o
   - `import.duplicate_policy`: `skip` · `keep_first` · `reject_file` · `create_anyway` (customers only).
   - `import.model_policy`: `reject_rows` · `create_models`.
   - `org.kind`: `real` · `demo`; `demo.status`: `seeding` · `ready` · `removing`.
-  - `onboarding.item`: the seven ids of ONB-001.
+  - `onboarding.item`: the eight ids of ONB-001 (`set_rates` is new, 2026-10-29).
   - Reserve the command names `importTemplate.save`, `demo.create`, `demo.remove`.
 - **workspace-and-team:**
   - Add the keys in §5.x to Appendix A.
@@ -240,6 +268,13 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). All are **o
 - **home-and-reports (parallel):** host the compact checklist card from ONB-S01 on Home for `owner` and `operations` until activated; reports exclude demo organizations.
 - **app-shell:** More tab item "Setup checklist" (mobile) and Home help-menu item (web) for `owner`/`operations`; the import routes live under Assets (`/import/...`) and appear in breadcrumbs.
 - **asset-lifecycle-advanced (P1 outline):** AST-09 batch creation reuses this spec's parser, preflight and all-or-nothing rule.
+- **rental-finance (read only, not edited):** keep `NO_PRICE_POLICY` (RF-011) and `rf.error.noPolicy` as they are; expose the policy status (`active`, `scheduled`, `ended`) for the `set_rates` rule; confirm that the quick start may send `pricePolicy.create` (RF-002) for a model and basis that has no policy.
+- **rental-golden-path:** GP-066 (quick mode of GP-S02), GP-063 ("Hand over now") and GP-S12 are the targets of ONB-048 and ONB-052.
+- **workspace-and-team:** the checklist is now eight items, so any text that says "seven" (and the Home checklist card "3 of 8") must follow. `pricePolicy.manage` stays owner-only.
+- **home-and-reports:** the compact checklist card shows `{done} of {total}` and the `Needs:` line (ONB-047); no change to the card's rules.
+- **app-shell:** route `/welcome/first-rental` (web) for ONB-S10, with breadcrumbs.
+- **design-system:** DS-054 (WizardSteps, FileDropzone), DS-056 not needed here.
+- **security / standards (STD):** `.xlsx` needs an approved reader library with zip-bomb and XXE limits (ONB-053). Not a spec change; a dependency decision for the integrator.
 
 ## 6. UI/UX
 
@@ -249,15 +284,16 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 | Screen ID | Name | Platform | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| ONB-S01 | Setup checklist | W, M | `/welcome`; Home card; More → Setup checklist | owner, operations | The next not-done item's action | After workspace creation; Home card; help menu | ONB-001..006 |
+| ONB-S01 | Setup checklist | W, M | `/welcome`; Home card; More → Setup checklist | owner, operations | The next not-done item's action | After workspace creation; Home card; help menu | ONB-001..006, ONB-047 |
 | ONB-S02 | Demo workspace | W | `/welcome/demo` | owner | Open demo workspace (or Create demo workspace) | S01 side card | ONB-007..012 |
-| ONB-S03 | Import: choose and upload | W | `/import` (Assets → Import) | owner, operations | Upload file | S01, Assets and Customers empty states, Assets list | ONB-013..018, ONB-044, ONB-045 |
-| ONB-S04 | Import: map columns | W | `/import/:importId/map` | owner, operations | Continue to check | S03 | ONB-019, ONB-020, ONB-034 |
-| ONB-S05 | Import: check (preflight) | W | `/import/:importId/check` | owner, operations | Continue to review | S04 | ONB-021..026, ONB-037 |
-| ONB-S06 | Import: review (dry run) | W | `/import/:importId/review` | owner, operations | Import N records | S05 | ONB-027, ONB-030 |
-| ONB-S07 | Import: progress and report | W | `/import/:importId/report` | owner, operations | Done (or Retry on failure) | S06 commit; S08 row | ONB-028..033, ONB-035, ONB-036 |
+| ONB-S03 | Import: choose and upload | W | `/import` (Assets → Import) | owner, operations | Upload file | S01, Assets and Customers empty states, Assets list | ONB-013..018, ONB-044, ONB-045, ONB-053 |
+| ONB-S04 | Import: map columns | W | `/import/:importId/map` | owner, operations | Continue to check | S03 | ONB-019, ONB-020, ONB-034, ONB-053 |
+| ONB-S05 | Import: check (preflight) | W | `/import/:importId/check` | owner, operations | Continue to review | S04 | ONB-021..026, ONB-037, ONB-054 |
+| ONB-S06 | Import: review (dry run) | W | `/import/:importId/review` | owner, operations | Import N records | S05 | ONB-027, ONB-030, ONB-054 |
+| ONB-S07 | Import: progress and report | W | `/import/:importId/report` | owner, operations | Done (or Retry on failure) | S06 commit; S08 row | ONB-028..033, ONB-035, ONB-036, ONB-055 |
 | ONB-S08 | Import history | W | `/import/history` | owner, operations | Open report | S03, S01 | ONB-033, ONB-038 |
 | ONB-S09 | Revert import (dialog) | W | over S07/S08 | owner | Revert import | S07, S08 | ONB-038..040 |
+| ONB-S10 | First rental quick start | W (M: "Continue on web") | `/welcome/first-rental` | owner, operations | Reserve N units | S01 `first_rental` Start; S07 "Rent one of these now"; GP-S01 first-run empty state | ONB-047..052, GP-066 |
 
 ### 6.2 Per-screen spec
 
@@ -267,8 +303,8 @@ Each screen answers the operator question "what do we own" at setup time: what i
 
 - **Purpose:** what is set up, and what is next.
 - **Content priority:**
-  1. Heading with progress "3 of 7 done"
-  2. The seven items in fixed order, each with a state label (Done / Not done / Optional) and one action
+  1. Heading with progress "3 of 8 done"
+  2. The eight items in fixed order, each with a state label (Done / Not done / Optional) and one action; under `first_rental`, the text of what is still missing (ONB-047)
   3. Side card "Try with sample data" (opens S02)
   4. Side card "Need the label sheet?" and the inventory-sheet link
   5. After activation: a single line "You're set up", with the card hideable
@@ -278,17 +314,19 @@ Each screen answers the operator question "what do we own" at setup time: what i
 ```
 Web S01 (lg+)
 ┌ Welcome, Priya ─────────────────────────────────── [ Skip to Home ] ─┐
-│ 3 of 7 done · finish your first rental without a call               │
-│ ▓▓▓░░░░                                                              │
+│ 3 of 8 done · finish your first rental without a call               │
+│ ▓▓▓░░░░░                                                             │
 │ ┌ Setup ─────────────────────────────┐ ┌ Try with sample data ──────┐│
 │ │ ✓ Create workspace            Done │ │ 40 fictional laptops and   ││
 │ │ ✓ Invite your team (optional) Done │ │ 3 customers. Your real     ││
 │ │ ✓ Add laptop models           Done │ │ workspace stays clean.     ││
 │ │ ○ Import or add assets   [ Start ] │ │ [ Open demo workspace ]    ││
-│ │ ○ Add your first customer [ Start ]│ ├────────────────────────────┤│
-│ │ ○ Print labels            [ Start ]│ │ Free inventory sheet  ↗    ││
-│ │ ○ Complete a first rental [ Start ]│ │ Sample CSV templates       ││
-│ └────────────────────────────────────┘ └────────────────────────────┘│
+│ │ ○ Set your rates         [ Start ] │ ├────────────────────────────┤│
+│ │ ○ Add your first customer [ Start ]│ │ Free inventory sheet  ↗    ││
+│ │ ○ Print labels            [ Start ]│ │ Sample CSV templates       ││
+│ │ ○ Complete a first rental [ Start ]│ └────────────────────────────┘│
+│ │   Needs: assets, a rate, a customer│                               │
+│ └────────────────────────────────────┘                               │
 └──────────────────────────────────────────────────────────────────────┘
 Mobile S01: one scrolling list; rows as above; web-only items show
 "Continue on web" instead of a button.
@@ -313,13 +351,14 @@ Mobile S01: one scrolling list; rows as above; web-only items show
   3. Saved template for this kind (if any)
   4. "Download a sample CSV" per kind, and the link to the free inventory sheet
   5. Link "Import history"
-- **Rules shown:** "CSV only (save from Excel as CSV UTF-8). Up to 10,000 rows, 10 MB."
+- **Rules shown:** "CSV or Excel .xlsx. Up to 10,000 rows, 10 MB." (`.xlsx` from v1.x, ONB-053; in v1 the text reads "CSV only. In Excel, save as CSV UTF-8.") (amended 2026-10-29, Wave 7)
 - **Data:** `import.upload`; `importTemplate.list`.
 
 #### ONB-S04 Import: map columns
 
 - **Content priority:**
-  1. Detected file facts: encoding, delimiter (each overridable), row count
+  1. Detected file facts: encoding, delimiter (each overridable), row count; for an Excel workbook the sheet (selectable among visible sheets) and any hidden rows or columns (ONB-053)
+  1a. When a saved template or the sample headers match (ONB-020): "We matched your columns" with the mapping collapsed under "Change mapping"; Continue goes straight to the check (amended 2026-10-29, Wave 7)
   2. Mapping table: one row per Gearlivo field (mandatory marked), a column select, the first 5 sample values as they will be read
   3. Constants for unmapped mandatory fields
   4. Value maps for allowed-value fields (condition, state, category, status "with customer")
@@ -353,6 +392,7 @@ Web S04
   4. Model policy for unknown models (`reject_rows` / `create_models`)
   5. Issue table, virtualised: row, column, value, issue, action (fix value, skip), filter by issue
   6. "Download error report"
+- **Fast lane (ONB-054):** when there is no error, warning, duplicate or model decision, this screen is skipped and its route redirects to S06, which then reads "Check and review" (five steps in all). (amended 2026-10-29, Wave 7)
 - **Rules:** the primary stays disabled until no error and no undecided duplicate remains, or the user chose "Skip all rows with errors". Choosing `reject_file` asks for confirmation and discards the import.
 
 ```
@@ -379,6 +419,7 @@ Web S05
   3. Opening handover: N units with M customers
   4. Nothing is changed until you confirm; you can revert later if nothing has used these records
   5. Primary "Import 412 assets"
+  6. Fast lane (ONB-054): with zero issues this screen also carries the check summary ("No issues found. Nothing has been saved yet."), the button is the explicit confirmation and the "I have reviewed this" box is removed, unless the file has opening-handover rows (then the box stays) (amended 2026-10-29, Wave 7)
 - **Data:** the stored dry-run report and `plan_hash`; `import.commit`.
 
 #### ONB-S07 Import: progress and report
@@ -388,7 +429,7 @@ Web S05
   2. Done: counts created, skipped, errors; "All or nothing: nothing was half-saved"
   3. Failed: reason and failing row; nothing was saved; Retry
   4. Result table: row, outcome, business ID link or skip reason (virtualised)
-  5. Download result report; next suggested step (for assets: "Print labels")
+  5. Download result report; next suggested step (for assets: primary "Rent one of these now" opening S10, then "Print labels", ONB-055) (amended 2026-10-29, Wave 7)
   6. Secondary "Revert this import" (opens S09)
 
 ```
@@ -417,12 +458,49 @@ Web S07 (done)
   2. If allowed: the consequence text (what will be voided; serials freed; IDs not reused); `ConfirmDangerous`, cancel is default focus
   3. If blocked: the reason list (first 50 records, with count), each with the event that touched it; no confirm button, "Close" only
 
+#### ONB-S10 First rental quick start (new, 2026-10-29)
+
+- **Purpose:** what's next: get from an imported fleet to a reserved rental on one page, without learning the wizard first. It is GP-S02 in quick mode (GP-066), so every record and check is the normal flow's.
+- **Content priority:**
+  1. Heading, and what is still needed ("Needs: a customer"), derived like ONB-047
+  2. Customer: search existing, or legal name and billing contact (name, email, optional phone)
+  3. Recipient: "{name} receives the laptops" (on by default), or another name and email
+  4. Rate: per model, monthly by default; existing rate shown read-only
+  5. Dates and units: start and end date (`DateRangeField`), model and count, the lowest-numbered eligible units with "Change units" (S03 picker inline)
+  6. Price preview (per-line rationale, expected deposit, terms version) and the primary "Reserve N units"
+  7. After success: the rental, primary "Hand over now" (GP-063), secondary "Later"
+- **Layout:** web only. Form column (four sections) and a preview column at lg and above; one column below.
+- **Actions:** primary "Reserve N units" (enabled when the preview matches the inputs, GP-040). Secondary "Cancel" (leaves; created records stay, ONB-049). No dangerous action.
+- **Data:** `useCustomers`, `useRecipients`, `usePricePolicies`, `useEligibleUnits`, `pricing.preview`. Commands, in order: `customer.create`, `recipient.create`, `pricePolicy.create`, `rental.createDraft`, `rental.reserve` (ONB-049).
+- **Guards:** no available unit → the missing prerequisite and a link to the import; no `pricePolicy.manage` and no rate → Reserve disabled with "Ask an owner to set the rate" (ONB-050); a failed step is named and retried alone.
+
+```
+Web S10 (lg+)
+┌ Welcome / First rental ───────────────────────────────────────────────────┐
+│ Reserve your first rental                  Needs: a customer               │
+│ ┌ 1 Customer ──────────────────────────┐ ┌ Price preview ───────────────┐ │
+│ │ [ Search customers…        ] or new  │ │ 2 × Dell Latitude 5440        │ │
+│ │ Legal name   [ Northwind Tech      ] │ │ ₹1,500 × 3 months   ₹9,000    │ │
+│ │ Contact      [ Riya Sharma         ] │ │ Expected deposit    ₹10,000   │ │
+│ │ Email        [ riya@northwind.in   ] │ │ Terms version 1 will apply    │ │
+│ ├ 2 Recipient ─────────────────────────┤ └───────────────────────────────┘ │
+│ │ [x] Riya Sharma receives the laptops │                                   │
+│ ├ 3 Rate ──────────────────────────────┤                                   │
+│ │ Dell Latitude 5440  Monthly [₹1,500 ]│                                   │
+│ │ Applies from 1 Nov                   │                                   │
+│ ├ 4 Dates and units ───────────────────┤                                   │
+│ │ 1 Nov → 31 Jan · Dell Latitude × [2] │                                   │
+│ │ GL-000231, GL-000232  [Change units] │                                   │
+│ └──────────────────────────────────────┘          [ Reserve 2 units ]     │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
 ### 6.3 Component mapping
 
 | Region / element | Web (shadcn/ui) | Mobile (RN Reusables) | DS composite | Notes |
 |---|---|---|---|---|
 | Checklist rows | `Card` list, `Button` | `Card`, `Button` | `StateBadge`, `PrimaryActionBar` | Done/Not done/Optional with icon and text |
-| Progress bar | `Progress` | `Progress` | — | With text "3 of 7 done" |
+| Progress bar | `Progress` | `Progress` | — | With text "3 of 8 done" |
 | Demo banner | `Alert` | n/a | `StatusChip`, `DisabledReason` | Text plus chip, never colour alone |
 | Demo remove | `AlertDialog` | n/a | `ConfirmDangerous` | Consequence text |
 | Wizard header | `Breadcrumb`, ordered list | n/a | `WizardSteps` (DS request §5.y) | |
@@ -443,8 +521,16 @@ Web S07 (done)
 | Offline | — | `OfflineBanner` | `OfflineBanner` | Actions "Needs connection" |
 | Empty, error, loading | — | — | `EmptyState`, `ErrorState`, `LoadingSkeleton`, `StaleLabel` | |
 | Record header | — | — | `RecordHeader` (S07) | File name, kind, status |
+| Quick start sections | `Card`, `Input`, `Checkbox`, `Select` | n/a | `DisabledReason`, `StateBadge` | Four sections, one page (S10) |
+| Quick start customer search | `Command` + `Popover` combobox | n/a | `StateBadge` ("Pending verification") | Existing customers first |
+| Quick start rate | `Input`, `Table` | n/a | `MoneyAmount`, `DisabledReason` | Rupees in, paise underneath |
+| Quick start dates and units | `Calendar` in `Popover`, `Input` | n/a | `DateRangeField`, `AssetCard` (selectable), `ConflictAlternatives` | Same as GP-S02/S03 |
+| Quick start preview and reserve | `Card`, `Table`, `Button` | n/a | `PriceBreakdown`, `PrimaryActionBar`, `StatusChip` | One primary |
+| Quick start step failure | `Alert` | n/a | `ErrorState`-style alert text | `role="alert"`, names the step |
+| Excel facts and sheet pick | `Select`, `Badge` | n/a | `StatusChip` | Sheet name, hidden rows note (S04) |
+| Merged check and review | `Card` | n/a | `CountTile`, `PrimaryActionBar` | Fast lane (S06) |
 
-Screen coverage: S01 ✓ S02 ✓ S03 ✓ S04 ✓ S05 ✓ S06 ✓ S07 ✓ S08 ✓ S09 ✓ (all use rows above).
+Screen coverage: S01 ✓ S02 ✓ S03 ✓ S04 ✓ S05 ✓ S06 ✓ S07 ✓ S08 ✓ S09 ✓ S10 ✓ (all use rows above).
 
 ### 6.4 States matrix
 
@@ -461,6 +547,7 @@ Screen coverage: S01 ✓ S02 ✓ S03 ✓ S04 ✓ S05 ✓ S06 ✓ S07 ✓ S08 ✓
 | ONB-S07 | skeleton | n/a | n/a | report | `StaleLabel` | read-only; Revert disabled | "Importing… {done} of {total}" | n/a | `onb.report.done` | failed → `onb.report.failed` with row and reason | n/a | Revert hidden for operations | Revert disabled when verdict blocked `onb.revert.blocked` | `ErrorState` |
 | ONB-S08 | table skeleton | `onb.history.empty` | `common.empty.filtered.title` | table | `StaleLabel` | read-only | n/a | n/a | n/a | n/a | n/a | hidden | Revert hidden for operations | `ErrorState` |
 | ONB-S09 | "Checking…" | n/a | n/a | verdict | n/a | Confirm disabled | "Reverting…" | n/a | toast `onb.revert.done` | `IMPORT_NOT_REVERTIBLE` → `onb.error.notRevertible` with reasons | n/a | owner only | Confirm absent when blocked | `onb.error.generic` |
+| ONB-S10 | skeleton | `onb.quick.noUnits` (no available unit) | n/a | form and preview | preview marked `gp.preview.stale` | Reserve and create steps disabled `common.offline.needsConnection` | "Reserving…" per step | n/a | → rental and "Hand over now" (`gp.reserve.success`) | `VALIDATION_FAILED` per field; `POSSIBLE_DUPLICATE` → "Use existing customer"; `RESERVATION_CONFLICT` → GP-S04 alternatives; `PRICE_CHANGED` → `rf.error.priceChanged`; `NO_PRICE_POLICY` → `rf.error.noPolicy`; a failed step → `onb.quick.stepFailed` | `RESERVATION_CONFLICT` shown inline | hidden for warehouse, technician | Reserve until the preview matches (`gp.preview.stale`); rate section without `pricePolicy.manage` `onb.quick.rate.askOwner` | `ErrorState` |
 
 ### 6.5 Copy
 
@@ -474,6 +561,7 @@ Screen coverage: S01 ✓ S02 ✓ S03 ✓ S04 ✓ S05 ✓ S06 ✓ S07 ✓ S08 ✓
 | `onb.item.invite_team` | Invite your team | Checklist item | 28 | none |
 | `onb.item.add_models` | Add laptop models | Checklist item | 28 | none |
 | `onb.item.add_assets` | Import or add assets | Checklist item | 28 | none |
+| `onb.item.set_rates` | Set your rates | Checklist item (ONB-001) | 28 | none |
 | `onb.item.add_customer` | Add your first customer | Checklist item | 28 | none |
 | `onb.item.print_labels` | Print labels | Checklist item | 28 | none |
 | `onb.item.first_rental` | Complete a first rental | Checklist item | 28 | none |
@@ -501,7 +589,7 @@ Screen coverage: S01 ✓ S02 ✓ S03 ✓ S04 ✓ S05 ✓ S06 ✓ S07 ✓ S08 ✓
 | `onb.import.kindRecipients` | Recipients (employees of customers) | Kind | 40 | none |
 | `onb.import.kindOpening` | Units already with customers (opening handover) | Kind | 50 | none |
 | `onb.import.order` | Best order: customers, recipients, assets. | Helper | 50 | none |
-| `onb.import.rules` | CSV only. In Excel, save as CSV UTF-8. Up to 10,000 rows and 10 MB. | Helper | 80 | none |
+| `onb.import.rules` | CSV or Excel .xlsx. Up to 10,000 rows and 10 MB. | Helper (v1.x; in v1: "CSV only. In Excel, save as CSV UTF-8. Up to 10,000 rows and 10 MB.") | 80 | none |
 | `onb.import.choose` | Choose file | Button | 15 | none |
 | `onb.import.sample` | Download a sample CSV | Link | 28 | none |
 | `onb.import.leadMagnet` | Free inventory sheet (opens in a new tab) | Link | 45 | none |
@@ -578,30 +666,70 @@ Screen coverage: S01 ✓ S02 ✓ S03 ✓ S04 ✓ S05 ✓ S06 ✓ S07 ✓ S08 ✓
 | `onb.error.importHasErrors` | Fix or skip the rows with errors first. | `IMPORT_HAS_ERRORS` | 45 | none |
 | `onb.error.notRevertible` | This import can't be reverted because its records have been used. | `IMPORT_NOT_REVERTIBLE` | 70 | none |
 | `onb.error.dupSerialInFile` | The file was rejected because serials repeat: {rows}. | `DUPLICATE_SERIAL_IN_FILE` | 70 | `rows` |
-| `onb.error.fileInvalid` | This isn't a CSV file. Save it as CSV (UTF-8) and try again. | `IMPORT_FILE_INVALID` | 70 | none |
+| `onb.error.fileInvalid` | This isn't a CSV or .xlsx file. Save it as CSV (UTF-8) or .xlsx and try again. | `IMPORT_FILE_INVALID` (v1: "This isn't a CSV file. Save it as CSV (UTF-8) and try again.") | 80 | none |
 | `onb.error.tooLarge` | This file is too large. The limit is 10,000 rows and 10 MB. | `IMPORT_TOO_LARGE` | 70 | none |
 | `onb.error.stale` | Your data changed since the check. Check the file again. | `IMPORT_STALE` | 60 | none |
 | `onb.error.inProgress` | Another import is running. Try again when it finishes. | `IMPORT_IN_PROGRESS` | 60 | none |
 | `onb.error.demoExists` | You already have a demo workspace. | `DEMO_EXISTS` | 40 | none |
 | `onb.error.demoRestricted` | You can't invite people to a demo workspace. | `DEMO_WORKSPACE_RESTRICTED` | 50 | none |
 | `onb.error.generic` | Something went wrong. Try again. | Fallback | 40 | none |
+| `onb.check.needs` | Needs: {items} | Under `first_rental` (ONB-047); `items` is a localised list | 50 | `items` |
+| `onb.needs.assets` | assets | List item | 16 | none |
+| `onb.needs.rate` | a rate | List item | 16 | none |
+| `onb.needs.customer` | a customer | List item | 16 | none |
+| `onb.check.askOwnerRates` | Ask an owner to set rates. | `DisabledReason` on `set_rates` | 40 | none |
+| `onb.map.matched` | We matched your columns. | Collapsed mapping (ONB-020) | 30 | none |
+| `onb.map.change` | Change mapping | Disclosure | 20 | none |
+| `onb.map.excelFacts` | Excel workbook · sheet {sheet} · {rows, plural, one {# row} other {# rows}} | File facts for `.xlsx` | 70 | `sheet`, `rows` |
+| `onb.map.hiddenRows` | {count, plural, one {# hidden row is} other {# hidden rows are}} included | File facts | 60 | `count` |
+| `onb.import.stepCheckReview` | Check and review | Merged step name (ONB-054) | 20 | none |
+| `onb.review.fast` | No issues found. Nothing has been saved yet. | Fast lane | 60 | none |
+| `onb.report.next` | Rent one of these now | Primary next step (ONB-055) | 24 | none |
+| `onb.quick.title` | Reserve your first rental | S10 heading | 30 | none |
+| `onb.quick.sub` | One page: customer, recipient, rate, dates and units. | S10 helper | 60 | none |
+| `onb.quick.sectionCustomer` | Customer | Section | 15 | none |
+| `onb.quick.sectionRecipient` | Recipient | Section | 15 | none |
+| `onb.quick.sectionRate` | Rate | Section | 15 | none |
+| `onb.quick.sectionUnits` | Dates and units | Section | 20 | none |
+| `onb.quick.useExisting` | Use existing customer | Shown with `POSSIBLE_DUPLICATE` | 24 | none |
+| `onb.quick.contactName` | Billing contact name | Field | 24 | none |
+| `onb.quick.contactEmail` | Billing contact email | Field | 24 | none |
+| `onb.quick.sameRecipient` | {name} receives the laptops | Default toggle (ONB-051) | 40 | `name` |
+| `onb.quick.otherRecipient` | Someone else receives them | Toggle off | 30 | none |
+| `onb.quick.pendingVerify` | We emailed a code to confirm this address. You can reserve now. | Helper (CUR-001) | 70 | none |
+| `onb.quick.rate.label` | Rate per laptop | Field | 24 | none |
+| `onb.quick.rate.existing` | Current rate: {rate} per {basis} | Read-only rate | 50 | `rate`, `basis` |
+| `onb.quick.rate.change` | Change rate | Link to RF-S02 | 14 | none |
+| `onb.quick.rate.askOwner` | Ask an owner to set the rate. | `DisabledReason` | 40 | none |
+| `onb.quick.rate.from` | This rate applies from {date}. | Helper | 40 | `date` |
+| `onb.quick.units.default` | {count, plural, one {# laptop} other {# laptops}} chosen: {ids} | Default units | 70 | `count`, `ids` |
+| `onb.quick.units.change` | Change units | Link opening S03 | 14 | none |
+| `onb.quick.noUnits` | No laptop is available yet. Import your laptops first. | Empty | 60 | none |
+| `onb.quick.importLink` | Import assets | Link | 16 | none |
+| `onb.quick.later` | Later | Secondary after reserve | 10 | none |
+| `onb.quick.stepFailed` | The step "{step}" didn't work: {reason}. The earlier steps are saved. | ONB-049 | 90 | `step`, `reason` |
+| `onb.quick.stepCustomer` | Create the customer | Step name | 24 | none |
+| `onb.quick.stepRecipient` | Add the recipient | Step name | 24 | none |
+| `onb.quick.stepRate` | Save the rate | Step name | 24 | none |
+| `onb.quick.stepDraft` | Prepare the rental | Step name | 24 | none |
+| `onb.quick.stepReserve` | Reserve the units | Step name | 24 | none |
 
 Rules: sentence case; state only verified facts; no string concatenation; plan for 40% text expansion (Hindi). Error copy reuses the CMD error-code copy keys. Values copied from the user's file (serials, names, models) are shown verbatim in their own script.
 
 ### 6.6 Accessibility checklist
 
-| Check | S01 | S02 | S03 | S04 | S05 | S06 | S07 | S08 | S09 |
-|---|---|---|---|---|---|---|---|---|---|
-| Focus order defined (first field focused on load) | ✓ (heading → first action) | ✓ | ✓ (kind choice) | ✓ (first select) | ✓ (summary → first group) | ✓ (heading → checkbox) | ✓ (status line) | ✓ (filters) | ✓ (Cancel is default focus; trapped) |
-| Keyboard path (web): all actions without a mouse | ✓ | ✓ | ✓ (button opens file picker; drop is optional) | ✓ | ✓ (radio groups with arrows) | ✓ | ✓ | ✓ (row → Enter) | ✓ (Esc closes) |
-| Accessible names / labels | ✓ | ✓ | ✓ | ✓ ("Column for Serial number") | ✓ ("Decision for serial 8H2K4Q3") | ✓ | ✓ | ✓ | ✓ |
-| Polite live region for status and errors | ✓ (item turns Done) | ✓ ("Demo ready") | ✓ (file errors) | ✓ | ✓ (counts update) | ✓ | ✓ (progress each 10%, completion) | ✓ | ✓ |
-| Touch targets ≥ 48dp mobile / ≥ 24px web, 44px primary | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Tokens only; never colour alone (status chips have text and icon) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Reduced motion | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (progress bar without animation) | ✓ | ✓ |
-| 200% text without clipping | ✓ | ✓ | ✓ | ✓ (table scrolls horizontally) | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Errors associated with fields | n/a | n/a | ✓ | ✓ | ✓ | n/a | n/a | n/a | n/a |
-| Scan / signature alternatives | n/a | n/a | n/a | n/a | ✓ (scan is optional; typing always works) | n/a | n/a | n/a | n/a |
+| Check | S01 | S02 | S03 | S04 | S05 | S06 | S07 | S08 | S09 | S10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Focus order defined (first field focused on load) | ✓ (heading → first action) | ✓ | ✓ (kind choice) | ✓ (first select) | ✓ (summary → first group) | ✓ (heading → checkbox) | ✓ (status line) | ✓ (filters) | ✓ (Cancel is default focus; trapped) | ✓ heading → first empty field |
+| Keyboard path (web): all actions without a mouse | ✓ | ✓ | ✓ (button opens file picker; drop is optional) | ✓ | ✓ (radio groups with arrows) | ✓ | ✓ | ✓ (row → Enter) | ✓ (Esc closes) | ✓ all four sections by keyboard |
+| Accessible names / labels | ✓ | ✓ | ✓ | ✓ ("Column for Serial number") | ✓ ("Decision for serial 8H2K4Q3") | ✓ | ✓ | ✓ | ✓ | ✓ "Monthly rate per laptop for Dell Latitude 5440" |
+| Polite live region for status and errors | ✓ (item turns Done) | ✓ ("Demo ready") | ✓ (file errors) | ✓ | ✓ (counts update) | ✓ | ✓ (progress each 10%, completion) | ✓ | ✓ | ✓ preview updating, step done, step failed |
+| Touch targets ≥ 48dp mobile / ≥ 24px web, 44px primary | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Tokens only; never colour alone (status chips have text and icon) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Reduced motion | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (progress bar without animation) | ✓ | ✓ | ✓ no animation |
+| 200% text without clipping | ✓ | ✓ | ✓ | ✓ (table scrolls horizontally) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ sections stack |
+| Errors associated with fields | n/a | n/a | ✓ | ✓ | ✓ | n/a | n/a | n/a | n/a | ✓ `aria-describedby`, focus to the error summary (DS-044) |
+| Scan / signature alternatives | n/a | n/a | n/a | n/a | ✓ (scan is optional; typing always works) | n/a | n/a | n/a | n/a | n/a |
 
 ### 6.7 Responsive behaviour
 
@@ -616,6 +744,7 @@ Rules: sentence case; state only verified facts; no string concatenation; plan f
 | ONB-S07 | Result table, all columns | same | hides "Result" under "Outcome" | card list | n/a | n/a | n/a |
 | ONB-S08 | Table, all columns | hides "Who" | hides "Counts" | card list | n/a | n/a | n/a |
 | ONB-S09 | Dialog 560px | same | same | full-screen sheet | n/a | n/a | n/a |
+| ONB-S10 | Form column and preview column | same | one column, preview after the form | one column, sticky Reserve | n/a | n/a (web only; "Continue on web") | n/a |
 
 ### 6.8 Offline and permission variants
 
@@ -630,6 +759,7 @@ Rules: sentence case; state only verified facts; no string concatenation; plan f
 | ONB-S07 | Read (report) | Retry, Revert | full | read-only | hidden | hidden |
 | ONB-S08 | Read | Revert | full | read-only | hidden | hidden |
 | ONB-S09 | No | Revert import | full | hidden | hidden | hidden |
+| ONB-S10 | No | Every create step, Reserve | full | full (rate section read-only without `pricePolicy.manage`) | hidden | hidden |
 
 ### 6.9 Instrumentation
 
@@ -643,13 +773,14 @@ Funnel events (PRD §8.1). No names, emails, serials or file contents:
 - `import_committed` (kind, rows, duration)
 - `import_failed` (reason code)
 - `import_reverted`, `import_revert_blocked`
+- Wave 7: `quick_start_opened`, `quick_start_step_failed` (step name), `quick_start_reserved` (time since signup), `import_fastlane_used`, `import_xlsx_uploaded` (row-count bucket)
 
 ## 7. Acceptance tests
 
 | ID | Type | Given / When / Then | Proves |
 |---|---|---|---|
-| ONT-001 | integration | **Given** any organization **when** its checklist is read **then** exactly seven items are returned in the ONB-001 order, and the API exposes no command or endpoint to add, rename, reorder, assign, date or tick an item. | ONB-001, ONB-002 |
-| ONT-002 | unit | **Given** the item rules table **when** a generated table of states (no data; models only; archived model only; units only retired; a pending invite; a label event; a handover by `scan`; a handover by `opening_balance`; demo data; voided rows) is evaluated **then** each item's done state equals the table. | ONB-002 |
+| ONT-001 | integration | **Given** any organization **when** its checklist is read **then** exactly eight items (`set_rates` between `add_assets` and `add_customer`) are returned in the ONB-001 order, and the API exposes no command or endpoint to add, rename, reorder, assign, date or tick an item. | ONB-001, ONB-002 |
+| ONT-002 | unit | **Given** the item rules table **when** a generated table of states (no data; models only; archived model only; units only retired; a pending invite; a label event; a handover by `scan`; a handover by `opening_balance`; demo data; voided rows; an `active` price policy; a `scheduled` one; only an `ended` one; a demo or voided one) is evaluated **then** each item's done state equals the table. | ONB-002 |
 | ONT-003 | integration | **Given** an organization **when** a customer is created **then** `add_customer` is Done within 5 seconds, and the synced progress row reaches a mobile device through sync. | ONB-003 |
 | ONT-004 | integration | **Given** assets and a first handover by `scan` in a real org **then** the organization is activated once and the time recorded; a second handover changes nothing. **Given** only an `opening_balance` handover, or only demo activity, **then** it is not activated. | ONB-004, ONB-012 |
 | ONT-005 | e2e-web | **Given** a new owner **when** the checklist opens **then** each undone item has one action that opens the right flow, `invite_team` is labelled "Optional", and skipping it does not block activation. | ONB-005 |
@@ -660,7 +791,7 @@ Funnel events (PRD §8.1). No names, emails, serials or file contents:
 | ONT-010 | integration | **Given** a demo org **when** the owner submits `member.invite` **then** `DEMO_WORKSPACE_RESTRICTED` and no email is queued. | ONB-010 |
 | ONT-011 | integration | **Given** a demo org and a real org **when** `demo.remove` is confirmed (twice) **then** every demo row is gone, the real org's row counts are unchanged, a `demo_removed` audit event exists in the real org, and the second call succeeds without effect. The dialog shows `ConfirmDangerous` first (e2e-web). | ONB-011 |
 | ONT-012 | unit | **Given** plan limits, activation and funnel code **when** a demo org is evaluated **then** it is excluded from all, and only `demo_created`/`demo_removed` are emitted. | ONB-012 |
-| ONT-013 | integration | **Given** fixtures `assets_10000.csv`, `assets_10001.csv`, `assets.xlsx`, `empty.csv` and a header-only file **when** each is uploaded **then** 10,000 rows is accepted, 10,001 returns `IMPORT_TOO_LARGE`, the `.xlsx` and the file with no header return `IMPORT_FILE_INVALID`, and a 10.5 MB file returns `IMPORT_TOO_LARGE`. | ONB-013 |
+| ONT-013 | integration | **Given** fixtures `assets_10000.csv`, `assets_10001.csv`, `assets.xls`, `empty.csv` and a header-only file **when** each is uploaded **then** 10,000 rows is accepted, 10,001 returns `IMPORT_TOO_LARGE`, the `.xls`, the macro-enabled `.xlsm` and the file with no header return `IMPORT_FILE_INVALID`, and a 10.5 MB file returns `IMPORT_TOO_LARGE`. | ONB-013 |
 | ONT-014 | unit | **Given** the RFC 4180 fixtures (quoted comma, doubled quote, line break in quotes, CR-only, LF, CRLF, trailing blank lines, a short row, a long row) **when** parsed **then** values are exact and the short and long rows become `ROW_COLUMN_COUNT`. | ONB-014 |
 | ONT-015 | unit | **Given** the encoding fixtures in 7.1 **when** each is parsed **then** UTF-8, UTF-8 BOM, UTF-16 LE BOM and UTF-16 BE BOM files decode to identical rows; the Windows-1252 file decodes with a warning and "José" is correct; a file with undefined Windows-1252 bytes is rejected with a clear error; no U+FFFD appears in any stored value. | ONB-014 |
 | ONT-016 | unit | **Given** the comma, semicolon and tab fixtures of the same data **when** parsed with auto-detect and with an override **then** all give the same rows. | ONB-014 |
@@ -700,6 +831,23 @@ Funnel events (PRD §8.1). No names, emails, serials or file contents:
 | ONT-050 | e2e-web | **Given** the full path **when** a user uploads a file, maps, fixes an error, decides a duplicate, reviews, commits, reads the report and reverts **then** every step works with keyboard only and each state of §6.4 is reachable. | ONB-044, ONB-022, ONB-038 |
 | ONT-051 | a11y | **Given** every ONB screen **when** axe runs, text is scaled to 200% and a screen reader walks S05 and S09 **then** there are no violations, no clipped text, groups and decisions are announced with the serial, and progress changes are announced. | ONB-044, ONB-006, ONB-008 |
 | ONT-052 | visual | **Given** S01, S05, S07 and S09 in `en-IN` and `hi-IN` **when** snapshots are taken **then** text expansion does not clip or overlap. | ONB-046 |
+| ONT-053 | e2e-web | **Given** an owner and an operations user in an organization with units but no price policy **when** the checklist opens **then** `set_rates` is Not done; the owner's Start opens RF-S01 "Add rate", the operations user sees `DisabledReason` "Ask an owner to set rates"; after `pricePolicy.create` the item is Done within 5 seconds, and an `ended`-only policy leaves it Not done. | ONB-001, ONB-002, ONB-005 |
+| ONT-054 | integration | **Given** an organization missing assets, a rate and a customer **when** `onboarding.progress` and S01 are read **then** `first_rental` shows "Needs: assets, a rate, a customer", the list shrinks as each is added, its action stays enabled, and a preview without a rate fails with `NO_PRICE_POLICY` (rental-finance RFT-002 unchanged). | ONB-047 |
+| ONT-055 | e2e-web | **Given** 38 available units and no customer **when** an operator completes the quick start (customer, recipient defaulted to the contact, rate by an owner, dates, 2 units) **then** a `reserved` rental exists with two lines, the preview matched the inputs, and no unit was held before Reserve. **Given** no available unit **then** the form is replaced by `onb.quick.noUnits` and a link to the import. **Given** the mobile app **then** the item says "Continue on web". | ONB-048, GP-066 |
+| ONT-056 | integration | **Given** a quick start **when** it runs and the step `pricePolicy.create` is rejected **then** the page names that step, the customer and recipient stay created, retry resends only the failed step with its original `command_id`, a reload rebuilds progress, replays create no duplicate customer or recipient, the commands in the log are exactly the five of ONB-049 in order, and a customer name that matches an existing one shows `POSSIBLE_DUPLICATE` with "Use existing customer". | ONB-049 |
+| ONT-057 | integration | **Given** a model with a monthly policy, one without, and a user without `pricePolicy.manage` **when** the rate section loads **then** the first is read-only with "Change rate" and is never superseded by the quick start, the second lets the owner create the policy effective from the start date, and the third shows "Ask an owner to set the rate" and Reserve stays disabled with that reason; a forced preview without a policy shows `rf.error.noPolicy`. | ONB-050 |
+| ONT-058 | integration | **Given** the quick start with the default recipient **when** it commits **then** one recipient exists with the contact's name and email, both contacts show "Pending verification", the verification emails (CUR-001, CUR-015) are queued, the reservation succeeds without waiting, and no `rental_reserved` notice goes to an unverified contact (GP-034). | ONB-051 |
+| ONT-059 | e2e-web | **Given** a successful quick start **when** the result shows **then** "Hand over now" is primary and "Later" secondary; **when** only "Later" is chosen **then** the organization is not activated; **when** "Hand over now" leads to a completed handover by `scan` or a webcam photo set **then** the organization is activated once (ONT-004). | ONB-052, ONB-004 |
+| ONT-060 | integration | **Given** the Excel fixtures of 7.2 **when** each is uploaded (v1.x) **then** the valid workbook yields the same rows as its CSV twin; formulas are read as stored values and never evaluated; dates and Indian-grouped amounts come through exactly; hidden rows and columns are listed; a multi-sheet workbook reads the first visible sheet with data and lets the user pick another; `.xls`, `.xlsm`, a password-protected file, a file with an external link, a zip bomb, an XXE payload and a 10,001-row workbook are rejected with `IMPORT_FILE_INVALID` or `IMPORT_TOO_LARGE` and nothing is stored beyond ONB-018. | ONB-053, ONB-013 |
+| ONT-061 | integration | **Given** the same 1,000 rows as CSV and as `.xlsx` **when** both are validated **then** per-row results, issue codes and the dry-run counts are identical, and the `.xlsx` file facts read "Excel workbook · sheet {name}". | ONB-053, ONB-021 |
+| ONT-062 | e2e-web | **Given** a file with no issue and no opening-handover rows **when** validation finishes **then** the S05 route redirects to one "Check and review" screen with the counts, "Nothing has been saved yet" and the commit button as the confirmation, the wizard shows "Step 3 of 5", the committed counts equal the reported ones (same `plan_hash`), and the commit rules hold (ONT-030…034). **Given** a file with an opening-handover row, a warning, a duplicate or an unknown model **then** the two screens stay separate and the "I have reviewed this" box is present where S06 applies. | ONB-054, ONB-027 |
+| ONT-063 | e2e-web | **Given** a saved template, and a file with the sample template headers **when** each is uploaded **then** the mapping is pre-applied and collapsed ("We matched your columns"), "Change mapping" expands it, Continue goes to the check, and a file with a missing mandatory column still blocks. | ONB-020, ONB-019 |
+| ONT-064 | a11y | **Given** the import wizard with 5 and with 6 steps, at 320 px, at 200% text and with a screen reader **when** the user moves through it **then** "Step n of N: name" uses the real N, the compact steps variant shows the name and a text progress, the accepted types and limits show before any file is chosen, and the file can be chosen by keyboard. | ONB-044, DS-054 |
+| ONT-065 | e2e-web | **Given** an assets import that creates available units **when** the report opens **then** "Rent one of these now" is the primary next step and opens S10 with the first created model preselected, ahead of "Print labels". | ONB-055 |
+| ONT-066 | a11y | **Given** S10 **when** it is walked by keyboard only, with a screen reader, with errors, and at 200% text **then** focus goes to the error summary, each field has its error associated, the preview and step results are announced politely, axe reports no violations, and nothing clips. | ONB-048, ONB-049 |
+| ONT-067 | integration | **Given** owner, operations, warehouse, technician and a user of org B **when** each opens S10 or sends its commands **then** owner and operations succeed (the rate section only with `pricePolicy.manage`), warehouse and technician get `NotAvailable` / `FORBIDDEN` (audited), and org B's IDs give not-found. | ONB-048, ONB-050, ONB-041 |
+| ONT-068 | visual | **Given** S01 (eight items, "Needs:" line), S10 (empty, filled, failed step, no units, no rate) and the merged review in `en-IN` and `hi-IN` **when** snapshots are taken at web xl/md/sm **then** they match the baselines and nothing is clipped. | ONB-001, ONB-047, ONB-048, ONB-054 |
+| ONT-069 | unit | **Given** the `print_labels` copy, the checklist card and the sample CSV **when** the copy lint scans them **then** none shows a serial on a label, the prototype-drift table of §2.2 is present, and the wizard and apps load no third-party font host (DST-081). | ONB-002, DS-009 |
 
 ### 7.1 Fixtures
 
@@ -721,7 +869,7 @@ Stored under `packages/domain/fixtures/import/`. Dates are read as `DD/MM` order
 | `customers_indic.csv` | Names in Devanagari (शर्मा एंटरप्राइजेज), Tamil, Bengali; a ZWJ word | NFC, kept as typed |
 | `assets_dups.csv` | Serials `AB-12`, `ab 12`, `ａｂ12`, plus an existing serial | Groups per ONT-025 |
 | `assets_10000.csv` / `assets_10001.csv` | Generated | Limits per ONT-013 |
-| `assets.xlsx` | A real Excel file | `IMPORT_FILE_INVALID` |
+| `assets.xls` | A legacy Excel file | `IMPORT_FILE_INVALID` (a `.xlsx` is accepted from v1.x; see 7.2) |
 
 **Date fixtures** (ONB-016)
 
@@ -757,6 +905,24 @@ Stored under `packages/domain/fixtures/import/`. Dates are read as `DD/MM` order
 | `45000.999` | any | `ROW_BAD_NUMBER` |
 | `-100` | any | `ROW_BAD_NUMBER` |
 
+### 7.2 Excel fixtures (ONB-053, v1.x)
+
+Stored under `packages/domain/fixtures/import/`.
+
+| File | Content | Expected |
+|---|---|---|
+| `assets.xlsx` | The reference rows, one visible sheet, dates as real dates, amounts in Indian grouping | Same rows as `assets_utf8.csv` |
+| `assets_formulas.xlsx` | A cell `=A1&"x"` with a stored value, and `=HYPERLINK("x")` | Stored text read; never evaluated; never run |
+| `assets_dates.xlsx` | 1900 and 1904 date systems; date-formatted and text dates | Plain dates, never month-first |
+| `assets_hidden.xlsx` | Hidden rows and a hidden column | Included and listed in the file facts |
+| `assets_sheets.xlsx` | Sheet 1 empty, sheet 2 hidden, sheet 3 with data | Sheet 3 chosen; the user may pick another visible sheet |
+| `assets.xls`, `assets.xlsm` | Legacy and macro-enabled | `IMPORT_FILE_INVALID` |
+| `assets_protected.xlsx` | Password-protected | `IMPORT_FILE_INVALID` |
+| `assets_external.xlsx` | External link or data connection | `IMPORT_FILE_INVALID` |
+| `assets_bomb.xlsx` | Tiny file that unpacks to a huge size | `IMPORT_FILE_INVALID`, bounded memory |
+| `assets_xxe.xlsx` | XML with an external entity | Entity not resolved; no network or file read |
+| `assets_10001.xlsx` | 10,001 data rows | `IMPORT_TOO_LARGE` |
+
 Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 8. Open questions
@@ -770,17 +936,20 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | ONB-OQ-05 | H-15 says imports bring units in as available, repair or retired, but CAT-011 allows only available, inspection, repair | Import `available`, `inspection`, `repair`; skip `retired` rows with the info "Retired units are not imported". | |
 | ONB-OQ-06 | Customers' own asset tags (a "legacy ID" column) | Not supported in P0; ignored columns are listed. Ask asset-catalog for an optional external reference field. | |
 | ONB-OQ-07 | Revert time window | No time limit; the downstream-event rule is the only gate. | |
-| ONB-OQ-08 | Accept `.xlsx` | No in P0. CSV only, with a hint on how to save from Excel. | |
+| ONB-OQ-08 | Accept `.xlsx` | **Proposed default, amended 2026-10-29 (Wave 7): yes, from v1.x** (ONB-053): `.xlsx` only, first visible sheet, stored values, no formulas evaluated, `.xls` and `.xlsm` rejected. "Save as CSV UTF-8" is a known drop-off for Excel users (UX review §2.1). The v1 build keeps CSV only, with the "save from Excel" hint; the founder confirms the reader library (zip-bomb and XXE limits) before it moves into v1 | Open (founder) |
 | ONB-OQ-09 | Demo workspace lifetime | One per user, kept until removed. No automatic removal. | |
 | ONB-OQ-10 | Lead magnet: does the inventory sheet need an email capture? | No capture inside the app; the app shows a link only. | |
 | ONB-OQ-11 | Revert by voiding versus hard delete | Void with compensating events, because custody and audit rows are append-only (PRD §5.1 #3). | |
 | ONB-OQ-12 | Can `operations` revert imports? | No; owner only (`import.revert`). | |
 | ONB-OQ-13 | Stock location column | Ignored in P0: all units go to the default "Main store" (CAT-OQ-03). | |
 | ONB-OQ-14 | Is `invite_team` an optional checklist item? | Yes (ONB-004, ONB-005). | |
+| ONB-OQ-15 | Should the quick start also work when the organization already has rentals? | Yes: it stays reachable from Rentals as "Quick start" only while there is no rental; later users use the normal wizard | |
+| ONB-OQ-16 | Default quick-start dates | Start today, end one month later, basis monthly | |
+| ONB-OQ-17 | Should the fast lane drop the "I have reviewed this" box for opening-handover files too? | No: those rows create custody (ONB-054) | |
 
 ## 9. Traceability
 
-All 46 requirements (ONB-001…046) are proven by at least one test (ONT-001…052). Every test proves at least one requirement. Every screen (ONB-S01…S09) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 55 requirements (ONB-001…055) are proven by at least one test (ONT-001…069). Wave 7: ONB-001, ONB-002 and ONB-005 by ONT-001, ONT-002, ONT-053; ONB-004 by ONT-059; ONB-013 by ONT-013 and ONT-060; ONB-020 by ONT-063; ONB-027 by ONT-062; ONB-044 by ONT-064; ONB-047 by ONT-054; ONB-048 by ONT-055, ONT-066, ONT-067; ONB-049 by ONT-056; ONB-050 by ONT-057; ONB-051 by ONT-058; ONB-052 by ONT-059; ONB-053 by ONT-060, ONT-061; ONB-054 by ONT-062; ONB-055 by ONT-065. Every test proves at least one requirement. Every screen (ONB-S01…S10) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
 
 ## Appendix A: Row issue codes
 

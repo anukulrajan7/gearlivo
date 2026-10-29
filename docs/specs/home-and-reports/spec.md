@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-28
+- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendation 9): a bottom Scan button on HOM-S02 (HOM-046). Nothing else in this spec changes. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; the new one carries the tag `v1`.
 - **PRD IDs owned:** RPT-01, RPT-02, RPT-03
 - **PRD IDs contributed:** ACT-03 (Home surfacing of overdue, blocked and unassigned actions)
 - **§5.2 scenarios tested:** #6 (replacement dispatched, faulty unit not collected: the follow-up stays visible until both chains complete). Contributed; [service-and-replacement](../service-and-replacement/spec.md) owns it (SVT-045).
@@ -103,8 +104,8 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 |---|---|---|---|
 | HOM-020 | While the user is `owner`, Home shall show, in order: the fleet tiles, Needs you, and Due back this week. | state | RPT-01, RPT-02 |
 | HOM-021 | While the user is `operations`, Home shall show, in order: a Today strip (Dispatches today, Returns today, from HOM-024), Needs you limited to what they may act on, Due back this week, and the fleet tiles. | state | RPT-01, RPT-02 |
-| HOM-022 | While the user is `warehouse`, Home shall show the Today tiles Dispatches today, Returns today and In inspection (a read-only queue of INSPECT actions), then a "Next" list with their own assigned work first. It shall show no money, no customer contact and no approval. | state | RPT-02 |
-| HOM-023 | While the user is `technician`, Home shall show the tiles Inspections, Repairs and Waiting for parts, then a "Next up" list, covering only INSPECT and REPAIR actions assigned to them. | state | RPT-02 |
+| HOM-022 | While the user is `warehouse`, Home shall show the Today tiles Dispatches today, Returns today and In inspection (a read-only queue of INSPECT actions), then a "Next" list with their own assigned work first. It shall show no money, no customer contact and no approval. On mobile it shall also show the bottom Scan button of HOM-046. (amended 2026-10-29, Wave 7) | state | RPT-02 |
+| HOM-023 | While the user is `technician`, Home shall show the tiles Inspections, Repairs and Waiting for parts, then a "Next up" list, covering only INSPECT and REPAIR actions assigned to them. On mobile it shall also show the bottom Scan button of HOM-046. (amended 2026-10-29, Wave 7) | state | RPT-02 |
 | HOM-024 | The system shall define the queue segments as: **Dispatches today** = open DELIVER due today or earlier (org timezone); **Returns today** = open COLLECT or RETURN due today or earlier; **Inspections** = open INSPECT; **Repairs** = open REPAIR; **Waiting for parts** = open actions blocked with reason `awaiting_parts`. Each tile shall link to HOM-S04 and its number shall equal the number of rows in that segment. Overdue items shall be marked, not hidden. | ubiquitous | RPT-02, ACT-03 |
 | HOM-025 | While the user's sync scope is narrower than the organization, the system shall say so explicitly next to the counts. A technician sees "Counts cover only the work assigned to you." Counts shall never be extended with data the device does not hold. | state | §9.2 |
 | HOM-026 | The system shall mount its content in the Home slot of the shell (SHL-021) from the user's permissions, at `/` (web) and the Home tab (mobile), plus `/needs-you`, `/queue` and `/reports` (web) and `Home/NeedsYou` and `Home/Queue` (mobile). The shell shall hold no role-specific Home markup. | ubiquitous | SHL-021 |
@@ -142,6 +143,7 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 |---|---|---|---|
 | HOM-044 | The system shall scope every Home read, export job and file to the session's active organization (forced row-level security and org-prefixed storage), and shall add no sync stream of its own. A request that names another organization's record shall respond `404 NOT_FOUND`. | ubiquitous | §9.2 |
 | HOM-045 | When a user's role or membership changes (WSP-014, WSP-015), the system shall drop the tiles and rows that role may not read as soon as the new sync scope arrives, and shall reject their export commands from their next request. | event | §9.2, FND-02 |
+| HOM-046 | While the user is `warehouse` or `technician`, mobile Home (HOM-S02) shall mount the shell's `ScanDock` (SHL-004): a full-width Scan button of at least 56dp with icon and text, at the bottom of the screen in the thumb zone, directly above the tab bar and below the "Start" action. It shall open the `ScanSheet` in lookup mode (`single`, CAT-028) with the manual serial alternative, and shall work offline. It supplements the header Scan control and does not replace it; it uses the secondary appearance so Home keeps one primary action; it hides while the on-screen keyboard is open; and it is shown on no other Home screen, on `owner` and `operations` Home, or on web. `v1`. | state | RPT-02, §3.4 |
 
 ## 5. Commands
 
@@ -172,6 +174,7 @@ Reads (not commands):
 | Permission keys | `export.request`: owner yes, operations yes, warehouse no, technician no. `report.read` already exists (A.1) |
 | `_vocabulary.md` | `export.status`: `queued` · `running` · `ready` · `failed` · `expired`. `export.dataset`: `rental_lines`. Home read-model enums: `home.row_type` (X01…X21, Appendix A) and `home.severity` (`attention` · `warning` · `info`) |
 | Sync | No new stream. Confirm the owner and operations streams include `held` reservations (for Reserved), and the warehouse stream includes open INSPECT actions |
+| Wave 7 (2026-10-29) | **None.** HOM-046 adds a bottom Scan button to HOM-S02 that mounts the shell's `ScanDock` (SHL-004). No new command, error code, permission key, sync stream or vocabulary value |
 
 ### 5.y Design-system requests
 
@@ -208,7 +211,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
 | HOM-S01 | Home (owner, operations) | M, W | Home tab / `/` | owner, operations | The top row's action | App launch, tab, sidebar, "Go to Home" | HOM-001..007, HOM-008..019, HOM-020, HOM-021, HOM-026..033 |
-| HOM-S02 | Home (warehouse, technician) | M, W | Home tab / `/` | warehouse, technician | Start the next item | App launch, tab, sidebar | HOM-022..025, HOM-026..029, HOM-033 |
+| HOM-S02 | Home (warehouse, technician) | M, W | Home tab / `/` | warehouse, technician | Start the next item | App launch, tab, sidebar | HOM-022..025, HOM-026..029, HOM-033, HOM-046 |
 | HOM-S03 | Needs you (all rows) | M, W | M: `Home/NeedsYou`. W: `/needs-you` | owner, operations | The top row's action | S01 "Show all" | HOM-008..015, HOM-017, HOM-018, HOM-030 |
 | HOM-S04 | Today's queue | M, W | M: `Home/Queue`. W: `/queue?segment=` | owner (read), operations, warehouse, technician (scoped) | Open the first item | S01 and S02 tiles | HOM-021..025 |
 | HOM-S05 | Reports and exports | W | `/reports` | owner, operations | New export | Sidebar → Reports | HOM-034, HOM-040..043 |
@@ -271,7 +274,7 @@ Web S01 (owner, xl)
   2. Tiles: Inspections, Repairs, Waiting for parts
   3. "Next up": the first assigned INSPECT or REPAIR
 - **Actions:** one primary: "Start" on the first item you may act on (opens the action; the owning spec runs the work). Items you cannot act on (assigned to someone else) open read-only with a `DisabledReason`.
-- **Scan:** the header has the Scan control (SHL-004) with manual serial entry.
+- **Scan:** the header has the Scan control (SHL-004) with manual serial entry. On mobile the bottom of the screen also has a full-width Scan button (the Scan dock, HOM-046), directly above the tab bar and below "Start", so a one-handed user can scan inside the thumb zone. (amended 2026-10-29, Wave 7)
 - **Data:** `useWorkQueueCounts()`, `useWorkQueue(segment)`. No commands.
 
 ```
@@ -298,6 +301,7 @@ Mobile S02 (warehouse)
 │ │ Assigned to Meera        │ │
 │ └──────────────────────────┘ │
 │ [   Start DELIVER R-1042  ]  │
+│ [ ▢  Scan                 ]  │
 │ Home Assets Rentals Actions  │
 │ More(3)                      │
 └──────────────────────────────┘
@@ -364,6 +368,7 @@ After submit:  Preparing… ▓▓▓▓▓▓░░░░ 61%     →    [ Down
 | Export dialog (S06) | `Dialog`, `Form`, `Calendar` in `Popover`, `Command` combobox, `Checkbox`, `RadioGroup`, `Progress` | — | `DateRangeField`, `ScanField`, `DisabledReason`, `PrimaryActionBar` | Money checkbox hidden without `finance.read` |
 | Download button | `Button` | — | — | Presigned URL, opens file |
 | Header | — | Scan control (SHL-004) | — | Home header only |
+| Scan dock (S02, mobile) | n/a | RNR `Button` (icon + text), full width, 56dp, above the tab bar | `ScanSheet` | HOM-046; secondary appearance; hidden with the keyboard |
 
 Screen coverage: HOM-S01 ✓ HOM-S02 ✓ HOM-S03 ✓ HOM-S04 ✓ HOM-S05 ✓ HOM-S06 ✓ (all use the rows above).
 
@@ -374,7 +379,7 @@ Screen coverage: HOM-S01 ✓ HOM-S02 ✓ HOM-S03 ✓ HOM-S04 ✓ HOM-S05 ✓ HOM
 | Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected (code → copy key) | Conflict | Permission hidden | Disabled with reason | Error |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | HOM-S01 | `LoadingSkeleton` tiles and rows; `hom.fresh.syncing` before first checkpoint | `hom.home.firstRun` | n/a | tiles, rows, due back | `StaleLabel` `common.stale.lastUpdated`; warning past threshold | `OfflineBanner`; numbers kept; `hom.needs.moreOffline` | A row's own command shows "Saving…" | A row's own command shows `common.state.command.queued` | rows leave on next sync | n/a (no commands) | n/a | fleet tiles hidden without `report.read`; rows absent per type | n/a | `ErrorState` `hom.error.generic` |
-| HOM-S02 | skeleton tiles | `hom.queue.empty` per segment | n/a | tiles and Next list | `StaleLabel` | `OfflineBanner`; works from replica | n/a | n/a | n/a | n/a | n/a | tiles absent for segments the role does not own | Start disabled on others' items: `hom.queue.notYours` | `ErrorState` |
+| HOM-S02 | skeleton tiles | `hom.queue.empty` per segment | n/a | tiles and Next list | `StaleLabel` | `OfflineBanner`; works from replica | n/a | n/a | n/a | n/a | n/a | tiles absent for segments the role does not own | Start disabled on others' items: `hom.queue.notYours`; Scan (header and dock) disabled while the camera is denied: `shl.scan.denied` | `ErrorState` |
 | HOM-S03 | skeleton rows | `hom.needs.empty` | `hom.needs.noType` | rows by severity | `StaleLabel` | `hom.needs.moreOffline` | as S01 | as S01 | as S01 | n/a | n/a | hidden for warehouse, technician | n/a | `ErrorState` |
 | HOM-S04 | skeleton rows | `hom.queue.empty` | `hom.queue.empty` | segment rows | `StaleLabel` | works from replica | n/a | n/a | n/a | n/a | n/a | segment tabs per role | Start disabled on others' items | `ErrorState` |
 | HOM-S05 | table skeleton | `hom.reports.noExports` | n/a | recent exports | `StaleLabel` | read last list; "New export" disabled `common.offline.needsConnection` | status `queued`/`running` | n/a (online-only) | `ready` + Download | `EXPORT_EXPIRED` → `hom.error.exportExpired` | n/a | Reports hidden for warehouse, technician | New export disabled offline | `ErrorState` |
@@ -511,14 +516,14 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | Reduced motion | ✓ (no count-up animation) | ✓ | ✓ | ✓ | ✓ (static progress) | ✓ |
 | 200% text without clipping | ✓ (tiles wrap to 2 columns; row text wraps) | ✓ | ✓ | ✓ | ✓ (table scrolls horizontally) | ✓ |
 | Errors associated with fields | n/a | n/a | n/a | n/a | n/a | ✓ (range, customer, asset) |
-| Scan / signature alternatives | n/a | ✓ (header Scan has manual serial entry, SHL-004) | n/a | n/a | n/a | ✓ (asset by search as well as scan) |
+| Scan / signature alternatives | n/a | ✓ (header Scan and the bottom Scan dock both open the sheet with manual serial entry, SHL-004, HOM-046) | n/a | n/a | n/a | ✓ (asset by search as well as scan) |
 
 ### 6.7 Responsive behaviour
 
 | Screen | Web xl ≥1280 | Web lg 1024 | Web md 768 | Web < md | Link 360–480 | Mobile compact < 380dp | Mobile regular |
 |---|---|---|---|---|---|---|---|
 | HOM-S01 | 5 tiles in a row; Needs you and Due back side by side | same; Due back below | tiles 3 + 2; one column | tiles 2 per row; stacked | n/a | tiles 2 per row; rows stacked | tiles 2 per row (3 + 2 on wide phones) |
-| HOM-S02 | 3 tiles; Next list beside | same | one column | one column | n/a | 3 tiles shrink to 1 column of tiles with 48dp rows | 3 tiles in a row |
+| HOM-S02 | 3 tiles; Next list beside | same | one column | one column | n/a | 3 tiles shrink to 1 column of tiles with 48dp rows; Scan dock 56dp full width above the tab bar | 3 tiles in a row; Scan dock full width |
 | HOM-S03 | One column, 880px max | same | same | full width | n/a | full width rows | full width rows |
 | HOM-S04 | Segment tabs; table | same | cards | cards | n/a | cards; tabs scroll | cards |
 | HOM-S05 | Card + table, 960px max | same | table hides "Rows" | stacked list | n/a | n/a (web only) | n/a |
@@ -529,7 +534,7 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | Screen | Works offline? | "Needs connection" actions | owner | operations | warehouse | technician |
 |---|---|---|---|---|---|---|
 | HOM-S01 | Yes (replica); online-only rows omitted with a note | none (navigation only) | full | full (rows they may act on) | hidden (sees S02) | hidden (sees S02) |
-| HOM-S02 | Yes (replica) | none | hidden (sees S01) | hidden (sees S01) | full (work queue) | full (own INSPECT and REPAIR) |
+| HOM-S02 | Yes (replica); the Scan dock works offline | none | hidden (sees S01) | hidden (sees S01) | full (work queue) | full (own INSPECT and REPAIR) |
 | HOM-S03 | Yes (replica); online-only rows omitted with a note | none | full | full | hidden | hidden |
 | HOM-S04 | Yes (replica) | none | read-only | read-only | full (start own items) | full (start own items) |
 | HOM-S05 | Last list only | New export, Download | full | full | hidden | hidden |
@@ -596,6 +601,9 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | HMT-051 | e2e-web | **Scenario #6.** **Given** an approved REPLACE with the new unit acknowledged and the old unit not scanned in **when** Home loads at any time until `return.scanIn` of the old unit **then** X10 "Replacement sent, old unit not collected" shows (attention once the COLLECT is past due) and opens the planner; **when** the old unit is scanned in, or marked lost, **then** the row disappears. | HOM-009, HOM-011 |
 | HMT-052 | a11y | **Given** S01..S06 on web and mobile **when** axe runs and text is scaled to 200% **then** there are no violations and no clipping; tiles are spoken "{label}: {count}", and a stale change is announced once. | HOM-007, HOM-019, HOM-028 |
 | HMT-053 | visual | **Given** the tiles and rows in light and dark, in `en-IN` and `hi-IN` **when** compared **then** severity and derived labels show icon and text, never colour alone, and layout holds at 40% expansion. | HOM-003, HOM-033 |
+| HMT-054 | e2e-mobile | **Given** warehouse and technician **when** mobile Home opens **then** a full-width Scan button of at least 56dp sits directly above the tab bar and below "Start", the header Scan control is still present, both open the `ScanSheet` in lookup `single` mode with manual serial entry, the dock works offline, hides while the keyboard is open, and Home still has exactly one primary action. **Given** owner and operations Home, Needs you, Today's queue and web **then** no Scan dock is shown. | HOM-046, HOM-022, HOM-023 |
+| HMT-055 | a11y | **Given** HOM-S02 with a screen reader and at 200% text **when** it is walked **then** the dock is reached after the Next list, is labelled "Scan", stays at least 56dp, covers no list row, and the camera-denied state disables it with `shl.scan.denied` as visible text. | HOM-046 |
+| HMT-056 | visual | **Given** HOM-S02 for warehouse and technician at 360dp and 412dp, light and dark, `en-IN` and `ta-IN` **when** snapshots are taken **then** the dock, the Start action and the tab bar do not overlap or clip and match the baselines. | HOM-046 |
 
 Tests cover the happy path and every failure path (HMT-038..047), offline (HMT-024, 030, 032, 048), a revoked permission (HMT-047, 050), tenant isolation (HMT-027, 039, 047, 049), §5.2 scenario #6 (HMT-051) and the UI states of §6.4 (HMT-021, 029..032, 052).
 
@@ -619,7 +627,7 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 9. Traceability
 
-All 45 requirements (HOM-001…045) are proven by at least one test (HMT-001…053). Every test proves at least one requirement. Every screen (HOM-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 46 requirements (HOM-001…046) are proven by at least one test (HMT-001…056); the amended HOM-022 and HOM-023 and the new HOM-046 are proven by HMT-054, HMT-055 and HMT-056. Every test proves at least one requirement. Every screen (HOM-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
 
 ## Appendix A: Exception catalogue
 

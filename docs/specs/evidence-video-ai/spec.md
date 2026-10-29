@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-27
+- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1 and 9): web photo capture for the counter handover (EVD-031), capture preflight with time cost and a whole-flow storage check (EVD-030), amended EVD-020 and EVD-023 (torch in the hint). Video stays mobile-only; the CTO cut also moves video to v1.x. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones carry a tag `v1` or `v1.x`.
 - **PRD IDs owned:** AI-09 (P2, pulled forward and extended to video)
 - **PRD IDs contributed:** HND-02, HND-04, HND-05, HND-06, AST-07, VND-03, VND-05, AI-04. Rules applied: §6.3 safety matrix, §6.4 evaluation and cost controls, §9.2 connectivity + cost discipline + AI isolation, §9.4 privacy.
 - **§5.2 scenarios tested:** #3 wrong serial on pickup (AIT-003); #8 AI extracts a wrong serial from a photo (AIT-025, supporting [ai-intake](../ai-intake/spec.md), which owns the proposal flow).
@@ -11,7 +12,7 @@
 - **Depends on specs:** [commands-and-sync](../commands-and-sync/spec.md) · [design-system](../design-system/spec.md) · [app-shell](../app-shell/spec.md) · [secure-links](../secure-links/spec.md) · [workspace-and-team](../workspace-and-team/spec.md). Used by [rental-golden-path](../rental-golden-path/spec.md) (GP-013, GP-014, GP-026, GP-027), [smart-actions](../smart-actions/spec.md) (INSPECT/REPAIR, `verified`, SA-012, SA-045) and [asset-catalog](../asset-catalog/spec.md) (`evidence.step = catalog`, serial identity check).
 - **Platforms:**
   - Mobile (RN CLI): capture, upload, review.
-  - Web admin: review evidence and AI suggestions; AI settings.
+  - Web admin: review evidence and AI suggestions; AI settings; and (new, Wave 7) photo capture inside the counter handover GP-S12, by webcam or file (EVD-031, **photos only in v1**).
   - External link page: vendor upload via browser.
 - **Prefixes:** requirements `EVD-` / `AIC-` · tests `EVT-` / `AIT-` · screens `EVD-S` · open questions `EVD-OQ-` · copy namespaces `evd.` and `aic.`
 - **Design system version:** design-system Draft 2026-10-27 (version 0.1)
@@ -133,10 +134,10 @@ Server-side checks are listed in §4. A hidden button is not a permission check.
 |---|---|---|---|
 | EVD-018 | If camera permission is denied or restricted, then the app shall explain in one sentence why the camera is needed, offer "Open settings", offer "Choose from gallery" where EVD-019 allows it, and keep the checklist progress. | unwanted | HND-02 |
 | EVD-019 | Where gallery import is allowed (EVD-OQ-11), the SDK shall let the capturer pick an existing photo or video for a checklist item, label the item "From gallery", record `source = gallery` and `captured_at_verified = false` (device file dates are not trusted), and apply EVD-003 stripping and limits. | optional | HND-02, §9.4 |
-| EVD-020 | When capture starts and free device storage is below the estimated need (EVD-OQ-12), the app shall show the free space and the need, block video capture, and still allow photos that fit. | unwanted | §9.2 |
+| EVD-020 | Before step 1 of a handover, return or inspection flow (EVD-030), and again when a unit's capture starts, if free device storage is below the estimated need (EVD-OQ-12; for the flow check, the need of every unit in the action), then the app shall show the free space and the need, block video capture, and still allow photos that fit. (amended 2026-10-29, Wave 7) | unwanted | §9.2 |
 | EVD-021 | Where "Upload on Wi-Fi only" is on (a per-device preference, default per EVD-OQ-13), the SDK shall hold uploads on mobile data, show "Waiting for Wi-Fi", and offer "Upload now on mobile data" per file. The override applies to that file only. | optional | §9.2 cost |
 | EVD-022 | The capture overlay shall work in portrait and landscape, suggest landscape for the video walkaround, and the SDK shall normalise rotation when preparing files so the preview, grid and AI keyframes are upright. | ubiquitous | HND-02 |
-| EVD-023 | While the camera preview is darker than the low-light threshold (EVD-OQ-07), the overlay shall show a hint to move to light or turn on the torch, without blocking capture. | state | HND-02 |
+| EVD-023 | While the camera preview is darker than the low-light threshold (EVD-OQ-07), the overlay shall show a hint to move to light or turn on the torch, without blocking capture. Where the device has a torch, the hint shall contain a one-tap "Turn on torch" button (the torch control at the top of the overlay stays); after one tap the hint shall read "Torch is on" and shall not repeat while the torch stays on. (amended 2026-10-29, Wave 7) | state | HND-02 |
 | EVD-024 | The SDK shall announce upload progress to assistive technology in a polite live region only when a file changes state, and at most once every 10 seconds per file (EVD-OQ-16), never once per percentage step. | ubiquitous | §9.3 a11y |
 | EVD-025 | The before/after compare shall be operable by keyboard and screen reader through a labelled toggle (not drag-only), shall announce which set is shown, and on web shall also offer a side-by-side view. | ubiquitous | HND-05 |
 | EVD-026 | When a capturer retakes an item still `captured`, the SDK shall abort any started multipart upload, replace the local item and delete the replaced file. When the item is already `stored`, "Re-capture" shall create a new record that supersedes it with a reason (EVD-012). | event | §5.1 #9 |
@@ -154,6 +155,13 @@ Server-side checks are listed in §4. A hidden button is not a permission check.
 | AIC-019 | When a user opens a finding for review, the dialog shall show the before and after frames, region and confidence as text, and an optional note (max 500 characters). The user shall choose Confirm or Dismiss explicitly (no default). The decision is recorded once; a decided finding is not editable. | event | HND-05 |
 | AIC-020 | Where the user has `ai.settings.manage`, the AI settings screen shall let them enable or disable AI checks and set the monthly quota, show this month's usage, and send `ai.settings.update`. When AI is first enabled the screen shall state what is sent (frames only, faces blurred, no names or contact details) and store an explicit acknowledgement with the setting. | optional | AI-09, §9.4 |
 | AIC-021 | The system shall show AI findings and the AI panel only to actors with `ai.finding.review` on the action (technician: assigned INSPECT/REPAIR only), and shall deny reads of findings to others, including other orgs. | ubiquitous | §9.2 |
+
+### 4.7 Wave 7 additions (2026-10-29)
+
+| ID | Requirement | Type | PRD |
+|---|---|---|---|
+| EVD-030 | Before step 1 of the mobile handover stepper (GP-S07), the return and inspection flows, and the web counter handover (GP-S12), the screen shall show a capture preflight with: (a) what the organization requires per unit (the photo count, and a video where mandated, GP-013); (b) the estimated time per unit and in total for the units in the action ("4 photos and a short video per laptop. About 2 minutes each."), worded as an estimate and computed from the mandated evidence and the constants of EVD-OQ-18; (c) on mobile, the free-storage result against the need for the whole flow (EVD-020); (d) the Wi-Fi-only state when it is on (EVD-021). The preflight shall block nothing the rules allow (only the video block of EVD-020 applies), shall show before the first scan only, and shall not appear again for the same action once any unit has been scanned. On the web there is no device-storage check, because the web client stores no evidence locally (EVD-031). `v1`. | event | HND-02, §9.2 |
+| EVD-031 | Where the client is the web admin inside the counter handover (GP-S12), the system shall let the capturer add photos by webcam (`getUserMedia`) or by choosing files, and no video in v1. The web client shall call `evidence.capture` online, strip location and device metadata and scale photos to the 1600 px long edge in the browser before upload (EVD-003), label a webcam photo `source = camera`, label a chosen file "From file" with `source = gallery` and `captured_at_verified = false` where gallery import is allowed (EVD-019, EVD-OQ-11), and otherwise hide the file option. It shall upload a photo as one part with the same commands as the app (`evidence.createUpload`, `evidence.presignParts`, `evidence.completeUpload`), retry the whole file on failure, queue nothing and keep no local evidence record (online-only, GP-064), and count a photo toward the mandated evidence only when it is `stored` (EVD-016). Limits, hash check, validation, immutability, supersede-with-reason and access rules (EVD-004, EVD-010, EVD-012, EVD-013, EVD-015, EVD-026) apply unchanged. If the browser cannot use the camera, the page shall explain it in one sentence and offer the file picker. A mandated video item shall show "Video is added on your phone" with "Use my phone" (GP-065). `v1`. | optional | HND-02, §9.4 |
 
 ## 5. Commands
 
@@ -182,6 +190,7 @@ All commands follow [commands-and-sync](../commands-and-sync/spec.md) (`CMD-`). 
 | Error code | `410 UPLOAD_EXPIRED` · "The multipart upload was aborted (expired or by the uploader); the item must be captured again" · SDK: mark `upload_expired`, show recovery · copy key `cmd.error.uploadExpired` ("This upload expired. Capture the item again."). Replaces overloading `UPLOAD_INCOMPLETE` for aborted uploads. |
 | Existing codes used | `MEDIA_LIMIT_EXCEEDED` (413), `UPLOAD_INCOMPLETE` (422), `LINK_INVALID` (404), `EVIDENCE_MISSING` (422), `FORBIDDEN`, `INVALID_TRANSITION`, `VALIDATION_FAILED`. |
 | Permission keys | `evidence.view`, `evidence.capture`, `ai.finding.review`, `ai.settings.manage`: already in the workspace-and-team matrix. No additions. |
+| Wave 7 (2026-10-29) | **None.** The web client uses `evidence.capture` (online, no queue), `evidence.createUpload`, `evidence.presignParts`, `evidence.completeUpload` and `evidence.abortUpload` as registered. No new command, error code or permission key. |
 
 ### 5.y Design-system requests
 
@@ -189,6 +198,8 @@ All commands follow [commands-and-sync](../commands-and-sync/spec.md) (`CMD-`). 
 - `EvidenceUploader`: a reason line under the status chip ("Waiting for Wi-Fi", "Waiting for connection"), a per-file "Upload now on mobile data" action, a throttled live-region announcer (EVD-024), and a "waits for this upload" link slot (EVD-028).
 - `EvidenceGrid`: a before/after toggle (`SegmentedControl`-style radio group, not drag-only) plus a side-by-side mode on web (EVD-025).
 - `AISuggestionPanel`: state variants `off`, `quota`, `unavailable`, `skipped`, `running`, `nothing-flagged`; a "Reviewed" section; the review dialog uses `Dialog` (web) and a bottom sheet (mobile) with no default button.
+
+- `EvidenceCapture` web mode: webcam preview, file picker, photos only (EVD-031); a `.Preflight` slot (EVD-030); a one-tap torch button inside the low-light hint (EVD-023).
 
 ### 5.z Cross-spec asks
 
@@ -198,6 +209,10 @@ All commands follow [commands-and-sync](../commands-and-sync/spec.md) (`CMD-`). 
 - **asset-catalog:** `evidence.step = catalog` capture uses EVD-002..012 without a mandated checklist (free angles); its `asset.update` / `asset.read` scoping stays in asset-catalog.
 - **smart-actions:** `verified` accepts only `stored` evidence (EVD-016, SA-012); no change requested.
 - **commands-and-sync:** register the items in §5.x.
+- **rental-golden-path:** GP-064 (web counter handover is online-only, photos only), GP-065 ("Use my phone") and GP-068 (preflight) rely on EVD-030 and EVD-031.
+- **commands-and-sync:** confirm that `evidence.capture`, registered as offline-capable, may be sent online without queueing by the web client (EVD-031).
+- **smart-actions / app-shell:** none.
+- **design-system:** see §5.y; the `OfflineBanner` `compact` variant (DS-056) is used by the capture screens on mobile.
 
 ## 6. UI/UX
 
@@ -207,8 +222,8 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| EVD-S01 | Capture checklist + camera overlay | M | Actions → action → "Capture" · `/actions/:actionId/capture`; handover/return/inspection flows embed it | owner, operations, warehouse, technician (scoped) | Capture next item | Handover, return, inspection, vendor pickup/completion steps | EVD-001, 002, 003, 018..023, 026 |
-| EVD-S02 | Item preview / retake | M | Over EVD-S01 after each capture · `/actions/:actionId/capture/:itemId` | same as S01 | Keep | EVD-S01, EVD-S03 (open an item) | EVD-002, 019, 026 |
+| EVD-S01 | Capture checklist + camera overlay | M, W (web: photos only, inside GP-S12) | Actions → action → "Capture" · `/actions/:actionId/capture`; handover/return/inspection flows embed it; the web counter handover (GP-S12) embeds the web variant | owner, operations, warehouse, technician (scoped) | Capture next item | Handover, return, inspection, vendor pickup/completion steps; GP-S12 | EVD-001, 002, 003, 018..023, 026, 030, 031 |
+| EVD-S02 | Item preview / retake | M, W (inline in GP-S12) | Over EVD-S01 after each capture · `/actions/:actionId/capture/:itemId` | same as S01 | Keep | EVD-S01, EVD-S03 (open an item) | EVD-002, 019, 026, 031 |
 | EVD-S03 | Uploads list | M | More → Unsynced changes → "Uploads" section | everyone (own items) | Retry / Upload now on mobile data | More tab, banner link, Handover "waiting" notice | EVD-006..011, 021, 024, 028, 029 |
 | EVD-S04 | Evidence grid with before/after | W (full), M (read) | Action detail → "Evidence" tab · `/actions/:actionId?tab=evidence` | owner, operations (all); warehouse, technician (scoped) | Download / Open item | Handover, return, inspection, repair action detail | EVD-012, 013, 016, 025, 026 |
 | EVD-S05 | AI suggestions panel | W, M | Inside the INSPECT/REPAIR detail, next to human findings; also Return review | owner, operations; technician (assigned) | Review finding | Inspection detail, evidence tab | AIC-001..010, 015..018, 021 |
@@ -226,7 +241,10 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
   2. Next required angle with an overlay guide
   3. Checklist items with per-item status chips
   4. Device-condition notices (storage, low light, Wi-Fi-only)
+  5. Flow preflight (time cost and whole-flow storage check), shown once before step 1 by the handover, return and inspection flows (EVD-030)
 - **Layout (mobile):** checklist list; tapping "Capture" opens a full-screen camera with the angle overlay. Portrait or landscape (EVD-022). Primary action sits in the thumb zone.
+- **Web variant (Wave 7, EVD-031):** inside GP-S12 the same checklist appears with photo items only. Each item offers "Use the webcam" and "Choose photo files" (where gallery import is allowed); a webcam preview replaces the full-screen overlay; a captured photo shows an inline Keep / Retake (the S02 behaviour); a video item shows "Video is added on your phone" and "Use my phone". Nothing is queued, so there is no `Queued` state; an item is `uploading` and then `stored`. Offline disables capture with "Needs connection".
+- **Low light (EVD-023):** the hint contains a "Turn on torch" button; after one tap it reads "Torch is on".
 - **Actions:** primary "Capture {item}". Secondary: "Choose from gallery" (where allowed), "Skip with reason" only where the step's policy allows it (GP-013 still decides), torch toggle. Destructive: none (discard of a local item is in S02/S03 with `ConfirmDangerous`).
 - **Data:** SDK `useEvidenceChecklist(actionId)`, `useEvidenceItems(actionId)`; commands `evidence.capture`; uploads start in the background (EVD-008).
 
@@ -371,6 +389,10 @@ Checklist                                 Camera overlay (landscape suggested fo
 | EVD-S01 camera overlay | — | native camera view (react-native-vision-camera class lib, ADR-0007) inside the shell | `EvidenceCapture` | Overlay guide is a composite slot, not custom UI |
 | EVD-S01 notices (storage, Wi-Fi only, low light) | `Alert` | `Alert` | `EvidenceCapture` slots, `DisabledReason` | Text visible, not tooltip-only |
 | EVD-S01 permission-denied panel | — | `Alert` + `Button` | `EmptyState` | "Open settings" deep link |
+| EVD-S01 web capture (GP-S12) | `Button`, file `Input`, webcam preview (`<video>`), `Progress` | n/a | `EvidenceCapture` (web mode, photos only), `EvidenceUploader`, `EvidenceGrid` | EVD-031; no video in v1 |
+| EVD-S01 web permission-denied | `Alert` + `Button` | n/a | `EmptyState` | Falls back to the file picker |
+| EVD-S01 flow preflight | `Alert` | `Alert` | `EvidenceCapture` `.Preflight` slot, `DisabledReason` | EVD-030; time cost and storage as text |
+| EVD-S01 low-light torch button | n/a | `Button` inside the hint | `EvidenceCapture` low-light hint | EVD-023; label "Turn on torch" |
 | EVD-S02 preview + Keep/Retake | `Dialog` | full-screen sheet | `EvidenceCapture`, `PrimaryActionBar` | One primary |
 | EVD-S02 supersede reason | `Select` + `Textarea` | native picker + `Textarea` | — | Reason required for stored items |
 | EVD-S03 upload rows | — | `Card` rows in `RecordList` | `EvidenceUploader`, `StateBadge`, `StatusChip` | Progress bar + throttled live region |
@@ -392,8 +414,8 @@ Screen coverage: EVD-S01 ✓ EVD-S02 ✓ EVD-S03 ✓ EVD-S04 ✓ EVD-S05 ✓ EVD
 
 | Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected (code → copy key) | Conflict | Permission hidden | Disabled with reason | Error |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| EVD-S01 | `LoadingSkeleton` rows | checklist with 0 of N | n/a | checklist with progress | n/a | works fully; notice `evd.capture.offlineNote` | n/a | per item `common.state.evidence.captured` | n/a (see S03) | `MEDIA_LIMIT_EXCEEDED` → `cmd.error.mediaLimitExceeded` | n/a | step hidden if no `evidence.capture` on the action | Capture video disabled `evd.capture.storageLow`; camera off `evd.permission.title` | `evd.error.generic` |
-| EVD-S02 | preview spinner | n/a | n/a | preview + Keep/Retake | n/a | works | n/a | "Queued" after Keep | n/a | `VALIDATION_FAILED` → `cmd.error.validationFailed` | n/a | n/a | Keep disabled while preview decodes | `evd.error.previewFailed` |
+| EVD-S01 | `LoadingSkeleton` rows | checklist with 0 of N | n/a | checklist with progress | n/a | mobile: works fully, notice `evd.capture.offlineNote`; web: online-only, capture disabled `common.offline.needsConnection`, note `evd.web.offline` | n/a | per item `common.state.evidence.captured` | n/a (see S03) | `MEDIA_LIMIT_EXCEEDED` → `cmd.error.mediaLimitExceeded` | n/a | step hidden if no `evidence.capture` on the action | Capture video disabled `evd.capture.storageLow`; camera off `evd.permission.title`; web: video item `evd.web.videoOnPhone`, webcam blocked `evd.web.cameraDenied` | `evd.error.generic` |
+| EVD-S02 | preview spinner | n/a | n/a | preview + Keep/Retake | n/a | mobile: works; web: online-only | n/a | mobile: "Queued" after Keep; web: n/a (uploads at once) | n/a | `VALIDATION_FAILED` → `cmd.error.validationFailed` | n/a | n/a | Keep disabled while preview decodes | `evd.error.previewFailed` |
 | EVD-S03 | `LoadingSkeleton` | `evd.uploads.empty` | n/a | rows by priority | n/a | all rows `evd.upload.waitingConnection`; banner | `evd.upload.uploading` | `captured` rows | `stored` rows (24 h) | `UPLOAD_EXPIRED` → `cmd.error.uploadExpired`; `UPLOAD_INCOMPLETE` → `cmd.error.uploadIncomplete`; `FORBIDDEN` → `evd.upload.notPermitted` | n/a | rows of other users hidden | Upload on mobile data hidden when not Wi-Fi-only | `evd.error.generic` |
 | EVD-S04 | grid skeleton | `evd.grid.empty` | n/a | grid + toggle | `StaleLabel` | read synced thumbnails; downloads `common.offline.needsConnection` | n/a | items `captured` badge | `stored` | n/a | `superseded` badge with link to the replacement | hidden if no `evidence.view` on the action | Download disabled while offline | `ErrorState` |
 | EVD-S05 | `LoadingSkeleton` in panel | `aic.state.none` | n/a | findings + Reviewed | `StaleLabel` | cached findings; Review disabled `common.offline.needsConnection` | `aic.state.running` | n/a | n/a | `FORBIDDEN` → `cmd.error.forbidden` | n/a | panel hidden without `ai.finding.review` | Review disabled offline | `aic.state.unavailable` (never blocks) |
@@ -525,13 +547,22 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | `aic.settings.ackRequired` | Confirm that you understand what gets sent. | `DisabledReason` | 50 | none |
 | `aic.settings.saved` | AI settings saved | Toast | 24 | none |
 | `aic.error.generic` | Something went wrong. Try again. | Generic | 40 | none |
+| `evd.capture.turnOnTorch` | Turn on torch | Button inside the low-light hint (EVD-023) | 20 | none |
+| `evd.capture.torchOn` | Torch is on | Hint after one tap | 20 | none |
+| `evd.preflight.title` | Before you start | Preflight heading (EVD-030) | 24 | none |
+| `evd.preflight.need` | Each laptop needs {photos, plural, one {# photo} other {# photos}}{hasVideo, select, true { and a short video} other {}}. | Preflight requirement | 80 | `photos`, `hasVideo` |
+| `evd.preflight.time` | About {minutes, plural, one {# minute} other {# minutes}} each, about {total, plural, one {# minute} other {# minutes}} for {units, plural, one {# laptop} other {# laptops}}. | Time cost, an estimate | 90 | `minutes`, `total`, `units` |
+| `evd.preflight.storageOk` | Storage is fine: {free} free. | Storage result | 40 | `free` |
+| `evd.web.offline` | Photos need a connection on the web. | Web offline note | 50 | none |
+| `evd.web.videoOnPhone` | Video is added on your phone. | Web video item (EVD-031) | 40 | none |
+| `evd.web.cameraDenied` | The browser can't use the camera. Choose photo files instead. | Webcam blocked | 70 | none |
 
 ### 6.6 Accessibility checklist
 
 | Check | EVD-S01 | EVD-S02 | EVD-S03 | EVD-S04 | EVD-S05 | EVD-S06 | EVD-S07 | EVD-S08 |
 |---|---|---|---|---|---|---|---|---|
 | Focus order defined | ✓ (progress → next item → list) | ✓ (preview → Keep) | ✓ (attention rows first) | ✓ (toggle → grid) | ✓ (heading → findings) | ✓ (trapped; first frame) | ✓ (job → list → picker → Done) | ✓ (switch → limit → Save) |
-| Keyboard path (web) | n/a (mobile) | n/a | n/a | ✓ (toggle arrows, Enter opens) | ✓ | ✓ (Esc closes) | ✓ | ✓ |
+| Keyboard path (web) | ✓ web variant: Tab, Enter to capture, Esc closes the preview (mobile: n/a) | ✓ web inline Keep / Retake | n/a | ✓ (toggle arrows, Enter opens) | ✓ | ✓ (Esc closes) | ✓ | ✓ |
 | Accessible names | ✓ (`accessibilityLabel` "Capture right ports") | ✓ | ✓ ("walkaround.mp4, uploading 41 percent") | ✓ (`aria-label` per cell) | ✓ | ✓ | ✓ | ✓ |
 | Status changes in a polite live region | ✓ | ✓ | ✓ (throttled, EVD-024) | ✓ (toggle announces set) | ✓ (state changes) | ✓ (saved) | ✓ (throttled) | ✓ |
 | Touch targets ≥ 48dp / ≥ 24px, 44px primary | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -540,7 +571,7 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | Reduced motion | ✓ (no shutter animation) | ✓ | ✓ (progress bar steps, no pulsing) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | 200% text without clipping | ✓ | ✓ | ✓ (rows wrap) | ✓ (grid reflows) | ✓ | ✓ | ✓ | ✓ |
 | Errors associated with fields | n/a | ✓ (reason) | n/a | n/a | n/a | ✓ (note) | ✓ | ✓ (quota) |
-| Camera has a manual alternative | ✓ (gallery import where allowed; permission-denied path) | n/a | n/a | n/a | n/a | n/a | ✓ (file picker) | n/a |
+| Camera has a manual alternative | ✓ (gallery import where allowed; permission-denied path; on web the file picker) | n/a | n/a | n/a | n/a | n/a | ✓ (file picker) | n/a |
 | Signature alternative | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 
 Specific rules:
@@ -553,8 +584,8 @@ Specific rules:
 
 | Screen | Web xl ≥1280 | Web lg 1024 | Web md 768 | Web < md | Link 360–480 | Mobile compact < 380dp | Mobile regular |
 |---|---|---|---|---|---|---|---|
-| EVD-S01 | n/a | n/a | n/a | n/a | n/a | checklist list; overlay full-screen; one-line notices | same, notices as cards; landscape overlay with side controls |
-| EVD-S02 | n/a | n/a | n/a | n/a | n/a | full-screen preview, sticky Keep | same |
+| EVD-S01 | Two columns (checklist · webcam and photos) | same | one column, preview after the list | one column, sticky Capture | n/a | checklist list; overlay full-screen; one-line notices | same, notices as cards; landscape overlay with side controls |
+| EVD-S02 | Inline in the photo card | same | same | same | n/a | full-screen preview, sticky Keep | same |
 | EVD-S03 | n/a | n/a | n/a | n/a | n/a | rows stack: thumbnail above text | thumbnail left |
 | EVD-S04 | 4-column grid; side-by-side available | 3 columns | 2 columns; side-by-side stacks | 1 column, toggle only | n/a | list, toggle | list, toggle |
 | EVD-S05 | panel in right column beside findings | same | panel below findings | panel below findings | n/a | section below checklist | same |
@@ -566,8 +597,8 @@ Specific rules:
 
 | Screen | Works offline? | "Needs connection" actions | owner | operations | warehouse | technician |
 |---|---|---|---|---|---|---|
-| EVD-S01 | Yes (capture, queue) | none | full | full | full (their handover/return actions) | full (assigned INSPECT/REPAIR) |
-| EVD-S02 | Yes | none | full | full | full (own scope) | full (assigned) |
+| EVD-S01 | Mobile: yes (capture, queue). Web: **no** (online-only in v1, EVD-031) | Web: Capture, Choose photo files, Use the webcam | full | full | full (their handover/return actions) | full (assigned INSPECT/REPAIR) |
+| EVD-S02 | Mobile: yes. Web: no | Web: Keep, Retake | full | full | full (own scope) | full (assigned) |
 | EVD-S03 | Yes (view and queue); uploads resume online | Retry upload, Upload now on mobile data | full | full | full (own items) | full (own items) |
 | EVD-S04 | Read (synced thumbnails) | Download, Open original | full | full | read-only (scoped actions) | read-only (assigned) |
 | EVD-S05 | Read (cached findings) | Review | full | full | hidden | full (assigned INSPECT/REPAIR) |
@@ -615,6 +646,14 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | EVT-030 | integration | **Given** an upload started by user A in org A **when** user B (same org, no access to that action) or org B calls `presignParts` or `abortUpload` **then** both return `FORBIDDEN`. | EVD-007, EVD-013 |
 | EVT-031 | e2e-web | **Given** a vendor upload in progress **when** the link is revoked **then** the next call returns `LINK_INVALID` and the page shows the neutral page with no data. | EVD-027, EVD-014 |
 | EVT-032 | e2e-mobile | **Given** items in `integrity_failed`, `invalid_media` and `upload_expired` **when** the Uploads list renders **then** each shows its badge with icon and text and a recovery action (Re-upload or Re-capture). | EVD-010, EVD-011, EVD-015 |
+| EVT-033 | e2e-mobile | **Given** a phone with low free storage and a DELIVER of 20 laptops **when** the handover starts **then** the preflight shows the free space against the need for all 20 units before the first scan, video capture is disabled with `evd.capture.storageLow`, a photo can still be captured, and the check runs again when a unit's capture starts. **Given** enough storage **then** `evd.preflight.storageOk` shows. | EVD-020 |
+| EVT-034 | e2e-mobile | **Given** a preview darker than the threshold **when** the overlay evaluates **then** the hint shows a "Turn on torch" button, one tap turns the torch on and the hint reads "Torch is on" and does not repeat, the top torch control still works, capture is never blocked, the button has an accessible name, and on a device without a torch the button is absent. | EVD-023 |
+| EVT-035 | e2e-mobile | **Given** an org policy of 4 photos plus a video and a DELIVER of 3 laptops **when** the stepper (GP-S07) and the web counter handover (GP-S12) open **then** the preflight shows "Each laptop needs 4 photos and a short video", "About 2 minutes each, about 6 minutes for 3 laptops", the storage result on mobile only, and the Wi-Fi-only note when on; it blocks nothing the rules allow, and it does not appear again after the first unit is scanned. | EVD-030, EVD-020, EVD-021 |
+| EVT-036 | unit | **Given** the estimate function and the constants of EVD-OQ-18 **when** it runs for policies of 0, 4 and 8 photos, with and without a video, and 1 and 20 units **then** the per-unit and total minutes equal the table in the test, are never negative, are worded "About", and a policy with no mandated evidence shows no time cost. | EVD-030 |
+| EVT-037 | e2e-web | **Given** the counter handover on the web **when** a photo is taken by webcam, another is chosen as a file, and the browser camera is denied **then** the webcam photo is `source = camera`, the file shows "From file" with `captured_at_verified = false` (or the option is hidden where gallery import is not allowed), location metadata is absent and the long edge is 1600 px in the stored object, a denied camera shows `evd.web.cameraDenied` with the file picker, the video item shows `evd.web.videoOnPhone`, and with the network cut capture is disabled and nothing is queued. | EVD-031, EVD-003, EVD-019 |
+| EVT-038 | integration | **Given** photos uploaded by the web client **when** the server processes them **then** an oversize file returns `MEDIA_LIMIT_EXCEEDED`, a wrong hash gives `integrity_failed`, an invalid file gives `invalid_media`, a stored photo cannot be updated or deleted, only `stored` photos count toward `handover.complete` (EVT-016), a retake of a stored photo creates a superseding record with a reason, a revoked permission returns `FORBIDDEN`, and an org-B user cannot read or presign the keys. | EVD-031, EVD-004, EVD-010, EVD-012, EVD-013, EVD-016, EVD-026 |
+| EVT-039 | a11y | **Given** the web photo capture and the preflight **when** they are walked by keyboard only, with a screen reader, and at 200% text **then** capture, keep and retake work without a pointer, progress is announced politely and throttled (EVD-024), the preflight and the torch/webcam notices are text, and axe reports no violations. | EVD-031, EVD-030, EVD-024 |
+| EVT-040 | visual | **Given** the EVD-S01 web variant (webcam ready, permission denied, uploading, stored, video item, offline) and the preflight in `en-IN` and `ta-IN` **when** snapshots are taken at web xl/md/sm **then** they match the baselines and nothing is clipped. | EVD-030, EVD-031 |
 
 ### 7.2 AI checks
 
@@ -667,10 +706,13 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | EVD-OQ-15 | Can a decided finding be reopened? | No in P0; a mistaken decision is corrected by a new discrepancy | |
 | EVD-OQ-16 | Live-region throttle interval | 10 s per file; tune in assistive-tech testing | |
 | EVD-OQ-17 | Vendor page file types and browser limits (iOS Safari, large files) | MP4/MOV/JPEG/HEIC; confirm in `spikes/rn-multipart-upload/` browser notes | |
+| EVD-OQ-18 | Constants of the time estimate (EVD-030) | 10 s per photo, 45 s per video, 20 s overhead per unit, rounded to the nearest minute (minimum 1), shown as "About". Tune with field data | |
+| EVD-OQ-19 | Should the web photo upload resume after a page reload? | No in v1: a photo is one part and is retried whole; an item not yet `stored` is captured again. Revisit with video on the web | |
+| EVD-OQ-20 | Extras from the UX review §4.3 that are not in recommendation 9: "Tap the label to focus" text on the serial-label overlay, a walkaround cap of about 30–45 seconds with a visible timer, and 720p default | **Not applied.** 720p is already EVD-OQ-01; the cap would change EVD-OQ-02 (3 minutes). Confirm with the `rn-multipart-upload` spike data | Open |
 
 ## 9. Traceability
 
-All 29 evidence requirements (EVD-001…029) and 21 AI requirements (AIC-001…021) are proven by tests EVT-001…032 and AIT-001…025 (AIT-016 adds the release-gate test). Every test cites existing requirement IDs. No orphan tests. Screens EVD-S01…S08 appear in §6.3, §6.4, §6.6, §6.7 and §6.8.
+All 31 evidence requirements (EVD-001…031) and 21 AI requirements (AIC-001…021) are proven by tests EVT-001…040 and AIT-001…025 (AIT-016 adds the release-gate test). Every test cites existing requirement IDs. No orphan tests. Screens EVD-S01…S08 appear in §6.3, §6.4, §6.6, §6.7 and §6.8.
 
 | Requirement group | Proven by |
 |---|---|
@@ -680,3 +722,4 @@ All 29 evidence requirements (EVD-001…029) and 21 AI requirements (AIC-001…0
 | EVD-018..029 UX and conditions | EVT-018..029, EVT-031 |
 | AIC-001..015 pipeline | AIT-001..016 |
 | AIC-016..021 review and settings | AIT-017..025 |
+| EVD-020, EVD-023, EVD-030, EVD-031 (Wave 7) | EVT-033…040 (amended EVD-020: EVT-033; EVD-023: EVT-034; EVD-030: EVT-035, EVT-036, EVT-039, EVT-040; EVD-031: EVT-037…040) |

@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-27
+- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1 and 9): bottom Scan button slot (SHL-004), compact offline banner on mobile (SHL-025), open-on-phone link and web handover route (SHL-055…057, SHL-S14). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones carry a tag `v1` or `v1.x`.
 - **PRD IDs owned:** none
 - **PRD IDs contributed:** §3.1 (information architecture: navigation, role-based views); FND-05 (the search entry point only; behaviour is owned by `search-and-history`)
 - **§5.2 scenarios tested:** none directly. SHT-017 and SHT-018 support "Offline handover submitted twice" and "Vendor link forwarded" by guaranteeing the shell never submits or consumes anything on its own.
@@ -126,7 +127,7 @@ Web top bar and user menu are the same for all roles (search, sync indicator, us
 | SHL-001 | The mobile app shall present React Navigation bottom tabs in the order Home, Assets, Rentals, Actions, More, each with its own native stack. | ubiquitous | §3.1 |
 | SHL-002 | Where the role has no read scope (`useCan`) for a tab's primary resource, the mobile app shall hide that tab, and shall show Home and More to every role. | optional | §3.1, H-9 |
 | SHL-003 | If a user reaches a route outside their read scope (stale navigation state, deep link or notification of a role change), then the app shall show SHL-S09 in the 403 variant and shall not render any part of the destination. | unwanted | §3.1 |
-| SHL-004 | While the Home, Assets or Actions tab is visible, the mobile app shall show a Scan control in that tab's header that opens the `ScanSheet`, with a manual serial entry alternative. | state | §3.4 |
+| SHL-004 | While the Home, Assets or Actions tab is visible, the mobile app shall show a Scan control in that tab's header that opens the `ScanSheet`, with a manual serial entry alternative. Where a screen mounts the shell's `ScanDock` slot (Wave 7: HOM-S02 and SA-S01 only), the app shall also show a full-width Scan button, at least 56dp high with icon and text, in the thumb zone directly above the tab bar and below any `PrimaryActionBar`. It opens the same `ScanSheet` (lookup mode, `single`) with the same manual alternative. The dock supplements the header control and never replaces it; it uses the secondary appearance so the screen keeps one primary action (DS-027); it hides while the on-screen keyboard is open; and it works offline. (amended 2026-10-29, Wave 7) | state | §3.4 |
 | SHL-005 | When a user switches tabs, the app shall preserve each tab's stack and scroll position, and when the user taps the active tab it shall pop that stack to its root. | event | §3.1 |
 | SHL-006 | When the app is installed and the user opens `https://<domain>/q/<public_code>`, the OS shall open the staff app through iOS Universal Links and Android App Links, and the app shall resolve the code to the asset detail screen. | event | H-12 |
 | SHL-007 | The app shall resolve `<public_code>` only against the active organization's local replica, and if no match is found, shall show SHL-S13 "not found" with no hint about other organizations or whether the code exists. | ubiquitous | H-12, §5.1 #10 |
@@ -162,7 +163,7 @@ Web top bar and user menu are the same for all roles (search, sync indicator, us
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
-| SHL-025 | While the device is offline, the shell shall show the `OfflineBanner` with the copy in [CMD §6](../commands-and-sync/spec.md#6-uiux) below the header on every authenticated screen, non-blocking, and shall announce changes in a polite live region. | state | §3.4, CMD-005 |
+| SHL-025 | While the device is offline, the shell shall show the `OfflineBanner` with the copy in [CMD §6](../commands-and-sync/spec.md#6-uiux) below the header on every authenticated screen, non-blocking, and shall announce changes in a polite live region. On mobile the banner shall use the `compact` variant (DS-056): the short message `common.offline.bannerCompact` ("Offline. Scans and handovers save on this phone.") of at most two lines at 360dp in every shipped locale, and a "What works?" toggle that shows the full text. The web banner is unchanged. (amended 2026-10-29, Wave 7) | state | §3.4, CMD-005 |
 | SHL-026 | The shell shall show a sync indicator with exactly one of: Synced, Syncing, Offline, "N unsynced", "Sync paused: sign in". Each shall have an icon and text, and the indicator shall open the Unsynced changes screen. | ubiquitous | §3.4, CMD-014 |
 | SHL-027 | If the session expires (`UNAUTHENTICATED`), then the shell shall show the re-auth sheet with the email locked to the current user and an `OtpStep`, shall keep the command queue untouched (CMD-019), and, if the user dismisses it, shall continue read-only with the indicator "Sync paused: sign in". | unwanted | CMD-019 |
 | SHL-028 | If a different user signs in on a device holding another user's queued commands, then the shell shall show the count of held commands only (no content, no actor name), shall state that they upload when the original user signs in, and shall offer discard only to the owner, inside Unsynced changes (CMD-020). | unwanted | CMD-020 |
@@ -207,6 +208,9 @@ Web top bar and user menu are the same for all roles (search, sync indicator, us
 | SHL-052 | While the Home, Assets or Actions tab is visible, the mobile app shall show a **Search icon** (with the accessible label `shl.header.search`) in that tab's header, beside the Scan control (SHL-004), which opens the mobile search screen of [search-and-history](../search-and-history/spec.md). The icon shall be at least 44 px, shall work offline against the local index, and shall not appear on More or on stack screens. | state | §3.4, SRH |
 | SHL-053 | The external link bundle (SHL-035) shall load exactly these copy namespaces: `lnk.`, `exn.link.` (extensions link strings), `shl.link.` and `common.`, plus namespaces listed by the secure-links spec (LNK-050). It shall not load the staff `exn.` strings or any other namespace, and the 150 KB budget includes the `exn.link.` strings. | ubiquitous | SHL-035, SHL-038 |
 | SHL-054 | The language picker (in Profile & sessions, owned by workspace-and-team WSP) shall offer all seven locales (H-24): English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ, मराठी, বাংলা, each in its own script, and the shell locale resolver (SHL-041) shall accept `en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`. A locale with AI status `below_threshold` still loads the UI. | ubiquitous | H-24 |
+| SHL-055 | When the app is installed and the user opens `https://<domain>/open/action/<actionId>` (the QR of "Use my phone" in GP-S12), the OS shall open the staff app through iOS Universal Links and Android App Links. If the user is signed out, the app shall keep the target, sign in, and continue (SHL-008). It shall resolve the id only against the active organization's local replica and open the action (SA-S02), and for an `executing` DELIVER open the handover stepper (GP-S07) on its first incomplete step (GP-044, GP-065). If the id is not found or not in the user's scope, it shall show SHL-S14's neutral message, identical for both cases and with no hint about other organizations or whether the id exists (SHL-007, SHL-030). The link carries no token and grants nothing: it is navigation only, and every command is still checked by `can()` on the server. `v1`. | event | H-12, §5.1 #10 |
+| SHL-056 | The web admin shall register the route `/actions/:actionId/handover` for the counter handover (GP-S12). Its `beforeLoad` guard shall require `action.read` and `handover.scanOut` and, on denial, render SHL-S09 in the 403 variant (SHL-018). Its breadcrumb shall read Home > Actions > {action} > Hand over. SHL-017 is unchanged: no web or mobile route creates or reserves a rental other than the web wizard. `v1`. | ubiquitous | §3.1, H-10 |
+| SHL-057 | When `/open/action/<actionId>` is opened in a browser without the app, or on a desktop, the web host shall serve a static neutral page "Open this in the Gearlivo app" with store links and "Sign in on the web", showing no organization name, no action data and no hint that the id exists. The page shall send `X-Robots-Tag: noindex` and `Cache-Control: no-store`, and load no third-party script or font (SHL-037). `v1`. | event | §5.1 #10 |
 ## 5. Commands
 
 | Command | Path | Permission | Success effect | Error codes | Requirements |
@@ -226,6 +230,7 @@ All commands follow the [Commands & sync spec](../commands-and-sync/spec.md) (`C
 | CMD §5.2 error codes | `409 ORG_SWITCH_BLOCKED` ("Sync or discard unsynced changes before switching organization", copy key `shl.org.switchBlocked`) · `404 NOT_FOUND` (generic record or route miss; the body never says why; copy key `shl.notAvailable.body`) |
 | workspace-and-team permissions | `asset.read`, `rental.read`, `action.read`, `customer.read`, `vendor.read`, `finance.read`, `report.read`, `org.settings.manage` as the read-scope keys that drive navigation (§3). Role defaults as in §3.1. |
 | Server config | A `client-config` read returning `min_app_version` per platform, used for the update-required check before a command is sent (complements CMD-024). |
+| Wave 7 (2026-10-29) | **No new command, error code or permission key.** New routes (not commands): `/open/action/:actionId` (SHL-055, SHL-S14; universal and app link, plus the browser neutral page of SHL-057) and the web route `/actions/:actionId/handover` (SHL-056; guard `action.read` and `handover.scanOut`). Association files: add `/open/action/*` to the iOS `apple-app-site-association` and the Android `assetlinks` path list next to `/q/*`. New copy keys: `shl.dock.scan`, `shl.actionLink.*`. The `ScanDock` slot (SHL-004) is a shell layout slot, not a command or a composite |
 
 ### 5.y Design-system requests
 
@@ -258,7 +263,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and is the
 
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| SHL-S01 | Mobile app frame (tab bar + header) | M | Root navigator | all | Switch tab / Scan | App launch | SHL-001…005, 011, 048 |
+| SHL-S01 | Mobile app frame (tab bar + header) | M | Root navigator | all | Switch tab / Scan | App launch | SHL-001…005, 011, 025, 048 |
 | SHL-S02 | More tab | M | Tab 5, `More` stack | all | Open the chosen item | Tab bar | SHL-010, 011, 022 |
 | SHL-S03 | Web app frame (sidebar + top bar) | W | Layout route `/_app` | all | Navigate | Any admin URL | SHL-012…015, 018, 020, 045…047 |
 | SHL-S04 | Org switcher | M, W | More → Org switcher (M); user menu (W) | all with ≥ 2 orgs | Switch organization | More, user menu, org name in header | SHL-022…024 |
@@ -271,6 +276,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and is the
 | SHL-S11 | Sign-out placement and confirm | M, W | More (M); user menu (W) | all | Sign out | More, user menu | SHL-032 |
 | SHL-S12 | Global status strip (offline banner, sync indicator, presence) | M, W | Below header (banner); top bar (indicator); record header (presence) | all | Open Unsynced changes | Connectivity change, record open | SHL-025, 026, 033, 034, 050 |
 | SHL-S13 | QR link resolver | M, L | `/q/:public_code` | staff (M); anyone (browser) | Open asset / (browser: report page) | Universal or App Link, camera scan | SHL-006…009 |
+| SHL-S14 | Action link resolver | M, L | `/open/action/:actionId` | staff (M); anyone (browser, neutral page) | Open the action | Universal or App Link from the "Use my phone" QR (GP-S12) | SHL-055, SHL-057, SHL-008 |
 
 The Unsynced changes screen (CMD §6) and Uploads screen (EVD §6) are owned by those specs. The shell only places them (More rows, sync indicator, user menu).
 
@@ -281,7 +287,7 @@ The Unsynced changes screen (CMD §6) and Uploads screen (EVD §6) are owned by 
 #### SHL-S01 Mobile app frame
 
 - **Purpose:** what is next / what we own. One tap to the four work areas.
-- **Content priority:** 1) screen content 2) `OfflineBanner` when offline 3) tab bar 4) header Scan.
+- **Content priority:** 1) screen content 2) `OfflineBanner` when offline 3) tab bar 4) header Scan, and on HOM-S02 and SA-S01 the bottom Scan dock directly above the tab bar (SHL-004).
 - **Layout (compact, owner with 5 tabs):**
 
 ```
@@ -303,7 +309,8 @@ The Unsynced changes screen (CMD §6) and Uploads screen (EVD §6) are owned by 
 ```
 
   Technician (4 tabs): `[Home] [Assets] [Actions] [More]`, each tab wider. Rentals does not exist in their navigator.
-- **Actions:** primary: switch tab. Secondary: Scan and Search icon (Home, Assets, Actions headers only; SHL-004, SHL-052). No dangerous actions.
+- **Scan dock (Wave 7, SHL-004):** on HOM-S02 and SA-S01 a full-width Scan button (56dp, icon and text, secondary appearance) sits directly above the tab bar, below any `PrimaryActionBar`; it opens the same `ScanSheet` as the header control. Other screens show no dock.
+- **Actions:** primary: switch tab. Secondary: Scan and Search icon (Home, Assets, Actions headers only; SHL-004, SHL-052), and the Scan dock where a screen mounts it. No dangerous actions.
 - **Data:** `useCan('asset.read' | 'rental.read' | 'action.read')`; `sdk.sync.status` (SyncAdapter `status`); `selectUnsyncedCount`.
 
 #### SHL-S02 More tab
@@ -451,6 +458,13 @@ Invalid state: no org name
 - **Flow (browser):** the host serves the public report page owned by `service-and-replacement`.
 - **Data:** `selectAssetByPublicCode`.
 
+#### SHL-S14 Action link resolver
+
+- **Purpose:** from the "Use my phone" QR on a desk screen to the same handover on the phone in one step.
+- **Flow (app):** open `/open/action/<actionId>` → (signed in?) → look up the action in the local replica → found and in scope: replace the route with the action (SA-S02), or the handover stepper for an `executing` DELIVER; otherwise show "We can't open that action. Check you are signed in to the right workspace." with "Go to Home". The message is the same for not found and not allowed, and never names an organization.
+- **Flow (browser):** a static page "Open this in the Gearlivo app" with store links and "Sign in on the web". No data, no organization name (SHL-057).
+- **Data:** `selectActionById` (local replica). No command.
+
 ### 6.3 Component mapping
 
 | Region / element | Web (shadcn/ui) | Mobile (RN Reusables) | DS composite | Notes |
@@ -476,13 +490,16 @@ Invalid state: no org name
 | Presence line | text in header slot | text in header slot | `RecordHeader` slot | §5.y |
 | Link shell frame | plain HTML + CSS (no shadcn runtime beyond tokens) | n/a | `LinkPageShell`, `OtpStep` | Separate bundle ≤ 150 KB gz |
 | QR resolver | n/a (browser: public report page) | screen with `LoadingSkeleton`, `EmptyState` | `ScanField` | |
+| Bottom Scan dock | n/a | RNR `Button` (icon + text), full width, 56dp, above the tab bar | `ScanSheet` | HOM-S02 and SA-S01 only (SHL-004) |
+| Compact offline banner | n/a | RNR `Alert` + disclosure `Button` | `OfflineBanner` (`compact`) | SHL-025, DS-056 |
+| Action link resolver | static neutral page (browser) | screen with `LoadingSkeleton`, `EmptyState` | `EmptyState`, `ErrorState` | SHL-S14 |
 | Skip link, landmarks | native HTML | n/a | n/a | SHL-045, 046 |
 
 Screen coverage of the rows above:
 
 | Screen | Rows used |
 |---|---|
-| SHL-S01 | Bottom tab bar, Header scan control, Offline banner, Sync indicator, First-sync loading |
+| SHL-S01 | Bottom tab bar, Header scan control, Bottom Scan dock, Offline banner, Compact offline banner, Sync indicator, First-sync loading |
 | SHL-S02 | More list, Sync indicator (count), Org switcher entry |
 | SHL-S03 | Sidebar, Top bar, Breadcrumbs, Global search trigger, Sync indicator, User menu, Skip link, Offline banner |
 | SHL-S04 | Org switcher |
@@ -495,6 +512,7 @@ Screen coverage of the rows above:
 | SHL-S11 | Sign-out confirm |
 | SHL-S12 | Offline banner, Sync indicator, Presence line, First-sync loading |
 | SHL-S13 | QR resolver |
+| SHL-S14 | Action link resolver |
 
 ### 6.4 States matrix
 
@@ -502,7 +520,7 @@ Cells give a copy key or behaviour. `n/a` where not applicable.
 
 | Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected (code → copy key) | Conflict | Permission hidden | Disabled with reason | Error |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| SHL-S01 | Skeleton in content; tabs usable | Home empty state (HOM) | n/a | Tabs + content | n/a | Banner `shl.offline.banner`; tabs stay | n/a | More badge shows count | Badge cleared | n/a | n/a | Tab not rendered (SHL-002) | Scan disabled while camera permission denied: `shl.scan.denied` | S10 boundary |
+| SHL-S01 | Skeleton in content; tabs usable | Home empty state (HOM) | n/a | Tabs + content | n/a | Mobile: compact banner `common.offline.bannerCompact` with "What works?" (full text `shl.offline.banner`); tabs stay; the Scan dock still works | n/a | More badge shows count | Badge cleared | n/a | n/a | Tab not rendered (SHL-002) | Scan (header and dock) disabled while camera permission denied: `shl.scan.denied` | S10 boundary |
 | SHL-S02 | Rows render at once (local) | Only always-on rows | n/a | Role-gated rows | n/a | Org switch row: `shl.needsConnection` | n/a | Count on Unsynced row | Count 0 | n/a | n/a | Row not rendered | Org switch blocked: `shl.org.switchBlocked` | S10 |
 | SHL-S03 | Frame renders; content skeleton | n/a | n/a | Sidebar by role | n/a | Banner + indicator "Offline" | n/a | Indicator "N unsynced" | Indicator "Synced" | n/a | n/a | Item not rendered | Item for unmet gate never shown | S10 (route level) |
 | SHL-S04 | `shl.org.switching` | n/a (shown only with ≥ 2 orgs) | n/a | Org list, active checked | n/a | Rows disabled: `shl.needsConnection` | `shl.org.switching` | n/a | Switch done; Home | `FORBIDDEN` → `shl.org.notMember` | n/a | Not rendered with 1 org | `ORG_SWITCH_BLOCKED` → `shl.org.switchBlocked` + "Sync now" | `shl.error.generic` + retry |
@@ -515,6 +533,7 @@ Cells give a copy key or behaviour. `n/a` where not applicable.
 | SHL-S11 | n/a | n/a | n/a | `shl.signOut.confirm` | n/a | Allowed offline (local delete); server revoke on next online | `shl.signOut.working` | CMD-029 dialog if queued | Signed out | n/a | n/a | n/a | n/a | `shl.error.generic` |
 | SHL-S12 | Indicator "Syncing"; first sync skeleton `shl.firstSync` | n/a | n/a | Indicator states | Indicator "Syncing" until fresh | `shl.offline.banner`; presence hidden | "Syncing" | "N unsynced" | "Synced" | n/a | n/a | Presence shows only readable users | n/a | First sync failed: `shl.firstSync.failed` + retry |
 | SHL-S13 | `shl.qr.resolving` | n/a | n/a | Redirect to asset | n/a | Works from local replica | n/a | n/a | n/a | n/a | n/a | Asset not in scope → `shl.qr.notFound` | n/a | `shl.qr.notFound` + "Enter serial" |
+| SHL-S14 | `shl.actionLink.resolving` | n/a | n/a | Redirect to the action or stepper | n/a | Works from the local replica | n/a | n/a | n/a | not found or not in scope → `shl.actionLink.notFound` (same text) | n/a | n/a | n/a | `shl.actionLink.notFound` + "Go to Home" |
 
 ### 6.5 Copy
 
@@ -605,6 +624,13 @@ Namespace `shl.`. Rules: sentence case; state only verified facts; no concatenat
 | shl.link.done.title | All done | Generic done title; owner specs may override body | 20 | |
 | shl.link.footer.privacy | Privacy | Footer link | 16 | |
 | shl.link.footer.powered | Powered by Gearlivo | Footer | 30 | |
+| shl.dock.scan | Scan | Bottom Scan dock label, always with icon (same text as `shl.header.scan`) | 10 | |
+| shl.actionLink.resolving | Opening the action… | S14 | 30 | |
+| shl.actionLink.notFound | We can't open that action. Check you are signed in to the right workspace. | S14, same text for not found and not allowed; no organization name | 90 | |
+| shl.actionLink.webTitle | Open this in the Gearlivo app | Browser neutral page (SHL-057) | 40 | |
+| shl.actionLink.webBody | Install the app and sign in to continue your handover. | Browser neutral page | 70 | |
+| shl.actionLink.store | Get the app | Store link | 16 | |
+| shl.actionLink.signInWeb | Sign in on the web | Link | 24 | |
 
 ### 6.6 Accessibility checklist
 
@@ -679,6 +705,13 @@ Global rules (SHL-045…049) apply to all screens. Per screen:
   - [ ] Resolving state announced; on failure focus moves to the message and "Enter serial".
   - [ ] Manual alternative to scanning is present.
   - [ ] Targets ≥ 48dp.
+- **SHL-S01 (Wave 7 additions)**
+  - [ ] The Scan dock comes after the content and the `PrimaryActionBar` in focus order and before the tab bar; its label is "Scan" and it is ≥ 56dp.
+  - [ ] The compact offline banner announces once per transition; the "What works?" toggle has `accessibilityState.expanded` and does not announce on toggle.
+- **SHL-S14**
+  - [ ] Resolving state announced; on failure focus moves to the message and "Go to Home".
+  - [ ] The browser page has one main landmark, store links and a sign-in link with visible text, and no data.
+  - [ ] Targets ≥ 48dp / 44px.
 
 ### 6.7 Responsive behaviour
 
@@ -697,6 +730,7 @@ Global rules (SHL-045…049) apply to all screens. Per screen:
 | SHL-S11 | AlertDialog 420px | Same | Same | Full-width dialog | n/a | Bottom sheet dialog | Same |
 | SHL-S12 | Indicator shows icon + text | Icon + text | Icon + text | Icon only with `aria-label`; text in the popover | n/a | Banner wraps; indicator in header as icon + count | Icon + text |
 | SHL-S13 | n/a (browser shows report page) | n/a | n/a | n/a | Report page is a link page (owner spec) | Centred message | Same |
+| SHL-S14 | n/a (browser: centred neutral page) | n/a | n/a | n/a | Neutral page is a link-shell page (360–480) | Centred message | Same |
 
 ### 6.8 Offline and permission variants
 
@@ -715,12 +749,13 @@ Global rules (SHL-045…049) apply to all screens. Per screen:
 | SHL-S11 | Yes (local delete; server revoke later) | Server session end | full | full | full | full |
 | SHL-S12 | Yes | None | full | full | full | full (presence shows only readable users) |
 | SHL-S13 | Yes (local lookup) | None | full | full | full | disabled (reason: not in your assigned scope shows `shl.qr.notFound`) |
+| SHL-S14 | Yes (local lookup); the browser page needs a connection | None | full | full | full (assigned action only; otherwise the neutral message) | full (assigned INSPECT/REPAIR only; otherwise the neutral message) |
 
 Roles' "full" for shell screens means the role can use the screen; the gating inside is in §3.1.
 
 ### 6.9 Instrumentation
 
-No personal data. Events: `shell.tab_viewed {tab}`, `shell.scan_opened {from_tab}`, `shell.org_switched`, `shell.reauth_shown`, `shell.reauth_completed`, `shell.update_required_shown`, `shell.not_available_shown {variant}`, `shell.error_boundary_shown {route_id}`, `link.shell_loaded {purpose, state}`. These support the activation funnel (time to first scan or first handover) in PRD §8.1.
+No personal data. Events: `shell.tab_viewed {tab}`, `shell.scan_opened {from_tab}`, `shell.org_switched`, `shell.reauth_shown`, `shell.reauth_completed`, `shell.update_required_shown`, `shell.not_available_shown {variant}`, `shell.error_boundary_shown {route_id}`, `link.shell_loaded {purpose, state}`, `shell.scan_dock_used {screen}`, `shell.action_link_opened {result}`. These support the activation funnel (time to first scan or first handover) in PRD §8.1.
 
 ## 7. Acceptance tests
 
@@ -786,13 +821,21 @@ No personal data. Events: `shell.tab_viewed {tab}`, `shell.scan_opened {from_tab
 | SHT-058 | e2e-mobile | **Given** the Home, Assets and Actions tabs **when** each is shown **then** the header has a Search icon (44 px, label "Search") beside Scan that opens the search screen, also when offline; **and** More has neither. | SHL-052 |
 | SHT-059 | integration | **Given** the link bundle build **when** CI lists the loaded copy namespaces **then** they are `lnk.`, `exn.link.`, `shl.link.`, `common.` (plus listed purpose namespaces), no staff `exn.` key is present, and the size is at most 150 KB gzipped. | SHL-053 |
 | SHT-060 | unit | **Given** each of the seven locale codes and an unknown one **when** the language picker and resolver run **then** all seven are offered in their own script and resolve, and the unknown one falls back per SHL-041. | SHL-054 |
+| SHT-061 | e2e-mobile | **Given** the Home tab for warehouse and technician (HOM-S02) and the Actions tab (SA-S01) **when** each is shown **then** a full-width Scan dock of at least 56dp sits above the tab bar and below any primary action, the header Scan control is still present, both open the `ScanSheet` in lookup `single` mode with manual entry, the dock works offline and hides while the keyboard is open, and the screen still has exactly one primary action. **Given** HOM-S01, Assets, Rentals and More **then** no dock exists. | SHL-004 |
+| SHT-062 | a11y | **Given** SA-S01 and HOM-S02 with a screen reader and at 200% text **when** the screen is walked **then** the dock is reached after the content, labelled "Scan", still ≥ 56dp, and does not cover the last list row. | SHL-004 |
+| SHT-063 | e2e-mobile | **Given** the app offline at 360dp in `en-IN`, `ta-IN` and `te-IN` **when** any tab is open **then** the compact banner shows at most two lines and "What works?" expands the full text; one announcement per transition; the web banner is unchanged. | SHL-025, DS-056 |
+| SHT-064 | e2e-mobile | **Given** the app installed **when** `https://<domain>/open/action/<actionId>` of an `executing` DELIVER is opened (iOS and Android) **then** the app opens the handover stepper on the first incomplete step; **given** signed out **then** sign-in runs and the app lands on the target; **given** an id not in the replica, one in another organization and one outside the user's scope **then** the three results are identical `shl.actionLink.notFound` with no organization name; and the link contains no token. | SHL-055 |
+| SHT-065 | e2e-web | **Given** each role **when** `/actions/:actionId/handover` is opened **then** owner and operations load GP-S12, warehouse loads it only for an assigned action, a technician and a user without `handover.scanOut` see SHL-S09 (403), and the breadcrumb reads Home > Actions > {action} > Hand over. | SHL-056, SHL-018 |
+| SHT-066 | e2e-web | **Given** a browser without the app **when** `/open/action/<actionId>` is opened for a real and for an unknown id **then** the same static neutral page shows with store links and "Sign in on the web", no organization name or action data, `X-Robots-Tag: noindex` and `Cache-Control: no-store`, and no third-party request. | SHL-057, SHL-037 |
+| SHT-067 | integration | **Given** a user of org A and an action id of org B **when** `/open/action/<id>` resolves **then** the result is identical to an unknown id (SHL-S14 not found), and the replica holds no row of org B. | SHL-055, SHL-024 |
+| SHT-068 | visual | **Given** SHL-S01 with the dock (HOM-S02 and SA-S01) and the compact banner, and SHL-S14 **when** snapshots are taken at compact, regular, 200% text, dark mode and reduced motion **then** nothing clips and state uses icon + text. | SHL-004, SHL-025, SHL-055 |
 Test coverage required by the template:
 - Happy paths: SHT-001, 007, 013, 028.
 - Failure paths: SHT-004, 008, 019, 031, 034, 043.
 - Offline behaviour: SHT-024, 026, 044, 054.
 - Revoked permission: SHT-004, 019, 030 (held commands after a user change), 037.
 - Tenant isolation: SHT-008, 025, 037, 056.
-- UI states from §6.4: S01 SHT-001/026/054, S02 SHT-011, S03 SHT-013/016, S04 SHT-023/024/025, S05 SHT-040/042/044, S06 SHT-028/029, S07 SHT-031/032, S08 SHT-030, S09 SHT-004/020/033, S10 SHT-034, S11 SHT-035, S12 SHT-026/027/036/038/054, S13 SHT-007/008/009.
+- UI states from §6.4: S01 SHT-001/026/054, S02 SHT-011, S03 SHT-013/016, S04 SHT-023/024/025, S05 SHT-040/042/044, S06 SHT-028/029, S07 SHT-031/032, S08 SHT-030, S09 SHT-004/020/033, S10 SHT-034, S11 SHT-035, S12 SHT-026/027/036/038/054, S13 SHT-007/008/009, S14 SHT-064/066/067.
 
 Tools: Vitest, Playwright (web), Maestro (mobile), axe (a11y).
 
@@ -809,7 +852,8 @@ Tools: Vitest, Playwright (web), Maestro (mobile), axe (a11y).
 | SHL-OQ-07 | Does a technician's Assets tab show "assigned only" assets, or all assets with a read-only view? | Assigned only (matches sync scope in CMD §3) | |
 | SHL-OQ-08 | Privacy page URL and owner for the link-shell footer. | Static page on the product domain, owned by the founder | |
 | SHL-OQ-09 | Should switching organization keep a per-organization local database (fast switch) or wipe and resync? | Wipe and resync (SHL-024); revisit if switches are common | |
+| SHL-OQ-10 | Should the Scan dock also appear on the Assets tab? | No in Wave 7 (only HOM-S02 and SA-S01, UX review rec. 9). Revisit with field feedback | |
 
 ## 9. Traceability
 
-Requirements SHL-001…054 each map to at least one test in SHT-001…060 (SHL-051…054 by SHT-057…060) (§7 "Proves" column). Every test proves at least one requirement. Screens SHL-S01…S13 appear in §6.3 (as regions or elements), §6.4, §6.6, §6.7 and §6.8. No requirement is verified by design review only; layout details of §6.2 wireframes are checked by SHT-055 (visual).
+Requirements SHL-001…057 each map to at least one test in SHT-001…068 (SHL-051…054 by SHT-057…060; Wave 7: SHL-004 by SHT-005, SHT-061, SHT-062; SHL-025 by SHT-026, SHT-063; SHL-055 by SHT-064, SHT-067, SHT-068; SHL-056 by SHT-065; SHL-057 by SHT-066) (§7 "Proves" column). Every test proves at least one requirement. Screens SHL-S01…S14 appear in §6.3 (as regions or elements), §6.4, §6.6, §6.7 and §6.8. No requirement is verified by design review only; layout details of §6.2 wireframes are checked by SHT-055 (visual).

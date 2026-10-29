@@ -4,13 +4,14 @@
 - **Status:** Draft
 - **Approval blocked by:** [ADR-0015 UI stack and tokens](../../architecture/adr/0015-ui-stack-and-tokens.md) and [ADR-0016 i18n and content](../../architecture/adr/0016-i18n-and-content.md) (both Proposed), and the spike [`spikes/rn-reusables-cli/`](../../../spikes/rn-reusables-cli/README.md) (React Native Reusables on bare RN CLI). This spec cannot move to Approved until both ADRs are Accepted and the spike's `RESULT.md` is recorded.
 - **Date:** 2026-10-27
+- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 7, 8 and 10): new composites DS-051…DS-056, default palette DS-057/058, Indic typography DS-039/040/059/060, Appendix E.8. Every changed requirement is marked "(amended 2026-10-29, Wave 7)"; every new one carries a tag `v1` or `v1.x` (WAVE-7-DECISIONS #9).
 - **PRD IDs owned:** none (cross-cutting; every feature spec consumes this one)
 - **PRD IDs contributed:** §3.4 UX rules (status display, one primary action, scan fallback, confirm dangerous, queued/synced/rejected visibility) · §9.4 Accessibility (keyboard-friendly admin flows, readable touch targets, status text independent of colour)
 - **§5.2 scenarios tested:** none
 - **Research:** [`docs/research/design-system.md`](../../research/design-system.md), non-overlap verdict CLEAR
 - **ADRs:** [0015 UI stack and tokens](../../architecture/adr/0015-ui-stack-and-tokens.md) (Proposed) · [0016 i18n and content](../../architecture/adr/0016-i18n-and-content.md) (Proposed) · [0007 clients and SDK](../../architecture/adr/0007-clients-and-sdk.md) (Accepted)
 - **Depends on specs:** [commands-and-sync](../commands-and-sync/spec.md) (status contract CMD-014, error codes). Consumed by every other spec.
-- **Platforms:** Mobile (RN CLI) / Web admin / External link page
+- **Platforms:** Mobile (RN CLI) / Web admin / External link page / Public pages (new platform letter **P**, 2026-10-29: indexable marketing and free-tool pages, served by a separate bundle that uses tokens and a subset of `ui-web`; never the `/l/` link shell)
 - **Prefixes:** requirements `DS-` · tests `DST-` · screens `DS-S` · open questions `DS-OQ-` · copy namespace `common.`
 - **Design system version:** this spec defines version `0.1` (Draft). Feature specs record the version they use.
 
@@ -24,7 +25,7 @@ Vocabulary (states, roles, composites, command names): [_vocabulary.md](../_voca
 | [B](#appendix-b-domain-state-mapping) | Domain state mapping (every vocabulary enum value) |
 | [C](#appendix-c-typography-spacing-radius-elevation-motion-breakpoints-icons) | Typography, spacing, radius, elevation, motion, breakpoints, icons |
 | [D](#appendix-d-primitive-inventory) | Primitive inventory (shadcn, RNR, gaps, substitutes) |
-| [E](#appendix-e-composite-specs) | Composite specs (all vocabulary §12 composites) |
+| [E](#appendix-e-composite-specs) | Composite specs (all vocabulary §12 composites, plus the Wave 7 composites in E.8) |
 | [F](#appendix-f-quality-gates) | Quality gates (Storybook, axe, contrast, keyboard, visual) |
 | [G](#appendix-g-content-and-i18n-rules) | Content and i18n rules |
 
@@ -95,9 +96,9 @@ UI/UX requirements live here with the same prefix. Each is proven by a test in �
 | DS-004 | While the operating system theme is dark, the apps shall render the dark token set, and shall switch live when the system setting changes, without a reload or restart. | state |  |
 | DS-005 | Every foreground/background token pair declared in `contrast.pairs.json` shall meet WCAG 2.1 AA in both themes: text at least 4.5:1, UI components and focus indicators at least 3:1. | ubiquitous | §9.4 |
 | DS-006 | If a declared pair fails its threshold, or a `*-foreground` token has no declared pair, then CI shall fail and list the pair, the theme and the measured ratio. | unwanted | §9.4 |
-| DS-007 | The brand hue shall exist only as the primitive ramp `color.brand.*` behind the semantic `primary` tokens, so a re-brand changes no component source file. | ubiquitous |  |
+| DS-007 | The brand hue shall exist only as the primitive ramp `color.brand.*` (default: Radix `indigo`, 12 steps) and the neutral ramp `color.neutral.*` (default: Radix `sand`), behind the semantic tokens, so a re-brand (Directions A, B or C of the [UX review](../../strategy/ux-review.md) §6) changes only primitive and semantic alias files and no component source file. The default is Ink + Indigo on Radix Colors v3 (DS-057), pending founder decision D-10. (amended 2026-10-29, Wave 7) | ubiquitous |  |
 | DS-008 | Spacing shall follow an 8px grid; the 4px half-step shall be used only for inline gaps (icon to label, badge internals), enforced by lint. | ubiquitous |  |
-| DS-009 | The apps shall set text in Inter with Noto Sans Devanagari as fallback, set serials and IDs in JetBrains Mono, and use tabular numerals for money, counts and dates. | ubiquitous | §9.4 |
+| DS-009 | The apps shall set text in Inter with per-script Noto Sans fallbacks (Devanagari, Telugu, Tamil, Kannada, Bengali), set serials and IDs in JetBrains Mono, and use tabular numerals for money, counts and dates. All fonts shall be self-hosted and bundled: no build output of an app or of the public site shall request a third-party font host. (The prototype loads Inter from the Google Fonts CDN. That is a mock-only exception and shall not be copied into the apps or the public site.) (amended 2026-10-29, Wave 7) | ubiquitous | §9.4 |
 | DS-010 | Application and composite code shall take colour, spacing, radius and type values from tokens only; lint shall reject raw hex/rgb colours. | ubiquitous |  |
 | DS-011 | While the user has reduced motion enabled, the system shall disable non-essential animation: durations resolve to 0, spinners render as a static icon with the text label, and skeletons do not shimmer. | state | §9.4 |
 | DS-012 | Web layouts shall use the breakpoints sm 640 / md 768 / lg 1024 / xl 1280, link pages shall be laid out for 360–480 px first, and mobile shall distinguish compact (< 380dp) from regular; each composite shall document its behaviour at these sizes. | ubiquitous |  |
@@ -142,8 +143,8 @@ UI/UX requirements live here with the same prefix. Each is proven by a test in �
 | DS-036 | Every interactive composite shall be fully operable by keyboard (web) with a visible focus indicator of at least 3:1 contrast and a documented key map. | ubiquitous | §9.4 |
 | DS-037 | Every story shall pass axe with zero serious or critical violations in light and dark. | ubiquitous | §9.4 |
 | DS-038 | Composites shall remain usable, without clipping or loss of function, at 200% text scale (web zoom, mobile font scale). | ubiquitous | §9.4 |
-| DS-039 | Composites shall contain no user-visible string literals; all text shall come from copy keys, and the pseudo-locale build (+40% length) shall show no clipped essential text. | ubiquitous |  |
-| DS-040 | Composites shall render Devanagari without clipping (line height at least 1.5) and shall keep Latin digits for serials and amounts. | ubiquitous | §9.4 |
+| DS-039 | Composites shall contain no user-visible string literals; all text shall come from copy keys. The pseudo-locale build (+40% length) shall show no clipped essential text, and CI shall also take visual snapshots of the ten busiest screens (Appendix F.1) in the real `ta-IN` and `te-IN` locales, because Tamil and Telugu are among the longest and tallest of the seven scripts and +40% is not enough. (amended 2026-10-29, Wave 7) | ubiquitous |  |
+| DS-040 | Composites shall render every supported script without clipping, using the per-script line-height tokens of Appendix C.1 (Latin 1.5, Devanagari and Bengali 1.6, Tamil 1.6, Telugu and Kannada 1.7). The token shall be chosen from the script of the text, not from the UI locale. Row, cell, input, badge and tab heights shall grow with the text (a minimum height, never a fixed height). Indic text shall carry no letter-spacing and no case transform (DS-059). Serials and amounts keep Latin digits. (amended 2026-10-29, Wave 7) | ubiquitous | §9.4 |
 | DS-041 | Icons shall come from lucide / lucide-react-native only; decorative icons shall be hidden from assistive technology, and every status icon shall have an adjacent text label. | ubiquitous | §9.4 |
 | DS-042 | Each composite state shall have a visual baseline in light and dark, at compact and regular (mobile) and at sm to xl (web). | ubiquitous |  |
 | DS-043 | The design system shall export no board, kanban, comment-input, inbox, notification-bell or chat component. The only exception is the scoped one in DS-048. | ubiquitous |  |
@@ -162,8 +163,18 @@ UI/UX requirements live here with the same prefix. Each is proven by a test in �
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
 | DS-048 | The overlap lint of DS-043 shall allow exactly two exports, `MessageList` and `MessageDraft`, and only when imported from a screen of the [rental-messaging](../rental-messaging/spec.md) spec (H-23). The lint shall fail the build if either is imported by any other spec's screen, if either is exported from the shared composite index without the `rental-messaging` scope tag, or if the IP gate for rental-messaging is not marked passed. Both stay bound to one subject, with no inbox, no cross-subject list, no staff-to-staff mode and no notification bell. The copy lint warning on "thread", "chat", "reply" and "inbox" stays on everywhere else. | unwanted | H-23, guardrails §2.4 |
-| DS-049 | The design system shall provide the composites `TranscriptView`, `AudioPlayer`, `UsageMeter`, `WizardSteps`, `FileDropzone`, `FieldDiff`, `OtpInput` and `WeekHoursEditor`, each with purpose, slots, accessibility contract and using specs as given in Appendix E.7. `TranscriptView` shall have no input, composer or reply slot (DS-020 applies). `OtpInput` shall use `autocomplete="one-time-code"` and a live-region error (DS-044). `UsageMeter` shall never convey the 80% warning by colour alone (DS-014). | ubiquitous | AVR, ONB, SA, WSP |
+| DS-049 | The design system shall provide the composites `TranscriptView`, `AudioPlayer`, `UsageMeter`, `WizardSteps`, `FileDropzone`, `FieldDiff`, `OtpInput` and `WeekHoursEditor`, each with purpose, slots, accessibility contract and using specs as given in Appendix E.7. `TranscriptView` shall have no input, composer or reply slot (DS-020 applies). `OtpInput` shall use `autocomplete="one-time-code"` and a live-region error (DS-044). `UsageMeter` shall never convey the 80% warning by colour alone (DS-014). Wave 7: `UsageMeter`, `WizardSteps` and `FileDropzone` gain the extensions in DS-053 and DS-054. (amended 2026-10-29, Wave 7) | ubiquitous | AVR, ONB, SA, WSP |
 | DS-050 | The design system shall provide a `StateBadge` group `homeSeverity` (`attention`, `warning`, `info`; icon and text, DS-014), a web `RecordList` variant `inline` (at most 8 rows in a `Card`, same slots as the mobile list), and the `CountTile` slots `.Caption` and a `derived` marker variant, as specified in Appendix E.7 and Appendix B. | ubiquitous | RPT-02 |
+| DS-051 | The design system shall provide the eleven composites `PlanBanner`, `UpgradeSheet`, `PlanCard`, `PlanCompare`, `BillingSummary`, `GstinField`, `ConsentNotice`, `MarketingShell`, `PublicToolShell`, `HandoffCard` and `LocaleSwitcher`, each with purpose, slots, accessibility contract, tag and using specs as given in Appendix E.8, and shall add the platform letter **P** (public pages). Names and slot names are identical on every platform that lists the composite (DS-019). `PlanCompare` shall be a static table, not a `DataTable` (no query state). `MarketingShell` shall be indexable and separate from `LinkPageShell`, which stays `noindex` (DS-033). `PublicToolShell` shall render `.Result` before any `.Capture`, and `HandoffCard` shall render only after a result exists. `UpgradeSheet` shall always offer "Not now". `ConsentNotice` shall never be pre-ticked and never block a free result. `v1` for the billing and trial composites, `MarketingShell` and `PlanCompare`; `v1.x` for `PublicToolShell`, `HandoffCard` and `LocaleSwitcher` (tag per composite in E.8). | ubiquitous | UX review §5 |
+| DS-052 | If `PlanBanner` or `UpgradeSheet` is imported, directly or through a layout, by a screen that is not on the allowlist `plan-surface.allowlist.json` (Home, Settings → Plan and billing, import review, new-rental entry, invite entry), or by any screen on the denylist `plan-surface.denylist.json` (rental-golden-path GP-S07, GP-S08, GP-S09, GP-S11, GP-S12; evidence-video-ai EVD-S01, EVD-S02, EVD-S03; smart-actions SA-S02 while executing; the Unsynced changes and outbox screen; every `/l/` link page), or is rendered inside `ConfirmDangerous`, or is rendered with an audience other than `owner`, then the lint shall fail the build and name the file. The denylist wins over the allowlist. A `warehouse` or `technician` user shall at most see the plain text `common.plan.askOwner` in a `DisabledReason` on an entry-point screen, never a plan composite. The same pattern as DS-048. `v1`. | unwanted | UX review §3.3 |
+| DS-053 | `UsageMeter` shall support the billing rows assets, users, AI runs and storage: a `.Unit` slot (count, runs or bytes, formatted with Latin digits), a `.Reset` slot (period end as `OrgDate`), the variants `normal` · `warning` (from 80%) · `exceeded` · `unlimited`, and a `compact` size for lists. The 80% warning shall be icon and text, never colour alone (DS-014). At 100% it shall show `DisabledReason`-style text, not only a full bar. `v1`. | ubiquitous | UX review §5 |
+| DS-054 | `WizardSteps` shall take the step count from data (a merged or skipped step lowers N and the announcement "Step n of N: name" follows), and shall add a `compact` variant (current step name plus a text progress, the list in a disclosure) for widths below `md`, for mobile widths and for public pages. `FileDropzone` shall take `accept` (extensions and the plain-language list), `maxBytes` and `maxRows` hints, shall show them as text before any file is chosen, shall keep the button as the primary path, shall hide the drop target on touch devices, and shall work at 320 px and on public pages. `v1`. | ubiquitous | UX review §5, ONB |
+| DS-055 | `PriceBreakdown` shall add a variant `gst`: `.Taxable`, then either `.Cgst` and `.Sgst` or `.Igst` (never both sets), then `.Total`, each as `MoneyAmount` in integer paise, with the rate as a percentage label and an optional `.Note`. The composite shall display figures it is given and shall do no tax arithmetic (the server, or the quote calculator's shared domain function, computes them); a development error is logged if the displayed parts do not sum to the total. `v1`. | ubiquitous | UX review §5, FIN-11 |
+| DS-056 | `OfflineBanner` shall add a variant `compact` for mobile: one short message (`common.offline.bannerCompact`) of at most two lines at 360dp in every shipped locale at 100% font scale, plus a "What works?" disclosure toggle (`aria-expanded` / `accessibilityState.expanded`, target at least 48dp) that reveals the full `common.offline.banner` text. The banner shall announce once per connectivity transition, not on toggle. At 200% font scale it may wrap further, but the toggle and the work below it stay reachable. The `app` and `inline` variants are unchanged on web. `v1`. | state | UX review §4.2 |
+| DS-057 | The default palette shall be **Ink + Indigo on Radix Colors v3** (Appendix A.5): sand neutrals, `primary` = ink (sand step 12), indigo only for focus ring, links, the selected-navigation marker, charts and the marketing hero band, and never for state. Status colours shall be `grass` (success), `amber` (warning), `tomato` (danger), `blue` (info) and `violet` (AI). A solid status fill that carries white text shall use **step 11**; step 9 shall not carry text on `grass` or `tomato`, and amber shall use step 9 with amber step 12 text in both themes. A disabled primary action shall use the `muted` fill and `muted-foreground` text and shall be paired with `DisabledReason` text (DS-028), so it is clearly different from an enabled one. This is a default pending founder decision D-10 (DS-OQ-01); Directions B and C remain documented alternatives. `v1`. | ubiquitous | UX review §6 |
+| DS-058 | `contrast.pairs.json` shall include, in addition to the pairs generated by DS-005, the pairs listed as "added 2026-10-29" in Appendix A.6, in light and dark, and CI shall fail (DS-006) if any is missing or below its threshold. A negative fixture with `grass` step 9 under white text shall fail. `v1`. | ubiquitous | §9.4 |
+| DS-059 | If a text element that renders a copy key carries `letter-spacing` (`tracking-*`), an uppercase, lowercase or capitalise transform, or small caps, then the lint shall fail the build, unless the element is marked `data-latin-only` (serials, IDs, codes). The runtime shall force `letter-spacing: 0` and `text-transform: none` on any text whose script is Devanagari, Bengali, Tamil, Telugu or Kannada. Tight tracking (−1%) is allowed only on Latin text at 24 px and above. `v1`. | unwanted | UX review §4.5 |
+| DS-060 | Every PDF the product renders (labels, quotes, contracts, invoices, reports) shall be produced by an engine that performs complex-script shaping (for example HTML printed by a headless browser engine), with the per-script fonts of Appendix C.1 embedded and no network fetch at render time. A PDF library without a shaping stage shall not be used for any string that can contain Indic script. Each owning spec shall prove its PDF with the script fixtures of DST-080. `v1` for the engine choice; the per-script fixtures run for every locale that has shipped (English-only at launch). | ubiquitous | UX review §4.5, H-24 |
 
 ## 5. Commands
 
@@ -175,7 +186,7 @@ This spec defines no commands. Composites render command status; they do not iss
 
 ### 5.x Registry additions (for the integrator)
 
-None for commands, error codes or permissions.
+None for commands, error codes or permissions (Wave 7, 2026-10-29: still none; the Wave 7 composites issue no commands, DS-045). New copy keys are listed in §6.5; new lint rules are DS-052, DS-059 and the font-host and PDF-library checks of Appendix F.
 
 Copy keys for the existing error codes (`cmd.error.<code>`) are owned by commands-and-sync; this spec only requires that `StatusChip` and `ErrorState` accept them as props.
 
@@ -194,6 +205,11 @@ This is the design system. Requests from feature specs arrive here. Known open r
 | 5 | Confirm that "on-device signature with typed name" in GP-016 means a drawn signature plus a typed signer name, and that the typed-name alternative (DS-024) is an equal method with output `{method: 'drawn' \| 'typed', name}` | rental-golden-path | `SignaturePad` output shape. |
 | 6 | Organization timezone (`organization.timezone`, IANA) must be available to the client as session context. Default `Asia/Kolkata` | workspace-and-team | `OrgDate` and `DateRangeField` use it (DS-031). |
 | 7 | Feature specs that need the "Unknown status" fallback copy use `common.state.unknown` | all feature specs | See DS-018. |
+| 8 | Add the 11 Wave 7 composites (DS-051) to the composite list, and the platform letter P (public pages) to the platform list | `_vocabulary.md` §12, PLAN §3, README | The inventory now has 35 + 11 composites |
+| 9 | Amend the stack ADRs: ADR-0015 for the Radix Colors v3 palette (Ink + Indigo default, D-10) and the solid-fill step-11 rule; ADR-0016 for per-script line-height tokens, no letter-spacing on Indic text, real `ta-IN`/`te-IN` snapshots and shaped PDF rendering (DS-060) | ADR-0015, ADR-0016 | The ADRs still name Tailwind slate and a teal placeholder, and say nothing about PDF shaping |
+| 10 | Use `PlanBanner`, `UpgradeSheet`, `PlanCard`, `PlanCompare`, `BillingSummary`, `GstinField`, `LocaleSwitcher` and `UsageMeter` for billing and trial; use `MarketingShell`, `PublicToolShell`, `HandoffCard`, `ConsentNotice` for the public site; add each billing screen to `plan-surface.allowlist.json` (DS-052) | the new plans-and-subscription (SUB), marketing-and-free-tools (MKT) and legal (LGL) specs | They are the only consumers of E.8 |
+| 11 | Every spec that renders a PDF (asset-catalog labels CAT-026, rental-golden-path contract GP-035, rental-finance invoices and quotes) shall cite DS-060 and prove it with the script fixtures of DST-080 | asset-catalog, rental-golden-path, rental-finance | Shaping is a rendering-engine property, not a copy property |
+| 12 | The prototype (`docs/prototype/index.html`) loads Inter from the Google Fonts CDN. Per the prototype README, fix it in the prototype when the specs change (this spec does not edit it) | integrator | Spec clarification only: DS-009 and C.1 already say fonts are self-hosted |
 
 ## 6. UI/UX
 
@@ -203,17 +219,18 @@ This spec **is** the UI foundation. The "screens" are workbench pages (Storybook
 
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| DS-S01 | Tokens and colour | W (M mirror) | Workbench `/tokens` | developer, designer | Switch theme to check a pair | Workbench sidebar | DS-001, DS-002, DS-003, DS-004, DS-005, DS-006, DS-007, DS-010 |
+| DS-S01 | Tokens and colour | W (M mirror) | Workbench `/tokens` | developer, designer | Switch theme to check a pair | Workbench sidebar | DS-001, DS-002, DS-003, DS-004, DS-005, DS-006, DS-007, DS-010, DS-057, DS-058 |
 | DS-S02 | Domain state map | W (M mirror) | Workbench `/states` | developer, designer | Filter by vocabulary group | Workbench sidebar | DS-013, DS-014, DS-018, DS-041 |
-| DS-S03 | Typography, spacing and motion | W (M mirror) | Workbench `/foundations` | developer, designer | Toggle reduced motion and pseudo-locale | Workbench sidebar | DS-008, DS-009, DS-011, DS-012, DS-040, DS-039 |
+| DS-S03 | Typography, spacing and motion | W (M mirror) | Workbench `/foundations` | developer, designer | Toggle reduced motion and pseudo-locale | Workbench sidebar | DS-008, DS-009, DS-011, DS-012, DS-040, DS-039, DS-059, DS-060 |
 | DS-S04 | Primitives gallery and inventory | W, M | Workbench `/primitives` | developer, designer | Open a primitive story | Workbench sidebar | DS-046, DS-035, DS-044, DS-047 |
-| DS-S05 | Status and feedback composites | W, M, L | Workbench `/feedback` | developer, designer | Trigger a status change | Workbench sidebar | DS-015, DS-016, DS-028, DS-029, DS-034, DS-017 |
+| DS-S05 | Status and feedback composites | W, M, L | Workbench `/feedback` | developer, designer | Trigger a status change | Workbench sidebar | DS-015, DS-016, DS-028, DS-029, DS-034, DS-017, DS-056 |
 | DS-S06 | Record and layout composites | W, M | Workbench `/records` | developer, designer | Sort a table | Workbench sidebar | DS-021, DS-022, DS-027, DS-012, DS-019 |
 | DS-S07 | Capture composites | M, W | Workbench `/capture` | developer, designer | Simulate a scan | Workbench sidebar | DS-025, DS-026, DS-024, DS-032 |
 | DS-S08 | AI, history and exceptions | W, M | Workbench `/review` | developer, designer | Confirm or dismiss a suggestion | Workbench sidebar | DS-023, DS-020, DS-043 |
-| DS-S09 | Money and dates | W, M | Workbench `/money-dates` | developer, designer | Change device and org timezone | Workbench sidebar | DS-030, DS-031 |
+| DS-S09 | Money and dates | W, M | Workbench `/money-dates` | developer, designer | Change device and org timezone | Workbench sidebar | DS-030, DS-031, DS-055 |
 | DS-S10 | Link page kit | L | Workbench `/link` | developer, designer | Walk the OTP step | Workbench sidebar | DS-033 |
-| DS-S11 | Quality dashboard | W | Workbench `/quality` | developer, designer | Open a failing check | Workbench sidebar, CI summary | DS-037, DS-036, DS-042, DS-038, DS-045 |
+| DS-S11 | Quality dashboard | W | Workbench `/quality` | developer, designer | Open a failing check | Workbench sidebar, CI summary | DS-037, DS-036, DS-042, DS-038, DS-045, DS-052 |
+| DS-S12 | Plan, billing and public-page composites | W, M, P | Workbench `/plans` | developer, designer | Switch a plan state | Workbench sidebar | DS-051, DS-052, DS-053, DS-054, DS-055 |
 
 ### 6.2 Per-screen spec
 
@@ -223,15 +240,16 @@ All workbench pages: **Purpose:** developer tooling. They do not answer the five
 |---|---|---|---|---|
 | DS-S01 | 1 semantic colour swatches in light and dark side by side; 2 contrast matrix of every declared pair with ratio and pass/fail; 3 primitive ramps; 4 DTCG source link | Two-column swatch grid, matrix table below | On-device story list, one theme at a time | Primary: switch theme. Secondary: copy token name |
 | DS-S02 | 1 the full state map grouped by vocabulary table; 2 a grayscale toggle; 3 the "Unknown status" fallback | Grouped table, 4 columns (role, icon, label, copy key) | Grouped `RecordList` | Primary: filter by group |
-| DS-S03 | 1 type scale; 2 spacing and radius ruler; 3 elevation; 4 motion demos with reduced-motion switch; 5 pseudo-locale and Devanagari samples | Stacked sections | Stacked sections | Primary: toggle reduced motion |
+| DS-S03 | 1 type scale; 2 spacing and radius ruler; 3 elevation; 4 motion demos with reduced-motion switch; 5 pseudo-locale and per-script line-height samples (Devanagari, Bengali, Tamil, Telugu, Kannada) with the no-letter-spacing rule | Stacked sections | Stacked sections | Primary: toggle reduced motion |
 | DS-S04 | 1 primitive inventory table with gap and substitute; 2 live primitive samples; 3 form error pattern | Table + sample grid | Sample list | Primary: open story |
-| DS-S05 | 1 `StatusChip` (4 statuses), `StateBadge`; 2 `OfflineBanner`, `StaleLabel`; 3 `EmptyState`, `ErrorState`, `LoadingSkeleton`; 4 `DisabledReason`, `ConfirmDangerous` | Story canvas with controls | Same, on device | Primary: trigger status change |
+| DS-S05 | 1 `StatusChip` (4 statuses), `StateBadge`; 2 `OfflineBanner` (`app`, `inline`, `compact`), `StaleLabel`; 3 `EmptyState`, `ErrorState`, `LoadingSkeleton`; 4 `DisabledReason`, `ConfirmDangerous` | Story canvas with controls | Same, on device | Primary: trigger status change |
 | DS-S06 | 1 `RecordHeader` + `DetailLayout`; 2 `PrimaryActionBar`; 3 `AssetCard`, `CountTile`; 4 `DataTable` (web), `RecordList` (mobile) | Canvas at xl, lg, md, sm | Compact and regular | Primary: sort |
 | DS-S07 | 1 `ScanField` / `ScanSheet`; 2 `AccessoryChecklist`; 3 `EvidenceCapture`, `EvidenceUploader`, `EvidenceGrid`; 4 `SignaturePad` | Canvas + scanner simulator | Camera-less simulator | Primary: simulate scan |
 | DS-S08 | 1 `AISuggestionPanel` beside a human findings list; 2 `AIProposalCard`; 3 `ActionTimeline`; 4 `DiscrepancyList`, `ApprovalBanner`, `ConflictAlternatives` | Canvas | Canvas | Primary: confirm or dismiss |
-| DS-S09 | 1 `MoneyAmount` table of paise inputs; 2 `PriceBreakdown`; 3 `OrgDate` with device and org timezone selectors; 4 `DateRangeField` | Canvas + selectors | Same | Primary: change timezone |
+| DS-S09 | 1 `MoneyAmount` table of paise inputs; 2 `PriceBreakdown` (default and `gst`); 3 `OrgDate` with device and org timezone selectors; 4 `DateRangeField` | Canvas + selectors | Same | Primary: change timezone |
 | DS-S10 | 1 `LinkPageShell` at 360, 414, 480 px; 2 `OtpStep` (idle, error, resend wait); 3 invalid-link neutral page | Narrow frame on desktop | n/a | Primary: walk OTP |
 | DS-S11 | 1 contrast results; 2 axe results; 3 keyboard-path results; 4 visual diff status | Table of CI checks | n/a | Primary: open failing story |
+| DS-S12 | 1 `PlanBanner` (four variants) and `UpgradeSheet` with the plan-surface lint result; 2 `UsageMeter` rows (assets, users, AI runs, storage); 3 `PlanCard`, `PlanCompare`, `BillingSummary`; 4 `GstinField`, `ConsentNotice`; 5 `MarketingShell`, `PublicToolShell`, `HandoffCard`, `LocaleSwitcher`; 6 `WizardSteps` and `FileDropzone` (compact and public) | Canvas with plan-state control | Same on device (W and M composites); P composites in a browser frame | Primary: switch plan state |
 
 ### 6.3 Component mapping
 
@@ -248,6 +266,7 @@ All workbench pages: **Purpose:** developer tooling. They do not answer the five
 | DS-S09 money/dates | `Calendar` + `Popover`, `Input` | native date picker substitute, `Input` | `MoneyAmount`, `PriceBreakdown`, `OrgDate`, `DateRangeField` | Typed entry always available |
 | DS-S10 link kit | `Card`, `InputOTP` | n/a (link pages are web) | `LinkPageShell`, `OtpStep` | `InputOTP` is the shadcn component built on `input-otp` |
 | DS-S11 quality | `Table`, `Badge` | n/a | `StateBadge` (pass/fail) | Uses `success`/`danger` roles |
+| DS-S12 plans and public | `Alert`, `Dialog`, `Card`, `Table`, `Input`, `Checkbox`, `Progress`, `Select` | `Alert`, bottom sheet substitute, `Card`, `Input`, `Checkbox`, `Progress` | `PlanBanner`, `UpgradeSheet`, `PlanCard`, `PlanCompare`, `BillingSummary`, `GstinField`, `ConsentNotice`, `MarketingShell`, `PublicToolShell`, `HandoffCard`, `LocaleSwitcher`, `UsageMeter`, `WizardSteps`, `FileDropzone`, `PriceBreakdown` | P composites have no mobile build; the lint (DS-052) runs on the stories |
 
 ### 6.4 States matrix
 
@@ -266,6 +285,7 @@ Workbench pages are static. `n/a` means the state does not exist for the page. T
 | DS-S09 | n/a | n/a | n/a | tables | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | `common.date.endBeforeStart` demo |
 | DS-S10 | n/a | n/a | n/a | frames | n/a | `common.offline.banner` | `common.state.command.pending` | n/a | n/a | `common.otp.invalid` | n/a | n/a | `common.otp.resendWait` | `common.link.invalidTitle` |
 | DS-S11 | `common.loading.label` | n/a | n/a | results | build time shown | works from last build | n/a | n/a | n/a | failing check listed | n/a | n/a | n/a | `common.error.title` |
+| DS-S12 | skeleton demo | `common.plan.noPlanYet` demo | n/a | demos of every plan state | n/a | `compact` offline demo | `common.state.command.pending` | n/a | n/a | `common.plan.limitReached` demo | n/a | `common.plan.askOwner` shown to field roles | UpgradeSheet primary disabled while price loads: `common.plan.priceLoading` | `common.error.title` demo |
 
 ### 6.5 Copy
 
@@ -295,6 +315,13 @@ Namespace `common.*`. Keys follow `<pfx>.<screen>.<element>`; for `common`, the 
 | `common.empty.filtered.body` | Try changing or clearing the filters. | | 60 | none |
 | `common.empty.filtered.clear` | Clear filters | | 20 | none |
 | `common.offline.banner` | Offline: you can scan, hand over and inspect. Reservations, approvals and payments need connection. | Same text as the commands-and-sync banner | 110 | none |
+| `common.offline.bannerCompact` | Offline. Scans and handovers save on this phone. | `compact` OfflineBanner message, mobile (DS-056); at most 2 lines at 360dp in every locale | 50 | none |
+| `common.offline.whatWorks` | What works? | Toggle that shows the full `common.offline.banner` | 16 | none |
+| `common.plan.askOwner` | Your workspace plan needs attention. Ask your owner. | Plain text for `warehouse` and `technician` on an entry-point screen (DS-052) | 60 | none |
+| `common.plan.notNow` | Not now | Always-present secondary of `UpgradeSheet` | 12 | none |
+| `common.plan.noPlanYet` | No plan chosen yet | Empty state of `BillingSummary` | 30 | none |
+| `common.plan.limitReached` | You have reached the limit of your plan. | Reason line in `UpgradeSheet` | 50 | none |
+| `common.plan.priceLoading` | Loading price… | Pending verb | 20 | none |
 | `common.offline.needsConnection` | Needs connection | `DisabledReason` for online-only commands (CMD-005) | 24 | none |
 | `common.stale.lastUpdated` | Updated {time} | `StaleLabel`; time is relative or absolute per locale | 24 | `{time}` formatted string |
 | `common.stale.mayBeOutdated` | This may be out of date | `StaleLabel` when sync is behind | 40 | none |
@@ -362,7 +389,7 @@ Namespace `common.*`. Keys follow `<pfx>.<screen>.<element>`; for `common`, the 
 
 ### 6.6 Accessibility checklist
 
-Applies to every workbench page (DS-S01…DS-S11) and, through the composites, to every product screen.
+Applies to every workbench page (DS-S01…DS-S12) and, through the composites, to every product screen.
 
 - [ ] Focus order is defined (DOM order = visual order; no positive `tabindex`).
 - [ ] Every action is reachable by keyboard (web), including sort headers, sheets and the signature typed path.
@@ -400,6 +427,7 @@ Design review checklists referenced in §9:
 | DS-S09 | Tables | Tables | Tables | Cards | n/a | Cards | Cards |
 | DS-S10 | Frame centered | Frame centered | Frame centered | Full width | Full width, single column | n/a | n/a |
 | DS-S11 | Table | Table | Table scrolls | Cards | n/a | n/a | n/a |
+| DS-S12 | Canvas with controls panel at right | Panel below | Panel below; `PlanCompare` scrolls inside its container | Panel in a sheet; `PlanCompare` stacks into rows below 640 px | Frame at 360–480 | `UpgradeSheet` is a bottom sheet; `WizardSteps` compact | Same |
 
 Product-screen rules these pages demonstrate: `DataTable` below `md` becomes `RecordList`-style cards (same data, same query state); `DetailLayout` stacks below `lg`; `PrimaryActionBar` sticks to the bottom on mobile and on web below `md`.
 
@@ -420,6 +448,7 @@ Mostly n/a: the workbench is a development tool and has no roles. It runs from s
 | DS-S09 | Yes | none | n/a | n/a | n/a | n/a |
 | DS-S10 | Yes | none | n/a | n/a | n/a | n/a |
 | DS-S11 | Reads last CI build | none | n/a | n/a | n/a | n/a |
+| DS-S12 | Yes (static) | demo only | n/a | n/a | n/a | n/a |
 
 The workbench is not shipped inside the product apps. On-device Storybook for mobile is a development build flavor only (verify in spike).
 
@@ -496,6 +525,23 @@ None. The workbench collects no analytics. Product funnel events are defined in 
 | DST-062 | a11y | **Given** `TranscriptView`, `AudioPlayer`, `UsageMeter`, `WizardSteps`, `FileDropzone`, `FieldDiff`, `OtpInput` and `WeekHoursEditor` in every state **when** axe and keyboard walks run, in grayscale and at 200% text **then** there are no violations, every status has icon and text, `TranscriptView` has no input control, `AudioPlayer` is keyboard-operable, `FileDropzone` has a button path, and `OtpInput` offers one-time-code autofill. | DS-049, DS-014 |
 | DST-063 | unit | **Given** the story list **when** the composite coverage check runs **then** every composite named in DS-049 and DS-050 has a story for each variant and state in Appendix E.7, with identical slot names on web and mobile where both platforms are listed. | DS-049, DS-050, DS-019 |
 | DST-064 | visual | **Given** `homeSeverity` badges, `RecordList inline` on web and mobile, and `CountTile` with `.Caption` and `derived` **when** screenshots are taken in light and dark **then** `attention`, `warning` and `info` differ by icon and text, the inline list shows at most 8 rows, and the derived tile carries a visible "derived" marker. | DS-050 |
+| DST-065 | unit | **Given** the slot manifests of `ui-web` and `ui-native` **when** the parity script runs **then** each E.8 composite exists on every platform it lists, with identical slot names, and has a story for every variant and state in E.8 (DS-019 applied to DS-051). | DS-051 |
+| DST-066 | a11y | **Given** `PlanBanner` (all four variants), `UpgradeSheet`, `PlanCard`, `PlanCompare`, `BillingSummary`, `GstinField`, `ConsentNotice`, `MarketingShell`, `PublicToolShell`, `HandoffCard` and `LocaleSwitcher` **when** axe and keyboard walks run, in grayscale and at 200% text **then** there are no violations, every status has icon and text, `UpgradeSheet` always shows "Not now" and closes on Esc, `ConsentNotice` renders its checkbox unticked, `PlanCompare` is a real table that stacks below 640 px, and each `LocaleSwitcher` item carries its own `lang`. | DS-051, DS-014 |
+| DST-067 | unit | **Given** `PublicToolShell` with a result and `HandoffCard` **when** they render with no result yet **then** `.Capture` and `HandoffCard` are not rendered; **when** a result exists **then** `.Result` is in a polite live region and `.Capture` follows it in DOM order; `MarketingShell` has no `noindex`, and `LinkPageShell` still has it. | DS-051, DS-033 |
+| DST-068 | unit | **Given** fixture files that import `PlanBanner` or `UpgradeSheet` from GP-S07, GP-S12, EVD-S01, SA-S02, a `/l/` link page, the outbox, a screen not on the allowlist, inside `ConfirmDangerous`, and with audience `warehouse` **when** the plan-surface lint runs **then** each fails naming the file; **given** Home and Settings → Plan and billing with audience `owner` **then** they pass; **given** a file on both lists **then** the denylist wins. | DS-052 |
+| DST-069 | e2e-web | **Given** a warehouse or technician session on an entry-point screen at a plan limit **when** it renders **then** no plan composite is in the DOM and `common.plan.askOwner` shows as `DisabledReason` text; **given** the owner **then** the banner or sheet shows. | DS-052 |
+| DST-070 | visual | **Given** `UsageMeter` rows for assets, users, AI runs and storage in `normal`, `warning` (80%), `exceeded` and `unlimited` **when** screenshots are taken in light, dark and grayscale **then** the warning and exceeded states differ by icon and text, the reset date shows, and digits are Latin. | DS-053 |
+| DST-071 | e2e-web | **Given** `WizardSteps` with 6, then 5 steps (S05 and S06 merged) and the `compact` variant at 600 px and 360 px, and `FileDropzone` with `accept=".csv,.xlsx"` **when** rendered **then** the announcement reads "Step n of N" with the real N, the compact variant shows the name and a text progress, the accepted types and size limit show before any file is chosen, the button is the keyboard path, and on a touch emulation the drop target is hidden. | DS-054 |
+| DST-072 | unit | **Given** `PriceBreakdown gst` with an intra-state case (CGST + SGST) and an inter-state case (IGST) in paise **when** it renders **then** only one tax set shows, amounts are exact `MoneyAmount` with no floating point, a total that is not the sum logs a development error, and the spoken label reads taxable value, taxes and total. | DS-055 |
+| DST-073 | e2e-mobile | **Given** the `compact` `OfflineBanner` at 360dp in `en-IN`, `ta-IN` and `te-IN` **when** the device goes offline **then** the message is at most two lines, "What works?" (48dp) expands the full text and collapses it, one polite announcement is made per transition (none on toggle), and at font scale 2.0 the toggle and the content below stay reachable. | DS-056, DS-034 |
+| DST-074 | unit | **Given** the real token source with Ink + Indigo **when** the build and contrast script run **then** `primary` resolves to sand 12, `ring` and `link` to indigo, each status solid fill to step 11 (amber to step 9 with amber 12), and every pair passes in light and dark; **given** a fixture swapping to Direction B **then** the rebuild changes only primitive and semantic alias files and `rg 'color\.(brand|neutral)' packages/ui-web packages/ui-native` finds nothing. | DS-057, DS-007 |
+| DST-075 | visual | **Given** a primary button enabled and disabled with `DisabledReason`, in light and dark **when** screenshots are taken **then** the disabled one differs by fill, text colour and the visible reason text, not by opacity alone. | DS-057 |
+| DST-076 | unit | **Given** the pairs list of Appendix A.6 **when** the contrast script runs **then** every added pair exists and passes in both themes; **given** a fixture with `grass` step 9 under white text, and one with a missing added pair **then** the script exits non-zero and names them. | DS-058, DS-006 |
+| DST-077 | visual | **Given** the ten busiest screens (Appendix F.1) with Tamil and Telugu data and UI strings in `ta-IN` and `te-IN` **when** screenshots are taken at mobile compact and web md **then** nothing is clipped or overlaps and they match the baselines; the check runs for every locale that has shipped. | DS-039 |
+| DST-078 | e2e-web | **Given** text in Latin, Devanagari, Bengali, Tamil, Telugu and Kannada at 14 px and 16 px **when** computed styles are read, and on mobile the measured text heights **then** line height equals the C.1 token for that script (rounded up to a multiple of 4), a Telugu customer name inside an English screen uses the Telugu token, rows grow with wrapped text, and `letter-spacing` is `normal` on every Indic text node. | DS-040 |
+| DST-079 | unit | **Given** source with `tracking-tight` or `uppercase` on a copy-key element, and on an element marked `data-latin-only` **when** the lint runs **then** the first fails, the second passes, and a heading with `tracking-tight` at 24 px in Latin passes only through the allowed Latin-size rule. | DS-059 |
+| DST-080 | integration | **Given** PDF fixtures in Devanagari, Bengali, Tamil, Telugu and Kannada (conjuncts, vowel signs and a Latin serial) **when** the label, quote and contract templates render **then** each PDF embeds the script's font, extracted text and a visual diff show correct shaping (no broken conjuncts or dotted circles), no network request is made during render, and a build that imports a non-shaping PDF library for such strings fails the lint. | DS-060 |
+| DST-081 | unit | **Given** the built output of the web app, the mobile bundle config and the public site **when** the font-host lint runs **then** no URL to `fonts.googleapis.com`, `fonts.gstatic.com` or another third-party font host exists, and every font file is self-hosted. | DS-009 |
 Tools: Vitest, Playwright (web), Maestro (mobile), axe (a11y), Storybook interaction tests. Device screen-reader behaviour is covered by design review checklist R-1 (§6.6), because axe does not run on native.
 
 Coverage of the template's required test areas: happy path and failure paths (state map, unknown status, failing contrast fixture, invalid dates); offline behaviour (DST-044, DST-045, DST-031); revoked permission (rendering of `DisabledReason`/hidden is a feature-spec test; this spec proves the composite: DST-036); tenant isolation (not applicable: no data access, proven by DST-060); §5.2 scenarios (none owned); the UI states from §6.4 (stories per state, DST-023).
@@ -504,7 +550,7 @@ Coverage of the template's required test areas: happy path and failure paths (st
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|
-| DS-OQ-01 | What is the final brand hue, name and logo? | Placeholder ramp `color.brand` (teal). Swap is one primitive file (DS-007) | Open (founder) |
+| DS-OQ-01 | What is the final brand hue, name and logo? | **Default recorded 2026-10-29 (Wave 7): Ink + Indigo on Radix Colors v3** (DS-057, Appendix A.5), pending founder decision **D-10**. Placeholder teal and Tailwind slate are retired. A swap is the primitive and semantic alias files only (DS-007) | Open (founder, D-10). Default adopted for the build |
 | DS-OQ-02 | Does the user get a manual light/dark/system switch? | P0 follows the system only (H-2). A setting is P1 | Open |
 | DS-OQ-03 | Do NativeWind v4, RNR, `@rn-primitives` `PortalHost` and vision-camera work together on bare RN CLI with the New Architecture on iOS and Android? | Assume yes until the spike says otherwise | Open (spike) |
 | DS-OQ-04 | Which Tailwind major per platform? shadcn's current default is Tailwind 4; NativeWind v4 needs Tailwind 3 | Web on Tailwind 4 (`@theme` CSS), mobile on Tailwind 3 via NativeWind v4. One variable-name set feeds both (see DS-002). Check NativeWind v5 status in the spike | Open (ADR-0015) |
@@ -517,10 +563,12 @@ Coverage of the template's required test areas: happy path and failure paths (st
 | DS-OQ-11 | Windows forced-colors (high contrast) support? | Keep borders and focus rings visible under `forced-colors`; no custom theme in P0 | Open |
 | DS-OQ-12 | Does `ai-*` get its own hue or reuse `info`? | Own violet set so AI content is separable at a glance, with text and icon as the main cue (DS-023) | Open |
 | DS-OQ-13 | Which organization timezones are allowed? | Any IANA zone, default `Asia/Kolkata` | Open |
+| DS-OQ-14 | Do PlanBanner and the other plan surfaces use the founder-chosen price display ("+ 18% GST" or inclusive)? | `PlanCard` and `PriceBreakdown gst` show "+ 18% GST" until the founder chooses (UX review §5) | Open (founder, with SUB) |
+| DS-OQ-15 | Should the Noto scripts be bundled at two weights (400 and 600) instead of three, to save app binary size on low-end Android? (UX review §4.4, not in the top ten) | Not applied now: DS-009 keeps 400, 500, 600. Measure the binary in the spike, then decide | Open |
 
 ## 9. Traceability
 
-Every requirement has a test, or is marked *verified by design review* with its checklist (R-1…R-3 in §6.6). Every test proves at least one requirement. Requirements DS-048…050 are proven by DST-061…064. Every screen ID (DS-S01…DS-S11) appears in §6.3, §6.4, §6.6 (applies to all), §6.7 and §6.8.
+Every requirement has a test, or is marked *verified by design review* with its checklist (R-1…R-3 in §6.6). Every test proves at least one requirement. Requirements DS-048…050 are proven by DST-061…064. Wave 7 additions: DS-051…060 are proven by DST-065…080, and the amended DS-007, DS-009, DS-039 and DS-040 by DST-074, DST-081, DST-077 and DST-078 (see the matrix). Every screen ID (DS-S01…DS-S11) appears in §6.3, §6.4, §6.6 (applies to all), §6.7 and §6.8.
 
 
 ### Requirement to test matrix
@@ -577,6 +625,21 @@ Every requirement has a test, or is marked *verified by design review* with its 
 | DS-048 | DST-061 |
 | DS-049 | DST-062, DST-063 |
 | DS-050 | DST-063, DST-064 |
+| DS-051 | DST-065, DST-066, DST-067 |
+| DS-052 | DST-068, DST-069 |
+| DS-053 | DST-070 |
+| DS-054 | DST-071 |
+| DS-055 | DST-072 |
+| DS-056 | DST-073 |
+| DS-057 | DST-074, DST-075 |
+| DS-058 | DST-076 |
+| DS-059 | DST-079 |
+| DS-060 | DST-080 |
+| Amended DS-007 | DST-008, DST-074 |
+| Amended DS-009 | DST-010, DST-081 |
+| Amended DS-039 | DST-052, DST-053, DST-077 |
+| Amended DS-040 | DST-054, DST-078 |
+| Amended DS-049 | DST-062, DST-063, DST-070, DST-071 |
 
 ## Appendix A. Token pipeline and semantic tokens
 
@@ -584,8 +647,8 @@ Every requirement has a test, or is marked *verified by design review* with its 
 
 | Tier | Contains | Who may reference it | Example |
 |---|---|---|---|
-| Primitive | Raw values: colour ramps, space scale, radii, font sizes, durations | Semantic tokens only | `color.slate.900` = `#0f172a` |
-| Semantic | Meaning: surface, text, border, primary, focus, feedback roles. Colours exist per theme | Component tokens, composites, app code | `color.foreground` → light `{color.slate.900}`, dark `{color.slate.50}` |
+| Primitive | Raw values: colour ramps, space scale, radii, font sizes, durations | Semantic tokens only | `color.sand.12` = `#21201c` |
+| Semantic | Meaning: surface, text, border, primary, focus, feedback roles. Colours exist per theme | Component tokens, composites, app code | `color.foreground` → light `{color.sand.12}`, dark `{color.sandDark.12}` |
 | Component | Sizes and spacing a component owns | That component only | `button.height.md` → `{size.control.md}` |
 
 Rule (DS-001): a component or app file never names a primitive. Lint and the graph checker enforce it.
@@ -614,8 +677,8 @@ Source format is the Design Tokens Community Group (DTCG) JSON format: `$value`,
 ```json
 {
   "color": {
-    "brand": { "700": { "$type": "color", "$value": "#0f766e", "$description": "Placeholder brand hue (DS-OQ-01)" } },
-    "primary": { "$type": "color", "$value": "{color.brand.700}" }
+    "brand": { "9": { "$type": "color", "$value": "{color.indigo.9}", "$description": "Default accent: Radix indigo (DS-057, pending D-10)" } },
+    "primary": { "$type": "color", "$value": "{color.neutral.12}", "$description": "Ink: sand step 12" }
   }
 }
 ```
@@ -655,62 +718,81 @@ Variable names are shadcn's (`--background`, `--foreground`, `--primary`, `--mut
 
 `destructive` and `destructive-foreground` are aliases of `danger` and `danger-foreground` (shadcn compatibility).
 
-### A.5 Semantic token list
+### A.5 Semantic token list (amended 2026-10-29, Wave 7)
 
-Values are primitive references. The primitives are Tailwind's public `slate`, `green`, `amber`, `red`, `blue`, `violet` ramps and a placeholder `brand` ramp that aliases `teal`. The listed values are the starting point; **the contrast script, not this table, is authoritative** and may change a step.
+**Default palette: Ink + Indigo on Radix Colors v3** (Direction A of the [UX review §6](../../strategy/ux-review.md)), recorded as the default pending founder decision **D-10** (DS-OQ-01, DS-057). The earlier Tailwind `slate` / `green` / `amber` / `red` / `blue` / `violet` ramps and the teal `brand` placeholder are retired; the prototype already runs on Radix.
+
+Primitives are Radix Colors v3 12-step scales, each with a light and a dark set (Radix names the dark set `sandDark`, `indigoDark` and so on): `sand` (neutral, exposed as `color.neutral.*`), `indigo` (accent, exposed as `color.brand.*`), `grass` (success), `amber` (warning), `tomato` (danger), `blue` (info) and `violet` (AI). Hex values below come from the UX review and are reference values; **the contrast script, not this table, is authoritative** and may change a step.
+
+Usage rule: indigo is used only for the focus ring, links, the selected-navigation marker, charts and one hero band on the marketing site. It is never used for state. The primary button is ink, so colour on a screen almost always means state and "Overdue" is the loudest thing on it.
 
 **Surface, text, border, focus**
 
 | Token (CSS variable) | Light | Dark | Used for |
 |---|---|---|---|
-| `--background` | `white` | `slate.950` | Page |
-| `--foreground` | `slate.900` | `slate.50` | Body text |
-| `--card` / `--card-foreground` | `white` / `slate.900` | `slate.900` / `slate.50` | Cards, record panels |
-| `--popover` / `--popover-foreground` | `white` / `slate.900` | `slate.900` / `slate.50` | Menus, popovers, sheets |
-| `--muted` / `--muted-foreground` | `slate.100` / `slate.600` | `slate.800` / `slate.400` | Secondary surfaces and text |
-| `--accent` / `--accent-foreground` | `slate.100` / `slate.900` | `slate.800` / `slate.50` | Hover and selected rows |
-| `--secondary` / `--secondary-foreground` | `slate.100` / `slate.900` | `slate.800` / `slate.50` | Secondary buttons |
-| `--foreground-subtle` | `slate.500` | `slate.400` | Placeholders, hints (still ≥ 4.5:1) |
-| `--foreground-inverse` | `white` | `slate.950` | Text on inverse surfaces |
-| `--link` | `brand.700` | `brand.400` | Text links |
-| `--border` | `slate.200` | `slate.800` | Decorative dividers (no contrast requirement) |
-| `--border-strong` | `slate.300` | `slate.700` | Card edges |
-| `--input` | `slate.500` | `slate.400` | Control edges (≥ 3:1 against surface) |
-| `--ring` | `brand.700` | `brand.400` | Focus ring (≥ 3:1 against background and control) |
-| `--ring-offset` | `white` | `slate.950` | Gap behind the ring (equals `--background`) |
+| `--background` | `sand.1` (`#fdfdfc`) | `sandDark.1` (`#111110`) | Page |
+| `--foreground` | `sand.12` (`#21201c`) | `sandDark.12` (`#eeeeec`) | Body text |
+| `--card` / `--card-foreground` | `white` / `sand.12` | `sandDark.2` (`#191918`) / `sandDark.12` | Cards, record panels |
+| `--popover` / `--popover-foreground` | `white` / `sand.12` | `sandDark.2` / `sandDark.12` | Menus, popovers, sheets |
+| `--muted` / `--muted-foreground` | `sand.3` (`#f1f0ef`) / `sand.11` (`#63635e`) | `sandDark.3` (`#222221`) / `sandDark.11` (`#b5b3ad`) | Secondary surfaces and text, disabled controls |
+| `--accent` / `--accent-foreground` | `sand.4` / `sand.12` | `sandDark.4` / `sandDark.12` | Hover and selected rows |
+| `--secondary` / `--secondary-foreground` | `sand.3` / `sand.12` | `sandDark.3` / `sandDark.12` | Secondary buttons |
+| `--foreground-subtle` | `sand.11` | `sandDark.11` | Placeholders, hints. Radix has no AA text step between 10 and 11, so this aliases `--muted-foreground` in Direction A |
+| `--foreground-inverse` | `sand.1` | `sandDark.1` | Text on inverse surfaces |
+| `--link` | `indigo.11` (`#3a5bc7`) | `indigoDark.11` (`#9eb1ff`) | Text links |
+| `--border` | `sand.6` (`#dad9d6`) | `sandDark.6` (`#3b3a37`) | Decorative dividers (no contrast requirement) |
+| `--border-strong` | `sand.7` | `sandDark.7` | Card edges |
+| `--input` | `sand.9` (`#8d8d86`) | `sandDark.9` (`#6f6d66`) | Control edges (≥ 3:1 against surface) |
+| `--ring` | `indigo.9` (`#3e63dd`) | `indigoDark.10` (`#5472e4`) | Focus ring (≥ 3:1 against background and control) |
+| `--ring-offset` | `sand.1` | `sandDark.1` | Gap behind the ring (equals `--background`) |
 | `--scrim` | `black / 50%` | `black / 70%` | Overlay backdrop |
 
-**Primary**
+**Primary (ink)**
 
 | Token | Light | Dark |
 |---|---|---|
-| `--primary` | `brand.700` | `brand.400` |
-| `--primary-foreground` | `white` | `brand.950` |
-| `--primary-hover` | `brand.800` | `brand.300` |
-| `--primary-active` | `brand.900` | `brand.200` |
-| `--primary-subtle` | `brand.50` | `brand.950` |
-| `--primary-subtle-foreground` | `brand.900` | `brand.100` |
+| `--primary` | `sand.12` | `sandDark.12` |
+| `--primary-foreground` | `sand.1` | `sandDark.1` |
+| `--primary-hover` | `sand.11` | `sandDark.11` |
+| `--primary-active` | `sand.11` | `sandDark.11` |
+| `--primary-subtle` | `indigo.3` (`#edf2fe`) | `indigoDark.3` (`#182449`) |
+| `--primary-subtle-foreground` | `indigo.11` | `indigoDark.11` |
+
+Direction A has two primary fills (rest and hover/pressed), not three. A disabled primary uses `--muted` with `--muted-foreground` and a visible `DisabledReason` (DS-057), so it never relies on opacity alone.
 
 **Feedback and AI** (each role has five tokens: `--<role>`, `--<role>-foreground`, `--<role>-subtle`, `--<role>-subtle-foreground`, `--<role>-border`)
 
 | Role | Meaning | `--role` / `-foreground` (light) | `--role` / `-foreground` (dark) | `-subtle` / `-subtle-foreground` (light) | `-subtle` / `-subtle-foreground` (dark) | `-border` (L / D) |
 |---|---|---|---|---|---|---|
-| `success` | Done, available, healthy | `green.700` / `white` | `green.400` / `green.950` | `green.50` / `green.900` | `green.950` / `green.300` | `green.600` / `green.500` |
-| `warning` | Needs attention, not failed | `amber.500` / `amber.950` | `amber.400` / `amber.950` | `amber.50` / `amber.900` | `amber.950` / `amber.300` | `amber.600` / `amber.500` |
-| `danger` | Failed, overdue, lost, destructive | `red.700` / `white` | `red.400` / `red.950` | `red.50` / `red.900` | `red.950` / `red.300` | `red.600` / `red.500` |
-| `info` | In progress, informational | `blue.700` / `white` | `blue.400` / `blue.950` | `blue.50` / `blue.900` | `blue.950` / `blue.300` | `blue.600` / `blue.500` |
-| `neutral` | Category, inactive, closed | `slate.700` / `white` | `slate.300` / `slate.950` | `slate.100` / `slate.800` | `slate.800` / `slate.100` | `slate.400` / `slate.600` |
-| `ai` | AI-originated content only | `violet.700` / `white` | `violet.300` / `violet.950` | `violet.50` / `violet.900` | `violet.950` / `violet.200` | `violet.600` / `violet.400` |
+| `success` | Done, available, healthy | `grass.11` (`#2a7e3b`) / `white` | `grassDark.11` (`#71d083`) / `grassDark.1` | `grass.3` (`#e9f6e9`) / `grass.11` | `grassDark.3` (`#1b2a1e`) / `grassDark.11` | `grass.11` / `grassDark.9` |
+| `warning` | Needs attention, not failed | `amber.9` (`#ffc53d`) / `amber.12` (`#4f3422`) | `amberDark.9` (`#ffc53d`) / `amber.12` (the light value `#4f3422`) | `amber.3` / `amber.11` (`#ab6400`) | `amberDark.3` / `amberDark.11` (`#ffca16`) | `amber.11` / `amberDark.9` |
+| `danger` | Failed, overdue, lost, destructive | `tomato.11` (`#d13415`) / `white` | `tomatoDark.11` (`#ff977d`) / `tomatoDark.1` | `tomato.3` (`#feebe7`) / `tomato.11` | `tomatoDark.3` (`#391714`) / `tomatoDark.11` | `tomato.11` / `tomatoDark.9` |
+| `info` | In progress, informational | `blue.11` (`#0d74ce`) / `white` | `blueDark.11` (`#70b8ff`) / `blueDark.1` | `blue.3` / `blue.11` | `blueDark.3` / `blueDark.11` | `blue.11` / `blueDark.9` |
+| `neutral` | Category, inactive, closed | `sand.11` / `white` | `sandDark.11` / `sandDark.1` | `sand.3` / `sand.11` | `sandDark.3` / `sandDark.11` | `sand.11` / `sandDark.9` |
+| `ai` | AI-originated content only | `violet.11` (`#6550b9`) / `white` | `violetDark.11` (`#baa7ff`) / `violetDark.1` | `violet.3` / `violet.11` | `violetDark.3` / `violetDark.11` | `violet.11` / `violetDark.9` |
+
+**Solid fills use step 11** (rule of DS-057). Radix step 9 on `grass` and `tomato` is too light under white text (below 4.5:1), so step 9 never carries text there. In the dark theme step 11 is a light tint, so the foreground is the dark scale's step 1. Step 9 is allowed as a non-text UI fill (a progress bar, a chart mark) with a step-12 label beside it. `warning` is the exception: amber 9 with amber 12 text, in both themes. Because amber 9 on a white or sand background is far below 3:1, a warning fill is never the only boundary: it always sits with `warning-border` (amber 11 in light) and its icon and text.
 
 Badge default appearance is **subtle** (tinted background, role text, role icon, role border) because it is calmer in dense tables. The **solid** appearance is for the single most important state on a record (for example `overdue` in `RecordHeader`).
 
-### A.6 Declared contrast pairs
+**Alternatives kept for the decision (D-10).** Direction B (Sand + Jade) maps `primary` to `jade.11` (dark `jade.9`), `link` to jade, and keeps the sand neutrals; its risk is a green primary button next to green "Available" badges. Direction C (Graphite + Iris) maps neutrals to `slate`, `primary` to `iris.9`, adds a dark sidebar in both themes, and would need the `ai` role moved off violet (for example to `plum`) and every AI screen re-tested. Either swap touches only primitive and semantic alias files (DS-007).
+
+### A.6 Declared contrast pairs (amended 2026-10-29, Wave 7)
 
 `contrast.pairs.json` is generated from a rule plus a hand list:
-- **Auto:** every `X` with an `X-foreground`, and every `X-subtle` with `X-subtle-foreground`, for each role, as text (4.5:1).
+- **Auto:** every `X` with an `X-foreground`, and every `X-subtle` with `X-subtle-foreground`, for each role, as text (4.5:1). This includes `warning` (amber 9 with amber 12).
 - **Hand list:** `foreground`/`background`, `foreground`/`card`, `muted-foreground`/`background`, `muted-foreground`/`muted`, `foreground-subtle`/`background`, `link`/`background`, `primary`/`background` (UI, 3:1), `ring`/`background` (3:1), `ring`/`primary` (3:1), `input`/`background` (3:1), `input`/`card` (3:1), each `X-border`/`X-subtle` (UI, 3:1), `ai`/`background` (text), `primary-foreground`/`primary-hover` and `/primary-active`.
+- **Added 2026-10-29 (Wave 7), the pairs the first list missed (DS-058):**
+  - `warning-foreground` (amber 12) on `warning` (amber 9), in both themes. The amber fill must always be read with amber 12 text.
+  - Each solid `success`, `danger`, `info`, `neutral` and `ai` fill at step 11 with its `-foreground`, as text. A negative fixture (`grass` step 9 under white) must fail.
+  - `link`/`card`, `link`/`muted`, `link`/`primary-subtle` (text).
+  - `muted-foreground`/`card`, `foreground-subtle`/`muted`, `foreground-subtle`/`card` (text).
+  - `ring`/`card`, `ring`/`muted`, `ring`/`primary-subtle` (UI, 3:1).
+  - `input`/`muted` (UI, 3:1).
+  - `success`, `danger`, `info`, `ai` solid (step 11) on `background` and on `card` as icon colour (UI, 3:1); `warning-border` (amber 11) on `background` and `card` (UI, 3:1).
+  - `primary-subtle-foreground`/`primary-subtle` (text), `accent-foreground`/`accent` and `secondary-foreground`/`secondary` (text).
 - Each pair is checked in light and dark (DS-005). A `-foreground` token with no pair fails CI (DS-006).
-
+- Disabled controls are exempt from WCAG contrast, so they have no pair; DST-075 checks that a disabled primary is visibly different.
 
 ## Appendix B. Domain state mapping
 
@@ -1043,7 +1125,7 @@ Every enum value in [_vocabulary.md](../_vocabulary.md) §3–§11 maps to one f
 
 ### C.1 Typography
 
-Fonts (DS-009): **Inter** for UI text; **Noto Sans Devanagari / Telugu / Tamil / Kannada / Bengali** as per-script fallbacks, loaded per script on demand, with a line-height token per script (H-24, ADR-0016 amendment); **JetBrains Mono** for serials, asset IDs, `command_id` and codes. Tabular numerals (`font-variant-numeric: tabular-nums` on web; `fontVariant: ['tabular-nums']` on RN) for money, counts, dates, times and table number columns. Slashed or dotted zero in JetBrains Mono for serials. Fonts are self-hosted and bundled (no third-party font CDN); on mobile they ship in the app binary. Whether `tabular-nums` works with the bundled Inter on Android: verify in spike.
+Fonts (DS-009, amended 2026-10-29, Wave 7: self-hosted only; the prototype's Google Fonts CDN link is a mock-only exception): **Inter** for UI text; **Noto Sans Devanagari / Telugu / Tamil / Kannada / Bengali** as per-script fallbacks, loaded per script on demand, with a line-height token per script (H-24, ADR-0016 amendment); **JetBrains Mono** for serials, asset IDs, `command_id` and codes. Tabular numerals (`font-variant-numeric: tabular-nums` on web; `fontVariant: ['tabular-nums']` on RN) for money, counts, dates, times and table number columns. Slashed or dotted zero in JetBrains Mono for serials. Fonts are self-hosted and bundled (no third-party font CDN); on mobile they ship in the app binary. Whether `tabular-nums` works with the bundled Inter on Android: verify in spike.
 
 | Token | Size / line height (px) | Weight | Use |
 |---|---|---|---|
@@ -1057,8 +1139,24 @@ Fonts (DS-009): **Inter** for UI text; **Noto Sans Devanagari / Telugu / Tamil /
 | `mono-sm` | 13 / 20 | 500 | Serials and IDs in rows |
 | `mono-base` | 15 / 24 | 500 | Serials and IDs in headers and scan results |
 
+**Per-script line-height tokens (DS-040, amended 2026-10-29, Wave 7).** The token is a multiplier of the font size; the resolved height is rounded up to a multiple of 4. It is chosen from the script of the text node (the `lang` of the element, else the detected script), not from the UI locale, so a Telugu customer name inside an English screen uses the Telugu token. When an element mixes scripts, it uses the largest multiplier present.
+
+| Token | Scripts | Multiplier | Example at 14 px → 16 px |
+|---|---|---|---|
+| `lh-latin` | Latin | 1.5 | 21 → 24; 24 → 28 (the `text-*` table above keeps its fixed Latin values) |
+| `lh-devanagari` | Devanagari (hi, mr) | 1.6 | 22.4 → 24; 25.6 → 28 |
+| `lh-bengali` | Bengali | 1.6 | 24; 28 |
+| `lh-tamil` | Tamil | 1.6 | 24; 28 |
+| `lh-telugu` | Telugu | 1.7 | 24; 28 |
+| `lh-kannada` | Kannada | 1.7 | 24; 28 |
+
+Tall marks above and below the line (Telugu, Kannada) clip in fixed-height inputs, table rows, OTP cells and badges, so those use a minimum height plus padding, never a fixed height. Tab labels follow the copy rule of at most 10 English characters with a two-line wrap allowed; a state badge wraps and never truncates its state.
+
 Rules:
-- Line heights are multiples of 4. Devanagari text uses line height ≥ 1.5 × size (DS-040).
+- Line heights are multiples of 4. Every script uses its own token above (DS-040).
+- Indic text has **no letter-spacing and no case transform** (DS-059): tracking breaks conjunct shaping, and uppercase styling has no meaning in these scripts. Tight tracking (−1%) applies only to Latin text at 24 px and above. Eyebrow labels and headings therefore do not use `uppercase` or `tracking-*` on copy-key text; serials and codes in `data-latin-only` elements may.
+- Bundled weights are 400, 500 and 600 (DS-OQ-15 asks whether 400 and 600 are enough per Noto script).
+- PDFs (labels, quotes, contracts, invoices) use a shaping-capable engine with these fonts embedded (DS-060).
 - Weights 400, 500, 600 only.
 - Latin digits for serials and amounts in every locale. Number and date formatting is explicit (`en-IN`, numbering system `latn`), never the device default ([Appendix G](#appendix-g-content-and-i18n-rules)).
 - Text uses `rem` on web and respects the system font scale on mobile; layouts must survive 200% (DS-038). Do not set `allowFontScaling={false}` except on the scan-frame overlay.
@@ -1154,7 +1252,7 @@ Rule (DS-046): every primitive used by a composite is listed with its shadcn com
 
 ## Appendix E. Composite specs
 
-All 35 composites in [_vocabulary.md §12](../_vocabulary.md#12-design-system-composites). Names and slots are identical on web (`packages/ui-web`) and mobile (`packages/ui-native`); implementations are separate (DS-019). Composites are presentational: they take view-model props produced by SDK selectors and never import the SDK (DS-045). Every visible string is a copy key ([Appendix G](#appendix-g-content-and-i18n-rules)).
+All 35 composites in [_vocabulary.md §12](../_vocabulary.md#12-design-system-composites), plus the 11 Wave 7 composites in [E.8](#e8-wave-7-composites-and-extensions-2026-10-29) (DS-051; the vocabulary update is requested in §5.z). Names and slots are identical on web (`packages/ui-web`) and mobile (`packages/ui-native`); implementations are separate (DS-019). Composites are presentational: they take view-model props produced by SDK selectors and never import the SDK (DS-045). Every visible string is a copy key ([Appendix G](#appendix-g-content-and-i18n-rules)).
 
 **Compound API pattern.** A root component plus named slot parts, no prop explosion. Example (identical on both platforms):
 
@@ -1195,7 +1293,7 @@ All 35 composites in [_vocabulary.md §12](../_vocabulary.md#12-design-system-co
 #### OfflineBanner (W, M)
 - **Purpose:** tell the user the device is offline and what still works.
 - **Slots:** `OfflineBanner` · `.Message` · `.Action` (optional "Retry").
-- **Variants:** `app` (top of shell) · `inline`.
+- **Variants:** `app` (top of shell) · `inline` · `compact` (mobile: short message plus a "What works?" disclosure, DS-056). (amended 2026-10-29, Wave 7)
 - **States:** hidden online; visible offline; `syncing` when reconnecting.
 - **A11y:** appears via a polite live region once per transition; not a modal; does not steal focus. Text: `common.offline.banner`.
 - **Do:** pair online-only actions with `DisabledReason` "Needs connection". **Don't:** use danger red; offline is expected.
@@ -1433,9 +1531,10 @@ All 35 composites in [_vocabulary.md §12](../_vocabulary.md#12-design-system-co
 - **Purpose:** explain a total line by line (rate basis, periods, deposit, charges).
 - **Slots:** `PriceBreakdown` · `.Line` (`.Label`, `.Basis`, `.Amount`) · `.Subtotal` · `.Total` · `.Note`.
 - **States:** `preview` (from `pricing.preview`, `estimated`) · `final` (`billed`) · loading.
+- **Variants:** default · `gst` (taxable value, CGST + SGST or IGST, total; DS-055). (amended 2026-10-29, Wave 7)
 - **A11y:** a table or definition list; total announced last.
 - **Do:** align amounts to a tabular column. **Don't:** round per line differently from the server.
-- **Used by:** rental-finance, rental-golden-path, extensions.
+- **Used by:** rental-finance, rental-golden-path, extensions, `UpgradeSheet`, the pricing page and the GST tax invoice (`gst` variant).
 
 #### OrgDate (W, M, L)
 - **Purpose:** display a contractual date or time in the organization timezone.
@@ -1493,20 +1592,23 @@ All 35 composites in [_vocabulary.md §12](../_vocabulary.md#12-design-system-co
 - **Slots:** `UsageMeter` · `.Label` · `.Used` · `.Cap` · `.Warning` (icon and text).
 - **Variants:** `normal` · `warning` (from 80%) · `exceeded`.
 - **A11y:** exposed as a `meter`/progress with spoken "{used} of {cap}"; warning is text plus icon, never colour alone.
-- **Used by:** ai-voice-receptionist.
+- **Wave 7 (DS-053):** adds `.Unit`, `.Reset`, variant `unlimited` and a `compact` size for billing rows (assets, users, AI runs, storage). (amended 2026-10-29, Wave 7)
+- **Used by:** ai-voice-receptionist, `BillingSummary`, `UpgradeSheet`.
 
 #### WizardSteps (W)
 - **Purpose:** ordered steps with current, done and blocked states.
 - **Slots:** `WizardSteps` · `.Step` · `.Label` · `.Status`.
 - **A11y:** an ordered list; the current step has `aria-current="step"`; announces "Step 3 of 6: Check"; only done steps are links; blocked steps show a reason as text.
-- **Used by:** onboarding-and-import.
+- **Wave 7 (DS-054):** N comes from data (five steps when the import check and review merge) and a `compact` variant exists for narrow widths and public pages. (amended 2026-10-29, Wave 7)
+- **Used by:** onboarding-and-import, public tool flows.
 
 #### FileDropzone (W)
 - **Purpose:** pick one file by button or drop.
 - **Slots:** `FileDropzone` · `.Button` · `.Target` · `.FileInfo` (name, size) · `.Error`.
 - **A11y:** the button is the primary and keyboard path; drop is an extra; errors in a polite live region and associated with the control.
+- **Wave 7 (DS-054):** `accept`, `maxBytes` and `maxRows` hints shown as text before a file is chosen; drop target hidden on touch; works at 320 px and on public pages. (amended 2026-10-29, Wave 7)
 - **Do:** state accepted types and size. **Don't:** make drag-and-drop the only way.
-- **Used by:** onboarding-and-import.
+- **Used by:** onboarding-and-import (`.csv` and `.xlsx`), free tools.
 
 #### FieldDiff (W, M)
 - **Purpose:** proposed against approved values, row by row.
@@ -1537,6 +1639,92 @@ All 35 composites in [_vocabulary.md §12](../_vocabulary.md#12-design-system-co
 - **`RecordList` web variant `inline`:** a non-tabular list of at most 8 rows in a `Card`, slots `.Leading` (severity `StateBadge group="homeSeverity"`), `.Title`, `.Context`, `.Action`. Same query contract as the mobile list. Used by home-and-reports.
 - **`CountTile` `.Caption` and `derived`:** `.Caption` shows a short second line ("Part of Available"); the `derived` variant shows a visible "derived" marker so a figure that is a sum or derived label is not mistaken for a stored state. The tile stays one link. Used by home-and-reports.
 
+### E.8 Wave 7 composites and extensions (2026-10-29)
+
+Source: [UX review §5](../../strategy/ux-review.md). **Platform letters:** M mobile, W web admin, L external link page, **P public page** (indexable marketing and free-tool pages). `LinkPageShell` (L) must stay `noindex` and cannot host the public site. The lint of DS-052 keeps `PlanBanner` and `UpgradeSheet` off custody and money screens. These composites issue no commands and fetch nothing (DS-045); the screens pass view-models.
+
+#### PlanBanner (W, M; owner only) `v1`
+- **Purpose:** show the trial or plan state in one quiet line on an entry-point screen (Home).
+- **Slots:** `PlanBanner` · `.Message` · `.Days` (days left, as text) · `.Action` (opens Settings → Plan and billing) · `.Dismiss` (only for `trial`).
+- **Variants:** `trial` · `ending` · `custody_safe` ("Your trial ended. Returns and payments still work. Choose a plan to start new rentals.") · `past_due`.
+- **A11y:** icon and text, never colour alone (DS-014); a polite status region, announced once per change; `custody_safe` and `past_due` cannot be dismissed.
+- **Do:** one line, owner audience only. **Don't:** place on field, custody or money screens (DS-052); animate; stack with another banner.
+- **Used by:** home-and-reports (Home slot), the plans-and-subscription spec.
+
+#### UpgradeSheet (W dialog, M sheet; owner only) `v1`
+- **Purpose:** explain why a limit was hit and offer the next plan, at an entry point, before work starts.
+- **Slots:** `UpgradeSheet` · `.Reason` · `.Current` · `.Options` (`PlanCard` list) · `.Price` (`PriceBreakdown gst`) · `.Primary` · `.Later` ("Not now", always present).
+- **States:** `limit_warning` (from 80%) · `limit_reached` · `trial_ending`.
+- **A11y:** a dialog with a focus trap; Esc and "Not now" close it; heading first in focus order; never opens by itself in the middle of a task.
+- **Do:** show price with the GST note. **Don't:** block a commit already allowed (a trial import is never blocked); render inside `ConfirmDangerous` or on a denylisted screen (DS-052).
+- **Used by:** onboarding-and-import (ONB-S06 entry), rental-golden-path (GP-S02 entry only), workspace-and-team (invite entry), the plans-and-subscription spec.
+
+#### PlanCard (W, P) `v1`
+- **Purpose:** one plan: name, price, allowances and a call to action.
+- **Slots:** `PlanCard` · `.Name` · `.Price` (`MoneyAmount`) · `.GstNote` ("+ 18% GST", DS-OQ-14) · `.Allowances` (list) · `.Cta` · `.Badge` ("Recommended" as text).
+- **A11y:** one landmark per card; the badge is text, not colour; price read in full.
+- **Used by:** `UpgradeSheet`, the pricing page, the plans-and-subscription spec.
+
+#### PlanCompare (W, P) `v1`
+- **Purpose:** a static plan comparison table.
+- **Slots:** `PlanCompare` · `.Column` (a plan) · `.Row` (an allowance or feature) · `.Cell`.
+- **A11y:** a real `table` with row and column headers; stacked rows below 640 px (WCAG 1.4.10); yes/no cells are icon plus text.
+- **Do/Don't:** not a `DataTable` (no query state, no sorting).
+- **Used by:** the pricing page, Settings → Plan and billing.
+
+#### BillingSummary (W) `v1`
+- **Purpose:** current plan, renewal and usage on one panel.
+- **Slots:** `BillingSummary` · `.Plan` · `.Renewal` (`OrgDate`) · `.Usage` (`UsageMeter` rows) · `.PaymentMethod` · `.Invoices` (link to a `DataTable` list).
+- **States:** trial · active · past_due · custody_safe · none.
+- **A11y:** a labelled region; usage rows are meters (DS-053).
+- **Used by:** the plans-and-subscription spec.
+
+#### GstinField (W, P) `v1`
+- **Purpose:** enter a GSTIN with a format check.
+- **Slots:** `GstinField` · `.Input` · `.Hint` · `.Error`.
+- **Behaviour:** uppercases; checks 15 characters, the state-code prefix and the character pattern; no external lookup (same rule as CUR-002); optional at checkout, required for a GST tax invoice.
+- **A11y:** error associated with the field (DS-044); format example in the hint.
+- **Used by:** the plans-and-subscription spec, customers (GSTIN entry may reuse it).
+
+#### ConsentNotice (W, P) `v1`
+- **Purpose:** a DPDP notice with an unticked consent checkbox.
+- **Slots:** `ConsentNotice` · `.Purpose` · `.Data` (what is collected) · `.Withdraw` (how to withdraw) · `.NoticeLink` · `.Checkbox`.
+- **Rules:** never pre-ticked; never blocks a free result; the label names the purpose; the notice link opens the full privacy page.
+- **A11y:** checkbox with a programmatic label; the notice text is in the reading order before the checkbox.
+- **Used by:** the marketing site and free tools, the legal spec.
+
+#### MarketingShell (P) `v1`
+- **Purpose:** the public header (logo, navigation, `LocaleSwitcher`, sign-in, trial call to action) and footer.
+- **Slots:** `MarketingShell` · `.Header` · `.Nav` · `.Main` · `.Footer`.
+- **Rules:** indexable; separate from `LinkPageShell`; no staff SDK; self-hosted fonts only (DS-009).
+- **A11y:** landmarks banner, navigation, main and contentinfo; skip link first.
+- **Used by:** the marketing-and-free-tools spec.
+
+#### PublicToolShell (P) `v1.x`
+- **Purpose:** the frame of a free tool.
+- **Slots:** `PublicToolShell` · `.Input` · `.Result` · `.Privacy` ("stays in your browser") · `.Handoff` · `.Capture`.
+- **Rules:** the result renders before any capture; `.Result` is a polite live region announced once per change (WCAG 4.1.3); tables become stacked rows below 640 px.
+- **Used by:** the marketing-and-free-tools spec.
+
+#### HandoffCard (P) `v1.x`
+- **Purpose:** "Continue in Gearlivo" with a summary of the data staged from a tool.
+- **Slots:** `HandoffCard` · `.Summary` · `.Primary`.
+- **Rules:** one per tool page; never before the result; carries no personal data in its URL.
+- **Used by:** the marketing-and-free-tools spec, onboarding-and-import (data arrives staged at the map step or the first-rental quick start).
+
+#### LocaleSwitcher (P, W) `v1.x`
+- **Purpose:** choose the language.
+- **Slots:** `LocaleSwitcher` · `.Item`.
+- **Rules:** each of the seven languages in its own script with a `lang` attribute on the item (WCAG 3.1.2); lists only published locales.
+- **Used by:** `MarketingShell`, Profile & sessions (workspace-and-team).
+
+#### Extensions to existing composites (amended 2026-10-29, Wave 7)
+- **`UsageMeter` (DS-053):** adds `.Unit`, `.Reset`, the `unlimited` variant and a `compact` size, for billing rows (assets, users, AI runs, storage). Used by: ai-voice-receptionist, BillingSummary, UpgradeSheet.
+- **`WizardSteps` (DS-054):** the step count N comes from data, and a `compact` variant exists for narrow widths and public pages. Used by: onboarding-and-import (five steps when S05 and S06 merge), tool flows on P pages.
+- **`FileDropzone` (DS-054):** `accept`, `maxBytes` and `maxRows` hints shown as text; works at 320 px and on P pages. Used by: onboarding-and-import (`.csv` and `.xlsx`), free tools.
+- **`PriceBreakdown` variant `gst` (DS-055):** `.Taxable`, `.Cgst` + `.Sgst` or `.Igst`, `.Total`, `.Note`. Used by: UpgradeSheet, the pricing page, the GST tax invoice (FIN-11), the quote calculator.
+- **`OfflineBanner` variant `compact` (DS-056):** mobile message plus a "What works?" disclosure. Used by: app-shell (SHL-025).
+
 ## Appendix F. Quality gates
 
 A composite is "done" only when every gate below is green. Gates run in CI on every pull request that touches `packages/tokens`, `packages/ui-*` or `apps/workbench`.
@@ -1549,9 +1737,11 @@ A composite is "done" only when every gate below is green. Gates run in CI on ev
 | axe in CI | `@axe-core/playwright` against every web story, light and dark, with `forced-colors` smoke test | Any serious or critical violation | DS-037 |
 | Keyboard-path tests | One Storybook interaction test per interactive composite, driven by its documented key map (Tab order, Enter, Space, Esc, arrows) | A path cannot be completed, focus is lost, or the focus ring is below 3:1 | DS-036 |
 | Mobile accessibility | Maestro flows with accessibility-label assertions; React Native Testing Library role/label assertions; manual device screen-reader pass R-1 before each design-system release (axe does not run on native) | A control lacks a label or role, or R-1 finds a defect | DS-015, DS-035 |
-| Visual tests | Playwright screenshots of Storybook (web), Maestro screenshots (mobile), light and dark, compact and regular, plus the `en-XA` pseudo-locale and a Devanagari sample | A diff above threshold without an approved baseline update | DS-042, DS-039, DS-040 |
-| Lint | Spacing grid, raw colour, icon source, literal strings (`i18next/no-literal-string`), forbidden export names, import boundaries, no JS sort/filter in `DataTable` | Any violation | DS-008, DS-010, DS-041, DS-039, DS-043, DS-045, DS-021 |
+| Visual tests | Playwright screenshots of Storybook (web), Maestro screenshots (mobile), light and dark, compact and regular, plus the `en-XA` pseudo-locale, a Devanagari sample, and the real `ta-IN` and `te-IN` snapshots of the ten busiest screens (F.1) | A diff above threshold without an approved baseline update | DS-042, DS-039, DS-040 |
+| Lint | Spacing grid, raw colour, icon source, literal strings (`i18next/no-literal-string`), forbidden export names, import boundaries, no JS sort/filter in `DataTable`, plan-surface imports (DS-052), tracking and case transforms on copy text (DS-059), third-party font hosts (DS-009), non-shaping PDF libraries (DS-060) | Any violation | DS-008, DS-010, DS-041, DS-039, DS-043, DS-045, DS-021 |
 | Zoom and font scale | Playwright at 200% zoom; Maestro with font scale 2.0 | Clipped text or unreachable action | DS-038 |
+
+**F.1 Ten busiest screens (DS-039).** The real-locale snapshot set starts with HOM-S01, HOM-S02, SA-S01, SA-S02, GP-S05, GP-S07, GP-S12, EVD-S01, ONB-S01 and ONB-S10, and is kept in `apps/workbench/busiest-screens.json`; the owners may swap a screen for a busier one. It runs for every locale that has shipped (Tamil and Telugu first).
 
 Release rule: a design-system version is tagged only when all gates pass and the R-1 checklist is signed in the release note.
 
