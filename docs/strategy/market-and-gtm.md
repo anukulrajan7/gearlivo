@@ -486,3 +486,94 @@ Global stops: no B1 clearance by the end of the 90 days (no launch); zero paying
 | R13 | Decide Starter asset cap (150 vs 250 vs count-on-rent) and cost per asset including video storage | Pricing vs Kivotex "unlimited" | P0 | CTO/PM |
 | R14 | Update PRD §2.4 Kivotex prices; confirm hosting-location and export wording before they are used in marketing | Accuracy | P1 | PM |
 | R15 | Status of B1 and the date it will clear | Launch gate | P0 | Founder |
+
+---
+
+## 10. INR 20k net in 60 days (first milestone)
+
+**Target:** launch about 2026-12-29; INR 20,000 per month **net** (after running costs and gateway fees) by about 2027-02-28. All numbers are assumptions. **Every selling step here is B1-gated**; preparation is not.
+
+### 10.1 Running cost: which number?
+
+The brief said assume INR 4-6k. `cto-review.md` has since landed and puts fixed infra (2 Mumbai VPS, Sentry, transactional email) at **about INR 8-15k per month**, plus small per-tenant costs (AI checks INR 400-1,000 per tenant at the default quota). I use three cases: INR 5k (brief), INR 10k (CTO mid), INR 15k (CTO high). Net = revenue x 0.9764 (gateway about 2.36% incl. GST on the fee) minus costs.
+
+### 10.2 Paying orgs needed (ex-GST revenue, at ARPA INR 2,249 for a 70/30 mix)
+
+| Running cost | Revenue needed | Orgs at INR 2,249 | At a founding price (20% off, ARPA about 1,800) | Starter-only (INR 1,499) |
+|---|---|---|---|---|
+| INR 5k | 25,600 | 12 | 15 | 18 |
+| INR 10k | 30,700 | 14 | 18 | 21 |
+| INR 15k | 35,800 | 16 | 20 | 24 |
+
+**Planning number: 14 paying orgs at full price (18 at a founding discount).** Annual prepay helps cash but not MRR; count cash and MRR separately.
+
+### 10.3 Trials and conversations needed
+
+Assisted funnel (founder hand-holds onboarding; assumptions): outreach to reply 8%, reply to trial 40%, trial to paid 30% (the 30-day trial means a trial started after about week 4 post-launch cannot pay by 2027-02-28).
+
+| Stage | For 14 paid | For 18 paid |
+|---|---|---|
+| Qualified trials (activated) | about 47 | about 60 |
+| Replies / conversations | about 117 | about 150 |
+| Outreach contacts | about 1,450 | about 1,850 |
+
+**Problem:** the proxy universe is 1,000-3,000 target businesses (§1, low confidence). Reaching 1,450-1,850 contacts means touching a large share of the whole market in 8 weeks. The pre-sale and referral paths below must supply about half of the paid orgs, or the numbers do not close.
+
+### 10.4 Sixteen-week plan (6-8 hours a week; week 1 starts 2026-11-02)
+
+| Week | Dates (approx.) | Focus | Output / number |
+|---|---|---|---|
+| P1 | 11-02 | B1 route confirmed; ICP list rules; keyword check | B1 date; list spec |
+| P2 | 11-09 | Landing copy (EN), waitlist questions, consent notice | Copy v1 |
+| P3 | 11-16 | Build outreach list from public sources (IndiaMART, Google Maps, LinkedIn): name, city, fleet hint | 300 contacts |
+| P4 | 11-23 | Free tools T1 and T4 built; demo workspace script | 2 tools staged |
+| P5 | 11-30 | Videos (3) from the demo; list to 700 | 700 contacts |
+| P6 | 12-07 | **B1 gate.** If clear: publish page, tools, waitlist. Start LinkedIn posts | Public smoke test |
+| P7 | 12-14 | Founding-offer page; first outreach wave (200); T2 calculator | 200 sent, about 16 replies |
+| P8 | 12-21 | Wave 2 (200); founding offers to waitlist; onboarding checklist and import help doc | 15 founding commitments (target) |
+| L1 | 12-28 | **Launch (2026-12-29)**; first 10 trials started | 10 trials |
+| L2 | 01-04 | Onboard founders by async help; outreach wave 3 (250) | 25 trials total |
+| L3 | 01-11 | Fix top onboarding blockers; ask for first reviews/testimonials | 35 trials |
+| L4 | 01-18 | Wave 4 (250); referral prompt live; partner asks (refurbishers, CAs) | 45 trials |
+| L5 | 01-25 | First paid conversions arrive (trials from L1); chase stalled imports | 6 paid |
+| L6 | 02-01 | Wave 5; case study from the best account | 9 paid |
+| L7 | 02-08 | Last trial starts that can still convert by 02-28 | 12 paid |
+| L8 | 02-15 to 02-28 | Convert, collect, review. Count MRR, net, churn | 14 paid (target) |
+
+Cut order if short of time: videos, then Hindi page, then T3-T6, then comparison pages. Never cut onboarding support.
+
+### 10.5 Founding-customer pre-sale options
+
+All need: B1 clear, a visible demo, a written scope ("what is built and what is not"), a refund promise, and a GST invoice. Selling something that does not exist yet damages trust in a small market; sell only what the demo shows.
+
+| Option | Offer | Pros | Cons |
+|---|---|---|---|
+| A. Founding price lock | 25% off Starter/Growth for 12 months, price locked 24 months, after the 30-day trial | Low friction; keeps ARPA near INR 1,800 | No cash upfront |
+| B. Annual founding prepay | Starter INR 9,990 per year, Growth INR 26,990 per year (about 45% off monthly x12), refundable within 60 days of launch | Cash upfront: 5 Starter prepays fund 4+ months of costs | Needs trust; refund handling |
+| C. Refundable reserve | INR 999 reserve against the first invoice, fully refundable | Tests real intent cheaply | Small money; payment handling pre-launch |
+| D. Pilot partner | 60 days free in exchange for a testimonial, a case study and weekly async feedback; then paid | Best learning and proof | No revenue in the window; use for 3 accounts at most |
+| Avoid | Lifetime deals | Damages MRR and support math | n/a |
+
+Suggested mix: 3 pilot partners (D), 10-15 founding customers on B or A.
+
+### 10.6 Where direct email outreach fits
+
+The outreach playbook is separate; this section sets the role and numbers only. Outreach is a **marketing activity done from the founder's mailbox or WhatsApp**, not a Gearlivo product feature (the product has no email inbox). Role: warm, short, individual messages to publicly listed IT rental businesses, offering the free tools and a demo link first, with an easy opt-out. Volume: about 200-250 per week over 7 weeks; target 8% reply. Rules: honest sender identity, no scraped personal data beyond business contact details, check IndiaMART and email-marketing terms, respect opt-outs and DPDP. It is the main source of the "conversations" line in 10.3.
+
+### 10.7 Honest probability call
+
+**Reaching INR 20k net by about 2027-02-28: LOW (my estimate about 5-10%).**
+
+| Reason | Effect |
+|---|---|
+| The repo is docs-only: specs are Draft and no code exists. A part-time founder shipping a usable first slice in 2 months is the largest risk, before any marketing | Launch date slips; there is nothing to trial |
+| B1 not yet cleared | All selling is blocked until it is |
+| Needs 14-18 paying orgs in about 8 weeks; the 30-day trial pushes real conversions into the last 4 weeks | Timing |
+| Outreach load of 1,450-1,850 contacts is a large share of a small market (proxy 1,000-3,000) | Funnel does not close |
+| A cheap Indian competitor with unlimited units and a 30-day trial (Kivotex) | Price pressure; low willingness to switch |
+| CTO fixed cost INR 8-15k, not 4-6k, raises the bar to 14-24 orgs | Higher target |
+| New, unreviewed product from an unknown founder in a trust-driven B2B niche | Slow first sales |
+
+**More realistic outcomes:** 4-8 paying orgs by 2027-02-28, which is about INR 9-18k revenue and roughly INR 0-8k net after the CTO's fixed costs. **Medium** probability is reachable only if the work starts as a pilot-led launch: at least 6 founding prepays signed by launch, a working import and handover slice, and 15 or more qualified trials in the first 3 weeks.
+
+**Suggested honest framing for the founder:** treat "INR 20k net by 2027-02-28" as a stretch goal. The firm milestones should be: (1) B1 cleared; (2) 15 qualified waitlist or founding commitments by launch; (3) 5 paying orgs by 2027-02-28; (4) INR 20k net by month 4-6. If milestone 2 fails (under 8 commitments at launch), re-plan, not push harder.
