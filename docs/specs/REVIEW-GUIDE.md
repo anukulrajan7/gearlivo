@@ -97,7 +97,7 @@ After that comes the build loop (`.claude/skills/spec-driven`):
 plan → tests first (red) → implement (green) → review against spec
 ```
 
-You write the code; Claude coaches.
+Claude writes the code in ship mode; you review it (H-29). The `gearlivo-reviewer` agent checks every change, the `gearlivo-debugger` agent handles bugs, and every feature ships a human explainer (H-30).
 
 **Suggested first build slice once approved:**
 1. commands-and-sync

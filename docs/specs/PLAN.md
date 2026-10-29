@@ -138,6 +138,10 @@ Writers touch only `docs/specs/<own>/`, `docs/research/<own>.md` and their assig
 | H-24 | *(2026-10-28)* **Seven languages everywhere:** English + Hindi, Telugu, Tamil, Kannada, Marathi, Bengali, covering UI, link pages, notices, AI text (including code-mixed and romanised) and AI voice ([guardrails §5](../product/scope-and-guardrails.md#5-languages-h-24-people-use-gearlivo-in-their-own-language), ADR-0016 amendment, ADR-0018) |
 | H-25 | *(2026-10-28)* **Rent is owed from the contract start date** (RF-OQ-06). A cancellation before the start date posts nothing; there is no rent at reservation and no per-line start on delivery. |
 | H-26 | *(2026-10-28)* **A unit at a repair vendor is `repair`, with custodian `vendor`** (VEN-OQ-02, HOM-OQ-01). `out` means with a customer, recipient or delivering staff only. Home's "Out" count = units earning rent. |
+| H-27 | *(2026-10-29)* **One Mumbai VPS for launch** (app + Postgres + PowerSync), backups to R2 unchanged; split at ~30 paying orgs or resource/latency triggers ([ADR-0011 Amendment 1](../architecture/adr/0011-hosting-and-operations.md#amendment-1-2026-10-29-founder-decision-h-27-one-vps-for-launch)) |
+| H-28 | *(2026-10-29)* **Architecture unchanged otherwise.** The CTO's proposal to defer PowerSync/offline and the React Native app for a web-only v0 ([cto-review §8](../strategy/cto-review.md)) is **rejected**: v1 keeps ADR-0004 and ADR-0007 as Accepted |
+| H-29 | *(2026-10-29)* **Ship mode for the build.** Claude writes the code; the founder reviews. Every change goes through the `gearlivo-reviewer` agent; bugs go to the `gearlivo-debugger` agent. The spec gate still applies: no code before a spec is Approved |
+| H-30 | *(2026-10-29)* **Code ships with human docs.** Every package has a "How it works" README and every feature an explainer in `docs/explainers/`, written after reading the official docs of the libraries used, so the founder can understand the system and find bugs ([standards: human-docs](../standards/human-docs.md)) |
 
 ## 6. Verification (run after every wave)
 

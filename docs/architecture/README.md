@@ -19,7 +19,7 @@
 | 8 | Realtime beyond sync + Valkey | §9.2 | ACCEPTED | [0008](adr/0008-realtime-and-valkey.md) |
 | 9 | Object storage: Cloudflare R2 | AST-07, HND-02 | ACCEPTED | [0009](adr/0009-object-storage-r2.md) |
 | 10 | Jobs, outbox, email (pg-boss, Resend) | COM-01..05, §5.1 #7 | ACCEPTED | [0010](adr/0010-jobs-outbox-email.md) |
-| 11 | Hosting & operations (2 VPS Mumbai) | §9.2, §9.4 | ACCEPTED | [0011](adr/0011-hosting-and-operations.md) |
+| 11 | Hosting & operations (1 VPS Mumbai at launch, split later; Amendment 1, H-27) | §9.2, §9.4 | ACCEPTED (amended 2026-10-29) | [0011](adr/0011-hosting-and-operations.md) |
 | 12 | AI orchestration: provider/model, eval set, metering | AI-01..04, §6 | OPEN (principles fixed in ARCHITECTURE §10) | — |
 | 13 | MVP slice & P0 dependency graph | §8.2, §9.3 #9 | OPEN (first three specs drafted) | [specs](../specs/README.md) |
 | 14 | Data platform evolution: swappable sync, Postgres stays system of record | §5.1, §9.2 | DEFERRED | [0012](adr/0012-data-platform-evolution.md) |
