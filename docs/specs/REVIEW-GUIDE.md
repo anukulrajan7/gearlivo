@@ -12,28 +12,31 @@
 | Specs in total | 41 (30 full or promoted, 11 outline) |
 | Full specs: P0 (19) · Wave 7 new (7) · Wave 7 promoted from outline (2, v1 slice only) · future, IP-gated (2) | 30 |
 | Outline specs (P1/P2) | 11 |
-| Requirements (EARS) | 1,547 |
-| Acceptance tests (Given/When/Then) | 1,797 |
+| Requirements (EARS), total / `v1` / `v1.x` / later (IP-gated) | 1,557 / 1,135 / 315 / 107 (every one tagged; the Slice column in each spec) |
+| Acceptance tests (Given/When/Then) | 1,812 |
 | PRD IDs with exactly one owner | 110 / 110 ([COVERAGE](COVERAGE.md) §1) |
 | Proposed addendum IDs (BIZ-01…37, RNT-13, FIN-11), one owner each, pending D-13 | 39 ([COVERAGE](COVERAGE.md) §3) |
 | Commands in the registry / error codes | 276 / 130, plus 13 system jobs ([commands-and-sync §5](commands-and-sync/spec.md)) |
 | Permission keys | 123 organization keys in the role matrix (A.1–A.20) and 11 platform operator keys (A.21) ([workspace-and-team Appendix A](workspace-and-team/spec.md)) |
-| Open questions with a proposed default | 484 ([OPEN-QUESTIONS](OPEN-QUESTIONS.md)); rebuilt by script in Wave 7, which now includes rows the Wave 6 file skipped |
+| Open questions | 497 defined in the specs; 484 still open with a proposed default ([OPEN-QUESTIONS](OPEN-QUESTIONS.md)); the other 13 are decided or answered |
 | Research notes (Gate 1) | 41 / 41 specs ([docs/research](../research/)) |
 | Code standards (Draft) | 10 docs, 186 `STD-` rules, 9 path rules, 7 skills; 10 `STD-OQ` + 5 points to confirm ([standards README](../standards/README.md)) |
 | Founder decisions recorded | H-1 … H-30 ([PLAN §5](PLAN.md#5-founder-decisions-defaults-accepted-2026-10-27)); D-1 … D-13 waiting ([WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md)) |
 | Integration queue | 100 rows ([INTEGRATION-QUEUE](INTEGRATION-QUEUE.md)); Wave 7 rows #63–#100 |
 | Clickable prototype (57 screens) | `cd docs/prototype && pnpm dev` → http://localhost:5180 (not updated in Wave 7) |
 
-The requirement and test counts are a snapshot taken while the Wave 7 content pass (I2) was still editing six specs; they can rise slightly. Counts come from a script over `docs/specs/*/spec.md` (definitions in the requirements and test sections; the traceability table is not counted).
+v1 = the cut in cto-review §8.6 with H-27…H-30; see the Slice column in each spec.
 
-**Integrity checks** (2026-10-29, Wave 7 integrator):
+Counts come from a script over `docs/specs/*/spec.md` (definitions in the requirements and test sections; the traceability table is not counted), run in the Wave 7 final pass on 2026-10-29. Existing tags are counted as written: `v1.1` as `v1.x`, `v1 / v1.x` as `v1`, `v1.1 / later` as later (marketing-site-and-free-tools MKT-026, MKT-036, MKT-027).
+
+**Integrity checks** (2026-10-29, Wave 7 final pass, a script over specs, standards, strategy, research and architecture):
 - 0 duplicate requirement, test, open-question, screen, command or error IDs
-- 0 requirements without a test, 0 tests citing an unknown requirement
-- 1 bare open-question ID (OPT-003 in platform-operations-and-trust, queued as #99; two other matches are the format examples in `_vocabulary.md` and PLAN)
-- 0 broken relative links in the files the integrator changed and in the 9 new or promoted specs
-- Registry: every command and error code named in the 9 new specs is in the registry or listed as an alias; the exceptions are in [commands-and-sync §5.1 resolutions](commands-and-sync/spec.md#51-path-registry)
-- Non-overlap lint: 37 warnings outside §2 in the Wave 7 specs, all negations, the Data Protection Board, or "reply within N hours" (queue #100)
+- 0 requirements without a test (DS-046, DS-047 and VEN-058 are marked verified by review), 0 tests citing an unknown requirement
+- 0 bare open-question IDs (the 3 matches are the format examples in PLAN and the integration queue)
+- 0 broken relative links or anchors; 0 table column-count mismatches (5 found and fixed)
+- 100% of the 1,557 full-spec requirements carry a `v1`, `v1.x` or later tag
+- Registry: every command in a spec section 5 table is in [commands-and-sync §5.1](commands-and-sync/spec.md#51-path-registry) or is a named alias or permission key; every row of §5.1 now has a gate class. Error codes named in specs are all in §5.2 except the aliases listed in its resolutions (`PLAN_LIMIT`, queue #83) and the import row codes `ROW_*`
+- Non-overlap lint: 281 matches outside §2 (248 outside the two IP-gated specs), counted with a wider pattern than before (plurals and suffixes); the earlier 37 were the Wave 7 specs only
 
 ## 2. Blockers before ANY code
 

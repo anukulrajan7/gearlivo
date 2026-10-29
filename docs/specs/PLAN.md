@@ -159,4 +159,4 @@ Writers touch only `docs/specs/<own>/`, `docs/research/<own>.md` and their assig
 | Links | A relative file or anchor is broken |
 | Registries | A command or error code used in a spec is missing from the CMD §5.1 / §5.2 registries |
 | UI completeness | A screen ID is missing from the states matrix, component map, a11y, responsive or permission tables; or a composite is not in the DS inventory |
-| Non-overlap lint | `ticket|inbox|kanban|board|comment|chat|thread|to-?do|reply|email intake` appears outside Out-of-scope / non-overlap sections (warning) |
+| Non-overlap lint | `ticket\|inbox\|kanban\|board\|comment\|chat\|thread\|to-?do\|reply\|email intake` appears outside Out-of-scope / non-overlap sections (warning) |

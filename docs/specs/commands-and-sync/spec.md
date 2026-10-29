@@ -78,99 +78,99 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 
 ### 4.1 Envelope and ordering
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-001 | The system shall accept every write as a typed command with the envelope `{command_id, org_id, actor_id, device_id, type, schema_version, payload, payload_hash, client_created_at}`, where `command_id` is a client-generated UUID and `payload_hash` is the SHA-256 of the canonical JSON payload. | ubiquitous | §5.1 #7 |
-| CMD-002 | The SDK shall expose no API that writes replicated business tables locally; the only local write target is the `command_queue` table. | ubiquitous | §9.2 |
-| CMD-003 | The server shall order commands by commit order, and shall record `client_created_at` without using it for ordering or conflict decisions. | ubiquitous | §5.1 #8 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-001 | The system shall accept every write as a typed command with the envelope `{command_id, org_id, actor_id, device_id, type, schema_version, payload, payload_hash, client_created_at}`, where `command_id` is a client-generated UUID and `payload_hash` is the SHA-256 of the canonical JSON payload. | ubiquitous | §5.1 #7 | v1 |
+| CMD-002 | The SDK shall expose no API that writes replicated business tables locally; the only local write target is the `command_queue` table. | ubiquitous | §9.2 | v1 |
+| CMD-003 | The server shall order commands by commit order, and shall record `client_created_at` without using it for ordering or conflict decisions. | ubiquitous | §5.1 #8 | v1 |
 
 ### 4.2 Paths
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-004 | The system shall classify every command type as `online-only` or `offline-capable` (or, for the non-staff entries, one of the other path kinds defined in §5.1 and CMD-051) in a registry in `packages/contracts`, and the build shall fail for any unclassified command type. | ubiquitous | §9.2 |
-| CMD-005 | While the device is offline, the SDK shall disable `online-only` commands and show the reason "Needs connection". | state | §3.4 |
-| CMD-006 | When an `online-only` command is submitted, the UI shall show a pending label (for example "Reserving…") until the server responds, and shall not render success before a 2xx response. | event | §9.4 |
-| CMD-007 | When an `offline-capable` command is submitted, the SDK shall durably persist it in `command_queue` before reporting the status `Queued`. | event | §9.4 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-004 | The system shall classify every command type as `online-only` or `offline-capable` (or, for the non-staff entries, one of the other path kinds defined in §5.1 and CMD-051) in a registry in `packages/contracts`, and the build shall fail for any unclassified command type. | ubiquitous | §9.2 | v1 |
+| CMD-005 | While the device is offline, the SDK shall disable `online-only` commands and show the reason "Needs connection". | state | §3.4 | v1 |
+| CMD-006 | When an `online-only` command is submitted, the UI shall show a pending label (for example "Reserving…") until the server responds, and shall not render success before a 2xx response. | event | §9.4 | v1 |
+| CMD-007 | When an `offline-capable` command is submitted, the SDK shall durably persist it in `command_queue` before reporting the status `Queued`. | event | §9.4 | v1 |
 
 ### 4.3 Server pipeline
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-008 | When a command is received, the server shall process it in this order: authenticate → check `org_id` → idempotency lookup → `can()` → schema validation → one transaction (`SET LOCAL app.org_id/app.user_id` → domain rules → writes → outbox rows → `command_log` row) → response. | event | §9.2 |
-| CMD-009 | If any step inside the transaction fails, then the server shall roll back, so that no partial effect of the command is visible. | unwanted | §5.1 |
-| CMD-010 | When a `command_id` already exists in `command_log` with the same `payload_hash`, the server shall return the stored result without executing the command again. | event | §5.1 #7 |
-| CMD-011 | If a `command_id` already exists in `command_log` with a different `payload_hash`, then the server shall respond `422 IDEMPOTENCY_KEY_REUSED` and shall not execute the command. | unwanted | §5.1 #7 |
-| CMD-012 | When two requests carrying the same `command_id` are processed concurrently, the system shall commit at most one of them; the other shall receive the stored result. | event | §5.2 |
-| CMD-013 | The system shall retain each `command_log` entry, with its payload, for at least the maximum offline command age (CMD-OQ-02) plus 7 days. After that the retention job (LGL-021) shall delete the payload and keep a payload-free stub (command type, ids, actor, time, status) for 12 months, then delete the stub (LGL-025; LGL Appendix A rows R14 and R15, conflict C5). Idempotency (CMD-010) needs only the stub. (amended 2026-10-29, Wave 7) | ubiquitous | §5.1 #7, §9.4 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-008 | When a command is received, the server shall process it in this order: authenticate → check `org_id` → idempotency lookup → `can()` → schema validation → one transaction (`SET LOCAL app.org_id/app.user_id` → domain rules → writes → outbox rows → `command_log` row) → response. | event | §9.2 | v1 |
+| CMD-009 | If any step inside the transaction fails, then the server shall roll back, so that no partial effect of the command is visible. | unwanted | §5.1 | v1 |
+| CMD-010 | When a `command_id` already exists in `command_log` with the same `payload_hash`, the server shall return the stored result without executing the command again. | event | §5.1 #7 | v1 |
+| CMD-011 | If a `command_id` already exists in `command_log` with a different `payload_hash`, then the server shall respond `422 IDEMPOTENCY_KEY_REUSED` and shall not execute the command. | unwanted | §5.1 #7 | v1 |
+| CMD-012 | When two requests carrying the same `command_id` are processed concurrently, the system shall commit at most one of them; the other shall receive the stored result. | event | §5.2 | v1 |
+| CMD-013 | The system shall retain each `command_log` entry, with its payload, for at least the maximum offline command age (CMD-OQ-02) plus 7 days. After that the retention job (LGL-021) shall delete the payload and keep a payload-free stub (command type, ids, actor, time, status) for 12 months, then delete the stub (LGL-025; LGL Appendix A rows R14 and R15, conflict C5). Idempotency (CMD-010) needs only the stub. (amended 2026-10-29, Wave 7) | ubiquitous | §5.1 #7, §9.4 | v1 |
 
 ### 4.4 Status contract
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-014 | The SDK shall expose exactly one status per command: `pending` (online wait), `queued`, `synced` or `rejected` (with code and message). `synced` is set only after the server has committed **and** the resulting rows are present in the local replica. | ubiquitous | §3.4, §9.4 |
-| CMD-015 | If a command is rejected, then the SDK shall keep it visible with its reason and the allowed next steps ("Edit and resubmit" or "Discard"), and shall never drop it silently. | unwanted | §3.4 |
-| CMD-016 | While a command is `queued`, the UI shall show the affected record's last **server-confirmed** state plus a queued marker (for example "Handover queued"), and shall not show the intended result as current state. | state | §9.4 |
-| CMD-017 | The system shall return errors as RFC 9457 `application/problem+json` with a stable `code` from the registry in §5.2. | ubiquitous | §9.2 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-014 | The SDK shall expose exactly one status per command: `pending` (online wait), `queued`, `synced` or `rejected` (with code and message). `synced` is set only after the server has committed **and** the resulting rows are present in the local replica. | ubiquitous | §3.4, §9.4 | v1 |
+| CMD-015 | If a command is rejected, then the SDK shall keep it visible with its reason and the allowed next steps ("Edit and resubmit" or "Discard"), and shall never drop it silently. | unwanted | §3.4 | v1 |
+| CMD-016 | While a command is `queued`, the UI shall show the affected record's last **server-confirmed** state plus a queued marker (for example "Handover queued"), and shall not show the intended result as current state. | state | §9.4 | v1 |
+| CMD-017 | The system shall return errors as RFC 9457 `application/problem+json` with a stable `code` from the registry in §5.2. | ubiquitous | §9.2 | v1 |
 
 ### 4.5 Offline queue
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-018 | When connectivity returns, the SDK shall upload queued commands in per-device creation order. It shall retry transient failures (network errors, 5xx, 429) with exponential backoff and jitter, honour `Retry-After`, and shall not auto-retry other 4xx responses. | event | §9.2 |
-| CMD-019 | If the session has expired while commands are queued, then the SDK shall keep the queue, ask the same user to sign in again, and upload after re-authentication. | unwanted | §9.2 |
-| CMD-020 | If a different user signs in on a device that holds another user's queued commands, then the SDK shall not upload those commands under the new user. It shall keep them held until the original user signs in again, or until an owner discards them on that device. | unwanted | §9.2 |
-| CMD-021 | If the actor's permission was revoked before a queued command is processed, then the server shall reject it with `FORBIDDEN` and write the denied attempt to the audit log. | unwanted | §9.2 |
-| CMD-022 | If an `offline-capable` command that records a physical fact (scan, handover, inspection) is rejected with `STALE_STATE` or `INVALID_TRANSITION`, then the server shall also create a typed **custody discrepancy** linked to the asset for operations review, so the physical fact is not lost. | unwanted | §5.1 #3, HND-04 |
-| CMD-023 | If a queued command is older than the maximum offline age (CMD-OQ-02) when it reaches the server, then the server shall reject it with `COMMAND_EXPIRED`, and CMD-022 applies when it records a physical fact. | unwanted | §9.2 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-018 | When connectivity returns, the SDK shall upload queued commands in per-device creation order. It shall retry transient failures (network errors, 5xx, 429) with exponential backoff and jitter, honour `Retry-After`, and shall not auto-retry other 4xx responses. | event | §9.2 | v1 |
+| CMD-019 | If the session has expired while commands are queued, then the SDK shall keep the queue, ask the same user to sign in again, and upload after re-authentication. | unwanted | §9.2 | v1 |
+| CMD-020 | If a different user signs in on a device that holds another user's queued commands, then the SDK shall not upload those commands under the new user. It shall keep them held until the original user signs in again, or until an owner discards them on that device. | unwanted | §9.2 | v1 |
+| CMD-021 | If the actor's permission was revoked before a queued command is processed, then the server shall reject it with `FORBIDDEN` and write the denied attempt to the audit log. | unwanted | §9.2 | v1 |
+| CMD-022 | If an `offline-capable` command that records a physical fact (scan, handover, inspection) is rejected with `STALE_STATE` or `INVALID_TRANSITION`, then the server shall also create a typed **custody discrepancy** linked to the asset for operations review, so the physical fact is not lost. | unwanted | §5.1 #3, HND-04 | v1 |
+| CMD-023 | If a queued command is older than the maximum offline age (CMD-OQ-02) when it reaches the server, then the server shall reject it with `COMMAND_EXPIRED`, and CMD-022 applies when it records a physical fact. | unwanted | §9.2 | v1 |
 
 ### 4.6 Versioning, rate limits, observability
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-024 | The server shall accept the current and the previous `schema_version` of each command type. It shall reject older versions with `UNSUPPORTED_VERSION`, and the SDK shall then prompt for an app update. | ubiquitous | §9.2 |
-| CMD-025 | If an actor exceeds a command rate limit, then the server shall respond `429 RATE_LIMITED` with `Retry-After`. | unwanted | §9.4 |
-| CMD-026 | The server shall log every command with `request_id`, `org_id`, `command_id`, `type`, outcome and latency, and shall write every denied command to the append-only audit log. | ubiquitous | §9.4, FND-06 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-024 | The server shall accept the current and the previous `schema_version` of each command type. It shall reject older versions with `UNSUPPORTED_VERSION`, and the SDK shall then prompt for an app update. | ubiquitous | §9.2 | v1 |
+| CMD-025 | If an actor exceeds a command rate limit, then the server shall respond `429 RATE_LIMITED` with `Retry-After`. | unwanted | §9.4 | v1 |
+| CMD-026 | The server shall log every command with `request_id`, `org_id`, `command_id`, `type`, outcome and latency, and shall write every denied command to the append-only audit log. | ubiquitous | §9.4, FND-06 | v1 |
 
 ### 4.7 Read authorization and local data
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-027 | The system shall sync to a device only rows of the actor's organization that the actor's role scope (§3) permits. | ubiquitous | §9.2 |
-| CMD-028 | When a user's membership is revoked or their role changes, the system shall stop syncing out-of-scope rows within the sync token lifetime (CMD-OQ-01), and the SDK shall remove the out-of-scope rows from the local database. | event | §9.2 |
-| CMD-029 | When a user signs out, the SDK shall delete the local database and command queue. If unsynced commands exist, the SDK shall first warn the user and require explicit confirmation. | event | §9.4 |
-| CMD-030 | Where the client is the mobile app, the SDK shall store the local database encrypted at rest. | optional | §9.4 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-027 | The system shall sync to a device only rows of the actor's organization that the actor's role scope (§3) permits. | ubiquitous | §9.2 | v1 |
+| CMD-028 | When a user's membership is revoked or their role changes, the system shall stop syncing out-of-scope rows within the sync token lifetime (CMD-OQ-01), and the SDK shall remove the out-of-scope rows from the local database. | event | §9.2 | v1 |
+| CMD-029 | When a user signs out, the SDK shall delete the local database and command queue. If unsynced commands exist, the SDK shall first warn the user and require explicit confirmation. | event | §9.4 | v1 |
+| CMD-030 | Where the client is the mobile app, the SDK shall store the local database encrypted at rest. | optional | §9.4 | v1 |
 
 ### 4.8 Tenant isolation and boundaries
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-031 | If a command's `org_id` differs from the session's active organization, then the server shall reject it with `ORG_MISMATCH` without executing it. | unwanted | §9.2 |
-| CMD-032 | The server shall execute every command transaction as the database role `app_user` with `app.org_id` set, so that forced row-level security limits every read and write to that organization. | ubiquitous | §9.2 |
-| CMD-033 | The SDK shall reach the sync engine only through the `SyncAdapter` interface (`connect`, `watch`, `enqueueCommand`, `status`, `disconnect`). Screens and selectors shall not import the sync engine directly. | ubiquitous | ADR-0012 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-031 | If a command's `org_id` differs from the session's active organization, then the server shall reject it with `ORG_MISMATCH` without executing it. | unwanted | §9.2 | v1 |
+| CMD-032 | The server shall execute every command transaction as the database role `app_user` with `app.org_id` set, so that forced row-level security limits every read and write to that organization. | ubiquitous | §9.2 | v1 |
+| CMD-033 | The SDK shall reach the sync engine only through the `SyncAdapter` interface (`connect`, `watch`, `enqueueCommand`, `status`, `disconnect`). Screens and selectors shall not import the sync engine directly. | ubiquitous | ADR-0012 | v1 |
 
 ### 4.9 UI behaviour (sync and outbox)
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| CMD-034 | The `StatusChip` shall render each command status (`pending`, `queued`, `synced`, `rejected`) with an icon **and** the label from the copy table (`cmd.status.*`), and shall never rely on colour alone. | ubiquitous | §3.4 |
-| CMD-035 | While a displayed record has not been refreshed from the server for longer than the stale threshold (CMD-OQ-06, default 10 minutes) and the device is offline, the UI shall show a `StaleLabel` "Last updated \<relative time\>" on that record. | state | §9.4 |
-| CMD-036 | When a command's status changes while the user is on a screen showing it, the UI shall announce the change once in a polite live region (web `aria-live="polite"`, mobile accessibility announcement), and shall merge changes arriving within 1 second into one announcement. | event | §3.4 |
-| CMD-037 | The outbox shall list rejected items first under "Needs attention", then queued items under "Waiting to sync". Within each section items shall be grouped by target record, groups ordered by their oldest item, and items inside a group in creation order. | ubiquitous | §3.4 |
-| CMD-038 | The outbox shall show each item's age as a relative time computed from `client_created_at` corrected by the measured offset between device clock and server `Date` header. It shall never show a negative or future age; when the offset is unknown and the device time is behind the item time, it shall show "Just now". | ubiquitous | §9.4 |
-| CMD-039 | If a rejected item's target record no longer exists locally or is outside the user's sync scope, then the outbox shall show the item's type, age and reason only, shall show "Discard" as the sole action, and shall not reveal any data of the record. | unwanted | §9.2 |
-| CMD-040 | While the outbox holds 200 or more items, the list shall be virtualised; first render shall complete within 500 ms and scrolling shall hold 60 fps on the reference mid-range Android device, and a single status change shall re-render only the affected row. | state | §9.4 |
-| CMD-041 | When the app starts (cold start, including after a kill while offline), the SDK shall render each command's status and the unsynced count from the local `command_queue` before any network call completes. | event | §9.4 |
-| CMD-042 | When the user chooses "Edit and resubmit" on a rejected item, the app shall open the source form for that command type prefilled with the rejected payload. Submitting shall create a new command (new `command_id`); the rejected item shall be removed only after the new command is durably persisted. | event | §3.4 |
-| CMD-043 | When the user chooses "Discard" on a rejected item, the app shall show a `ConfirmDangerous` naming the command type and record, and shall remove the item only after confirmation. For a command that records a physical fact, the confirmation shall state that the fact will not be recorded. | event | §3.4 |
-| CMD-044 | The web top bar shall show one sync indicator with the states `online`, `syncing`, `reconnecting`, `offline` and `needs attention`, each with icon and text, and shall expose the count of in-flight and rejected commands in its accessible name. | ubiquitous | §3.4, §9.4 |
-| CMD-045 | Where the client is the mobile app, the More tab shall show a badge with the count of this user's queued and rejected commands, hidden at zero and capped at "99+", with an accessibility label that states the count and how many need attention. | optional | §3.4 |
-| CMD-046 | While commands saved by another user are held on the device (CMD-020), the outbox shall show only their count and a fixed explanation, never their type, record or payload; only an `owner` shall see a "Discard held changes" action, which uses `ConfirmDangerous`. | state | §9.2 |
-| CMD-047 | While the device is offline, the UI shall show a persistent, non-blocking `OfflineBanner`; when connectivity returns it shall show "Back online. Syncing N changes…" and dismiss once the queue is drained. | state | §9.4 |
-| CMD-048 | When the session expires while commands are queued (CMD-019), the app shall show a re-auth sheet that names the original user's email and the number of saved changes, shall not clear the current screen, and shall refuse a different account's sign-in as the owner of those commands. | event | §9.2 |
-| CMD-049 | When the server responds `UNSUPPORTED_VERSION`, the app shall show a blocking update-required screen that states the saved changes are safe, offers "Update app", and offers no way to discard them. | event | §9.2 |
-| CMD-050 | When the user signs out with unsynced commands, the dialog shall show the count, "Sync now" (disabled with "Needs connection" while offline) and "Sign out and discard", the latter requiring a second confirmation step that repeats the count (CMD-029). | event | §9.4 |
-| CMD-051 | The registry shall assign every command type exactly one path kind from `online-only`, `offline-capable`, `link-api`, `public-api`, `inbound-webhook` or `read` (amended 2026-10-29, Wave 7: `public-api` for anonymous, rate-limited, gate-checked public calls, MKT and LGL); the system shall verify the signature of every `inbound-webhook` request before any processing, and shall apply each provider event at most once, keyed by the provider event id. | ubiquitous | §9.2 |
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---| --- |
+| CMD-034 | The `StatusChip` shall render each command status (`pending`, `queued`, `synced`, `rejected`) with an icon **and** the label from the copy table (`cmd.status.*`), and shall never rely on colour alone. | ubiquitous | §3.4 | v1 |
+| CMD-035 | While a displayed record has not been refreshed from the server for longer than the stale threshold (CMD-OQ-06, default 10 minutes) and the device is offline, the UI shall show a `StaleLabel` "Last updated \<relative time\>" on that record. | state | §9.4 | v1 |
+| CMD-036 | When a command's status changes while the user is on a screen showing it, the UI shall announce the change once in a polite live region (web `aria-live="polite"`, mobile accessibility announcement), and shall merge changes arriving within 1 second into one announcement. | event | §3.4 | v1 |
+| CMD-037 | The outbox shall list rejected items first under "Needs attention", then queued items under "Waiting to sync". Within each section items shall be grouped by target record, groups ordered by their oldest item, and items inside a group in creation order. | ubiquitous | §3.4 | v1 |
+| CMD-038 | The outbox shall show each item's age as a relative time computed from `client_created_at` corrected by the measured offset between device clock and server `Date` header. It shall never show a negative or future age; when the offset is unknown and the device time is behind the item time, it shall show "Just now". | ubiquitous | §9.4 | v1 |
+| CMD-039 | If a rejected item's target record no longer exists locally or is outside the user's sync scope, then the outbox shall show the item's type, age and reason only, shall show "Discard" as the sole action, and shall not reveal any data of the record. | unwanted | §9.2 | v1 |
+| CMD-040 | While the outbox holds 200 or more items, the list shall be virtualised; first render shall complete within 500 ms and scrolling shall hold 60 fps on the reference mid-range Android device, and a single status change shall re-render only the affected row. | state | §9.4 | v1 |
+| CMD-041 | When the app starts (cold start, including after a kill while offline), the SDK shall render each command's status and the unsynced count from the local `command_queue` before any network call completes. | event | §9.4 | v1 |
+| CMD-042 | When the user chooses "Edit and resubmit" on a rejected item, the app shall open the source form for that command type prefilled with the rejected payload. Submitting shall create a new command (new `command_id`); the rejected item shall be removed only after the new command is durably persisted. | event | §3.4 | v1.x |
+| CMD-043 | When the user chooses "Discard" on a rejected item, the app shall show a `ConfirmDangerous` naming the command type and record, and shall remove the item only after confirmation. For a command that records a physical fact, the confirmation shall state that the fact will not be recorded. | event | §3.4 | v1 |
+| CMD-044 | The web top bar shall show one sync indicator with the states `online`, `syncing`, `reconnecting`, `offline` and `needs attention`, each with icon and text, and shall expose the count of in-flight and rejected commands in its accessible name. | ubiquitous | §3.4, §9.4 | v1 |
+| CMD-045 | Where the client is the mobile app, the More tab shall show a badge with the count of this user's queued and rejected commands, hidden at zero and capped at "99+", with an accessibility label that states the count and how many need attention. | optional | §3.4 | v1 |
+| CMD-046 | While commands saved by another user are held on the device (CMD-020), the outbox shall show only their count and a fixed explanation, never their type, record or payload; only an `owner` shall see a "Discard held changes" action, which uses `ConfirmDangerous`. | state | §9.2 | v1.x |
+| CMD-047 | While the device is offline, the UI shall show a persistent, non-blocking `OfflineBanner`; when connectivity returns it shall show "Back online. Syncing N changes…" and dismiss once the queue is drained. | state | §9.4 | v1 |
+| CMD-048 | When the session expires while commands are queued (CMD-019), the app shall show a re-auth sheet that names the original user's email and the number of saved changes, shall not clear the current screen, and shall refuse a different account's sign-in as the owner of those commands. | event | §9.2 | v1 |
+| CMD-049 | When the server responds `UNSUPPORTED_VERSION`, the app shall show a blocking update-required screen that states the saved changes are safe, offers "Update app", and offers no way to discard them. | event | §9.2 | v1 |
+| CMD-050 | When the user signs out with unsynced commands, the dialog shall show the count, "Sync now" (disabled with "Needs connection" while offline) and "Sign out and discard", the latter requiring a second confirmation step that repeats the count (CMD-029). | event | §9.4 | v1 |
+| CMD-051 | The registry shall assign every command type exactly one path kind from `online-only`, `offline-capable`, `link-api`, `public-api`, `inbound-webhook` or `read` (amended 2026-10-29, Wave 7: `public-api` for anonymous, rate-limited, gate-checked public calls, MKT and LGL); the system shall verify the signature of every `inbound-webhook` request before any processing, and shall apply each provider event at most once, keyed by the provider event id. | ubiquitous | §9.2 | v1 |
 
 ## 5. Commands
 
@@ -193,7 +193,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 
 **Wave 7 columns.**
 - `plan_gate` (from plans-and-subscription §5.2): `none`, or the gate that applies: `state` (rejected with `PLAN_RESTRICTED` while the org is in `custody_safe`), `limit:<key>` (`PLAN_LIMIT_REACHED` at 100%), `feature:<key>` (`PLAN_FEATURE_UNAVAILABLE`) or `ceiling:<key>`. Only the seven commands on SUB's closed allow-list have a value. Build rule (SUB-012): no value on an `offline-capable` command or on any command SUB-010 lists as never gated.
-- **Gate class** (from workspace-and-team WSP-040): `read`, `custody`, `money`, `growth`, `admin` or `lifecycle`, which decides by org lifecycle state whether the command runs (`ORG_LIFECYCLE_BLOCKED`). Wave 7 adds one proposed value, `exempt`, for commands outside the org gate: the operator pipeline (ADM-003), public routes and the telemetry exception. Existing rows are filled only where the table in WSP-040 names the command or its kind; every other existing row says `none`, which means **not yet classified**, and the WSP-040 registry check fails until each one has a class (WSP-OQ-10, INTEGRATION-QUEUE).
+- **Gate class** (from workspace-and-team WSP-040): `read`, `custody`, `money`, `growth`, `admin` or `lifecycle`, which decides by org lifecycle state whether the command runs (`ORG_LIFECYCLE_BLOCKED`). Wave 7 adds one proposed value, `exempt`, for commands outside the org gate: the operator pipeline (ADM-003), public routes and the telemetry exception. Every row now carries a class (filled in the Wave 7 final pass using the WSP-040 table; `none` no longer appears in this column). No `offline-capable` command is `growth`. The unclear cases are listed in the final-pass report and need the founder or the owning spec to confirm (WSP-OQ-10, INTEGRATION-QUEUE).
 
 **Path notes (Wave 7).**
 - `public-api` is a new path kind (see the table above): `qrPool.reserve`, `lead.submit`, `lead.withdraw`, `labelKitOrder.submit`, `handoff.create` (marketing-site-and-free-tools), `privacyRequest.submit`, `privacyRequest.verify`, `consent.record`, `consent.withdraw` (privacy-terms-and-data-lifecycle) and `telemetry.site` (product-telemetry).
@@ -205,25 +205,25 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 |---|---|---|---|---|---|---|
 | `rental.createDraft` | online-only | rental-golden-path | no | `state` | growth | Draft plus price preview |
 | `rental.reserve` | online-only | rental-golden-path | no | `state` | growth | Only draft to reserved transition; carries `preview_hash`, may return `PRICE_CHANGED` (queue #11) |
-| `rental.amendDates` | online-only | extensions | no | none | none | Umbrella name from the initial registry, kept for continuity. Implemented as `rental.amendDates.propose` and `.approve`; do not call it directly (Resolutions) |
-| `rental.cancel` | online-only | rental-golden-path | no | none | none |  |
+| `rental.amendDates` | online-only | extensions | no | none | admin | Umbrella name from the initial registry, kept for continuity. Implemented as `rental.amendDates.propose` and `.approve`; do not call it directly (Resolutions) |
+| `rental.cancel` | online-only | rental-golden-path | no | none | admin |  |
 | `deposit.record` | online-only | rental-golden-path | no | none | money |  |
 | `deposit.release` | online-only | rental-golden-path | no | none | money |  |
 | `deposit.adjust.propose` | online-only | rental-golden-path | no | none | money | Approval flow, separation of duties |
 | `deposit.adjust.approve` | online-only | rental-golden-path | no | none | money | Not the proposer |
 | `payment.record` | online-only | rental-finance | no | none | money | Money command, `command_id` required |
-| `action.propose` | online-only | smart-actions | no | none | none | Accepts `supersedes_action_id` (queue #20); also called in-process by `ai.proposal.accept` |
-| `action.approve` | online-only | smart-actions | no | none | none | Not the proposer; also runs EXTEND date effect (SA-031) |
-| `action.assign` | online-only | smart-actions | no | none | none |  |
-| `action.cancel` | online-only | smart-actions | no | none | none |  |
+| `action.propose` | online-only | smart-actions | no | none | custody | Accepts `supersedes_action_id` (queue #20); also called in-process by `ai.proposal.accept` |
+| `action.approve` | online-only | smart-actions | no | none | custody | Not the proposer; also runs EXTEND date effect (SA-031) |
+| `action.assign` | online-only | smart-actions | no | none | custody |  |
+| `action.cancel` | online-only | smart-actions | no | none | custody |  |
 | `inspection.markReady` | online-only | rental-golden-path | no | none | custody | Blocked by open repair (queue #21) |
 | `member.invite` | online-only | workspace-and-team | no | `state` + `limit:staff_users` | growth |  |
 | `member.changeRole` | online-only | workspace-and-team | no | none | admin |  |
 | `link.issue` | online-only | secure-links | no | `feature:vendor_links` (vendor purposes only) | growth | URL returned once; purpose `conversation` added by rental-messaging |
-| `link.revoke` | online-only | secure-links | no | none | none |  |
+| `link.revoke` | online-only | secure-links | no | none | admin |  |
 | `evidence.createUpload` | online-only | evidence-video-ai | no | none | custody | Starts multipart upload |
 | `evidence.completeUpload` | online-only | evidence-video-ai | no | none | custody | Uploader only |
-| `ai.finding.review` | online-only | evidence-video-ai | no | none | none |  |
+| `ai.finding.review` | online-only | evidence-video-ai | no | none | custody |  |
 | `handover.acknowledge` | link-api | rental-golden-path | no | none | custody | Purpose `handover_ack`, single use. The on-device path is `handover.acknowledgeOnDevice` |
 | `vendor.evidence.createUpload` | link-api | evidence-video-ai | no | none | custody | Purpose `vendor_upload`; does not consume the link |
 | `vendor.evidence.completeUpload` | link-api | evidence-video-ai | no | none | custody | Consumes the link |
@@ -234,80 +234,80 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `return.recordAccessories` | offline-capable | rental-golden-path | no | none | custody |  |
 | `inspection.record` | offline-capable | rental-golden-path | no | none | custody |  |
 | `action.start` | offline-capable | smart-actions | no | none | custody | All action types |
-| `action.addObservation` | offline-capable | smart-actions | no | none | none |  |
+| `action.addObservation` | offline-capable | smart-actions | no | none | custody |  |
 | `evidence.capture` | offline-capable | evidence-video-ai | no | none | custody | Also used with step `catalog` (asset-catalog, CAT-016) |
-| `org.create` | online-only | workspace-and-team | no | none | none |  |
-| `member.resendInvite` | online-only | workspace-and-team | no | none | none |  |
-| `member.revokeInvite` | online-only | workspace-and-team | no | none | none |  |
+| `org.create` | online-only | workspace-and-team | no | none | lifecycle |  |
+| `member.resendInvite` | online-only | workspace-and-team | no | none | growth |  |
+| `member.revokeInvite` | online-only | workspace-and-team | no | none | admin |  |
 | `member.acceptInvite` | online-only | workspace-and-team | no | none | growth | Invite token plus matching signed-in email |
 | `member.remove` | online-only | workspace-and-team | no | none | admin |  |
-| `member.leave` | online-only | workspace-and-team | no | none | none |  |
+| `member.leave` | online-only | workspace-and-team | no | none | admin |  |
 | `org.settings.update` | online-only | workspace-and-team | no | none | admin | Also carries org default locale (queue #35) |
 | `approvalPolicy.update` | online-only | workspace-and-team | no | none | admin |  |
-| `profile.update` | online-only | workspace-and-team | no | none | none |  |
-| `session.revoke` | online-only | workspace-and-team | no | none | none | Cited by app-shell (SHL-010); owned here |
-| `org.switch` | online-only | app-shell | no | none | none | No `can()` key: membership check; `ORG_SWITCH_BLOCKED` when unsynced commands exist |
+| `profile.update` | online-only | workspace-and-team | no | none | admin |  |
+| `session.revoke` | online-only | workspace-and-team | no | none | admin | Cited by app-shell (SHL-010); owned here |
+| `org.switch` | online-only | app-shell | no | none | lifecycle | No `can()` key: membership check; `ORG_SWITCH_BLOCKED` when unsynced commands exist |
 | `model.create` | online-only | asset-catalog | no | none | growth |  |
-| `model.update` | online-only | asset-catalog | no | none | none | Also archives and restores |
+| `model.update` | online-only | asset-catalog | no | none | admin | Also archives and restores |
 | `asset.create` | online-only | asset-catalog | no | `state` + `limit:active_assets` | growth |  |
-| `asset.update` | online-only | asset-catalog | no | none | none |  |
-| `asset.retire` | online-only | asset-catalog | no | none | none |  |
-| `asset.markLost` | online-only | asset-catalog | no | none | none |  |
-| `asset.markFound` | online-only | asset-catalog | no | none | none |  |
-| `label.generate` | online-only | asset-catalog | no | none | none | PDF link valid 15 minutes |
+| `asset.update` | online-only | asset-catalog | no | none | admin |  |
+| `asset.retire` | online-only | asset-catalog | no | none | admin |  |
+| `asset.markLost` | online-only | asset-catalog | no | none | custody |  |
+| `asset.markFound` | online-only | asset-catalog | no | none | custody |  |
+| `label.generate` | online-only | asset-catalog | no | none | admin | PDF link valid 15 minutes |
 | `customer.create` | online-only | customers | no | none | growth | May return the `POSSIBLE_DUPLICATE` warning (not an error) |
-| `customer.update` | online-only | customers | no | none | none |  |
-| `recipient.create` | online-only | customers | no | none | none |  |
-| `recipient.update` | online-only | customers | no | none | none |  |
-| `recipient.deactivate` | online-only | customers | no | none | none |  |
-| `contact.change.propose` | online-only | customers | no | none | none |  |
-| `contact.verify` | online-only | customers | no | none | none |  |
-| `contact.resendVerification` | online-only | customers | no | none | none |  |
-| `link.resolve` | link-api | secure-links | no | none | none | Safe GET, token in `Authorization` header; never consumes |
-| `link.otp.request` | link-api | secure-links | no | none | none |  |
-| `link.otp.verify` | link-api | secure-links | no | none | none |  |
+| `customer.update` | online-only | customers | no | none | admin |  |
+| `recipient.create` | online-only | customers | no | none | growth |  |
+| `recipient.update` | online-only | customers | no | none | admin |  |
+| `recipient.deactivate` | online-only | customers | no | none | admin |  |
+| `contact.change.propose` | online-only | customers | no | none | admin |  |
+| `contact.verify` | online-only | customers | no | none | admin |  |
+| `contact.resendVerification` | online-only | customers | no | none | admin |  |
+| `link.resolve` | link-api | secure-links | no | none | custody | Safe GET, token in `Authorization` header; never consumes |
+| `link.otp.request` | link-api | secure-links | no | none | custody |  |
+| `link.otp.verify` | link-api | secure-links | no | none | custody |  |
 | `link.list` | read | secure-links | no | none | read | Staff panel query by record; not synced; needs `link.read` |
-| `action.reject` | online-only | smart-actions | no | none | none | Not the proposer |
-| `action.block` | online-only | smart-actions | no | none | none |  |
-| `action.unblock` | online-only | smart-actions | no | none | none |  |
-| `action.amend` | online-only | smart-actions | no | none | none | Blocked while `executing` (SA-029) |
-| `contract.render` | online-only | rental-golden-path | no | none | none | Immutable PDF revision; `TERMS_TEMPLATE_MISSING` |
+| `action.reject` | online-only | smart-actions | no | none | custody | Not the proposer |
+| `action.block` | online-only | smart-actions | no | none | custody |  |
+| `action.unblock` | online-only | smart-actions | no | none | custody |  |
+| `action.amend` | online-only | smart-actions | no | none | custody | Blocked while `executing` (SA-029) |
+| `contract.render` | online-only | rental-golden-path | no | none | custody | Immutable PDF revision; `TERMS_TEMPLATE_MISSING` |
 | `handover.acknowledgeOnDevice` | offline-capable | rental-golden-path | no | none | custody | On-device signature path of GP-016; permission reuses `handover.complete` |
 | `evidence.presignParts` | online-only | evidence-video-ai | no | none | custody | Fresh part URLs, same uploader |
 | `evidence.abortUpload` | online-only | evidence-video-ai | no | none | custody | Frees the multipart on retake (EVD-026) |
 | `vendor.evidence.presignParts` | link-api | evidence-video-ai | no | none | custody | Purpose `vendor_upload`; does not consume the link |
-| `ai.settings.update` | online-only | evidence-video-ai | no | `ceiling:ai_runs_month` | none | Also turns AI intake on or off |
-| `issue.report` | link-api | service-and-replacement | no | none | none | Capability link, or the public `public_code` path (rate-limited, no customer data returned); ai-intake runs in-process |
-| `service.quarantine` | online-only | service-and-replacement | no | none | none |  |
-| `replacement.reserve` | online-only | service-and-replacement | no | none | none |  |
+| `ai.settings.update` | online-only | evidence-video-ai | no | `ceiling:ai_runs_month` | admin | Also turns AI intake on or off |
+| `issue.report` | link-api | service-and-replacement | no | none | custody | Capability link, or the public `public_code` path (rate-limited, no customer data returned); ai-intake runs in-process |
+| `service.quarantine` | online-only | service-and-replacement | no | none | custody |  |
+| `replacement.reserve` | online-only | service-and-replacement | no | none | custody |  |
 | `replacement.complete` | online-only | service-and-replacement | no | none | custody | Completes REPLACE; new unit must be acknowledged |
-| `repair.recordCost` | online-only | service-and-replacement | no | none | none | Insert-only cost line or reversal |
+| `repair.recordCost` | online-only | service-and-replacement | no | none | custody | Insert-only cost line or reversal |
 | `repair.verify` | online-only | service-and-replacement | no | none | custody | Vendor-route REPAIR `executing` to `verified`; see Resolutions on overlap with `vendorAssignment.verify` |
 | `repair.recordDiagnosis` | offline-capable | service-and-replacement | no | none | custody | Insert-only |
 | `repair.recordResult` | offline-capable | service-and-replacement | no | none | custody | Completes in-house REPAIR (vendor route from `verified`) |
-| `rental.amendDates.propose` | online-only | extensions | no | none | none | EXTEND propose; convert a `requested` action |
-| `rental.amendDates.approve` | online-only | extensions | no | none | none | Thin alias of `action.approve` for EXTEND; dates change in the same transaction |
-| `extension.request` | link-api | extensions | no | none | none | Purpose `extension_request` or `recipient_device_page`; consumes one use |
-| `extension.decline` | online-only | extensions | no | none | none | `requested` to `cancelled`, reason `declined` |
-| `return.request` | link-api | unassigned (LNK-OQ-09) | no | none | none | Reserved name only: typed COLLECT/RETURN request from the device page. Not buildable until a spec owns it |
-| `vendor.create` | online-only | vendors | no | none | none |  |
-| `vendor.update` | online-only | vendors | no | none | none |  |
-| `vendor.deactivate` | online-only | vendors | no | none | none |  |
-| `vendorAssignment.create` | online-only | vendors | no | none | none |  |
-| `vendorAssignment.withdraw` | online-only | vendors | no | none | none |  |
-| `vendorAssignment.cost.propose` | online-only | vendors | no | none | none |  |
-| `vendorAssignment.cost.approve` | online-only | vendors | no | none | none | Not the proposer; shared approval function (SA-032, queue #17) |
-| `vendorAssignment.cost.reject` | online-only | vendors | no | none | none | Not the proposer |
+| `rental.amendDates.propose` | online-only | extensions | no | none | admin | EXTEND propose; convert a `requested` action |
+| `rental.amendDates.approve` | online-only | extensions | no | none | admin | Thin alias of `action.approve` for EXTEND; dates change in the same transaction |
+| `extension.request` | link-api | extensions | no | none | admin | Purpose `extension_request` or `recipient_device_page`; consumes one use |
+| `extension.decline` | online-only | extensions | no | none | admin | `requested` to `cancelled`, reason `declined` |
+| `return.request` | link-api | unassigned (LNK-OQ-09) | no | none | custody | Reserved name only: typed COLLECT/RETURN request from the device page. Not buildable until a spec owns it |
+| `vendor.create` | online-only | vendors | no | none | growth |  |
+| `vendor.update` | online-only | vendors | no | none | admin |  |
+| `vendor.deactivate` | online-only | vendors | no | none | admin |  |
+| `vendorAssignment.create` | online-only | vendors | no | none | custody |  |
+| `vendorAssignment.withdraw` | online-only | vendors | no | none | custody |  |
+| `vendorAssignment.cost.propose` | online-only | vendors | no | none | money |  |
+| `vendorAssignment.cost.approve` | online-only | vendors | no | none | money | Not the proposer; shared approval function (SA-032, queue #17) |
+| `vendorAssignment.cost.reject` | online-only | vendors | no | none | money | Not the proposer |
 | `vendorAssignment.verify` | online-only | vendors | no | none | custody | Action `verified`, spend recorded, link revoked |
-| `vendorAssignment.reopen` | online-only | vendors | no | none | none | Round + 1; action stays `executing` |
+| `vendorAssignment.reopen` | online-only | vendors | no | none | custody | Round + 1; action stays `executing` |
 | `vendor.handoff` | offline-capable | vendors | no | none | custody | Custody to vendor; unit `repair` (H-26) |
 | `vendor.receiveBack` | offline-capable | vendors | no | none | custody | Custody to stock; unit `inspection` |
-| `vendor.accept` | link-api | vendors | no | none | none | Purpose `vendor_assignment`, OTP grant |
-| `vendor.decline` | link-api | vendors | no | none | none | Purpose `vendor_assignment`, OTP grant |
-| `vendor.updatePromise` | link-api | vendors | no | none | none | Purpose `vendor_assignment`, OTP grant |
-| `vendor.reportDone` | link-api | vendors | no | none | none | Purpose `vendor_assignment`, OTP grant |
-| `pricePolicy.create` | online-only | rental-finance | no | none | none |  |
-| `pricePolicy.supersede` | online-only | rental-finance | no | none | none |  |
+| `vendor.accept` | link-api | vendors | no | none | custody | Purpose `vendor_assignment`, OTP grant |
+| `vendor.decline` | link-api | vendors | no | none | custody | Purpose `vendor_assignment`, OTP grant |
+| `vendor.updatePromise` | link-api | vendors | no | none | custody | Purpose `vendor_assignment`, OTP grant |
+| `vendor.reportDone` | link-api | vendors | no | none | custody | Purpose `vendor_assignment`, OTP grant |
+| `pricePolicy.create` | online-only | rental-finance | no | none | admin |  |
+| `pricePolicy.supersede` | online-only | rental-finance | no | none | admin |  |
 | `charge.propose` | online-only | rental-finance | no | none | money |  |
 | `charge.approve` | online-only | rental-finance | no | none | money | Not the proposer |
 | `charge.reject` | online-only | rental-finance | no | none | money |  |
@@ -315,7 +315,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `payment.reverse` | online-only | rental-finance | no | none | money | Full-amount reversal entry |
 | `invoice.createDraft` | online-only | rental-finance | no | none | money |  |
 | `invoice.renderPdf` | online-only | rental-finance | no | none | money |  |
-| `invoiceTemplate.update` | online-only | rental-finance | no | none | none |  |
+| `invoiceTemplate.update` | online-only | rental-finance | no | none | admin |  |
 | `pricing.preview` | read | rental-finance | no | none | read | Reserved in vocabulary 13; `finance.read` any scope; for `monthly` lines also returns `schedule[]` and, for an extension, `added[]` and `removed[]` periods (RBS-036) |
 | `finance.customerBalance` | read | rental-finance | no | none | read | `finance.read` full |
 | `finance.statement` | read | rental-finance | no | none | read | `finance.read` full |
@@ -326,14 +326,14 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `finance.receivables.summary` | read | rental-finance | no | none | read | Home exception X19 (RF-057, missed in Wave 5). `finance.read` full |
 | `billing.periodsNotPosted` | read | rental-finance | no | none | read | Home exception X22 "Rent not posted" (RF-057, RBS-017). `finance.read` full |
 | `ai.intake.create` | online-only | ai-intake | no | none | growth | Also an in-process call from `issue.report` as `system` |
-| `ai.intake.retry` | online-only | ai-intake | no | none | none |  |
-| `ai.proposal.accept` | online-only | ai-intake | no | none | none | Optional `edits` is the edit-and-accept path; there is no `ai.proposal.edit` |
-| `ai.proposal.reject` | online-only | ai-intake | no | none | none |  |
-| `notice.retry` | online-only | notifications | no | none | none |  |
-| `notificationPreference.update` | online-only | notifications | no | none | none |  |
-| `orgContact.update` | online-only | notifications | no | none | none |  |
-| `preference.optOut` | link-api | notifications | no | none | none | Purpose `preference_opt_out`; replaces `notice.preference.optOut`; unlimited uses |
-| `POST /webhooks/resend` | inbound-webhook | notifications | no | none | none | Resend delivery events: signature verified, idempotent (NTF-022) |
+| `ai.intake.retry` | online-only | ai-intake | no | none | growth |  |
+| `ai.proposal.accept` | online-only | ai-intake | no | none | growth | Optional `edits` is the edit-and-accept path; there is no `ai.proposal.edit` |
+| `ai.proposal.reject` | online-only | ai-intake | no | none | admin |  |
+| `notice.retry` | online-only | notifications | no | none | admin |  |
+| `notificationPreference.update` | online-only | notifications | no | none | admin |  |
+| `orgContact.update` | online-only | notifications | no | none | admin |  |
+| `preference.optOut` | link-api | notifications | no | none | lifecycle | Purpose `preference_opt_out`; replaces `notice.preference.optOut`; unlimited uses |
+| `POST /webhooks/resend` | inbound-webhook | notifications | no | none | exempt | Resend delivery events: signature verified, idempotent (NTF-022) |
 | `notices.list` | read | notifications | no | none | read | `notice.read` |
 | `notice.detail` | read | notifications | no | none | read | `notice.read` |
 | `notices.needsAttention` | read | notifications | no | none | read | `notice.read` |
@@ -348,38 +348,38 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `import.upload` | online-only | onboarding-and-import | no | none | growth |  |
 | `import.validate` | online-only | onboarding-and-import | no | none | growth | Creates no business record; may run many times |
 | `import.commit` | online-only | onboarding-and-import | no | `state` + `limit:active_assets` | growth | Returns 202, background job (ADR-0010) |
-| `import.revert` | online-only | onboarding-and-import | no | none | none | Compensating events, `voided` flag, no deletes (queue #43) |
-| `importTemplate.save` | online-only | onboarding-and-import | no | none | none |  |
+| `import.revert` | online-only | onboarding-and-import | no | none | admin | Compensating events, `voided` flag, no deletes (queue #43) |
+| `importTemplate.save` | online-only | onboarding-and-import | no | none | admin |  |
 | `demo.create` | online-only | onboarding-and-import | no | none | growth | Returns 202, background job |
-| `demo.remove` | online-only | onboarding-and-import | no | none | none | Returns 202, background job |
+| `demo.remove` | online-only | onboarding-and-import | no | none | admin | Returns 202, background job |
 | `onboarding.progress` | read | onboarding-and-import | no | none | read |  |
 | `import.get` | read | onboarding-and-import | no | none | read |  |
 | `import.list` | read | onboarding-and-import | no | none | read |  |
 | `import.rows` | read | onboarding-and-import | no | none | read |  |
 | `importTemplate.list` | read | onboarding-and-import | no | none | read |  |
 | `client-config` | read | app-shell | no | none | read | Returns `min_app_version` per platform for the update-required check before a command is sent; also returns `recommended_app_version`, `store_url`, `updated_at` per platform (REL-017) |
-| `receptionist.settings.update` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Provider credentials stored, never returned |
-| `call.proposal.accept` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Thin wrapper over `ai.proposal.accept` after `call.review` |
-| `call.proposal.reject` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Thin wrapper over `ai.proposal.reject` |
-| `call.callback.schedule` | online-only | ai-voice-receptionist | yes (H-23) | none | none |  |
-| `call.callback.complete` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Reason codes, no free text |
-| `call.subject.attach` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Posts one `voice_transcript` message |
+| `receptionist.settings.update` | online-only | ai-voice-receptionist | yes (H-23) | none | admin | Provider credentials stored, never returned |
+| `call.proposal.accept` | online-only | ai-voice-receptionist | yes (H-23) | none | growth | Thin wrapper over `ai.proposal.accept` after `call.review` |
+| `call.proposal.reject` | online-only | ai-voice-receptionist | yes (H-23) | none | admin | Thin wrapper over `ai.proposal.reject` |
+| `call.callback.schedule` | online-only | ai-voice-receptionist | yes (H-23) | none | admin |  |
+| `call.callback.complete` | online-only | ai-voice-receptionist | yes (H-23) | none | admin | Reason codes, no free text |
+| `call.subject.attach` | online-only | ai-voice-receptionist | yes (H-23) | none | admin | Posts one `voice_transcript` message |
 | `call.recording.requestUrl` | read | ai-voice-receptionist | yes (H-23) | none | read | Signed URL, 5 minutes, single use; writes an audit event |
-| `telephony.event.ingest` | inbound-webhook | ai-voice-receptionist | yes (H-23) | none | none | Provider signature verified, idempotent (AVR-005); no user session |
-| `conversation.open` | online-only | rental-messaging | yes (H-23) | none | none |  |
-| `conversation.close` | online-only | rental-messaging | yes (H-23) | none | none | Revokes `conversation` links |
-| `message.send` | online-only | rental-messaging | yes (H-23) | none | none | Staff send: window, consent, translation review, sensitivity checks |
-| `message.redact` | online-only | rental-messaging | yes (H-23) | none | none | Tombstone |
-| `conversation.markRead` | online-only | rental-messaging | yes (H-23) | none | none | Best effort |
-| `conversation.summarise` | online-only | rental-messaging | yes (H-23) | none | none |  |
-| `messagingConsent.revoke` | online-only | rental-messaging | yes (H-23) | none | none |  |
-| `messaging.settings.update` | online-only | rental-messaging | yes (H-23) | none | none |  |
+| `telephony.event.ingest` | inbound-webhook | ai-voice-receptionist | yes (H-23) | none | exempt | Provider signature verified, idempotent (AVR-005); no user session |
+| `conversation.open` | online-only | rental-messaging | yes (H-23) | none | admin |  |
+| `conversation.close` | online-only | rental-messaging | yes (H-23) | none | admin | Revokes `conversation` links |
+| `message.send` | online-only | rental-messaging | yes (H-23) | none | admin | Staff send: window, consent, translation review, sensitivity checks |
+| `message.redact` | online-only | rental-messaging | yes (H-23) | none | admin | Tombstone |
+| `conversation.markRead` | online-only | rental-messaging | yes (H-23) | none | admin | Best effort |
+| `conversation.summarise` | online-only | rental-messaging | yes (H-23) | none | admin |  |
+| `messagingConsent.revoke` | online-only | rental-messaging | yes (H-23) | none | lifecycle |  |
+| `messaging.settings.update` | online-only | rental-messaging | yes (H-23) | none | admin |  |
 | `message.translate.preview` | read | rental-messaging | yes (H-23) | none | read | No write; translation, back-translation, fact check, preview ID |
-| `message.sendFromLink` | link-api | rental-messaging | yes (H-23) | none | none | Link variant of `message.send`; purpose `conversation`, after OTP |
-| `messagingConsent.grant` | link-api | rental-messaging | yes (H-23) | none | none | Phone code step, then consent version appended |
-| `messagingConsent.revokeFromLink` | link-api | rental-messaging | yes (H-23) | none | none |  |
-| `POST /webhooks/whatsapp` | inbound-webhook | rental-messaging | yes (H-23) | none | none | Signature verified, idempotent (MSG-023, MSG-024); `GET` answers the verification challenge |
-| `message.appendTranscript` | online-only | rental-messaging | yes (H-23) | none | none | Internal system command (in-process, actor `system`) called by ai-voice-receptionist (MSG-032); no HTTP route |
+| `message.sendFromLink` | link-api | rental-messaging | yes (H-23) | none | admin | Link variant of `message.send`; purpose `conversation`, after OTP |
+| `messagingConsent.grant` | link-api | rental-messaging | yes (H-23) | none | admin | Phone code step, then consent version appended |
+| `messagingConsent.revokeFromLink` | link-api | rental-messaging | yes (H-23) | none | lifecycle |  |
+| `POST /webhooks/whatsapp` | inbound-webhook | rental-messaging | yes (H-23) | none | exempt | Signature verified, idempotent (MSG-023, MSG-024); `GET` answers the verification challenge |
+| `message.appendTranscript` | online-only | rental-messaging | yes (H-23) | none | admin | Internal system command (in-process, actor `system`) called by ai-voice-receptionist (MSG-032); no HTTP route |
 | `plan.order.request` | online-only | plans-and-subscription | no | none | admin | Key `plan.manage`. A downgrade creates a `scheduled` order; reserves a founding seat |
 | `plan.order.cancel` | online-only | plans-and-subscription | no | none | admin | Key `plan.manage` |
 | `plan.cancel.schedule` | online-only | plans-and-subscription | no | none | admin | Key `plan.manage`; fixed reason code (SUB-036) |
@@ -404,7 +404,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `platformPartner.create` | online-only | plans-and-subscription | no | none | exempt | **v1.x.** Operator pipeline. Key `platform.referral.manage` |
 | `platformCommission.recordPayout` | online-only | plans-and-subscription | no | none | exempt | **v1.x.** Operator pipeline. Key `platform.referral.manage` |
 | `platform.billing.list` | read | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.read` |
-| `gateway.webhook` | inbound-webhook | plans-and-subscription | no | none | none | **v1.x.** Provider signature, idempotent on the provider event id (SUB-028); outside the pipeline |
+| `gateway.webhook` | inbound-webhook | plans-and-subscription | no | none | exempt | **v1.x.** Provider signature, idempotent on the provider event id (SUB-028); outside the pipeline |
 | `legal.accept` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `legal.accept` (every role, own); `legal.dpa.accept` for `dpa`. `STALE_STATE` if a newer version exists |
 | `account.delete.request` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `account.delete` (own); fresh OTP; sessions revoked; `ACCOUNT_DELETE_BLOCKED` for a sole owner |
 | `account.delete.cancel` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Own, signed in; the only call a scheduled-for-deletion account can make (WSP-052) |

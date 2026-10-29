@@ -40,7 +40,7 @@ Today this means shared spreadsheet logins and WhatsApp groups nobody can remove
 | Default role × permission matrix (Appendix A) | Billing for the Gearlivo subscription, plans, entitlements and trial length → [plans-and-subscription](../plans-and-subscription/spec.md) (SUB). This spec only holds the lifecycle state, the gate and the limit hook (amended 2026-10-29, Wave 7) |
 | Audit events for every membership, role, settings and session change | The history UI → `search-and-history` (FND-06 owner) |
 | Org lifecycle states (`trial`, `active`, `past_due`, `custody_safe`, `closed`) and how they gate commands (WSP-038…044; amended 2026-10-29, Wave 7) | Trial length, `past_due` grace, who moves an org between states for billing reasons, banners and upgrade prompts → SUB. Close → export → purge → LGL |
-| Plan-limit hook on invite and accept (WSP-045, WSP-046) | Entitlement values, the `PLAN_LIMIT` error definition and 80%/100% warnings → SUB |
+| Plan-limit hook on invite and accept (WSP-045, WSP-046) | Entitlement values, the `PLAN_LIMIT_REACHED` error definition and 80%/100% warnings → SUB |
 | Legal-acceptance hooks at `org.create` and `member.acceptInvite` (WSP-047…049) | Versions, records, re-acceptance gate screen → LGL |
 | Account-deletion entry points and membership effects (WSP-050…052) | The deletion flow, cooling-off and executor → LGL |
 | Solo-owner approval exception (WSP-053…055; default, pending D-1) | The approval commands themselves → their owning specs |
@@ -77,75 +77,75 @@ Today this means shared spreadsheet logins and WhatsApp groups nobody can remove
 
 ### 4.1 Sign-in
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| WSP-001 | When a user enters a well-formed email, the system shall send a 6-digit one-time code and a magic link (system email), both valid for 10 minutes and single-use. | event | FND-01, §9.2 |
-| WSP-002 | The system shall respond identically whether or not the email already has an account, so that sign-in does not reveal which emails exist. | ubiquitous | §9.4 |
-| WSP-003 | If more than 5 codes are requested for one email within an hour, or 5 wrong codes are entered for one code, then the system shall respond `429 RATE_LIMITED` with `Retry-After`, and invalidate the current code after the 5th wrong attempt. | unwanted | §9.4 |
-| WSP-004 | When a code or magic link is verified, the system shall create a database session (ADR-0006) bound to the device and platform. A first-time email gets a user record with no org membership. | event | §9.2 |
-| WSP-005 | If a code or link is expired, already used, or wrong, then the system shall reject it with `OTP_INVALID`, without saying which of the three it was. | unwanted | §9.4 |
+| ID | Requirement | Type | Tag | PRD |
+|---|---|---| --- |---|
+| WSP-001 | When a user enters a well-formed email, the system shall send a 6-digit one-time code and a magic link (system email), both valid for 10 minutes and single-use. | event | v1 | FND-01, §9.2 |
+| WSP-002 | The system shall respond identically whether or not the email already has an account, so that sign-in does not reveal which emails exist. | ubiquitous | v1 | §9.4 |
+| WSP-003 | If more than 5 codes are requested for one email within an hour, or 5 wrong codes are entered for one code, then the system shall respond `429 RATE_LIMITED` with `Retry-After`, and invalidate the current code after the 5th wrong attempt. | unwanted | v1 | §9.4 |
+| WSP-004 | When a code or magic link is verified, the system shall create a database session (ADR-0006) bound to the device and platform. A first-time email gets a user record with no org membership. | event | v1 | §9.2 |
+| WSP-005 | If a code or link is expired, already used, or wrong, then the system shall reject it with `OTP_INVALID`, without saying which of the three it was. | unwanted | v1 | §9.4 |
 
 ### 4.2 Workspace
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| WSP-006 | When a signed-in user creates a workspace with a name, timezone (default `Asia/Kolkata`) and business contact email, and has accepted the current Terms (WSP-047), the system shall create an organization with currency INR, in lifecycle state `trial` (WSP-038), and make that user its `owner`. It shall also store the optional fleet size band and the start choice (WSP-057, WSP-058). (amended 2026-10-29, Wave 7) | event | FND-01, BIZ-09 |
-| WSP-007 | The system shall create each organization with its own `org_id`, under which every row is isolated by forced row-level security (CMD-032). A new organization sees no data from any other. | ubiquitous | FND-01, §9.2 |
-| WSP-008 | The system shall allow one user to be a member of several organizations, with exactly one active organization per session (H-22). | ubiquitous | §9.2 |
+| ID | Requirement | Type | Tag | PRD |
+|---|---|---| --- |---|
+| WSP-006 | When a signed-in user creates a workspace with a name, timezone (default `Asia/Kolkata`) and business contact email, and has accepted the current Terms (WSP-047), the system shall create an organization with currency INR, in lifecycle state `trial` (WSP-038), and make that user its `owner`. It shall also store the optional fleet size band and the start choice (WSP-057, WSP-058). (amended 2026-10-29, Wave 7) | event | v1 | FND-01, BIZ-09 |
+| WSP-007 | The system shall create each organization with its own `org_id`, under which every row is isolated by forced row-level security (CMD-032). A new organization sees no data from any other. | ubiquitous | v1 | FND-01, §9.2 |
+| WSP-008 | The system shall allow one user to be a member of several organizations, with exactly one active organization per session (H-22). | ubiquitous | v1.x | §9.2 |
 
 ### 4.3 Members and invites
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| WSP-009 | When an owner invites an email with a role (`owner`, `operations`, `warehouse`, `technician`), the system shall create a pending invite and send a system email containing a single-use invite link that expires after 7 days (WSP-OQ-02). | event | FND-02 |
-| WSP-010 | If the invited email already has an active membership in this organization, then the system shall reject the invite with `ALREADY_MEMBER`. | unwanted | FND-02 |
-| WSP-011 | When an invite link is accepted, the system shall require the user to be signed in with the **invited** email and to have accepted the current Terms (WSP-048), and then create the membership with the invited role. Otherwise it shall reject with `INVITE_EMAIL_MISMATCH` or `LEGAL_ACCEPTANCE_REQUIRED`. (amended 2026-10-29, Wave 7) | event | FND-02, §9.2 |
-| WSP-012 | If an invite link is expired, revoked or already used, then the system shall show "This invite is no longer valid" and reveal no organization data. | unwanted | §9.4 |
-| WSP-013 | The system shall list pending invites with email, role, inviter and expiry, and let an owner resend (at most 3 times per invite) or revoke each one. | ubiquitous | FND-02 |
-| WSP-014 | When an owner changes a member's role, the system shall apply the new permissions from that member's next request, and change their sync scope within the sync-token lifetime (CMD-028). | event | FND-02, §9.2 |
-| WSP-015 | When an owner removes a member, or a member leaves, the system shall end the membership and revoke all of that member's sessions **for this organization** immediately. It shall stop their sync for this organization (CMD-028), and reject any of their commands that are still queued with `FORBIDDEN` (CMD-021). | event | FND-02, §9.2 |
-| WSP-016 | If a role change, removal, leave or account deletion (WSP-051) would leave the organization with no active `owner`, then the system shall reject it with `LAST_OWNER` (for account deletion, with `ACCOUNT_DELETE_BLOCKED`, which names the organization). (amended 2026-10-29, Wave 7) | unwanted | FND-02 |
-| WSP-017 | The system shall keep a removed member's name on every historical record they authored, labelled "Former member". It shall never delete or reassign their history. | ubiquitous | FND-06, §5.1 #3 |
-| WSP-018 | When a member who has open assigned Smart Actions is removed, the system shall keep those actions assigned and flag them as "Assignee no longer in team" for reassignment. It shall not reassign them automatically. | event | ACT-03 |
-| WSP-019 | The system shall decide every permission check from the default role × permission matrix (Appendix A) held in code (`packages/domain`), plus the attribute rules of the owning spec. Each role shall see only the data and actions that matrix permits. | ubiquitous | FND-02 |
+| ID | Requirement | Type | Tag | PRD |
+|---|---|---| --- |---|
+| WSP-009 | When an owner invites an email with a role (`owner`, `operations`, `warehouse`, `technician`), the system shall create a pending invite and send a system email containing a single-use invite link that expires after 7 days (WSP-OQ-02). | event | v1 | FND-02 |
+| WSP-010 | If the invited email already has an active membership in this organization, then the system shall reject the invite with `ALREADY_MEMBER`. | unwanted | v1 | FND-02 |
+| WSP-011 | When an invite link is accepted, the system shall require the user to be signed in with the **invited** email and to have accepted the current Terms (WSP-048), and then create the membership with the invited role. Otherwise it shall reject with `INVITE_EMAIL_MISMATCH` or `LEGAL_ACCEPTANCE_REQUIRED`. (amended 2026-10-29, Wave 7) | event | v1 | FND-02, §9.2 |
+| WSP-012 | If an invite link is expired, revoked or already used, then the system shall show "This invite is no longer valid" and reveal no organization data. | unwanted | v1 | §9.4 |
+| WSP-013 | The system shall list pending invites with email, role, inviter and expiry, and let an owner resend (at most 3 times per invite) or revoke each one. | ubiquitous | v1 | FND-02 |
+| WSP-014 | When an owner changes a member's role, the system shall apply the new permissions from that member's next request, and change their sync scope within the sync-token lifetime (CMD-028). | event | v1 | FND-02, §9.2 |
+| WSP-015 | When an owner removes a member, or a member leaves, the system shall end the membership and revoke all of that member's sessions **for this organization** immediately. It shall stop their sync for this organization (CMD-028), and reject any of their commands that are still queued with `FORBIDDEN` (CMD-021). | event | v1 | FND-02, §9.2 |
+| WSP-016 | If a role change, removal, leave or account deletion (WSP-051) would leave the organization with no active `owner`, then the system shall reject it with `LAST_OWNER` (for account deletion, with `ACCOUNT_DELETE_BLOCKED`, which names the organization). (amended 2026-10-29, Wave 7) | unwanted | v1 | FND-02 |
+| WSP-017 | The system shall keep a removed member's name on every historical record they authored, labelled "Former member". It shall never delete or reassign their history. | ubiquitous | v1 | FND-06, §5.1 #3 |
+| WSP-018 | When a member who has open assigned Smart Actions is removed, the system shall keep those actions assigned and flag them as "Assignee no longer in team" for reassignment. It shall not reassign them automatically. | event | v1 | ACT-03 |
+| WSP-019 | The system shall decide every permission check from the default role × permission matrix (Appendix A) held in code (`packages/domain`), plus the attribute rules of the owning spec. Each role shall see only the data and actions that matrix permits. | ubiquitous | v1 | FND-02 |
 
 ### 4.4 Organization settings
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| WSP-020 | When a user with `org.settings.manage` updates the organization name, business contact, timezone, working hours per weekday, or holiday dates, the system shall save the change and write an audit event with the old and new values. For personal fields (business contact email and phone, member names and emails) the audit event shall hold the field name and a changed flag only (WSP-059). (amended 2026-10-29, Wave 7) | event | CFG-01, FND-06 |
-| WSP-021 | When the organization timezone changes, the system shall apply it to display, due-time defaults and reminders from then on, and shall **not** change any stored contractual calendar date (rental start and end dates). | event | CFG-01, §5.1 #8 |
-| WSP-022 | The system shall expose working hours and holidays to other specs as the org calendar used for default due times and reminder scheduling. | ubiquitous | CFG-01 |
-| WSP-023 | The system shall provide a fixed set of approval points, each with on/off and an optional amount threshold in paise: deposit adjustment, charge/fee, cancellation after reservation, replacement, extension, vendor cost over estimate. Deposit adjustment is always on. | ubiquitous | ACT-04, CFG-01 |
-| WSP-024 | The system shall enforce separation of duties for every approval point: the proposer can never approve their own proposal. No setting can turn this off. The only exception is the solo-owner approval of WSP-053, which is a clearly flagged exception and not a setting (default, pending D-1). (amended 2026-10-29, Wave 7) | ubiquitous | ACT-04 |
-| WSP-025 | When the approval policy changes, the system shall save a new policy version. Each proposal records the policy version it was evaluated under, and later changes do not alter decisions already made. | event | ACT-04, FND-06 |
+| ID | Requirement | Type | Tag | PRD |
+|---|---|---| --- |---|
+| WSP-020 | When a user with `org.settings.manage` updates the organization name, business contact, timezone, working hours per weekday, or holiday dates, the system shall save the change and write an audit event with the old and new values. For personal fields (business contact email and phone, member names and emails) the audit event shall hold the field name and a changed flag only (WSP-059). (amended 2026-10-29, Wave 7) | event | v1 | CFG-01, FND-06 |
+| WSP-021 | When the organization timezone changes, the system shall apply it to display, due-time defaults and reminders from then on, and shall **not** change any stored contractual calendar date (rental start and end dates). | event | v1 | CFG-01, §5.1 #8 |
+| WSP-022 | The system shall expose working hours and holidays to other specs as the org calendar used for default due times and reminder scheduling. | ubiquitous | v1 | CFG-01 |
+| WSP-023 | The system shall provide a fixed set of approval points, each with on/off and an optional amount threshold in paise: deposit adjustment, charge/fee, cancellation after reservation, replacement, extension, vendor cost over estimate. Deposit adjustment is always on. | ubiquitous | v1 | ACT-04, CFG-01 |
+| WSP-024 | The system shall enforce separation of duties for every approval point: the proposer can never approve their own proposal. No setting can turn this off. The only exception is the solo-owner approval of WSP-053, which is a clearly flagged exception and not a setting (default, pending D-1). (amended 2026-10-29, Wave 7) | ubiquitous | v1 | ACT-04 |
+| WSP-025 | When the approval policy changes, the system shall save a new policy version. Each proposal records the policy version it was evaluated under, and later changes do not alter decisions already made. | event | v1 | ACT-04, FND-06 |
 
 ### 4.5 Profile and sessions
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| WSP-026 | The system shall let every user edit their display name and preferred language from the 7 supported locales (`en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`; H-24). | ubiquitous | §2.2 |
-| WSP-027 | The system shall list a user's own active sessions with device name, platform, sign-in time and last activity (no location), and let them revoke any session other than the current one. | ubiquitous | §9.4 |
-| WSP-028 | When an owner revokes all sessions of a member, the system shall end those sessions immediately, without removing the membership. | event | §9.4 |
-| WSP-029 | If a session expires from inactivity (WSP-OQ-03), then the system shall require sign-in again, and the device's queued commands follow CMD-019. | unwanted | §9.2 |
+| ID | Requirement | Type | Tag | PRD |
+|---|---|---| --- |---|
+| WSP-026 | The system shall let every user edit their display name and preferred language from the 7 supported locales (`en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`; H-24). | ubiquitous | v1.x | §2.2 |
+| WSP-027 | The system shall list a user's own active sessions with device name, platform, sign-in time and last activity (no location), and let them revoke any session other than the current one. | ubiquitous | v1.x | §9.4 |
+| WSP-028 | When an owner revokes all sessions of a member, the system shall end those sessions immediately, without removing the membership. | event | v1 | §9.4 |
+| WSP-029 | If a session expires from inactivity (WSP-OQ-03), then the system shall require sign-in again, and the device's queued commands follow CMD-019. | unwanted | v1 | §9.2 |
 
 ### 4.6 Audit, isolation and authorization
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| WSP-030 | The system shall write an append-only audit event, with actor, time and before/after, for: workspace creation, invite sent/resent/revoked/accepted, role change, member removal or leave, settings change, approval-policy change, session revocation, lifecycle state change (WSP-039), legal acceptance, account-deletion request, solo-owner approval (WSP-054), and denied attempts at any of these. (amended 2026-10-29, Wave 7) | ubiquitous | FND-06, §9.4 |
-| WSP-031 | If any request targets an invite, membership, setting or session of an organization other than the session's active organization, then the system shall respond `404 NOT_FOUND`, revealing nothing. | unwanted | §9.2 |
-| WSP-032 | The system shall check `member.manage`, `org.settings.manage`, `approvalPolicy.manage` and `session.revokeOthers` on the server for every command in this spec, whatever the UI shows. | ubiquitous | FND-02 |
+| ID | Requirement | Type | Tag | PRD |
+|---|---|---| --- |---|
+| WSP-030 | The system shall write an append-only audit event, with actor, time and before/after, for: workspace creation, invite sent/resent/revoked/accepted, role change, member removal or leave, settings change, approval-policy change, session revocation, lifecycle state change (WSP-039), legal acceptance, account-deletion request, solo-owner approval (WSP-054), and denied attempts at any of these. (amended 2026-10-29, Wave 7) | ubiquitous | v1 | FND-06, §9.4 |
+| WSP-031 | If any request targets an invite, membership, setting or session of an organization other than the session's active organization, then the system shall respond `404 NOT_FOUND`, revealing nothing. | unwanted | v1 | §9.2 |
+| WSP-032 | The system shall check `member.manage`, `org.settings.manage`, `approvalPolicy.manage` and `session.revokeOthers` on the server for every command in this spec, whatever the UI shows. | ubiquitous | v1 | FND-02 |
 
 ### 4.7 UI behaviour
 
-| ID | Requirement | Type | PRD |
-|---|---|---|---|
-| WSP-033 | When a user is about to remove a member, demote an owner, change the timezone or turn off an approval point, the UI shall use `ConfirmDangerous` with the specific consequence text from §6.5. | event | §3.4 |
-| WSP-034 | The code input shall support platform one-time-code autofill (iOS `oneTimeCode`, Android SMS-retriever-free autofill from email apps, and web `autocomplete="one-time-code"`), and announce errors in a polite live region. | ubiquitous | §9.4 |
-| WSP-035 | While a user has no organization membership, the app shall show only the create-workspace form (WSP-S04) with the pending invites for the signed-in email (WSP-056) and the helper "Waiting for an invite? Ask your admin to invite \<email\>". (amended 2026-10-29, Wave 7) | state | FND-01 |
-| WSP-036 | The settings screens shall be hidden from users without `org.settings.manage`. The team list shall be read-only for `operations`, and hidden for `warehouse` and `technician`. | ubiquitous | FND-02 |
-| WSP-037 | Where separation of duties is shown in approval settings, the UI shall show it as a locked "Always on" row with the reason "The person who proposes can never approve", and, while the solo-owner exception is enabled, a second line explaining it and a count of self-approved decisions this month (WSP-054). (amended 2026-10-29, Wave 7) | optional | ACT-04 |
+| ID | Requirement | Type | Tag | PRD |
+|---|---|---| --- |---|
+| WSP-033 | When a user is about to remove a member, demote an owner, change the timezone or turn off an approval point, the UI shall use `ConfirmDangerous` with the specific consequence text from §6.5. | event | v1 | §3.4 |
+| WSP-034 | The code input shall support platform one-time-code autofill (iOS `oneTimeCode`, Android SMS-retriever-free autofill from email apps, and web `autocomplete="one-time-code"`), and announce errors in a polite live region. | ubiquitous | v1 | §9.4 |
+| WSP-035 | While a user has no organization membership, the app shall show only the create-workspace form (WSP-S04) with the pending invites for the signed-in email (WSP-056) and the helper "Waiting for an invite? Ask your admin to invite \<email\>". (amended 2026-10-29, Wave 7) | state | v1 | FND-01 |
+| WSP-036 | The settings screens shall be hidden from users without `org.settings.manage`. The team list shall be read-only for `operations`, and hidden for `warehouse` and `technician`. | ubiquitous | v1 | FND-02 |
+| WSP-037 | Where separation of duties is shown in approval settings, the UI shall show it as a locked "Always on" row with the reason "The person who proposes can never approve", and, while the solo-owner exception is enabled, a second line explaining it and a count of self-approved decisions this month (WSP-054). (amended 2026-10-29, Wave 7) | optional | v1 | ACT-04 |
 
 ### 4.8 Org lifecycle states and command gating (added 2026-10-29, Wave 7)
 
@@ -176,7 +176,7 @@ Today this means shared spreadsheet logins and WhatsApp groups nobody can remove
 
 | ID | Requirement | Type | Tag | PRD |
 |---|---|---|---|---|
-| WSP-045 | Before writing, every command that adds to a counted resource shall call the entitlement check owned by SUB (`entitlements.check(org, key, delta)`). In this spec `member.invite` and `member.acceptInvite` check the key `users`. If the check fails, then the system shall write nothing and reject with `402 PLAN_LIMIT` (detail `key`, `limit`, `used`). The check shall never run for `custody`, `money` or `admin` commands. | event | v1 | BIZ-11 |
+| WSP-045 | Before writing, every command that adds to a counted resource shall call the entitlement check owned by SUB (`entitlements.check(org, key, delta)`). In this spec `member.invite` and `member.acceptInvite` check the key `users`. If the check fails, then the system shall write nothing and reject with `402 PLAN_LIMIT_REACHED` (detail `key`, `limit`, `used`). The check shall never run for `custody`, `money` or `admin` commands. | event | v1 | BIZ-11 |
 | WSP-046 | For the key `users` the system shall count active members plus pending invites, so that accepting an invite cannot exceed the limit. Resending an invite shall add nothing. Revoking or expiring an invite, removing a member, or leaving shall free a seat. The invite dialog shall show the 80% warning and the 100% `DisabledReason` supplied by SUB. | ubiquitous | v1 | BIZ-11 |
 
 ### 4.10 Legal acceptance hooks (added 2026-10-29, Wave 7)
@@ -236,10 +236,10 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). All are **o
 | Command | Permission | Success effect | Error codes | Requirements |
 |---|---|---|---|---|
 | `org.create` (amended 2026-10-29, Wave 7: also takes `termsAccepted`, `fleetSizeBand`, `startChoice`) | signed in | New org in `trial`; caller is `owner`; DPA acceptance recorded | `VALIDATION_FAILED`, `LEGAL_ACCEPTANCE_REQUIRED` | WSP-006, WSP-007, WSP-038, WSP-047, WSP-056..058 |
-| `member.invite` | `member.manage` | Pending invite + system email | `ALREADY_MEMBER`, `VALIDATION_FAILED`, `RATE_LIMITED`, `PLAN_LIMIT`, `ORG_LIFECYCLE_BLOCKED` | WSP-009, WSP-010, WSP-041, WSP-045, WSP-046 |
+| `member.invite` | `member.manage` | Pending invite + system email | `ALREADY_MEMBER`, `VALIDATION_FAILED`, `RATE_LIMITED`, `PLAN_LIMIT_REACHED`, `ORG_LIFECYCLE_BLOCKED` | WSP-009, WSP-010, WSP-041, WSP-045, WSP-046 |
 | `member.resendInvite` | `member.manage` | New expiry; email re-sent | `INVITE_INVALID`, `RATE_LIMITED` | WSP-013 |
 | `member.revokeInvite` | `member.manage` | Invite revoked | `INVITE_INVALID` | WSP-013 |
-| `member.acceptInvite` | invite token + signed-in email match | Membership created | `INVITE_INVALID`, `INVITE_EMAIL_MISMATCH`, `LEGAL_ACCEPTANCE_REQUIRED`, `PLAN_LIMIT`, `ORG_LIFECYCLE_BLOCKED` | WSP-011, WSP-012, WSP-045, WSP-048 |
+| `member.acceptInvite` | invite token + signed-in email match | Membership created | `INVITE_INVALID`, `INVITE_EMAIL_MISMATCH`, `LEGAL_ACCEPTANCE_REQUIRED`, `PLAN_LIMIT_REACHED`, `ORG_LIFECYCLE_BLOCKED` | WSP-011, WSP-012, WSP-045, WSP-048 |
 | `member.changeRole` | `member.manage` | Role updated | `LAST_OWNER`, `NOT_FOUND` | WSP-014, WSP-016 |
 | `member.remove` | `member.manage` | Membership ended; sessions revoked | `LAST_OWNER`, `NOT_FOUND` | WSP-015..018 |
 | `member.leave` | own membership | Membership ended | `LAST_OWNER` | WSP-015, WSP-016 |
@@ -260,7 +260,7 @@ Sign-in endpoints (`auth.code.request`, `auth.code.verify`, `auth.magicLink.veri
 | CMD §5.2 errors | `409 LAST_OWNER` (`wsp.error.lastOwner`) · `409 ALREADY_MEMBER` (`wsp.error.alreadyMember`) · `410 INVITE_INVALID` (`wsp.error.inviteInvalid`) · `403 INVITE_EMAIL_MISMATCH` (`wsp.error.inviteEmailMismatch`) · `422 OTP_INVALID` (`wsp.error.codeInvalid`) · `404 NOT_FOUND` (shared with app-shell's request) |
 | Permission keys | `member.manage`, `org.settings.manage`, `approvalPolicy.manage`, `session.revokeOthers`, plus the full Appendix A matrix |
 | CMD §5.1 (Wave 7 additions) | `org.lifecycle.transition` (system job). Every command gets a **gate class** column (`read`, `custody`, `money`, `growth`, `admin`, `lifecycle`; WSP-040) and the registry check fails if one is missing. Every `*.approve` command gains the optional `soloApproval` input (WSP-053) |
-| CMD §5.2 errors (Wave 7) | `403 ORG_LIFECYCLE_BLOCKED` (`wsp.error.lifecycleBlocked`; detail `state`, `class`) · `402 PLAN_LIMIT` (`wsp.error.planLimit`; defined by SUB, hooked here; detail `key`, `limit`, `used`) · `428 LEGAL_ACCEPTANCE_REQUIRED` and `409 ACCOUNT_DELETE_BLOCKED` (owned by LGL, used here) · `403 FORBIDDEN` gains detail `solo_eligible: true` next to `reason: separation_of_duties` (copy `wsp.error.soloEligible`) |
+| CMD §5.2 errors (Wave 7) | `403 ORG_LIFECYCLE_BLOCKED` (`wsp.error.lifecycleBlocked`; detail `state`, `class`) · `402 PLAN_LIMIT_REACHED` (`wsp.error.planLimit`; defined by SUB, hooked here; detail `key`, `limit`, `used`) · `428 LEGAL_ACCEPTANCE_REQUIRED` and `409 ACCOUNT_DELETE_BLOCKED` (owned by LGL, used here) · `403 FORBIDDEN` gains detail `solo_eligible: true` next to `reason: separation_of_duties` (copy `wsp.error.soloEligible`) |
 | New permission keys (Wave 7) | `legal.accept` (every role, own) · `account.delete` (every role, own) · `legal.dpa.accept` (owner) · `org.close` (owner; covers `org.reopen`) · `securityNotice.read` (owner) · `privacyRequest.manage` (owner). `operations`, `warehouse`, `technician` get `no` for the last four. **Appendix A matrix is not edited in this amendment; the integrator adds these rows (new A.2 rows) and makes the changes in the next row.** |
 | Integrator: matrix wording (Wave 7) | (1) Every `*.approve` owner cell currently reading `scoped: not proposer` becomes `scoped: not proposer, or solo-owner exception (WSP-053)`; the Separation-of-duties paragraph above A.1 gets the same exception sentence and the "Resolutions" section a line for D-1. (2) Add a note under A.2 that `legal.accept`, `account.delete` are allowed for every role like `member.leave`. (3) Add a **gate class** note: the matrix says *who*, the gate class (WSP-040) says *when*. (4) If D-1 is decided "ban", revert (1). |
 
@@ -278,7 +278,7 @@ Sign-in endpoints (`auth.code.request`, `auth.code.verify`, `auth.magicLink.veri
 - **search-and-history:** render "Former member" (WSP-017) for actors without an active membership.
 - **app-shell:** the org switcher reads memberships from this spec; SHL-OQ-01 (does operations see Settings?) is answered here as **no**: operations gets a read-only Team list only.
 - **Wave 7 asks (2026-10-29):**
-  - **plans-and-subscription (SUB):** owns the transitions into and out of `trial`, `active`, `past_due`, `custody_safe`; the entitlement check API and the `PLAN_LIMIT` error; banner content; trial length (D-2). WSP-OQ-07 is answered by WSP-045/046.
+  - **plans-and-subscription (SUB):** owns the transitions into and out of `trial`, `active`, `past_due`, `custody_safe`; the entitlement check API and the `PLAN_LIMIT_REACHED` error; banner content; trial length (D-2). WSP-OQ-07 is answered by WSP-045/046.
   - **privacy-terms-and-data-lifecycle (LGL):** legal-acceptance gate, account deletion flow, close and purge. Sign-in footer links (WSP-049, WSP-050).
   - **commands-and-sync:** gate class column and registry check (WSP-040); `ORG_LIFECYCLE_BLOCKED` in the registry; CMD-021-style audit of blocked commands.
   - **smart-actions, rental-golden-path, rental-finance, extensions, vendors:** each `*.approve` command accepts `soloApproval`; amend SA-OQ-01, SAT-068, GP-OQ-08, PPU-OQ-07 and the "proposer cannot approve" tests so they assert the exception (default, pending D-1).
@@ -520,7 +520,7 @@ Screen coverage: S01 ✓ S02 ✓ S03 ✓ (retired, merged into S04) S04 ✓ S05 
 | WSP-S02 | "Verifying…" | 6 empty cells | n/a | — | n/a | Verify disabled | "Verifying…" | n/a | → S03 / Home | `OTP_INVALID` → `wsp.error.codeInvalid`; `RATE_LIMITED` → `wsp.signin.tooMany` | n/a | n/a | Resend with countdown | `wsp.error.generic` |
 | WSP-S03 | retired: merged into WSP-S04 (amended 2026-10-29, Wave 7) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | WSP-S04 (amended 2026-10-29, Wave 7) | skeleton while pending invites load | form with defaults, no invite cards | n/a | form (+ invite cards when pending) | n/a | Create disabled | "Creating…" | n/a | → ONB-S01 `/welcome` | `VALIDATION_FAILED` per field; `LEGAL_ACCEPTANCE_REQUIRED` → `lgl.error.acceptanceRequired` | n/a | n/a | Create until name valid and Terms ticked (`wsp.create.termsReason`) | `wsp.error.generic` |
-| WSP-S05 | skeleton | n/a | n/a | invite card | n/a | Join disabled | "Joining…" | n/a | → Home of org | `INVITE_INVALID` → `wsp.invite.invalid`; `INVITE_EMAIL_MISMATCH` → `wsp.error.inviteEmailMismatch`; `LEGAL_ACCEPTANCE_REQUIRED` → `lgl.error.acceptanceRequired`; `PLAN_LIMIT` → `wsp.error.planLimit`; `ORG_LIFECYCLE_BLOCKED` → `wsp.error.lifecycleBlocked` (amended 2026-10-29, Wave 7) | n/a | n/a | Join until Terms ticked (when needed) | `wsp.error.generic` |
+| WSP-S05 | skeleton | n/a | n/a | invite card | n/a | Join disabled | "Joining…" | n/a | → Home of org | `INVITE_INVALID` → `wsp.invite.invalid`; `INVITE_EMAIL_MISMATCH` → `wsp.error.inviteEmailMismatch`; `LEGAL_ACCEPTANCE_REQUIRED` → `lgl.error.acceptanceRequired`; `PLAN_LIMIT_REACHED` → `wsp.error.planLimit`; `ORG_LIFECYCLE_BLOCKED` → `wsp.error.lifecycleBlocked` (amended 2026-10-29, Wave 7) | n/a | n/a | Join until Terms ticked (when needed) | `wsp.error.generic` |
 | WSP-S06 | table skeleton | owner only (1 row) + `wsp.team.inviteHint` | `wsp.team.noMatch` | table | `StaleLabel` | read-only + banner | n/a | n/a | n/a | n/a | n/a | hidden for warehouse, technician | Invite hidden for operations | `ErrorState` |
 | WSP-S07 | n/a | form | n/a | form | n/a | Send disabled | "Sending…" | n/a | toast `wsp.invite.sent` | `ALREADY_MEMBER` → `wsp.error.alreadyMember` | n/a | owner only | Send until email + role valid | `wsp.error.generic` |
 | WSP-S08 | skeleton | n/a | n/a | detail | `StaleLabel` | read-only | "Saving…" | n/a | toast `wsp.member.saved` | `LAST_OWNER` → `wsp.error.lastOwner`; `NOT_FOUND` → `common.notAvailable` | n/a | owner only | Role/Remove disabled for last owner `wsp.member.lastOwnerReason` | `ErrorState` |
@@ -610,7 +610,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | `wsp.lifecycle.blocked.closed` | This workspace is closed. | `DisabledReason` | 30 | — |
 | `wsp.lifecycle.askOwner` | Your workspace plan needs attention. Ask your owner. | Non-owner banner (WSP-042) | 60 | — |
 | `wsp.error.lifecycleBlocked` | This isn't available while the workspace is {state, select, custody_safe {paused} closed {closed} other {restricted}}. | `ORG_LIFECYCLE_BLOCKED` | 80 | `state` |
-| `wsp.error.planLimit` | Your plan's limit is reached. | `PLAN_LIMIT` (SUB supplies the detail copy) | 40 | — |
+| `wsp.error.planLimit` | Your plan's limit is reached. | `PLAN_LIMIT_REACHED` (SUB supplies the detail copy) | 40 | — |
 | `wsp.approvals.soloLine` | With one approver, you may approve your own proposal with a reason. It is flagged. | S10 info line (WSP-054) | 90 | — |
 | `wsp.approvals.soloCount` | Self-approved this month: {count} | S10 | 35 | `count` |
 | `wsp.approvals.soloConfirm` | You are the only person who can approve this. Approve it yourself? It will be marked "Self-approved" in history. | `ConfirmDangerous` (WSP-055) | 130 | — |
@@ -727,8 +727,8 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WST-045 | e2e-web | **Given** `custody_safe` **when** the owner and a warehouse user open Home **then** the owner sees the SUB banner and the warehouse user sees only "Your workspace plan needs attention. Ask your owner."; blocked buttons show `DisabledReason`; no banner or upgrade prompt appears on handover, return, inspection, deposit, evidence or link screens. | WSP-042 |
 | WST-046 | integration | **Given** a lifecycle change **then** one read-only row syncs to the device; **given** the phone is offline **then** growth actions are disabled with the reason; **given** a forced growth command **then** the server still rejects it. | WSP-043 |
 | WST-047 | e2e-web | **Given** an org that closes **then** non-owner sessions end; their next sign-in shows "This workspace is closed"; an owner sees only LGL-S10; the org stays in the switcher labelled "Closed". | WSP-044 |
-| WST-048 | integration | **Given** a plan with 3 users, 2 active members and 1 pending invite **when** another invite is sent **then** `402 PLAN_LIMIT` (detail `key`, `limit`, `used`) and nothing is written; **given** the limit is reached **then** returns, payments and settings still work. | WSP-045 |
-| WST-049 | integration | **Given** 2 members and 1 pending invite on a 3-user plan **when** the invite is accepted **then** it succeeds; **when** a 4th is invited **then** `PLAN_LIMIT`; **when** an invite is resent **then** the count is unchanged; **when** an invite is revoked, a member removed, or a member leaves **then** a seat frees. | WSP-046 |
+| WST-048 | integration | **Given** a plan with 3 users, 2 active members and 1 pending invite **when** another invite is sent **then** `402 PLAN_LIMIT_REACHED` (detail `key`, `limit`, `used`) and nothing is written; **given** the limit is reached **then** returns, payments and settings still work. | WSP-045 |
+| WST-049 | integration | **Given** 2 members and 1 pending invite on a 3-user plan **when** the invite is accepted **then** it succeeds; **when** a 4th is invited **then** `PLAN_LIMIT_REACHED`; **when** an invite is resent **then** the count is unchanged; **when** an invite is revoked, a member removed, or a member leaves **then** a seat frees. | WSP-046 |
 | WST-050 | integration | **Given** a signed-in user without the current Terms **when** `org.create` is sent **then** `428 LEGAL_ACCEPTANCE_REQUIRED` and no org exists; **given** the box is ticked **then** it succeeds and the acceptance records exist (user: Terms; org: DPA). | WSP-047 |
 | WST-051 | e2e-web | **Given** an invitee who has not accepted the Terms **when** they open the invite **then** Join is disabled until the checkbox is ticked; **given** they accepted earlier **then** no checkbox shows. | WSP-048 |
 | WST-052 | e2e-mobile | **Given** a user gated by a material change **when** they sign in **then** LGL-S01 shows before any org content, signing in alone created no acceptance record, and the sign-in footer links to Terms, Privacy and the deletion page. | WSP-049, WSP-050 |

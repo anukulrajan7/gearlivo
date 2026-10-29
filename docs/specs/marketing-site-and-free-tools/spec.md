@@ -77,7 +77,7 @@ Phase column: `v1`, `v1.1`, `v1.x` or `later`.
 
 | ID | Requirement | Type | Phase | PRD |
 |---|---|---|---|---|
-| MKT-001 | While the release record does not show B1 as cleared, the system shall serve every public page with `noindex` and a robots disallow on a preview host that no public page links to, and shall answer every data-collecting public command (`qrPool.reserve`, `lead.submit`, `labelKitOrder.submit`, `telemetry.record`) with `503 PUBLIC_SURFACE_CLOSED` and store nothing. | state | v1 | BIZ-01..08, BIZ-28 |
+| MKT-001 | While the release record does not show B1 as cleared, the system shall serve every public page with `noindex` and a robots disallow on a preview host that no public page links to, and shall answer every data-collecting public command (`qrPool.reserve`, `lead.submit`, `labelKitOrder.submit`, `telemetry.site`) with `503 PUBLIC_SURFACE_CLOSED` and store nothing. | state | v1 | BIZ-01..08, BIZ-28 |
 | MKT-002 | If a page, tool or locale is set to `published` while the release record lacks any of: the B1 clearance (date and who recorded it), the current privacy-notice version from LGL, terms and DPA links that resolve, the plan-catalogue version used for prices, the GST display decision, a named human reviewer and date for each non-English locale, or (for T5) the lawyer-review record, then the build shall fail and name the missing item. | unwanted | v1 | BIZ-01 |
 | MKT-003 | The system shall keep a claims register in the repository: claim id, copy key, backing requirement IDs, and whether those requirements are shipped for this release. The build shall fail when a published page uses a claim that is not in the register or whose backing requirements are not shipped. The register shall hold the "do not claim" list from market-and-gtm §4 and the guardrails (for example GPS tracking, tax filing, replacing accounting, "only product with QR", AI deciding money or damage, any helpdesk or messaging feature). | ubiquitous | v1 | BIZ-01 |
 | MKT-004 | The system shall fail the build when any locale's site catalogue contains a word on the banned list in design-system Appendix G or the phrase "open thread", and shall load no live-help, messaging or helpdesk widget on any public page. | ubiquitous | v1 | BIZ-01 |
@@ -210,7 +210,7 @@ All commands follow the [Commands & sync spec](../commands-and-sync/spec.md) (`C
 | `labelKitOrder.setStatus` | online-only | `platform.kitOrder.manage` | Status changed, fixed notice sent | `INVALID_TRANSITION`, `NOT_FOUND`, `VALIDATION_FAILED` | MKT-032 |
 | `labelKitOrder.allocate` | online-only | `platform.kitOrder.manage` | Codes drawn into an order batch, print file exported | `INVALID_TRANSITION`, `NOT_FOUND`, `POOL_EXHAUSTED` | MKT-033 |
 | `handoff.create` | public-api | none | One-time token for staged data, 24-hour expiry (only if the origins differ) | `VALIDATION_FAILED`, `RATE_LIMITED` | MKT-036 |
-| `telemetry.record` | public-api | none | Aggregate event stored (owned by `product-telemetry`) | `VALIDATION_FAILED`, `PUBLIC_SURFACE_CLOSED` | MKT-046 |
+| `telemetry.site` | public-api | none | Aggregate event stored (owned by `product-telemetry`) | `VALIDATION_FAILED`, `PUBLIC_SURFACE_CLOSED` | MKT-046 |
 
 Claiming a pool batch happens inside `import.commit` or `asset.create` (asset-catalog, BIZ-29); this spec does not add a claim command.
 
@@ -218,7 +218,7 @@ Claiming a pool batch happens inside `import.commit` or `asset.create` (asset-ca
 
 | Registry | Addition |
 |---|---|
-| CMD §5.1 | New path `public-api` (anonymous, rate-limited, gate-checked, no `command_log` row with an org). Online-only: `labelKitOrder.setStatus`, `labelKitOrder.allocate`. Public-api: `qrPool.reserve`, `lead.submit`, `lead.withdraw`, `labelKitOrder.submit`, `handoff.create`, `telemetry.record` (owner TEL) |
+| CMD §5.1 | New path `public-api` (anonymous, rate-limited, gate-checked, no `command_log` row with an org). Online-only: `labelKitOrder.setStatus`, `labelKitOrder.allocate`. Public-api: `qrPool.reserve`, `lead.submit`, `lead.withdraw`, `labelKitOrder.submit`, `handoff.create`, `telemetry.site` (owner TEL) |
 | CMD §5.2 errors | `503 PUBLIC_SURFACE_CLOSED` (`mkt.error.surfaceClosed`) · `409 CONSENT_NOTICE_STALE` (`mkt.error.noticeStale`) · `409 POOL_EXHAUSTED` (`mkt.error.poolExhausted`, platform use). Reused: `VALIDATION_FAILED`, `RATE_LIMITED`, `INVALID_TRANSITION`, `NOT_FOUND` |
 | Permission key | `platform.kitOrder.manage` for the founder console (not an organisation role); owner ADM |
 | Audit events | `kit_order_status_changed`, `kit_order_codes_allocated` (platform-level) |
@@ -633,7 +633,7 @@ Tools: Vitest, Playwright (web), axe (a11y), Lighthouse CI for lab metrics. Test
 
 | ID | Type | Given / When / Then | Proves |
 |---|---|---|---|
-| MKS-001 | integration | **Given** the release record without B1 **when** each of `qrPool.reserve`, `lead.submit`, `labelKitOrder.submit` and `telemetry.record` is called **then** each returns `503 PUBLIC_SURFACE_CLOSED` and nothing is stored | MKT-001 |
+| MKS-001 | integration | **Given** the release record without B1 **when** each of `qrPool.reserve`, `lead.submit`, `labelKitOrder.submit` and `telemetry.site` is called **then** each returns `503 PUBLIC_SURFACE_CLOSED` and nothing is stored | MKT-001 |
 | MKS-002 | e2e-web | **Given** the gate is closed **when** any public page is requested **then** it has `noindex`, `robots.txt` disallows all, and the sitemap is empty | MKT-001 |
 | MKS-003 | unit | **Given** a release record missing, one at a time, B1, notice version, terms link, catalogue version, GST decision, a reviewer for `hi-IN`, or the T5 lawyer record **when** the build runs with `published=true` **then** it fails naming that item | MKT-002, MKT-027 |
 | MKS-004 | unit | **Given** a page using an unregistered claim, then one whose backing requirement is unshipped, then one on the "do not claim" list **when** the build runs **then** each fails | MKT-003 |

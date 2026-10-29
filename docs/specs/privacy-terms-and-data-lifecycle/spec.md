@@ -172,7 +172,7 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). Where an or
 | `account.delete.cancel` | online-only | own, signed-in | Deletion cancelled | `INVALID_TRANSITION` | LGL-033 |
 | `account.delete.execute` | system job | — | Account deleted (LGL-032) | — | LGL-032 |
 | `org.close.request` | online-only | `org.close` | Org `closed`; export queued | `OTP_INVALID`, `VALIDATION_FAILED`, `INVALID_TRANSITION` | LGL-034 |
-| `org.reopen` | online-only | `org.close` | Org back to the allowed state | `INVALID_TRANSITION`, `PLAN_LIMIT` (SUB) | LGL-035 |
+| `org.reopen` | online-only | `org.close` | Org back to the allowed state | `INVALID_TRANSITION`, `PLAN_LIMIT_REACHED` (SUB) | LGL-035 |
 | `org.purge.execute` | system job | — | Purge (LGL-037) | — | LGL-037, 038 |
 | `privacyContact.update` | online-only | `org.settings.manage` | Contact saved + audit | `VALIDATION_FAILED` | LGL-012 |
 | `privacyRequest.submit` | link-api (public) | none; rate-limited | Pending request; code emailed | `VALIDATION_FAILED`, `RATE_LIMITED` | LGL-013 |
@@ -192,7 +192,7 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). Where an or
 | CMD §5.1 online-only | `legal.accept`, `account.delete.request`, `account.delete.cancel`, `org.close.request`, `org.reopen`, `privacyContact.update`, `privacyRequest.prepareSummary`, `privacyRequest.executeErasure`, `privacyRequest.resolve`, `breach.notify` |
 | CMD §5.1 link-api | `privacyRequest.submit`, `privacyRequest.verify`, `consent.record`, `consent.withdraw` (public, unauthenticated, rate-limited, idempotent by request key) |
 | CMD §5.1 system jobs | `account.delete.execute`, `org.purge.execute`, `retention.run` |
-| CMD §5.2 errors | `428 LEGAL_ACCEPTANCE_REQUIRED` (`lgl.error.acceptanceRequired`) · `409 ACCOUNT_DELETE_BLOCKED` (`lgl.error.deleteBlocked`). Used from workspace-and-team: `403 ORG_LIFECYCLE_BLOCKED`, `402 PLAN_LIMIT` |
+| CMD §5.2 errors | `428 LEGAL_ACCEPTANCE_REQUIRED` (`lgl.error.acceptanceRequired`) · `409 ACCOUNT_DELETE_BLOCKED` (`lgl.error.deleteBlocked`). Used from workspace-and-team: `403 ORG_LIFECYCLE_BLOCKED`, `402 PLAN_LIMIT_REACHED` |
 | Permission keys (for the workspace-and-team matrix) | `legal.accept` (every role, own) · `account.delete` (every role, own) · `legal.dpa.accept` (owner) · `org.close` (owner; covers reopen) · `privacyRequest.manage` (owner) · `securityNotice.read` (owner). Operations and below: `no` for the last four |
 
 ### 5.y Design-system requests
@@ -388,7 +388,7 @@ Screen coverage: S01 ✓ S02 ✓ S03 ✓ S04 ✓ S05 ✓ S06 ✓ S07 ✓ S08 ✓
 | LGL-S07 | table skeleton | `lgl.requests.empty` | `lgl.requests.noMatch` | tables | `StaleLabel` | read-only + banner | "Saving…" | n/a | toast `lgl.contact.saved` | `VALIDATION_FAILED` | n/a | hidden for non-owners | Save until changed | `ErrorState` |
 | LGL-S08 | skeleton | n/a | n/a | detail | `StaleLabel` | read-only | "Working…" | n/a | toast `lgl.request.resolved` | `INVALID_TRANSITION` → `cmd.error.invalidTransition`; `NOT_FOUND` → `common.notAvailable` | already resolved: reload | hidden for non-owners | Erasure disabled with `lgl.request.erasureBlocked` when an obligation is open | `ErrorState` |
 | LGL-S09 | skeleton | n/a | n/a | form | n/a | disabled | "Closing…" | n/a | → S10 | `OTP_INVALID`; `VALIDATION_FAILED` (name mismatch) | n/a | hidden for non-owners | Close until all checks done | `lgl.error.generic` |
-| LGL-S10 | skeleton | export preparing `lgl.closed.preparing` | n/a | export ready | `StaleLabel` | read-only | "Reopening…" | n/a | → Home | `INVALID_TRANSITION` → `lgl.error.purged`; `PLAN_LIMIT` → SUB copy | n/a | owners only | Reopen disabled with SUB reason | `ErrorState` |
+| LGL-S10 | skeleton | export preparing `lgl.closed.preparing` | n/a | export ready | `StaleLabel` | read-only | "Reopening…" | n/a | → Home | `INVALID_TRANSITION` → `lgl.error.purged`; `PLAN_LIMIT_REACHED` → SUB copy | n/a | owners only | Reopen disabled with SUB reason | `ErrorState` |
 | LGL-S11 | skeleton | n/a | n/a | confirm | n/a | disabled | "Saving…" | n/a | confirmation | `LINK_INVALID` → neutral page | n/a | n/a | n/a | `ErrorState` |
 
 All commands are online-only or link-api, so `Queued` is `n/a` throughout.

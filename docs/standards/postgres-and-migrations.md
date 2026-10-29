@@ -64,7 +64,7 @@ Every new tenant table does all of this **in one migration**:
 | ID | Level | Rule | Why | Enforced by |
 |---|---|---|---|---|
 | STD-DB-30 | MUST | Migrations are forward-only. A rollback is a new forward migration; disaster recovery is restore from pgBackRest. `(default, pending STD-OQ-08)` | Down migrations are rarely tested and can destroy data. | review, CI (no `down` files) |
-| STD-DB-31 | MUST | Every migration starts with a header `-- phase: expand|migrate|contract` and names the requirement or ADR. | Each step stays releasable. | migration lint |
+| STD-DB-31 | MUST | Every migration starts with a header `-- phase: expand\|migrate\|contract` and names the requirement or ADR. | Each step stays releasable. | migration lint |
 | STD-DB-32 | MUST | Breaking changes use expand / migrate / contract: add the new shape beside the old, move writers and readers, remove the old only when unused. | Fowler ParallelChange. | review, migration lint |
 | STD-DB-33 | MUST | A `contract` migration waits until the minimum supported mobile app version no longer reads or writes the old shape. Old builds live for weeks (no OTA, ADR-0007), and `schema_version` accepts current and previous only (CMD-024). Record the minimum version in the migration header. `(default, pending STD-OQ-08)` | Offline queues and old sync rules still use the old columns. | review, migration lint (header field) |
 | STD-DB-34 | MUST | `CREATE INDEX` on a non-empty table uses `CONCURRENTLY`, in its own migration outside a transaction block. A failed run can leave an `INVALID` index; check `pg_index.indisvalid` after deploy. | Plain `CREATE INDEX` blocks writes. | migration lint, post-deploy check |

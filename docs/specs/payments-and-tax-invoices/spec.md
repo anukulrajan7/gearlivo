@@ -270,7 +270,7 @@ Reads (online only, no side effects):
 | `taxInvoice.preview(draftId, placeOfSupply?)` | `taxInvoice.issue` | PTI-S04 | PTI-011..013, PTI-037 |
 | `taxInvoice.list`, `taxInvoice.get` | `finance.read` (full) | PTI-S05 | PTI-038 |
 | `creditNote.get` | `finance.read` (full) | PTI-S06 | PTI-038 |
-| `export.get` (existing) | `export.request` | PTI-S09 | PTI-030 |
+| `export.status` (existing) | `export.request` | PTI-S09 | PTI-030 |
 
 Domain function (not a command): `postCreditNote(creditNoteId)`, called by `creditNote.approve`, posts the partial reversals of PTI-024.
 
@@ -435,7 +435,7 @@ Web PTI-S08 (lg+)
 #### PTI-S09 Export for accounting
 
 - **Content:** date range (by posted date), filter "not exported before" (default on), row-count estimate, a short note "Import this file into Tally or Zoho and issue the invoice there", link to the column guide (Appendix D).
-- **Primary:** "Prepare export". **Data:** `export.request` (dataset `posted_charges`), `export.get`.
+- **Primary:** "Prepare export". **Data:** `export.request` (dataset `posted_charges`), `export.status`.
 
 ```
 Web PTI-S09 (dialog 480px)

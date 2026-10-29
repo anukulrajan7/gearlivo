@@ -189,8 +189,8 @@ To prevent naming collisions before the owning spec is written:
 | `export.request` | home-and-reports | online |
 | `import.upload` / `.validate` / `.commit` / `.revert` | onboarding-and-import | online |
 | `notice.retry` | notifications | online |
-| `history.fetchOlder` (read) | search-and-history |
-| `importTemplate.save` / `demo.create` / `demo.remove` | onboarding-and-import | online | online |
+| `history.fetchOlder` (read) | search-and-history | read |
+| `importTemplate.save` / `demo.create` / `demo.remove` | onboarding-and-import | online |
 
 ## 14. Languages (H-24)
 
