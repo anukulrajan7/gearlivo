@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft (future, IP-gated: no code until the employment/IP check passes)
 - **Date:** 2026-10-28
+- **Amended:** Wave 7 integration 2026-10-29: AVR-OQ-07 answered by the single retention schedule (conflict C1); the requirements already match. Still IP-gated.
 - **PRD IDs owned:** AI-07
 - **PRD IDs contributed:** AI-04 (manual fallback when the AI or telephony fails), COM-02 (the `otp` notice used for caller step-up), §6.2 (future AI calling), §6.3 (safety matrix), §6.4 (evaluation and cost controls), §9.2 (identity and tenant isolation)
 - **§5.2 scenarios tested:** #8 supporting only (a misheard serial is never committed: AVT-031). [ai-intake](../ai-intake/spec.md) owns the scenario.
@@ -657,7 +658,7 @@ Tests cover the happy path (AVT-025–027), failure paths (AVT-007, 013, 020, 02
 | AVR-OQ-04 | If a caller declines recording, may we keep the text transcript? | Keep the transcript (it is the record of the request and what proposals are built from), keep no audio, and say so in the notice. Needs legal review under DPDP. | |
 | AVR-OQ-05 | Phone verification in customers: SMS needs DLT, so a call-back code or a signed missed-call check may be better. | Email OTP stays the only proof until customers adds phone verification. | |
 | AVR-OQ-06 | Should the customer see the `voice_transcript` message in their conversation, or only staff? | Staff only by default; the customer sees a "You called on …" line. Decision belongs to rental-messaging. | |
-| AVR-OQ-07 | Default retention (audio 30 days, transcript 12 months) and the ranges in AVR-049: do they match the DPDP policy once written? | Keep defaults; align when the retention policy exists. | |
+| AVR-OQ-07 | Default retention (audio 30 days, transcript 12 months) and the ranges in AVR-049: do they match the DPDP policy once written? | Keep defaults; align when the retention policy exists. | Answered 2026-10-29 (Wave 7) by [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A rows R12 and R13 (conflict C1): audio 30 days by default, at most 90; transcripts and call metadata 12 months by default, at most 36. AVR-036 and the ranges of AVR-049 already match; no requirement changes. Lawyer still to confirm. |
 | AVR-OQ-08 | Which number type: org's own number forwarded to the provider, or a provisioned virtual number? TRAI numbering rules for service calls differ. | Provisioned virtual number first; forwarding is P2. Confirm in the spike. | |
 | AVR-OQ-09 | Emergency line wording ("call 112") and whether it needs an org-specific local number. | Fixed wording with 112 as the national number; owner may add a line, not remove the safety text. | |
 | AVR-OQ-10 | Per-locale ASR confidence thresholds and the "angry caller" detector accuracy. | Set from the per-language evaluation set in ADR-0018; until then only `available` languages may be enabled. | |

@@ -2,7 +2,7 @@
 
 - **Kind:** Full
 - **Status:** Draft
-- **Date:** 2026-10-28
+- **Date:** 2026-10-28 · amended 2026-10-29 (Wave 7 integration: two product sending subdomains from [platform-operations-and-trust](../platform-operations-and-trust/spec.md) OPS-036 (NTF-016, NTF-021); the custom sender domain BIZ-33 as a v1.x note; the retention schedule of [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A, conflicts C3 and C13 (NTF-044, NTF-OQ-06, NTF-OQ-07)). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new test NTT-059. No new requirement ID.
 - **PRD IDs owned:** COM-01, COM-02, COM-03, COM-04
 - **PRD IDs contributed:** GP-034 (the three rental notices), CUS-03 (send-time contact rule, `contact_changed`), COM-05..07 (P1; mention only: the design is channel-ready, nothing is built), FND-06 (audit events), §9.2 tenant isolation
 - **§5.2 scenarios tested:** #12 (contact amended mid-rental, notice side; the main test is in [customers](../customers/spec.md), CUT-021) and #6 (replacement dispatched, faulty unit not collected, notice side: a notice says nothing unverified; the main test is in [service-and-replacement](../service-and-replacement/spec.md))
@@ -35,6 +35,8 @@ The operator at the rental business wants to see, for any rental, what was sent,
 | Delivery log per rental, action and customer, plus an org-wide log; manual retry with a cap; Home exception | WhatsApp, SMS, voice → `reminders-and-channels` (COM-07, consent + DLT) and `ai-voice-receptionist` (AVR). This spec only keeps the design channel-ready |
 | Contact notice preferences and opt-out (staff command and one link page) | Storing the preference fields on the contact → [customers](../customers/spec.md) (CUR-028). This spec owns the commands and the honouring |
 | Org sender identity: display name, reply-to, footer address line, support phone | The org name and business contact email themselves → [workspace-and-team](../workspace-and-team/spec.md) (WSP-020) |
+| Two product sending subdomains: one for sign-in codes and invites, one for tenant notices (NTF-016, OPS-036; Wave 7) | DNS records, DMARC ramp and deliverability alerts → [platform-operations-and-trust](../platform-operations-and-trust/spec.md) (OPS-036, OPS-037) |
+| *v1.x note, not buildable (Wave 7):* custom sender domain per organization (BIZ-33, the L2d add-on of business-model §1.2): notices from an operator-verified domain with its own SPF and DKIM, falling back to the shared notice subdomain while unverified | Outbound transactional only. **No inbound mail, no MX, no reply processing, no template editing** ([guardrails §2.1](../../product/scope-and-guardrails.md)). Needs a spec change with its own requirements and tests before any build |
 | A staff bell, inbox, unread count, push notification | **Never** ([app-shell](../app-shell/spec.md) SHL-016). Home shows one exception row |
 
 ### 2.1 Non-overlap check
@@ -97,12 +99,12 @@ All default permissions are in the [Appendix A matrix](../workspace-and-team/spe
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
-| NTF-016 | When an attempt is sent, the system shall call Resend with the idempotency key `{notice_id}:{attempt_no}`, From `<org display name> via Gearlivo` on the verified sending subdomain (SPF, DKIM, DMARC per ADR-0010), Reply-To the org reply-to address, and open and click tracking switched off. | event | COM-01, ADR-0010 |
+| NTF-016 | When an attempt is sent, the system shall call Resend with the idempotency key `{notice_id}:{attempt_no}`, From `<org display name> via Gearlivo` on one of two verified sending subdomains of the product domain (OPS-036): the **sign-in** subdomain (placeholder `login-mail`) for `otp` and invite mail, and the **notice** subdomain (placeholder `notice-mail`) for every other notice type, so sign-in mail keeps its own reputation. Each subdomain has SPF, DKIM and DMARC as OPS-036 and ADR-0010 set. Reply-To is the org reply-to address, and open and click tracking are switched off. The subdomain is chosen by notice type in code, never by the organization. (amended 2026-10-29, Wave 7) | event | COM-01, ADR-0010 |
 | NTF-017 | If Resend answers with a network error, `429` or `5xx`, then the system shall keep the attempt `queued` and retry with exponential backoff and jitter, at most 5 times and never past the type's send-by time (Appendix A). After that it shall mark the attempt `failed` with reason `provider_unavailable` or `expired_unsent`. | unwanted | COM-04, ADR-0010 |
 | NTF-018 | While Resend is unavailable, the system shall keep notices queued, and shall expose the count of queued notices and the age of the oldest. When the oldest is over 15 minutes, the log shall show a banner. When the provider recovers, it shall send the backlog in creation order with no duplicate. | state | COM-04, ADR-0010 |
 | NTF-019 | The system shall send `otp` in a priority lane, never delay it for quiet hours or backlog order, and never send it after its validity ends (10 minutes). A late `otp` shall become `failed` with reason `expired_unsent`. | ubiquitous | COM-01, §9.4 |
 | NTF-020 | The system shall treat each token, link URL and one-time code as a secret field: encrypted in the outbox payload with the application key, redacted once Resend accepts the email or the notice reaches a terminal failure, and never written to any application log, trace, audit entry, webhook record or preview. The log shall show "link hidden" in place of any secret. | ubiquitous | LNK-009, §9.4 |
-| NTF-021 | The system shall have no inbound email path: no MX on the sending subdomain, no subscription to `email.received`, and no parsing of any reply. A webhook event of that kind shall be dropped unread. The reply-to shall always be an address outside Gearlivo. | ubiquitous | guardrails §2.1 |
+| NTF-021 | The system shall have no inbound email path: no MX on either sending subdomain (amended 2026-10-29, Wave 7), no subscription to `email.received`, and no parsing of any reply. A webhook event of that kind shall be dropped unread. The reply-to shall always be an address outside Gearlivo. | ubiquitous | guardrails §2.1 |
 
 ### 4.4 Webhooks and the delivery log
 
@@ -150,7 +152,7 @@ All default permissions are in the [Appendix A matrix](../workspace-and-team/spe
 | NTF-041 | The system shall scope every notice, attempt, webhook record, preference and sender setting to one `org_id` under forced row-level security. A worker job shall `SET LOCAL app.org_id` from the notice row before touching data. A request for another org's notice shall return `404 NOT_FOUND`. | ubiquitous | §9.2 |
 | NTF-042 | The system shall check `notice.read`, `notice.retry`, `notificationPreference.manage` and `orgContact.manage` on the server for every command and read in this spec, whatever the UI shows. | ubiquitous | FND-02 |
 | NTF-043 | The system shall write an append-only audit event for `notice.retry`, `notificationPreference.update`, `preference.optOut`, `orgContact.update`, each suppression and each locale fallback, with actor (`user`, `link` or `system`) and time. | ubiquitous | FND-06 |
-| NTF-044 | When an erasure procedure pseudonymizes a contact (CUR-034), the system shall replace the addresses and names in that contact's attempts with the same pseudonym, and keep type, time and status. | event | CUS-03, §9.2 |
+| NTF-044 | When an erasure procedure pseudonymizes a contact (CUR-034, LGL-018, or the time rule CUR-049), the system shall replace the addresses and names in that contact's attempts with the same pseudonym, and keep type, time and status. The same shall happen, through the retention job (LGL-021): (a) for every attempt 24 months after it was sent (LGL Appendix A row R10); (b) for every attempt addressed to an issue reporter, including OTP notices, at the same moment the reporter's email is erased, 90 days after the last attached action closed (SVC-054, row R09, conflict C3); (c) for a user's sign-in and invite attempts when the account is deleted (LGL-032); and (d) for all attempts of an organization when it is purged (LGL-037). (amended 2026-10-29, Wave 7) | event | CUS-03, §9.2, §9.4 |
 
 ### 4.9 UI behaviour
 
@@ -541,12 +543,12 @@ Rules: sentence case; verified facts only; no string concatenation; plan for 40%
 | NTT-015 | integration | **Given** a contact `kn-IN` whose `kn-IN` template is withheld **when** the notice sends **then** the `en-IN` template is used, the attempt records `locale_requested=kn-IN`, `locale_used=en-IN`, an audit entry and an alert exist, and the detail shows the fallback flag. | NTF-013 |
 | NTT-016 | unit | **Given** a date 2026-11-03 in org tz Asia/Kolkata and locale `hi-IN` **when** formatted **then** Latin digits with Hindi month name; a ₹150000 amount shows `1,50,000`; a serial shows its last four characters only. | NTF-014 |
 | NTT-017 | integration | **Given** any notice **when** rendered **then** the layout holds the org display name, footer address and phone, and the line "Replies go to … Gearlivo does not read replies"; no "reply to this email" text exists in any template. | NTF-015 |
-| NTT-018 | integration | **Given** a send **when** the Resend request is captured **then** it has idempotency key `{notice_id}:{attempt_no}`, the sending-subdomain From, the org Reply-To, and tracking off. | NTF-016 |
+| NTT-018 | integration | **Given** a send **when** the Resend request is captured **then** it has idempotency key `{notice_id}:{attempt_no}`, the sending-subdomain From, the org Reply-To, and tracking off. **Amended 2026-10-29, Wave 7:** an `otp` or invite notice uses the sign-in subdomain and every other type the notice subdomain; no organization setting can change that. | NTF-016 |
 | NTT-019 | integration | **Given** Resend returns `503` **when** the worker retries **then** the attempt stays `queued`, backs off up to 5 times, and ends `failed` (`provider_unavailable`). **Given** the send-by time passes first **then** `failed` (`expired_unsent`). A `429` is retried the same way. | NTF-017 |
 | NTT-020 | integration | **Given** Resend is down for 30 minutes with 14 notices queued **when** the log is read **then** `notices.backlog` returns 14 and the oldest age and the banner shows. **When** Resend recovers **then** all 14 send in creation order, each once. | NTF-018 |
 | NTT-021 | integration | **Given** an `otp` queued **when** it is picked up after 11 minutes **then** it is `failed` (`expired_unsent`) and not sent; **and** a backlog of other notices does not delay a fresh `otp`. | NTF-019 |
 | NTT-022 | integration | **Given** `link_issued` and `otp` notices **when** they pass through outbox, worker, webhook, log, audit and trace output **then** the token and code appear only encrypted in the outbox before handoff, are redacted after the Resend `2xx` and after a terminal failure, and no log line (grep for the token) contains them. | NTF-020 |
-| NTT-023 | integration | **Given** the DNS and webhook config **when** an `email.received` event is posted with a valid signature **then** it is dropped unread with `2xx`. No MX record is declared for the sending subdomain (config test), and a reply-to on the sending domain is rejected. | NTF-021, NTF-040 |
+| NTT-023 | integration | **Given** the DNS and webhook config **when** an `email.received` event is posted with a valid signature **then** it is dropped unread with `2xx`. No MX record is declared for the sending subdomain (config test), and a reply-to on the sending domain is rejected. **Amended 2026-10-29, Wave 7:** the config test covers both sending subdomains. | NTF-021, NTF-040 |
 | NTT-024 | integration | **Given** a webhook with a bad signature, a stale timestamp, and a body re-serialized after parsing **when** posted **then** each gets `400`, no row changes, and no body is logged. A good raw-body event is accepted. | NTF-022 |
 | NTT-025 | integration | **Given** the same `svix-id` posted three times, an unknown event type, and an unknown message id **when** processed **then** one event row exists, the status changes once, the unknown type is stored and ignored, the orphan raises a metric, and all return `2xx`. The org comes from the attempt. | NTF-023 |
 | NTT-026 | unit | **Given** events in every order for sent, delivered, bounced and failed (all permutations) **when** applied **then** the final status follows precedence: delivered stays after a late sent; bounced stays after a late delivered; the event history keeps all. | NTF-024 |
@@ -570,7 +572,7 @@ Rules: sentence case; verified facts only; no string concatenation; plan for 40%
 | NTT-044 | integration | **Given** orgs A and B **when** a user of A reads or retries B's notice id, preference or webhook record **then** `404 NOT_FOUND`; a worker for A cannot read B (RLS with the filter removed). | NTF-041 |
 | NTT-045 | integration | **Given** operations, warehouse and technician users **when** each calls every command and read in §5 **then** results match §3: warehouse and technician get `FORBIDDEN` for all, operations for `orgContact.update`. | NTF-042 |
 | NTT-046 | integration | **Given** each auditable action in NTF-043 **when** the audit log is read **then** one append-only entry exists per action with actor type `user`, `link` or `system`. | NTF-043 |
-| NTT-047 | integration | **Given** an erased contact (CUR-034) **when** their attempts are read **then** addresses and names show the pseudonym, and type, time and status remain. | NTF-044 |
+| NTT-047 | integration | **Given** an erased contact (CUR-034) **when** their attempts are read **then** addresses and names show the pseudonym, and type, time and status remain. **Amended 2026-10-29, Wave 7:** the same holds after an account deletion (the user's sign-in attempts) and after an organization purge. | NTF-044 |
 | NTT-048 | e2e-web | **Given** the shell on every route **when** notices fail **then** no bell, unread count, badge or push appears; the only signal is the Home exception row and the record status. | NTF-045 |
 | NTT-049 | e2e-web | **Given** 200 notices **when** an operator filters by status, type and dates **then** the query runs server-side, the URL holds the filters, pagination works, and each status shows icon and text. | NTF-046 |
 | NTT-050 | e2e-mobile | **Given** a rental's notices on a phone **when** the operator opens the list and a notice **then** both are read-only with "Retry on the web app", and no Retry or preference control exists. | NTF-047 |
@@ -582,6 +584,7 @@ Rules: sentence case; verified facts only; no string concatenation; plan for 40%
 | NTT-056 | integration | **Given** `handover.acknowledge` through a link **when** it commits **then** one `handover_acknowledged` goes to the billing contact and one to the acknowledging recipient, or one only when the addresses are equal. | NTF-002, NTF-007 |
 | NTT-057 | a11y | **Given** S01 to S06 **when** axe runs and text is scaled to 200% **then** there are no violations and no clipped text, status is announced politely and badges have icon and text. | NTF-046, NTF-045 |
 | NTT-058 | visual | **Given** S01 to S05 in all seven locales and the `en-XA` pseudo-locale **when** rendered **then** nothing essential is clipped at 40% expansion, and notice type and status labels exist in all seven. | NTF-011, NTF-012 |
+| NTT-059 | integration | **Given** attempts sent 23 and 25 months ago, a reporter whose last attached action closed 91 days ago with a report notice and an OTP notice to that reporter, and a reporter at 89 days **when** the retention job runs **then** the 25-month attempt and both attempts to the 91-day reporter show the pseudonym with type, time and status kept, the others are unchanged, and a second run changes nothing. (Wave 7) | NTF-044 |
 
 ## 8. Open questions
 
@@ -592,15 +595,15 @@ Rules: sentence case; verified facts only; no string concatenation; plan for 40%
 | NTF-OQ-03 | How long does a failed-notice Home exception stay? | Until delivered, subject closed, or 14 days | |
 | NTF-OQ-04 | Send-by times and backlog banner threshold (Appendix A; 15 minutes) | As in Appendix A | |
 | NTF-OQ-05 | Who owns the final wording of `action_status_changed` for extension and service cases? | One template here; `exn.notice.*` and `svc.status.*` supply only the label and fields | |
-| NTF-OQ-06 | Delivery log retention | 24 months, then the address fields are pseudonymized (type, time and status kept) | |
-| NTF-OQ-07 | Resend content retention: the provider keeps email bodies, which hold links for `link_issued` | Use the shortest retention on the plan; links are single-purpose and expire; confirm in the research | |
+| NTF-OQ-06 | Delivery log retention | 24 months, then the address fields are pseudonymized (type, time and status kept) | Answered 2026-10-29 by privacy-terms-and-data-lifecycle Appendix A row R10 (24 months), with the reporter exception of row R09 and conflict C3: attempts to a reporter are pseudonymized at the 90-day mark (NTF-044) |
+| NTF-OQ-07 | Resend content retention: the provider keeps email bodies, which hold links for `link_issued` | Use the shortest retention on the plan; links are single-purpose and expire; confirm in the research | Answered 2026-10-29 by privacy-terms-and-data-lifecycle Appendix A row R36 and conflict C13: the email provider is listed as a sub-processor and the shortest content retention on the plan is used. The exact plan setting is still to confirm in the research |
 | NTF-OQ-08 | Fixed overdue cadence in P0 (first working day, then every 2 working days, 3 times) before `reminders-and-channels` makes it configurable | As NTF-005 | |
 | NTF-OQ-09 | Should a logo be allowed on notices in P0? | No. Text only; logo with COM-06's reshaped branding in P1 | |
 | NTF-OQ-10 | A bounce on `otp`: should the user be told on the sign-in screen? | No. Sign-in must not reveal account existence (WSP-002) | |
 
 ## 9. Traceability
 
-All 50 requirements (NTF-001…050) are proven by at least one test (NTT-001…058). Every test proves at least one requirement. Every screen (NTF-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 50 requirements (NTF-001…050) are proven by at least one test (NTT-001…059); the Wave 7 amended NTF-016, NTF-021 and NTF-044 by NTT-018, NTT-023, NTT-047 and NTT-059. Every test proves at least one requirement. Every screen (NTF-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
 
 ## Appendix A: Notice catalogue
 

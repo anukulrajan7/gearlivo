@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-29
+- **Amended:** Wave 7 integration 2026-10-29: PPU-OQ-07 note on the solo-owner approval default (WSP-053..055).
 - **Research:** [notes](../../research/parts-and-purchasing.md)
 - **PRD IDs owned:** SRV-08 (P2), VND-08 (P2), per [COVERAGE.md](../COVERAGE.md)
 - **Reserved prefix:** `PPU-` (requirements, when promoted) · key rules `PPU-K`
@@ -100,7 +101,7 @@ No prototype screen yet; the P2 roadmap lists it under vendors and repairs. Web 
 | PPU-OQ-04 | Where do the PO and vendor payable permissions sit? | Proposed keys `po.create`, `po.approve`, `po.receive`, `parts.adjust`, `rate.manage`. Owner has all; operations has create and receive; technician can consume parts only. |
 | PPU-OQ-05 | Which warranty-integration partners are in scope? | None named. Revisit when a manufacturer or an authorised service centre offers an API. |
 | PPU-OQ-06 | Do we need a vendor-side acknowledgment of a PO? | Yes, a simple accept or decline on the link, recorded as an event. No free text back. |
-| PPU-OQ-07 | Solo-owner approval: when the creator is the only person who can approve a PO above the threshold, what is the rule? | Follow whatever Smart Actions decides for a solo owner (SA-OQ-01 currently keeps separation of duties and warns). If self-approval is ever allowed, only for the `owner`, with a mandatory reason and an audit entry |
+| PPU-OQ-07 | Solo-owner approval: when the creator is the only person who can approve a PO above the threshold, what is the rule? | Follow whatever Smart Actions decides for a solo owner (SA-OQ-01 currently keeps separation of duties and warns). If self-approval is ever allowed, only for the `owner`, with a mandatory reason and an audit entry. **Note 2026-10-29 (Wave 7; default, pending D-1):** SA-OQ-01 is now answered by [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055: an `owner` who is the only active member able to approve may approve their own proposal with `soloApproval { reason, confirmed }` (reason 10 to 200 characters), flagged `self_approved` in audit and history. When this outline is promoted, `po.approve` follows the same rule; PPU-K07 stays the norm for every other case. |
 | PPU-OQ-08 | Should a vendor carry an optional self-declared "micro or small enterprise" flag, and does a late-payment tax rule (reported as section 43B(h) with a 45-day limit) apply to the buyer? | Verify with legal and the chartered accountant before promotion; the only source is a secondary news summary. Gearlivo builds no tax logic. The flag, if added, is optional and self-declared |
 
 ## 8. Promotion criteria

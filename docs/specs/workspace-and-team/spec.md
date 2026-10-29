@@ -17,7 +17,7 @@
 
 Vocabulary: [_vocabulary.md](../_vocabulary.md). This spec is the **single writer of the default role × permission matrix** ([Appendix A](#appendix-a-default-role--permission-matrix)).
 
-**Wave 7 amendments (2026-10-29).** Existing IDs are unchanged. Changed requirements are marked "(amended 2026-10-29, Wave 7)". New requirements are WSP-038…WSP-059 with tests WST-040…WST-071. Appendix A is **not** edited here; the integrator merges the changes listed in §5.x. Items marked *default, pending D-1 / D-3* follow [WAVE-7-DECISIONS §4](../../strategy/WAVE-7-DECISIONS.md) and change if the founder decides otherwise.
+**Wave 7 amendments (2026-10-29).** Existing IDs are unchanged. Changed requirements are marked "(amended 2026-10-29, Wave 7)". New requirements are WSP-038…WSP-059 with tests WST-040…WST-071; the Wave 7 integration adds WSP-060 (retention of invites, sign-in codes and sessions, LGL conflict C14) with WST-072. Appendix A is **not** edited here; the integrator merges the changes listed in §5.x. Items marked *default, pending D-1 / D-3* follow [WAVE-7-DECISIONS §4](../../strategy/WAVE-7-DECISIONS.md) and change if the founder decides otherwise.
 
 ## 1. Job to be done
 
@@ -220,6 +220,14 @@ The rule keeps separation of duties as the norm and adds one narrow, flagged exc
 | ID | Requirement | Type | Tag | PRD |
 |---|---|---|---|---|
 | WSP-059 | When a settings or member change touches a personal field (business contact email, phone, name; member name or email), the audit event shall record the field name and a changed flag only, never the old or new value. Non-personal values (timezone, hours, holidays, thresholds) keep old and new values. This keeps the audit log free of personal data so that erasure never has to edit it (LGL-020, Appendix A, C4). | ubiquitous | v1 | FND-06, §9.4 |
+
+### 4.15 Retention of invites, sign-in codes and sessions (added 2026-10-29, Wave 7 integration)
+
+From [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A rows R21, R23 and R24 (conflict C14). Link tokens and link codes are in secure-links LNK-053.
+
+| ID | Requirement | Type | Tag | PRD |
+|---|---|---|---|---|
+| WSP-060 | The retention job (`retention.run`, LGL-021) shall: pseudonymise the email of an invite 90 days after it expired, was accepted or was revoked, keeping its role, inviter, times and outcome (row R21); delete a sign-in code one day after its expiry (row R23); and delete a session 30 days after it expired or was revoked, together with its device record and push registration (row R24). It shall log counts only and write an erasure-ledger entry for each pseudonymisation (LGL-024). | state | v1 | FND-02, §9.4 |
 
 ## 5. Commands
 
@@ -743,6 +751,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WST-069 | integration | **Given** org A `closed` and org B `trial` **when** a user of B asks for A's state, row or lifecycle history **then** `404 NOT_FOUND`; a lifecycle change in A changes nothing in B. | WSP-031, WSP-038, WSP-044 |
 | WST-070 | integration | **Given** an operations, a warehouse and a technician user **when** each sends `org.close.request`, `org.reopen`, or reads security notices **then** `FORBIDDEN`; `legal.accept` and `account.delete.request` succeed for all roles. | WSP-032, WSP-047, WSP-050 |
 | WST-071 | review | **Given** the §5.x integrator list **then** every new key, error and matrix wording change is present in the registry or Appendix A after the integrator merge. *Verified by review* (integrator checklist). | WSP-019, WSP-040, WSP-053 |
+| WST-072 | integration | **Given** invites accepted, revoked and expired 89 and 91 days ago, sign-in codes expired 2 days and 2 hours ago, and sessions revoked 29 and 31 days ago with a device and push registration **when** `retention.run` runs **then** only the 91-day invites have a pseudonymised email (role, inviter, times and outcome kept), the 2-day code is deleted, the 31-day session and its device and push registration are deleted, the log holds counts only, and a second run changes nothing. (Wave 7) | WSP-060 |
 
 ## 8. Open questions
 
@@ -765,7 +774,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 
 ## 9. Traceability
 
-All 59 requirements (WSP-001…059) are proven by at least one test (WST-001…071) or marked *verified by review* (WST-071 for the registry and matrix merge). Every test proves at least one requirement. Every screen (WSP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8; WSP-S03 is retired and merged into WSP-S04 (amended 2026-10-29, Wave 7).
+All 60 requirements (WSP-001…060) are proven by at least one test (WST-001…072; WSP-060 by WST-072) or marked *verified by review* (WST-071 for the registry and matrix merge). Every test proves at least one requirement. Every screen (WSP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8; WSP-S03 is retired and merged into WSP-S04 (amended 2026-10-29, Wave 7).
 
 ## Appendix A: Default role × permission matrix
 

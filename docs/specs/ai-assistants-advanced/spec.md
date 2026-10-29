@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-29
+- **Amended:** Wave 7 integration 2026-10-29: AAD-OQ-03 and AAD-K08 aligned with the single retention schedule (conflict C1).
 - **Research:** [notes](../../research/ai-assistants-advanced.md)
 - **PRD IDs owned:** AI-05 (P1), AI-06 (P1), AI-10 (P2), per [COVERAGE.md](../COVERAGE.md). AI-07 belongs to [ai-voice-receptionist](../ai-voice-receptionist/spec.md) and AI-08 to [reminders-and-channels](../reminders-and-channels/spec.md); neither is owned here.
 - **Reserved prefix:** `AAD-` (requirements, when promoted) · key rules `AAD-K`
@@ -48,7 +49,7 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | AAD-K05 | **Every extracted field carries** confidence, the source file ID, the page and region (or audio time range) and a review state (`undecided`, `confirmed`, `dismissed`). Fields below the confidence threshold are shown empty, not guessed (PRD AI-06). |
 | AAD-K06 | **Serials are validated against the catalog.** An extracted serial that matches no unit, matches several or conflicts with another rental is flagged for a human decision (PRD §5.2 #8). The model never creates or edits a serial on its own. |
 | AAD-K07 | **Money and dates from documents are suggestions to a draft.** They never override price policies (RNT-03) or the reservation rules. Ambiguous dates (for example 03/04/2026) are shown with both readings until a human picks one. |
-| AAD-K08 | **Voice is stored with the original.** The audio is kept (with retention set by the org and the law), and the transcript, translation and summary never replace it. Summaries for staff are written in the staff member's language (guardrails §5). |
+| AAD-K08 | **Voice is stored with the original.** The audio is kept (with the retention of the single schedule, AAD-OQ-03, which the org may only shorten or extend up to its maximum), and the transcript, translation and summary never replace it. Summaries for staff are written in the staff member's language (guardrails §5). |
 | AAD-K09 | **Consent notice for recording.** A recipient or reporter sees a plain notice before recording that the voice is stored and processed by AI. Staff recordings follow the org's policy. A person can choose typing instead (AI-04 fallback). The notice version, locale and time are stored with each voice note. On withdrawal the audio is deleted and the typed or confirmed result is kept. |
 | AAD-K10 | **Seven languages, code-mixed.** Voice and documents are handled in English, Hindi, Telugu, Tamil, Kannada, Marathi and Bengali, including code-mixed and romanised speech and text, per ADR-0018. The detected language is shown and can be corrected by the user. |
 | AAD-K11 | **Graceful fallback.** On low confidence, noisy audio, unreadable scans, provider failure or an exceeded quota, the user is told clearly and is taken to the manual form with what is known so far (AI-04). Failure never blocks the work. |
@@ -108,7 +109,7 @@ Every AI surface carries the AI label and a "needs review" state, and shows the 
 |---|---|---|
 | AAD-OQ-01 | Maximum voice note length? | 90 seconds. Longer notes ask the user to split. The cap and the upload-then-transcribe flow are checked against the chosen provider's clip limit in the ADR-0018 spike. |
 | AAD-OQ-02 | Is audio a new `evidence.kind`? | Yes, propose `voice_note` in the vocabulary on promotion. For now `document` is the closest and is not a fit. |
-| AAD-OQ-03 | Retention of audio? | 90 days by default after the proposal is decided, then deleted, or earlier on withdrawal of consent (AAD-K09). Transcript stays. The org can lengthen it. |
+| AAD-OQ-03 | Retention of audio? | **Updated 2026-10-29 (Wave 7) to the single retention schedule** ([privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A rows R12 and R13, conflict C1): audio 30 days by default after the proposal is decided, at most 90 days, then deleted, or earlier on withdrawal of consent (AAD-K09). Transcript 12 months by default, at most 36 months, then purged. The org may shorten either and may lengthen only up to the maximum (LGL-023). The earlier default (90 days, "transcript stays") is withdrawn. |
 | AAD-OQ-04 | Which documents first? | Customer purchase order, signed contract or quote, warranty card. Invoices come with the payments outline. |
 | AAD-OQ-05 | Confidence threshold to prefill a field? | 0.85, tuned per language after offline evaluation. Below it, the field is blank. |
 | AAD-OQ-06 | Can documents be uploaded by customers through secure links? | Not in P1. Staff upload only, to keep the review human-controlled. |

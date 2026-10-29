@@ -3,7 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-27
-- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1 and 9): bottom Scan button slot (SHL-004), compact offline banner on mobile (SHL-025), open-on-phone link and web handover route (SHL-055…057, SHL-S14). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones carry a tag `v1` or `v1.x`.
+- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1 and 9): bottom Scan button slot (SHL-004), compact offline banner on mobile (SHL-025), open-on-phone link and web handover route (SHL-055…057, SHL-S14). Also 2026-10-29 (Wave 7 integration): the link-shell footer of SHL-036 now names its privacy target (LGL-S06, LGL-008) and its badge rules (secure-links LNK-051, LNK-052). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones carry a tag `v1` or `v1.x`.
 - **PRD IDs owned:** none
 - **PRD IDs contributed:** §3.1 (information architecture: navigation, role-based views); FND-05 (the search entry point only; behaviour is owned by `search-and-history`)
 - **§5.2 scenarios tested:** none directly. SHT-017 and SHT-018 support "Offline handover submitted twice" and "Vendor link forwarded" by guaranteeing the shell never submits or consumes anything on its own.
@@ -179,7 +179,7 @@ Web top bar and user menu are the same for all roles (search, sync indicator, us
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
 | SHL-035 | The external link shell shall be a separate entry bundle with no SDK sync, no local database and no admin code, and the CI build shall fail if its JavaScript exceeds 150 KB gzipped. | ubiquitous | ADR-0007 |
-| SHL-036 | The link shell header shall show only the operator's organization name and a purpose title, with no navigation; the footer shall show a privacy link and "Powered by Gearlivo". | ubiquitous | §3.1 |
+| SHL-036 | The link shell header shall show only the operator's organization name and a purpose title, with no navigation; the footer shall show a privacy link and "Powered by Gearlivo". The privacy link opens that organization's recipient privacy notice (LGL-S06, `/privacy/org/:orgRef`, LGL-008). The badge follows secure-links LNK-051 and LNK-052 (plain link to the site with the org's referral code where one exists; always on vendor links; removable on customer links only with `badge_removal`). (amended 2026-10-29, Wave 7) | ubiquitous | §3.1, BIZ-31 |
 | SHL-037 | The link shell shall send `X-Robots-Tag: noindex` and a robots meta tag, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and a strict Content-Security-Policy, and shall load no third-party script, font or analytics. | ubiquitous | §9.3 |
 | SHL-038 | The link shell shall render exactly four states: valid, OTP step-up (`OtpStep`), invalid, done. The invalid state shall be the same neutral page for expired, revoked, used and unknown links, and shall not show the organization name. | ubiquitous | §5.1 #10 |
 | SHL-039 | When the link shell is requested with GET, the server shall return static markup with no token-dependent data and shall not consume or count the token; token resolution happens only through `link.resolve` from the page script (rules owned by `secure-links`). | event | §5.2 |
@@ -800,7 +800,7 @@ No personal data. Events: `shell.tab_viewed {tab}`, `shell.scan_opened {from_tab
 | SHT-037 | integration | **Given** a user who cannot read a record **when** another user views it **then** the first user receives no presence entry for it. | SHL-033 |
 | SHT-038 | integration | **Given** the WebSocket and Valkey are down **when** a detail screen opens **then** no presence appears, no error shows, and no presence row exists in PostgreSQL. | SHL-034 |
 | SHT-039 | integration | **Given** the link entry build **when** CI measures it **then** JS ≤ 150 KB gzipped, with no SDK, local DB or admin module in the bundle graph; exceeding the budget fails the build. | SHL-035 |
-| SHT-040 | e2e-web | **Given** `/l/<token>` in each state **when** rendered **then** the header holds only the org name and purpose title with no navigation, and the footer holds Privacy and "Powered by Gearlivo". | SHL-036, SHL-038 |
+| SHT-040 | e2e-web | **Given** `/l/<token>` in each state **when** rendered **then** the header holds only the org name and purpose title with no navigation, and the footer holds Privacy and "Powered by Gearlivo". **Amended 2026-10-29, Wave 7:** the Privacy link opens `/privacy/org/<orgRef>` of the link's organization, and the badge is the plain link of LNK-051. | SHL-036, SHL-038 |
 | SHT-041 | integration | **Given** a request to the link shell **when** headers are checked **then** `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and a CSP with `default-src 'none'`, `script-src 'self'`, `frame-ancestors 'none'` are present, and the page loads no third-party request. | SHL-037 |
 | SHT-042 | e2e-web | **Given** links that are expired, revoked, used and unknown **when** each is opened **then** the invalid page is byte-identical in text and omits the org name. | SHL-038 |
 | SHT-043 | integration | **Given** a GET (a bot that does not run scripts) to a valid link **when** it completes **then** the response contains no token-dependent data and `use_count` is unchanged; only `link.resolve` from the script resolves it. | SHL-039 |
@@ -850,7 +850,7 @@ Tools: Vitest, Playwright (web), Maestro (mobile), axe (a11y).
 | SHL-OQ-05 | Can a recipient choose a language on the link page, or is it the organization default only? | Organization default only in P0; Hindi ships with the org setting | |
 | SHL-OQ-06 | Should presence be switchable off per organization (privacy)? | On; owner can disable in Settings in P1 | |
 | SHL-OQ-07 | Does a technician's Assets tab show "assigned only" assets, or all assets with a read-only view? | Assigned only (matches sync scope in CMD §3) | |
-| SHL-OQ-08 | Privacy page URL and owner for the link-shell footer. | Static page on the product domain, owned by the founder | |
+| SHL-OQ-08 | Privacy page URL and owner for the link-shell footer. | Static page on the product domain, owned by the founder | Answered 2026-10-29 by privacy-terms-and-data-lifecycle LGL-008: the footer links the organization's recipient privacy notice LGL-S06 |
 | SHL-OQ-09 | Should switching organization keep a per-organization local database (fast switch) or wipe and resync? | Wipe and resync (SHL-024); revisit if switches are common | |
 | SHL-OQ-10 | Should the Scan dock also appear on the Assets tab? | No in Wave 7 (only HOM-S02 and SA-S01, UX review rec. 9). Revisit with field feedback | |
 

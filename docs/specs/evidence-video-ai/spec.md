@@ -3,7 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-27
-- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1 and 9): web photo capture for the counter handover (EVD-031), capture preflight with time cost and a whole-flow storage check (EVD-030), amended EVD-020 and EVD-023 (torch in the hint). Video stays mobile-only; the CTO cut also moves video to v1.x. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones carry a tag `v1` or `v1.x`.
+- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1 and 9): web photo capture for the counter handover (EVD-031), capture preflight with time cost and a whole-flow storage check (EVD-030), amended EVD-020 and EVD-023 (torch in the hint). Video stays mobile-only; the CTO cut also moves video to v1.x. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones carry a tag `v1` or `v1.x`. Wave 7 integration 2026-10-29: evidence retention clock from privacy-terms-and-data-lifecycle Appendix A row R04 (conflict C2): EVD-017 amended, EVD-OQ-06 answered.
 - **PRD IDs owned:** AI-09 (P2, pulled forward and extended to video)
 - **PRD IDs contributed:** HND-02, HND-04, HND-05, HND-06, AST-07, VND-03, VND-05, AI-04. Rules applied: §6.3 safety matrix, §6.4 evaluation and cost controls, §9.2 connectivity + cost discipline + AI isolation, §9.4 privacy.
 - **§5.2 scenarios tested:** #3 wrong serial on pickup (AIT-003); #8 AI extracts a wrong serial from a photo (AIT-025, supporting [ai-intake](../ai-intake/spec.md), which owns the proposal flow).
@@ -106,7 +106,7 @@ Server-side checks are listed in §4. A hidden button is not a permission check.
 | EVD-014 | When a vendor uses an upload link, the system shall accept only uploads within that link's action, file-count and size limits, and expose no other record or evidence. | event | VND-03, §5.1 #10 |
 | EVD-015 | When an upload completes, the worker shall validate the media (container, codec, duration within tolerance of the declared value), extract keyframes and a preview, and mark invalid media `invalid_media`. | event | ADR-0013 |
 | EVD-016 | The server shall count only evidence in status `stored` towards a step's mandated evidence (GP-013). | ubiquitous | HND-02 |
-| EVD-017 | The system shall retain evidence until the org's retention period ends (EVD-OQ-06), delete it only through the logged retention job, and track stored bytes per org. | ubiquitous | §9.4, §9.2 cost |
+| EVD-017 | The system shall retain evidence media (photos, video, signatures, and catalog photos of an asset) for 3 years after its clock, and the AI condition findings on it for the same period: the clock is the rental closing (`completed` or `cancelled`) for evidence tied to a rental or action of a rental, and the asset being retired for evidence tied only to an asset (LGL Appendix A rows R04 and R05, conflict C2). There is no per-organization setting. It shall delete media only through the logged retention job (LGL-021), pseudonymise a signer name with its contact (CUR-034), and track stored bytes per org. Evidence of a unit never rented and never retired is kept while the unit exists. (amended 2026-10-29, Wave 7) | ubiquitous | §9.4, §9.2 cost |
 
 ### 4.4 AI checks
 
@@ -630,7 +630,7 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | EVT-014 | integration | **Given** a vendor link allowing 3 files **when** a 4th is uploaded, or another action's evidence is requested **then** both are rejected. | EVD-014 |
 | EVT-015 | integration | **Given** a file with a video extension that is not a valid video, or with a duration 3× the declared value **when** processed **then** it is marked `invalid_media`. A valid video produces keyframes and a preview. | EVD-015 |
 | EVT-016 | integration | **Given** 4 mandated photos, 3 `stored` and 1 still uploading **when** `handover.complete` is checked **then** `EVIDENCE_MISSING` is returned. | EVD-016 |
-| EVT-017 | integration | **Given** evidence past retention **when** the retention job runs **then** it is deleted with a log entry, and stored bytes per org decrease accordingly. Evidence inside retention is untouched. | EVD-017 |
+| EVT-017 | integration | **Given** evidence past retention **when** the retention job runs **then** it is deleted with a log entry, and stored bytes per org decrease accordingly. Evidence inside retention is untouched. **Amended 2026-10-29, Wave 7:** **given** evidence of a rental completed 3 years and 1 day ago, of a rental cancelled 3 years and 1 day ago, catalog photos of a unit retired 3 years and 1 day ago, and catalog photos of an active unit **then** the first three and their AI findings are deleted and the last is kept. | EVD-017 |
 | EVT-018 | e2e-mobile | **Given** camera permission denied **when** capture opens **then** the permission panel explains why, offers "Open settings" and (where allowed) "Choose from gallery", and the checklist progress is unchanged. | EVD-018 |
 | EVT-019 | integration | **Given** gallery import allowed **when** a photo is picked **then** the item shows "From gallery", `source = gallery`, `captured_at_verified = false`, location metadata is stripped and EVD-004 limits apply. **Given** it is not allowed **then** no gallery option shows. | EVD-019 |
 | EVT-020 | e2e-mobile | **Given** free storage below the threshold **when** capture starts **then** the free/need notice shows, video capture is disabled with a reason, and a photo can still be captured. | EVD-020 |
@@ -694,7 +694,7 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | EVD-OQ-03 | Presigned part URL lifetime | 15 minutes | |
 | EVD-OQ-04 | Abort incomplete multipart uploads after | 7 days | |
 | EVD-OQ-05 | Can a vendor see the "before" set for their action? | Yes, only that action's before set | |
-| EVD-OQ-06 | Evidence retention period | Rental completion + 3 years (confirm with legal review) | |
+| EVD-OQ-06 | Evidence retention period | Rental completion + 3 years (confirm with legal review) | Answered 2026-10-29 by privacy-terms-and-data-lifecycle Appendix A row R04 (conflict C2): the clock is the rental closed (completed or cancelled) or the asset retired, plus 3 years, and covers catalog photos (EVD-017). Lawyer still to confirm. |
 | EVD-OQ-07 | Blur, darkness and duration thresholds | Set from spike data | |
 | EVD-OQ-08 | Evaluation thresholds (gating) | False-positive rate ≤ 5% on no-change pairs; `new_damage` recall ≥ 80% | |
 | EVD-OQ-09 | AI model/provider | OPEN, decision #12 | |

@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-29
+- **Amended:** Wave 7 integration 2026-10-29: CCA-OQ-06 aligned with the single retention schedule (conflict C8).
 - **Research:** [notes](../../research/corporate-client-access.md)
 - **PRD IDs owned:** CUS-05 (P1), CUS-06 (P2)
 - **Reserved prefix:** `CCA-` (requirements, when promoted) · key rules `CCA-K01…CCA-K09`
@@ -82,7 +83,7 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | CCA-OQ-03 | Can the client admin reassign a device to another employee? | No: view only; changes come through typed requests to the operator |
 | CCA-OQ-04 | Multiple approvers or levels? | One approver level in the first release; revisit with evidence |
 | CCA-OQ-05 | Which actions are approvable by default? | Adding devices to a rental above a threshold; extensions above a duration |
-| CCA-OQ-06 | How long does a client admin keep seeing a recipient's name after the device is returned, and is the client company a joint controller of its employees' data? | Follows the org's retention setting. Verify with legal / privacy review before promotion (the DPDP Rules text was not opened) |
+| CCA-OQ-06 | How long does a client admin keep seeing a recipient's name after the device is returned, and is the client company a joint controller of its employees' data? | **Updated 2026-10-29 (Wave 7):** follows the single retention schedule, [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A row R08 (conflict C8): the recipient's personal fields are pseudonymised 3 years after their last rental closed (customers CUR-049); there is no per-organization retention setting. The joint-controller question still needs the legal / privacy review before promotion (the DPDP Rules text was not opened) |
 
 ## 9. Promotion criteria
 

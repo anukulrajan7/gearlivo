@@ -2,7 +2,7 @@
 
 - **Kind:** Full
 - **Status:** Draft
-- **Date:** 2026-10-27
+- **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7: structured billing-address `state` from [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) §5.z; time-based pseudonymisation from [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A row R08, conflict C7). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new requirements CUR-048 and CUR-049 carry the tag `v1`; new tests are CUT-051…CUT-053.
 - **PRD IDs owned:** CUS-01, CUS-02, CUS-03
 - **PRD IDs contributed:** COM-02 (contact channel preferences; the delivery side is owned by notifications), FND-06 (audit events), FND-05 (searchable customer fields), §9.2 tenant isolation, §9.4 privacy
 - **§5.2 scenarios tested:** #12 (customer contact data amended mid-rental)
@@ -29,14 +29,14 @@ Today this is a spreadsheet of contacts, plus phone numbers in WhatsApp. Nobody 
 
 | In | Out (and where it goes) |
 |---|---|
-| Customer organization: legal name, GSTIN (stored only), billing address, billing contact, several delivery addresses | Tax invoices and GST computation → outline `payments-and-tax-invoices` (PTI) |
+| Customer organization: legal name, GSTIN (stored only), billing address with a structured state (Wave 7), billing contact, several delivery addresses | Tax invoices and GST computation → [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) (PTI). This spec stores the state; PTI reads it for the place of supply |
 | Recipients (employees of the customer): name, employee ID, email, phone, delivery address, active/inactive | Corporate client viewer and approval hierarchy → outline `corporate-client-access` (CUS-05, CUS-06) |
 | Versioned contacts; email change verified by a one-time code sent to the **new** email; history append-only | SMS or WhatsApp verification (TRAI DLT; PRD §9.5) → P1 channels |
 | Linking a rental line to a recipient and the paying customer (CUS-02 rules) | Creating rentals and lines → [rental-golden-path](../rental-golden-path/spec.md) |
 | Customer detail: rental history, active asset count, recipients, delivery addresses, contact history, gated balance | The balance calculation → `rental-finance` (this spec only shows it) |
 | Recipient detail: current devices | Custody movements and COLLECT actions → rental-golden-path, `smart-actions` |
 | Contact channel preferences stored on the customer or recipient (COM-02, contributed) | Sending notices, delivery attempts, opt-out links → `notifications`, `secure-links` |
-| Possible-duplicate warnings; pseudonymization rule for erasure requests | CSV import of customers → [onboarding-and-import](../onboarding-and-import/spec.md); customer search → `search-and-history` |
+| Possible-duplicate warnings; pseudonymization rule for erasure requests and the 3-year time rule (Wave 7, CUR-049) | CSV import of customers → [onboarding-and-import](../onboarding-and-import/spec.md); customer search → `search-and-history` |
 | Mobile read-only view | Editing on mobile (web only in P0) |
 
 ### 2.1 Non-overlap check
@@ -74,7 +74,7 @@ Today this is a spreadsheet of contacts, plus phone numbers in WhatsApp. Nobody 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
 | CUR-001 | When a user with `customer.manage` submits `customer.create` with a legal name and a billing contact (name and email), the system shall create the customer in the active organization. GSTIN, billing address and delivery addresses are optional. | event | CUS-01 |
-| CUR-002 | Where a GSTIN is entered, the system shall store it uppercased after a 15-character format check, and shall not call any external lookup, compute any tax, or use it to decide any price. | optional | CUS-01 |
+| CUR-002 | Where a GSTIN is entered, the system shall store it uppercased after a 15-character format check, and shall not call any external lookup, compute any tax, or use it to decide any price. This spec computes no tax. payments-and-tax-invoices may read the GSTIN's 2-digit state code only as the place-of-supply fallback when the billing address has no state (PTI-011). (amended 2026-10-29, Wave 7) | optional | CUS-01 |
 | CUR-003 | When a customer is created or its legal name or GSTIN is changed, and another customer in the same organization has the same normalized legal name (case, spacing and punctuation ignored) or the same GSTIN, the system shall succeed, return a `POSSIBLE_DUPLICATE` warning that names the matches, and record in the audit event that the warning was shown. It shall not block. | event | CUS-01 |
 | CUR-004 | The system shall let a customer have several delivery addresses (label, lines, city, state, 6-digit PIN). Removing an address that any recipient, rental or action references shall only retire it: it stays on history and cannot be chosen again. | ubiquitous | CUS-01 |
 | CUR-005 | When `customer.update` is submitted with a stale `expected_version`, the system shall reject it with `STALE_STATE`. When it changes any field, the system shall write an audit event. It shall reject a change to the billing contact email with `VALIDATION_FAILED` and direct the user to the contact change flow (CUR-016). | event | CUS-01, FND-06 |
@@ -133,7 +133,7 @@ A **contact** is the (name, email, phone) of the customer's billing contact or o
 | CUR-031 | If a request targets a customer, recipient or contact of an organization other than the session's active organization, then the system shall respond `404 NOT_FOUND`, revealing nothing. Rows are isolated by forced row-level security. | unwanted | §9.2 |
 | CUR-032 | The system shall write an append-only audit event, with actor and time, for every command in §5 and every denied attempt. Audit events for contact changes shall refer to contact version IDs and field names, not to email or phone values. | ubiquitous | FND-06, §9.4 |
 | CUR-033 | The system shall check `customer.manage`, `recipient.manage` and `contact.change` on the server for every command, before validation, whatever the UI shows. A permission revoked while the page is open shall cause the next command to fail with `FORBIDDEN`. | ubiquitous | FND-02 |
-| CUR-034 | When an erasure request for a recipient or contact is approved (CUR-OQ-04), an owner-run, audited operational procedure shall replace the personal fields (name, email, phone, employee ID, address text) with a pseudonym such as "Erased recipient 7F3A" and append an `erased` event. It shall keep the custody events, rental lines, dates and asset links that refer to the recipient's ID. It shall not edit the custody events themselves. | event | §9.4, §5.1 #3 |
+| CUR-034 | When an erasure request for a recipient or contact is approved (CUR-OQ-04, LGL-018), or when the time rule of CUR-049 is met, an owner-run, audited operational procedure (or, for CUR-049, the retention job) shall replace the personal fields (name, email, phone, employee ID, address text) with a pseudonym such as "Erased recipient 7F3A" and append an `erased` event. It shall keep the custody events, rental lines, dates and asset links that refer to the recipient's ID. It shall not edit the custody events themselves. (amended 2026-10-29, Wave 7) | event | §9.4, §5.1 #3 |
 | CUR-035 | The system shall keep email, phone and names out of logs, analytics events and error reports. Personal values appear only in the customer and contact tables and the screens that read them. | ubiquitous | §9.4 |
 
 ### 4.7 UI behaviour
@@ -158,14 +158,21 @@ A **contact** is the (name, email, phone) of the customer's billing contact or o
 | CUR-046 | The contact verification flow (CUR-014..CUR-024, including `contact.change.propose`, `contact.verify`, `contact.resendVerification`, send-time resolution and `CONTACT_UNVERIFIED`) shall apply unchanged to **vendor contacts** (contact person email, phone, preferred language) owned by [vendors](../vendors/spec.md). The contact version store shall carry `owner_kind` (`customer`, `recipient`, `vendor`) and `owner_id`. Vendor contacts shall use `preferred_locale` as well. The command permission for a vendor contact is `vendor.manage` (vendors) in place of `contact.change`; verification itself needs no extra permission. | ubiquitous | VND-03, CUS-03 |
 | CUR-047 | When an import revert (`import.revert`, onboarding-and-import ONB-040) voids a customer, recipient or contact version, the system shall mark it `voided` by appending a compensating event, never by deleting a row. Voided records shall be excluded from lists, search, sync, duplicate checks (CUR-003), employee-ID uniqueness (CUR-007), pickers and the send-time resolver (CUR-020). Their IDs shall not be reused. The customer and recipient creation domain functions shall be callable in batch by the importer, with the same validation and a pending verification per CUR-015. | event | ONB-040 |
 
+### 4.9 Billing state and time-based pseudonymisation (added 2026-10-29, Wave 7)
+
+| ID | Requirement | Type | PRD | Tag |
+|---|---|---|---|---|
+| CUR-048 | The system shall store a customer's billing address as lines, city, a structured `state` and a 6-digit PIN. The `state` shall be chosen from the seeded GST state and union-territory code table (reference data owned by payments-and-tax-invoices, PTI-OQ-22), never typed as free text, and is required whenever a billing address is entered. Where the customer also has a GSTIN whose 2-digit state code differs from the chosen state, the form shall warn and never block. The state is read by payments-and-tax-invoices for the place-of-supply default (PTI-011); this spec computes no tax. | ubiquitous | CUS-01, FIN-11 | v1 |
+| CUR-049 | When 3 years have passed since the last rental of a customer or recipient closed (`completed` or `cancelled`), or since its last activity when it never had a rental (for a vendor contact: since its last vendor assignment closed), the retention job (`retention.run`, LGL-021) shall pseudonymise its personal fields by the CUR-034 procedure, with no human step, and write an erasure-ledger entry (LGL-024) and an audit event that hold no personal value. It shall skip, and try again on the next daily run, while the person holds a device, owes or is owed money, or has a rental not yet closed (the same holds as LGL-018). It shall keep the legal name and GSTIN of a customer named on an issued tax invoice for that invoice's retention (LGL Appendix A.3). This follows the single retention schedule (LGL Appendix A row R08); the period is a default pending LGL-OQ-08 (lawyer to confirm) and there is no per-organization setting. | event | §9.4, CUS-03 | v1 |
+
 ## 5. Commands
 
 All commands follow [Commands & sync](../commands-and-sync/spec.md). All are **online-only**: they involve verification, uniqueness checks and security decisions that need the server.
 
 | Command | Path (online-only / offline-capable / link-api) | Permission | Success effect | Error codes | Requirements |
 |---|---|---|---|---|---|
-| `customer.create` | online-only | `customer.manage` | Customer + first billing contact version (pending verification) + code email; may return `POSSIBLE_DUPLICATE` warning | `VALIDATION_FAILED`, `RATE_LIMITED` | CUR-001..004, CUR-015 |
-| `customer.update` | online-only | `customer.manage` | Fields and delivery addresses saved; `carried` version if name or phone of the billing contact changed | `VALIDATION_FAILED`, `STALE_STATE`, `NOT_FOUND` | CUR-002..005, CUR-021, CUR-028 |
+| `customer.create` | online-only | `customer.manage` | Customer + first billing contact version (pending verification) + code email; may return `POSSIBLE_DUPLICATE` warning | `VALIDATION_FAILED`, `RATE_LIMITED` | CUR-001..004, CUR-015, CUR-048 |
+| `customer.update` | online-only | `customer.manage` | Fields and delivery addresses saved; `carried` version if name or phone of the billing contact changed | `VALIDATION_FAILED`, `STALE_STATE`, `NOT_FOUND` | CUR-002..005, CUR-021, CUR-028, CUR-048 |
 | `recipient.create` | online-only | `recipient.manage` | Active recipient + first contact version (pending verification) + code email | `VALIDATION_FAILED`, `NOT_FOUND`, `RATE_LIMITED` | CUR-007, CUR-015 |
 | `recipient.update` | online-only | `recipient.manage` | Fields saved; reactivation; `carried` version if name or phone changed | `VALIDATION_FAILED`, `STALE_STATE`, `NOT_FOUND` | CUR-008, CUR-010, CUR-021, CUR-028 |
 | `recipient.deactivate` | online-only | `recipient.manage` | Recipient `inactive` | `RECIPIENT_HOLDS_DEVICES`, `NOT_FOUND`, `STALE_STATE` | CUR-009, CUR-010 |
@@ -223,7 +230,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 |---|---|---|---|---|---|---|---|
 | CUR-S01 | Customer list | W | `/customers` | owner, operations | New customer | Sidebar → Customers | CUR-036, CUR-039 |
 | CUR-S02 | Customer detail | W | `/customers/:customerId` | owner, operations | Change contact (when unverified: Verify) | S01 row; search; rental detail | CUR-025..027, CUR-023, CUR-039 |
-| CUR-S03 | Create / edit customer | W | `/customers/new`, `/customers/:customerId/edit` | owner, operations | Save customer | S01; S02 Edit | CUR-001..005 |
+| CUR-S03 | Create / edit customer | W | `/customers/new`, `/customers/:customerId/edit` | owner, operations | Save customer | S01; S02 Edit | CUR-001..005, CUR-048 |
 | CUR-S04 | Recipient detail | W | `/customers/:customerId/recipients/:recipientId` | owner, operations | Change contact | S02 recipients tab | CUR-012, CUR-010, CUR-023 |
 | CUR-S05 | Add / edit recipient (dialog) | W | over S02 or S04 | owner, operations | Save recipient | S02, S04 | CUR-007, CUR-008 |
 | CUR-S06 | Change contact (dialog) | W | over S02 or S04 | owner, operations | Send code | S02, S04 | CUR-016, CUR-021, CUR-037 |
@@ -289,7 +296,7 @@ Web S02 (lg+)
 - **Fields (single column, grouped):**
   1. Legal name (required)
   2. GSTIN (optional, helper "Stored only. Gearlivo does not file or calculate GST.")
-  3. Billing address
+  3. Billing address: lines, city, state (`Select` from the GST state and union-territory list, required when an address is entered), PIN (Wave 7, CUR-048). If the GSTIN's state code differs, an inline warning `cur.field.stateMismatch` shows and never blocks Save
   4. Billing contact: name and email (required on create; email is read-only on edit with "Change contact")
   5. Delivery addresses: add several (label, lines, city, state, PIN); retire
   6. Notice preferences (email on; opted-out notice types)
@@ -452,7 +459,11 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | `cur.form.prefsNote` | Verification codes and contact-change notices are always sent. | Helper (CUR-028) | 70 | none |
 | `cur.form.preferredLocale` | Preferred language | Field label (CUR-041); options are the seven language names, plus "Use organization default" | 30 | none |
 | `cur.error.phoneVerifyUnavailable` | Phone verification is not available yet. Verify the email instead. | Field error (CUR-044) | 70 | none |
-| `cur.phone.verified` | Phone verified | Label (CUR-043) | 20 | none || `cur.form.save` | Save customer | Primary | 18 | none |
+| `cur.phone.verified` | Phone verified | Label (CUR-043) | 20 | none |
+| `cur.form.billingState` | State | Billing address field; options from the GST state and union-territory table (CUR-048) | 16 | none |
+| `cur.field.stateMismatch` | This state is different from the state in the GSTIN. Check both. | Warning, never blocks (CUR-048) | 70 | none |
+| `cur.field.stateRequired` | Choose the state for the billing address. | Field error (CUR-048) | 45 | none |
+| `cur.form.save` | Save customer | Primary | 18 | none |
 | `cur.field.gstinInvalid` | Check the GSTIN. It should be 15 characters. | Field error | 50 | none |
 | `cur.field.sameEmail` | This is already the verified email. | Field error | 40 | none |
 | `cur.field.employeeIdTaken` | Another active person at this customer has this employee ID. | Field error | 65 | none |
@@ -601,6 +612,9 @@ The warehouse scoped view (recipient name and delivery address, CUR-029) appears
 | CUT-048 | integration | **Given** `sms.dlt_registered` off **when** phone verification is requested **then** no SMS is sent, the phone stays "Not verified", and the field error `cur.error.phoneVerifyUnavailable` is returned. Email OTP verification (CUT-016..019) still works. | CUR-044 |
 | CUT-049 | integration | **Given** a vendor with a proposed contact email **when** the vendor is created or its email changes **then** a pending version exists with `owner_kind = vendor`, one `otp` email goes to the new address only, the previous verified email stays active, and `contact.verify` with the right code activates it. **When** a link or OTP is requested for a vendor contact with no active version **then** `CONTACT_UNVERIFIED`. A customer-side `contact.change` permission is not needed. | CUR-046 |
 | CUT-050 | integration | **Given** an import that created 3 customers, 4 recipients and their contact versions **when** `import.revert` runs **then** each is marked `voided` by a new event, no row is deleted, and they are absent from lists, search, sync, the duplicate check, employee-ID uniqueness and the send-time resolver. **When** a customer is created afterwards with a voided one's legal name **then** no `POSSIBLE_DUPLICATE` warning appears, and the voided IDs are not reused. | CUR-047 |
+| CUT-051 | integration | **Given** `customer.create` with a billing address **when** the state is missing, or is free text not in the GST state table **then** `VALIDATION_FAILED` with `cur.field.stateRequired`; **with** a state from the table **then** it is stored as the table code. **Given** GSTIN `29…` (Karnataka) and state Telangana **then** the save succeeds with the `cur.field.stateMismatch` warning. A static check shows the customers module computes no tax. (Wave 7) | CUR-048, CUR-002 |
+| CUT-052 | integration | **Given** a recipient whose last rental closed 3 years and 1 day ago, one whose last rental closed 2 years ago, and one who still holds a device **when** `retention.run` runs **then** only the first is pseudonymised by the CUR-034 procedure with an erasure-ledger entry and an audit event without personal values; custody events, rental lines and ledger rows are unchanged; the third is skipped and tried again the next day. A second run changes nothing. (Wave 7) | CUR-049, CUR-034 |
+| CUT-053 | integration | **Given** a customer with no rental for 3 years who is named on an issued tax invoice inside its retention **when** `retention.run` runs **then** its contact persons are pseudonymised and its legal name and GSTIN stay. **Given** a customer that owes money **then** nothing is changed. **Given** a vendor contact whose last assignment closed 3 years ago **then** it is pseudonymised. (Wave 7) | CUR-049 |
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
@@ -608,7 +622,7 @@ The warehouse scoped view (recipient name and delivery address, CUR-029) appears
 | CUR-OQ-01 | Must a billing contact be verified before a rental can be reserved for the customer? | No. Reserving is allowed; notices are suppressed and flagged until verified (CUR-020). Revisit if suppressed notices cause disputes. | |
 | CUR-OQ-02 | Can `operations` change a customer's contact, or is it owner-only? | Operations may, with audit and the notice to the previous address (CUR-022). | |
 | CUR-OQ-03 | How long does an unverified proposal stay open? | 24 hours, then `expired`. | |
-| CUR-OQ-04 | DPDP erasure request versus append-only custody history. | Pseudonymize the personal fields and keep the custody events (CUR-034): the custody facts are needed for asset accountability and legal claims, and carry no personal data after pseudonymization. Run as an owner-initiated, audited procedure in P0, exposed in `data-export-and-integrations` later. Needs legal review of retention periods before Approved. | |
+| CUR-OQ-04 | DPDP erasure request versus append-only custody history. | Pseudonymize the personal fields and keep the custody events (CUR-034): the custody facts are needed for asset accountability and legal claims, and carry no personal data after pseudonymization. Run as an owner-initiated, audited procedure in P0, exposed in `data-export-and-integrations` later. Needs legal review of retention periods before Approved. | Answered 2026-10-29 by privacy-terms-and-data-lifecycle: erasure requests run through LGL-018; a time rule pseudonymises after 3 years (CUR-049, LGL Appendix A row R08, conflict C7). The period stays a default until the lawyer confirms LGL-OQ-08. |
 | CUR-OQ-05 | Does `operations` see the customer-level balance? | No in P0: the customer balance needs full-ledger `finance.read`; they see rental-level amounts on rentals. | |
 | CUR-OQ-06 | Can customers be archived (hidden from lists) when no longer served? | Not in P0. They stay listed; the list can filter "has active devices". | |
 | CUR-OQ-07 | Should a signed signer name on an acknowledgement (GP-016) be pseudonymized too on erasure? | Yes, replace it with the same pseudonym, and keep the signature image under evidence retention rules (decision in `evidence-video-ai`). | |
@@ -617,4 +631,4 @@ The warehouse scoped view (recipient name and delivery address, CUR-029) appears
 | CUR-OQ-10 | Which phone-proof method replaces SMS if DLT is slow: a call-back code or a missed-call check? | Keep email OTP only (CUR-044) until DLT is registered; decide the alternative with ai-voice-receptionist (AVR-OQ-05) and rental-messaging. | |
 ## 9. Traceability
 
-All 47 requirements (CUR-001…047) are proven by at least one test (CUT-001…050); CUR-041…047 are proven by CUT-046…050. CUR-039 is also covered by design-review checklist §6.6 ("never colour alone"), and is proven by CUT-042. Every test proves at least one requirement. Every screen (CUR-S01…S10) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 49 requirements (CUR-001…049) are proven by at least one test (CUT-001…053); CUR-041…047 are proven by CUT-046…050, and the Wave 7 CUR-048 and CUR-049 by CUT-051…053. CUR-039 is also covered by design-review checklist §6.6 ("never colour alone"), and is proven by CUT-042. Every test proves at least one requirement. Every screen (CUR-S01…S10) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.

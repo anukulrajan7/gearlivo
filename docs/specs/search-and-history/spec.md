@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-28
+- **Amended:** Wave 7 integration 2026-10-29: SRH-OQ-10 answered by the single retention schedule (conflict C6). No requirement changed.
 - **PRD IDs owned:** FND-05, FND-06
 - **PRD IDs contributed:** §3.4 (every detail page answers "history"), §5.1 #3 and #9 (custody and money are append-only; reversals are shown, never edits), §9.2 (tenant isolation, role-scoped reads), §9.4 (auditability)
 - **§5.2 scenarios tested:** none directly. SRT tests reuse #3 (wrong serial) and #10 (repeated deposit refund) only to prove that the history shows the right events and the reversals.
@@ -541,7 +542,7 @@ Tests cover: the happy path and every failure path (SRT-018, 041, 044); offline 
 | SRH-OQ-07 | Roman-key quality bar: is 90% of accepted Latin spellings acceptable, and who curates the fixture list? | 90% per language; fixture curated by the founder with 2 native speakers per language, reviewed before Approved | |
 | SRH-OQ-08 | Mechanism for `event_seq`: one per-org counter allocated at commit, or per-record sequence under the record row lock? | Per-org monotonic `event_seq` allocated when the command transaction commits through the outbox, gaps allowed, order guaranteed; to be validated against hot-row contention in the data-platform spike | |
 | SRH-OQ-09 | Typo tolerance (one-edit fuzzy matching) for names | Not in P0. Roman-key folding, prefix and trigram cover most real misspellings; revisit with usage data | |
-| SRH-OQ-10 | Retention of history events | Never purged in P0 (money and custody are legal records). Revisit with legal advice before a paid launch | |
+| SRH-OQ-10 | Retention of history events | Never purged in P0 (money and custody are legal records). Revisit with legal advice before a paid launch | Answered 2026-10-29 by privacy-terms-and-data-lifecycle Appendix A rows R02 and R03 (conflict C6): events are never purged while the organization lives (SRH-025 unchanged); after an organization purge they stay only in the anonymised archive with personal values scrubbed (LGL-037, LGL-038; SRH-029 keeps them out of `params`). The hard delete of that archive after R years waits for the founder (LGL-OQ-16) and the lawyer (LGL-OQ-01). |
 
 ## 9. Traceability
 

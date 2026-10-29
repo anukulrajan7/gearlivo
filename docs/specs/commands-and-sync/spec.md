@@ -3,6 +3,7 @@
 - **Kind:** Full (mechanism spec)
 - **Status:** Draft
 - **Date:** 2026-10-27
+- **Amended:** Wave 7 integration 2026-10-29: payload-free `command_log` stub for 12 months (LGL-025, conflict C5): CMD-013 amended. §5.1 and §5.2 are not edited here.
 - **PRD IDs owned:** none (mechanism spec)
 - **PRD IDs contributed:** §3.4 (queued/synced/rejected visible), §5.1 #7 (retries never double-commit), §9.2 (connectivity, tenant isolation, identity), §9.4 (offline behaviour, auditability)
 - **§5.2 scenarios tested:** #2 (owner: "Offline handover submitted twice")
@@ -101,7 +102,7 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 | CMD-010 | When a `command_id` already exists in `command_log` with the same `payload_hash`, the server shall return the stored result without executing the command again. | event | §5.1 #7 |
 | CMD-011 | If a `command_id` already exists in `command_log` with a different `payload_hash`, then the server shall respond `422 IDEMPOTENCY_KEY_REUSED` and shall not execute the command. | unwanted | §5.1 #7 |
 | CMD-012 | When two requests carrying the same `command_id` are processed concurrently, the system shall commit at most one of them; the other shall receive the stored result. | event | §5.2 |
-| CMD-013 | The system shall retain each `command_log` entry for at least the maximum offline command age (CMD-OQ-02) plus 7 days. | ubiquitous | §5.1 #7 |
+| CMD-013 | The system shall retain each `command_log` entry, with its payload, for at least the maximum offline command age (CMD-OQ-02) plus 7 days. After that the retention job (LGL-021) shall delete the payload and keep a payload-free stub (command type, ids, actor, time, status) for 12 months, then delete the stub (LGL-025; LGL Appendix A rows R14 and R15, conflict C5). Idempotency (CMD-010) needs only the stub. (amended 2026-10-29, Wave 7) | ubiquitous | §5.1 #7, §9.4 |
 
 ### 4.4 Status contract
 
@@ -985,7 +986,7 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 | CMT-010 | integration | **Given** a committed command **when** the same `command_id` and payload are sent again **then** the stored result returns and row counts are unchanged. | CMD-010 |
 | CMT-011 | integration | **Given** a committed command **when** the same `command_id` is sent with a different payload **then** `422 IDEMPOTENCY_KEY_REUSED` returns and nothing executes. | CMD-011 |
 | CMT-012 | integration | **Given** two parallel requests with the same `command_id` **when** both are processed **then** exactly one commit occurs, and both responses carry the same result. | CMD-012, §5.2 "Offline handover submitted twice" |
-| CMT-013 | integration | **Given** the retention job **when** it runs **then** no `command_log` entry younger than max offline age + 7 days is deleted. | CMD-013 |
+| CMT-013 | integration | **Given** the retention job **when** it runs **then** no `command_log` entry younger than max offline age + 7 days is deleted. **Amended 2026-10-29, Wave 7:** an entry older than max offline age + 7 days has its payload deleted and its stub (type, ids, actor, time, status) kept; a stub older than 12 months is deleted; a retried command whose payload is gone but whose stub remains still returns the stored status and writes nothing. | CMD-013 |
 | CMT-014 | integration | **Given** an offline-capable command **when** the server commits it but the replica has not yet received the rows **then** the status stays `queued`; it becomes `synced` only after the rows arrive. | CMD-014 |
 | CMT-015 | e2e-mobile | **Given** a rejected command **when** the user opens the outbox **then** it is listed with reason, "Edit and resubmit" and "Discard", and it remains after an app restart. | CMD-015 |
 | CMT-016 | e2e-mobile | **Given** a queued handover **when** the asset page is viewed **then** custody shows the last confirmed custodian plus "Handover queued", not the new custodian. | CMD-016 |
@@ -1040,4 +1041,4 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 
 ## 9. Traceability
 
-All 51 requirements (CMD-001…051) map to at least one test (CMT-001…051). Every test proves at least one requirement. No requirement is *verified by review* only. Every screen ID (CMD-S01…S09) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Screen-to-requirement mapping is in §6.1.
+All 51 requirements (CMD-001…051) map to at least one test (CMT-001…051); the Wave 7 amended CMD-013 by CMT-013. Every test proves at least one requirement. No requirement is *verified by review* only. Every screen ID (CMD-S01…S09) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Screen-to-requirement mapping is in §6.1.

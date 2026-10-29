@@ -3,7 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-28
-- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendation 9): a bottom Scan button on HOM-S02 (HOM-046). Nothing else in this spec changes. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; the new one carries the tag `v1`.
+- **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendation 9): a bottom Scan button on HOM-S02 (HOM-046). Also 2026-10-29 (Wave 7 integration): the exception row X22 "Rent not posted" requested by [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) (RF-C13) and the export dataset `posted_charges` requested by [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) §5.z (HOM-047, HOM-048). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; the new ones carry the tag `v1`.
 - **PRD IDs owned:** RPT-01, RPT-02, RPT-03
 - **PRD IDs contributed:** ACT-03 (Home surfacing of overdue, blocked and unassigned actions)
 - **§5.2 scenarios tested:** #6 (replacement dispatched, faulty unit not collected: the follow-up stays visible until both chains complete). Contributed; [service-and-replacement](../service-and-replacement/spec.md) owns it (SVT-045).
@@ -117,7 +117,7 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 | HOM-027 | The system shall compute tiles, rows and queue counts as parameterized SQL on the local replica on both platforms, not in JavaScript, and render Home within 300 ms at the 95th percentile with 5,000 units and 500 open actions on the reference mid-range Android device. | ubiquitous | RPT-01, FND-05 |
 | HOM-028 | While sync is behind or the device is offline, the system shall keep showing the last synced numbers with a `StaleLabel` ("Updated {time}") and the `OfflineBanner`. It shall never replace numbers with zero or hide them. | state | §3.4 |
 | HOM-029 | While the first sync of this device has not reached its first full checkpoint, the system shall show `LoadingSkeleton` instead of numbers. It shall not show partial totals as if they were final. | state | §9.2 |
-| HOM-030 | While the device is offline, the system shall omit rows whose source is online-only (X07, X19, and the web notice rows X12, X13; see Appendix A) and show one line "Some items need a connection: {list}". | state | §3.4 |
+| HOM-030 | While the device is offline, the system shall omit rows whose source is online-only (X07, X19, X22, and the web notice rows X12, X13; see Appendix A) and show one line "Some items need a connection: {list}". (amended 2026-10-29, Wave 7: X22) | state | §3.4 |
 | HOM-031 | The system shall evaluate "today" in the organization timezone. It shall re-evaluate overdue, due-today and due-this-week at the next midnight in that timezone while the app is open, when the app returns to the foreground, and on each sync. A unit whose rental line ends today shall become overdue at 00:00 org time the next day. | ubiquitous | CFG-01, §5.1 #8 |
 | HOM-032 | When the organization timezone changes (WSP-021), the system shall re-evaluate every derived number and row, and shall change no stored date. The device's own timezone shall have no effect on any Home number. | event | CFG-01 |
 | HOM-033 | The system shall render every `hom.` label in the 7 locales (H-24) with ICU plurals, show counts and serials in Latin digits, group money in `en-IN` style, and survive 40% text expansion. | ubiquitous | H-24 |
@@ -145,20 +145,27 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 | HOM-045 | When a user's role or membership changes (WSP-014, WSP-015), the system shall drop the tiles and rows that role may not read as soon as the new sync scope arrives, and shall reject their export commands from their next request. | event | §9.2, FND-02 |
 | HOM-046 | While the user is `warehouse` or `technician`, mobile Home (HOM-S02) shall mount the shell's `ScanDock` (SHL-004): a full-width Scan button of at least 56dp with icon and text, at the bottom of the screen in the thumb zone, directly above the tab bar and below the "Start" action. It shall open the `ScanSheet` in lookup mode (`single`, CAT-028) with the manual serial alternative, and shall work offline. It supplements the header Scan control and does not replace it; it uses the secondary appearance so Home keeps one primary action; it hides while the on-screen keyboard is open; and it is shown on no other Home screen, on `owner` and `operations` Home, or on web. `v1`. | state | RPT-02, §3.4 |
 
+### 4.7 Wave 7 additions (added 2026-10-29)
+
+| ID | Requirement | Type | PRD | Tag |
+|---|---|---|---|---|
+| HOM-047 | Where the viewer holds `finance.read` at full scope (the owner), the system shall show exception X22 "Rent not posted" as one row per rental that has at least one billing period flagged by RBS-017 (start date at least one full day in the past, no live charge, line not `released`), from the online read `billing.periodsNotPosted` (RF-057). The row shall name the rental and the oldest flagged period's start date, show no amount, and open the rental's billing schedule (RBS-S01 in RF-S09). It is omitted offline (HOM-030) and disappears when the period is posted or superseded. No other role sees it. | state | RPT-02, RNT-13 | v1 |
+| HOM-048 | When a user with `export.request` and `finance.read` at full scope requests the dataset `posted_charges` for a required range of `posted_on` dates (org calendar dates, at most 5 years), the system shall build it with the same job, file format, limits, storage, audit and download rules as HOM-034 and HOM-037..042, with the columns of [Appendix B.2](#b2-dataset-posted_charges): one row per posted charge and one per reversal, reversals as negative amounts carrying the original entry id. Where the filter "not exported before" is on (the default), it shall leave out entries already in an earlier `posted_charges` export of the organization, using an append-only export log (entry id, export id, time) written when the file is ready; turning the filter off exports everything in the range. The log shall never change the ledger. A user without `finance.read` at full scope shall get `FORBIDDEN`. The screen for this dataset is PTI-S09 (payments-and-tax-invoices, PTI-030..033). | event | RPT-03, FIN-11 | v1 |
+
 ## 5. Commands
 
 All commands follow [Commands & sync](../commands-and-sync/spec.md). Everything on Home is a **read** from the local replica; the only command is `export.request`.
 
 | Command | Path (online-only / offline-capable / link-api) | Permission | Success effect | Error codes | Requirements |
 |---|---|---|---|---|---|
-| `export.request` | online-only (reserved name, _vocabulary §13) | `export.request`, plus `finance.read` for any money column | Export job created (`queued`); audit | `FORBIDDEN`, `VALIDATION_FAILED`, `NOT_FOUND`, `EXPORT_TOO_LARGE`, `RATE_LIMITED` | HOM-034..039, HOM-041 |
+| `export.request` (dataset `rental_lines` or, Wave 7, `posted_charges`) | online-only (reserved name, _vocabulary §13) | `export.request`, plus `finance.read` for any money column; `finance.read` full for `posted_charges` | Export job created (`queued`); audit | `FORBIDDEN`, `VALIDATION_FAILED`, `NOT_FOUND`, `EXPORT_TOO_LARGE`, `RATE_LIMITED` | HOM-034..039, HOM-041, HOM-048 |
 
 Reads (not commands):
 
 | Read | Source | Permission | Returns | Requirements |
 |---|---|---|---|---|
 | `home.tiles` | local replica (SQL) | `report.read` | Bucket counts, derived subsets, not-in-fleet line | HOM-001..007, HOM-027 |
-| `home.needsYou` | local replica; online reads for X07, X12, X13, X19 | per row type (Appendix A) | Ordered rows (type, subject, severity, since, primary action) | HOM-008..015, HOM-018 |
+| `home.needsYou` | local replica; online reads for X07, X12, X13, X19, X22 | per row type (Appendix A) | Ordered rows (type, subject, severity, since, primary action) | HOM-008..015, HOM-018, HOM-047 |
 | `home.dueSoon` | local replica | `rental.read` | Rentals with units due through day 7 | HOM-016 |
 | `home.queue(segment)` | local replica | `action.read` (scoped) | Segment counts and rows | HOM-022..025 |
 | `export.estimate` | online | `export.request` | Row count, allowed column groups | HOM-036, HOM-037 |
@@ -174,7 +181,7 @@ Reads (not commands):
 | Permission keys | `export.request`: owner yes, operations yes, warehouse no, technician no. `report.read` already exists (A.1) |
 | `_vocabulary.md` | `export.status`: `queued` · `running` · `ready` · `failed` · `expired`. `export.dataset`: `rental_lines`. Home read-model enums: `home.row_type` (X01…X21, Appendix A) and `home.severity` (`attention` · `warning` · `info`) |
 | Sync | No new stream. Confirm the owner and operations streams include `held` reservations (for Reserved), and the warehouse stream includes open INSPECT actions |
-| Wave 7 (2026-10-29) | **None.** HOM-046 adds a bottom Scan button to HOM-S02 that mounts the shell's `ScanDock` (SHL-004). No new command, error code, permission key, sync stream or vocabulary value |
+| Wave 7 (2026-10-29) | HOM-046 adds a bottom Scan button to HOM-S02 that mounts the shell's `ScanDock` (SHL-004). Integration additions: `export.dataset` gains `posted_charges` (already listed in PTI §5.x) and `home.row_type` gains `X22` (HOM-047, read `billing.periodsNotPosted` of RF-057). No new command, error code, permission key or sync stream |
 
 ### 5.y Design-system requests
 
@@ -188,7 +195,7 @@ Reads (not commands):
 - **asset-catalog:** (1) the asset list (CAT-S01) shall accept the tile filters as URL and route params: multi-value `state=inspection,repair`, `label=reserved&reservedWithinDays=7`, `label=overdue`; (2) its header count shall use the shared predicate with Home (HOM-006); (3) the Total, retired and lost figures for HOM-002 come from the same query. **Vendors reconciled:** a vendor-held unit is `repair` with custodian `vendor` (H-26, HOM-OQ-01); Home follows the stored state. The asset selectors are now specified in asset-catalog CAT-049.
 - **smart-actions:** consume SA-049. Selectors shall return `{action_id, type, subject, since, severity}` for pending approvals (viewer-filtered), `requested`, overdue, `blocked`, "Assignee no longer in team" (WSP-018, SA-037) and rejected action commands. **Define** the rejected-command selector (`actions.rejectedCommands`: action, command type, error code, time, no payload). No change to SA-047: mobile My actions stays assigned-only; Home's queue is its own list (HOM-S04).
 - **rental-golden-path:** (1) make the GP-020 "within 7 days" window and Home's Reserved window the same (today through the 7th day counting today; HOM-OQ-02); (2) expose `dueLines(from, to)` as a shared selector; (3) GP-S06 accepts a deep link with `rentalId` and `lineIds` to open "Create COLLECT" prefilled.
-- **rental-finance:** expose (1) `charges.pendingApproval` filtered for the viewer (policy, not proposer) for X02, and (2) `finance.receivables.summary` (customer count and total of `billed` amounts; estimated excluded, RF-055) for X19, both online (RF-043).
+- **rental-finance:** expose (1) `charges.pendingApproval` filtered for the viewer (policy, not proposer) for X02, (2) `finance.receivables.summary` (customer count and total of `billed` amounts; estimated excluded, RF-055) for X19, and (3, Wave 7) `billing.periodsNotPosted` for X22, all online (RF-043, RF-057).
 - **notifications:** consume `notices.needsAttention` (NTF-032) and map reasons to X12 and X13. Confirm the mobile replica carries the rows for the owner and operations (NTF-S02 mobile Home exception), else mobile omits X12 and X13 when offline (HOM-030).
 - **evidence-video-ai:** expose a selector `findings.undecidedBlockers` (asset, type, since) limited to types that block `inspection.markReady` (AIC-009) and to the viewer's `ai.finding.review` scope.
 - **service-and-replacement:** confirm the "swap awaiting collection" and "At risk reservations" selectors (SVC-034, SVC-037, SVC-024) return `since` and the viewer's read scope. Row X10 stays until progress is `closed` or `closed_unrecovered` (§5.2 #6).
@@ -441,6 +448,7 @@ All sources on Home are reads, so Queued applies only to a user's own command on
 | `hom.row.amountDue` | {count, plural, one {# customer has} other {# customers have}} an amount due | X19; amount shown as billed | 50 | `count` plural |
 | `hom.row.wroteBack` | Customer wrote back, needs response | X20; no number, no text | 40 | — |
 | `hom.row.callbacks` | {count, plural, one {# callback to make} other {# callbacks to make}} | X21 | 40 | `count` plural |
+| `hom.row.rentNotPosted` | Rent not posted for {rental} since {date} | X22 (HOM-047); no amount | 50 | `rental`, `date` |
 | `hom.action.createCollect` | Create COLLECT | Primary (X01) | 20 | — |
 | `hom.action.openCollect` | Open COLLECT | Primary when one exists | 20 | — |
 | `hom.action.review` | Review | Primary (X02, X03, X08, X09) | 12 | — |
@@ -558,8 +566,8 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | HMT-008 | integration | **Given** warehouse and technician users **when** `home.tiles` is requested **then** the call returns `FORBIDDEN` and the UI shows no fleet tiles. | HOM-007, HOM-022, HOM-023 |
 | HMT-009 | integration | **Given** the migrations and the SDK **when** the schema and API are inventoried **then** no table, column or route stores a row, dismissal, read state, assignee or snooze for Home, and Home mount sends no command. | HOM-008, HOM-010 |
 | HMT-010 | integration | **Given** an overdue unit, a pending approval and an unassigned action **when** the unit is returned, the approval decided and the action reassigned **then** each row disappears at the next evaluation. **Given** the user's own queued command on a subject **then** the row shows `Queued` until synced. | HOM-009 |
-| HMT-011 | e2e-web | **Given** one fixture per row type X01..X21 **when** each row's control is activated **then** exactly one primary action exists per row, navigation lands on the destination in Appendix A, and the network log shows no command from Home. | HOM-010, HOM-011 |
-| HMT-012 | integration | **Given** fixtures for every catalogue type and the four roles **when** `home.needsYou` runs **then** each role gets exactly the types its source permission allows (generated role × type table), and no type outside Appendix A is ever returned. | HOM-011, HOM-045 |
+| HMT-011 | e2e-web | **Given** one fixture per row type X01..X21 **when** each row's control is activated **then** exactly one primary action exists per row, navigation lands on the destination in Appendix A, and the network log shows no command from Home. **Amended 2026-10-29, Wave 7:** the fixtures include X22, which opens RBS-S01 in RF-S09. | HOM-010, HOM-011 |
+| HMT-012 | integration | **Given** fixtures for every catalogue type and the four roles **when** `home.needsYou` runs **then** each role gets exactly the types its source permission allows (generated role × type table), and no type outside Appendix A is ever returned. **Amended 2026-10-29, Wave 7:** X22 is returned to the owner only. | HOM-011, HOM-045 |
 | HMT-013 | unit | **Given** the `hom.` catalogue **when** the copy lint runs **then** AI-sourced rows use "Possible …, needs your review", no key concatenates strings, and no key contains a number for X20. | HOM-011, HOM-018 |
 | HMT-014 | integration | **Given** 20 rows of mixed severity and age **when** Home renders **then** it shows 6 in severity then age order, "Show all" opens S03 with all 20, and no count of rows appears on either screen. | HOM-012, HOM-017 |
 | HMT-015 | integration | **Given** operations proposes a deposit adjustment above the owner-only threshold and a second one inside policy **when** each of owner, the proposer and a second operations user loads Home **then** the proposer sees neither, the second operations user sees only items policy lets them approve, and the owner sees both. | HOM-013 |
@@ -579,7 +587,7 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | HMT-029 | integration | **Given** 5,000 units and 500 open actions on the reference mid-range Android **when** Home renders 50 times **then** p95 is at most 300 ms, and the query plans use indexes with no row filtering in JavaScript. | HOM-027 |
 | HMT-030 | e2e-mobile | **Given** a device offline for 3 hours **when** Home opens **then** the last synced numbers show with `StaleLabel` and `OfflineBanner`, never zeros. | HOM-028 |
 | HMT-031 | e2e-mobile | **Given** a fresh install mid-first-sync **when** Home opens **then** `LoadingSkeleton` shows, no partial total appears, and numbers appear only after the first full checkpoint. | HOM-029 |
-| HMT-032 | e2e-web | **Given** the owner offline with a bounced notice and an amount due **when** Home loads **then** X12 and X19 are omitted and one line "Some items need a connection: delivery problems, amounts due." shows; **when** back online **then** both rows appear. | HOM-030 |
+| HMT-032 | e2e-web | **Given** the owner offline with a bounced notice and an amount due **when** Home loads **then** X12 and X19 are omitted and one line "Some items need a connection: delivery problems, amounts due." shows; **when** back online **then** both rows appear. **Amended 2026-10-29, Wave 7:** with a period not posted for 2 days, X22 is also omitted offline and named in the line. | HOM-030, HOM-047 |
 | HMT-033 | unit | **Given** an injected clock, org timezone Asia/Kolkata and a device set to UTC, then Dubai **when** time crosses 23:59:59 → 00:00:00 IST **then** a unit whose line ended that day becomes overdue at exactly that instant, whatever the device timezone. | HOM-031, HOM-032 |
 | HMT-034 | e2e-mobile | **Given** the app open across org midnight, and again when returned to the foreground after it **when** the clock passes **then** Overdue, Due today and Due this week re-evaluate without a manual refresh. | HOM-031 |
 | HMT-035 | integration | **Given** org timezone changed from Asia/Kolkata to Asia/Dubai **when** Home re-evaluates **then** overdue and due-today change accordingly, and no stored rental or action date changes. | HOM-032 |
@@ -604,6 +612,9 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | HMT-054 | e2e-mobile | **Given** warehouse and technician **when** mobile Home opens **then** a full-width Scan button of at least 56dp sits directly above the tab bar and below "Start", the header Scan control is still present, both open the `ScanSheet` in lookup `single` mode with manual serial entry, the dock works offline, hides while the keyboard is open, and Home still has exactly one primary action. **Given** owner and operations Home, Needs you, Today's queue and web **then** no Scan dock is shown. | HOM-046, HOM-022, HOM-023 |
 | HMT-055 | a11y | **Given** HOM-S02 with a screen reader and at 200% text **when** it is walked **then** the dock is reached after the Next list, is labelled "Scan", stays at least 56dp, covers no list row, and the camera-denied state disables it with `shl.scan.denied` as visible text. | HOM-046 |
 | HMT-056 | visual | **Given** HOM-S02 for warehouse and technician at 360dp and 412dp, light and dark, `en-IN` and `ta-IN` **when** snapshots are taken **then** the dock, the Start action and the tab bar do not overlap or clip and match the baselines. | HOM-046 |
+| HMT-057 | integration | **Given** a rental with one billing period whose start date was 2 days ago and no charge, and another whose period started today **when** the owner, operations, warehouse and technician load Needs you online **then** only the owner gets one X22 row naming the first rental and the period start, with no amount; **when** the job posts the period **then** the row disappears at the next evaluation; **offline** it is omitted (HOM-030). (Wave 7) | HOM-047, HOM-030 |
+| HMT-058 | integration | **Given** posted rent, period, `tax` and late-fee charges, a reversal, a deposit and an estimated amount **when** the owner exports `posted_charges` for a `posted_on` range **then** the file has one row per charge and per reversal with the Appendix B.2 columns, the reversal negative with `reverses_entry_id`, period dates on period charges, and no deposit, estimate or scheduled row; operations and a user without `finance.read` full get `FORBIDDEN`; the BOM, quoting, injection neutralisation, 200,000-row cap, 5-minute URL and 7-day expiry of HOM-037..042 hold. (Wave 7) | HOM-048 |
+| HMT-059 | integration | **Given** a first `posted_charges` export with "not exported before" on **when** a second export of an overlapping range runs **then** it contains only entries not in the first; with the filter off it contains all; the export log is append-only and the ledger row count is unchanged; a failed export writes no log rows. (Wave 7) | HOM-048 |
 
 Tests cover the happy path and every failure path (HMT-038..047), offline (HMT-024, 030, 032, 048), a revoked permission (HMT-047, 050), tenant isolation (HMT-027, 039, 047, 049), §5.2 scenario #6 (HMT-051) and the UI states of §6.4 (HMT-021, 029..032, 052).
 
@@ -627,7 +638,7 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 9. Traceability
 
-All 46 requirements (HOM-001…046) are proven by at least one test (HMT-001…056); the amended HOM-022 and HOM-023 and the new HOM-046 are proven by HMT-054, HMT-055 and HMT-056. Every test proves at least one requirement. Every screen (HOM-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 48 requirements (HOM-001…048) are proven by at least one test (HMT-001…059); the amended HOM-022 and HOM-023 and the new HOM-046 are proven by HMT-054, HMT-055 and HMT-056; the Wave 7 integration additions HOM-047 and HOM-048 (and the amended HOM-030) by HMT-032 and HMT-057…059. Every test proves at least one requirement. Every screen (HOM-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
 
 ## Appendix A: Exception catalogue
 
@@ -656,10 +667,13 @@ The **single source** of "Needs you" row types (HOM-011). Each row is derived (H
 | X19 | Amount due | rental-finance (RF-041) | At least one customer with amount due above zero (billed, estimated excluded) | Aggregate | "Open amounts due" → RF-S03 | owner (`finance.read` full) | online (RF-043) | info | No customer has an amount due |
 | X20 | Customer wrote back | rental-messaging (MSG-006), IP-gated | Open subject whose latest message is inbound with no later outbound | Per rental, asset or action | "Open conversation" → MSG-S01 | owner, operations (`conversation.read`) | per MSG-006 | info | Staff reply, or subject closed |
 | X21 | Callbacks to make | ai-voice-receptionist (AVR-032, AVR-047), IP-gated | Calls with callback flag `needed` or `scheduled` | Aggregate | "Open calls" → AVR-S01 | owner, operations (`call.review`) | online | info | Callback `done` or `cancelled` |
+| X22 | Rent not posted (Wave 7) | rental-finance (RF-057), recurring-billing-and-swaps (RBS-017) | A live billing period whose start date is at least one full day in the past, with no live charge, on a line that is not `released` | Per rental | "Open schedule" → RBS-S01 in RF-S09 | owner (`finance.read` full) | online (RF-043) | warning | The period is posted, superseded or reposted |
 
-Granularity for aggregate rows (X02, X08, X19, X21) shows a count inside its own sentence only. No row type shows a count of other rows.
+Granularity for aggregate rows (X02, X08, X19, X21) shows a count inside its own sentence only. X22 shows no amount. No row type shows a count of other rows.
 
 ## Appendix B: Export columns
+
+### B.1 Dataset `rental_lines`
 
 Dataset `rental_lines`: one row per rental line, for rentals overlapping the chosen dates. Order: rental start date, rental number, line number.
 
@@ -679,3 +693,24 @@ Dataset `rental_lines`: one row per rental line, for rentals overlapping the cho
 | `charges_billed_inr`, `payments_collected_inr` | Ledger totals per rental, first line only; estimated amounts excluded | money, ledger | `finance.read` full (owner only) |
 
 Never included: contact email or phone, delivery address, asset purchase cost (`asset.cost.read`), evidence, observation text, AI findings, or any message text.
+
+### B.2 Dataset `posted_charges`
+
+Added 2026-10-29 (Wave 7, HOM-048) for [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) PTI-030..033; the same column set as PTI Appendix D. One row per `charge_posted` or `reversal` entry with `posted_on` in the range, ordered by `posted_on` then entry id. Amounts are before tax: the accountant adds GST in the accounting tool. The whole dataset needs `finance.read` at full scope (owner). Header names are stable and in English, whatever the header-language choice, because accounting tools map them (PTI-OQ-25).
+
+| Column | Meaning | Group | Permission |
+|---|---|---|---|
+| `entry_id`, `entry_type` | Ledger entry id; `charge_posted` or `reversal` | ledger | `finance.read` full |
+| `reverses_entry_id` | For a reversal, the original entry | ledger | `finance.read` full |
+| `posted_on`, `effective_from` | Posting date and the date the amount is owed from | ledger | `finance.read` full |
+| `customer_name`, `customer_gstin`, `customer_state` | From the customer record as of export (billing state, CUR-048) | ledger | `finance.read` full |
+| `rental_ref`, `asset_model`, `asset_serial` | Business ids, not internal ids | ledger | `finance.read` full |
+| `charge_kind` | `rent`, `extension`, `late_fee`, `damage`, `missing_accessory`, `service`, `tax` | ledger | `finance.read` full |
+| `period_start`, `period_end` | For billing-period charges (RBS); blank otherwise | ledger | `finance.read` full |
+| `description` | Human text, e.g. "Rent, 1 Nov–30 Nov" | ledger | `finance.read` full |
+| `amount` | Taxable amount in rupees; negative on a reversal | ledger | `finance.read` full |
+| `suggested_group` | Customer id and month of `effective_from`, to group rows into one invoice | ledger | `finance.read` full |
+| `sac`, `rate_percent` | Only where a tax rule exists on `effective_from`; blank otherwise | ledger | `finance.read` full |
+| `export_id` | The export that contained the row | ledger | `finance.read` full |
+
+Never included: deposit entries, estimated or scheduled amounts, proposed charges, contact email or phone, delivery address.

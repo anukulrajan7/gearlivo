@@ -2,8 +2,8 @@
 
 - **Kind:** Full
 - **Status:** Draft
-- **Date:** 2026-10-27
-- **PRD IDs owned:** CUS-04
+- **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7 integration: the "Powered by" badge with referral code BIZ-31 from [marketing-site-and-free-tools](../marketing-site-and-free-tools/spec.md) §5.z; link-token and link-OTP retention from [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A rows R22 and R23, conflict C14). New requirements LNK-051 and LNK-053 (tag `v1`) and LNK-052 (tag `v1.x`); new tests LNT-054…LNT-056.
+- **PRD IDs owned:** CUS-04, BIZ-31 ("Powered by" badge; proposed ID, owned here once the founder adopts D-13)
 - **PRD IDs contributed:** HND-03 / GP-017, GP-018 (acknowledgement links), EVD-014 (vendor upload links), SRV-01 (issue report page), VND-03 (vendor link), §5.1 #10 (external links are scoped, expire, can be revoked), §9.2 identity and tenant isolation
 - **§5.2 scenarios tested:** #11 Vendor link forwarded to third party (the generic mechanism; [vendors](../vendors/spec.md) and [rental-golden-path](../rental-golden-path/spec.md) test their own uses)
 - **Research:** [`docs/research/secure-links.md`](../../research/secure-links.md), non-overlap verdict CLEAR
@@ -157,6 +157,14 @@ Server-side checks are listed in §4. A hidden button is not a permission check;
 | LNK-048 | The link pages shall be designed at 360 to 480 px first, with 44 px targets, one `h1` per state, focus moved to the `h1` on state change, a polite live region for status and errors, OTP autofill (`autocomplete="one-time-code"`), no horizontal scroll at 200% text, and state never shown by colour alone. | ubiquitous | §9.4 |
 | LNK-049 | While the link page has no connection, it shall show "No connection" with a retry control and shall disable actions with the reason; it shall not queue or silently retry any submit (SHL-040). | state | SHL-040 |
 | LNK-050 | The link bundle shall load only these copy namespaces: `lnk.`, `exn.link.` (extensions link strings), `shl.link.` and `common.`, plus the link-page strings of any purpose spec that lists its namespace here. It shall not load the staff `exn.` strings or any other namespace, and the 150 KB budget (LNK-045) includes the `exn.link.` strings. | ubiquitous | SHL-035, SHL-038 |
+### 4.9 Badge and retention (added 2026-10-29, Wave 7)
+
+| ID | Requirement | Type | PRD | Tag |
+|---|---|---|---|---|
+| LNK-051 | The link page footer (SHL-036) shall show the badge "Powered by Gearlivo" as a plain text link, with no script, image beacon or tracking parameter, to `https://<site>/`, or to `https://<site>/?ref=<code>` where the organization has a referral code (SUB-045; the code is opaque and names no organization), opened with `rel="noreferrer noopener"` (LNK-034). The badge shall carry no token, link id, organization id, contact data or other visitor data. It shall always show on the vendor purposes (`vendor_assignment`, `vendor_upload`). On the customer-facing purposes it shall show unless LNK-052 removes it. | ubiquitous | BIZ-31, §9.3 | v1 |
+| LNK-052 | Where the organization holds the plan feature `badge_removal` (the L2 add-on on Growth, or included in Advanced; default rule, pending D-6), read at render time from the plan catalogue of plans-and-subscription, the system shall hide the badge on customer-facing purposes only (`handover_ack`, `recipient_device_page`, `issue_report`, `extension_request`, `preference_opt_out`, and any later customer purpose). Vendor-purpose links shall always keep it, whatever the plan. | optional | BIZ-31 | v1.x |
+| LNK-053 | The retention job (`retention.run`, LGL-021) shall delete a link's token hash 30 days after the link expired or was revoked, keeping the link row's metadata (purpose, scope ids, state, times, uses count), which holds no personal data (LGL Appendix A row R22), and shall delete link OTP codes one day after their expiry (row R23). A token whose hash was deleted shall get the neutral invalid page (LNK-031), the same as any unknown token. | state | §5.1 #10, §9.4 | v1 |
+
 ## 5. Commands
 
 All commands follow [Commands & sync](../commands-and-sync/spec.md). `link.issue` and `link.revoke` are online-only staff commands with `command_id`. The link-api commands are unauthenticated by session; they are authorized by the token (LNK-022).
@@ -542,6 +550,9 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 | LNT-051 | e2e-web | **Given** a first-time recipient with an OTP link and a valid contact **when** they open the link, enter the emailed code, open the page and request an extension **then** the flow completes in 3 screens (code, page, done) and the staff panel then shows 1 use. | LNK-014, LNK-019, LNK-024, LNK-045 |
 | LNT-052 | e2e-web | **Given** the `conversation` purpose is not built (IP gate not passed) or a link with any other purpose **when** the DOM is audited **then** LNT-044 holds with no exception. **Given** a `conversation` link inside rental-messaging **then** exactly one message field exists, addressed to the one subject's staff, and the audit finds no other free-text control. | LNK-043 |
 | LNT-053 | integration | **Given** the link bundle build **when** CI lists the loaded copy namespaces **then** they are exactly `lnk.`, `exn.link.`, `shl.link.` and `common.` (plus any listed purpose namespaces), no staff `exn.` key is present, and the bundle stays at or under 150 KB gzipped. **And** the opt-out purpose is named `preference.optOut` in every table. | LNK-050, LNK-045 |
+| LNT-054 | e2e-web | **Given** a `vendor_assignment` link and a `recipient_device_page` link of an org with referral code `K7Q2` **when** each page renders **then** the footer badge is a plain `<a>` to `https://<site>/?ref=K7Q2` with `rel="noreferrer noopener"`, no script, image or other parameter is added, and the DOM and request log hold no token, link id or org id in the badge; **given** an org with no referral code **then** the target is `https://<site>/`. (Wave 7) | LNK-051, LNK-034 |
+| LNT-055 | integration | **Given** an org with `badge_removal` (v1.x) **when** a `recipient_device_page`, an `issue_report` and a `vendor_upload` page render **then** the badge is hidden on the first two and shown on the vendor page; **when** the feature ends **then** the next render shows it again on all three. *(v1.x)* | LNK-052 |
+| LNT-056 | integration | **Given** links revoked 29 and 31 days ago, a link expired 31 days ago, and link OTP codes expired 2 days and 2 hours ago **when** `retention.run` runs **then** the token hashes of the 31-day links are deleted with their metadata kept, the 29-day hash stays, the 2-day OTP code is deleted and the 2-hour one stays; opening a deleted-hash token shows the same neutral invalid page as an unknown token. (Wave 7) | LNK-053, LNK-031 |
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
@@ -560,7 +571,7 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 
 ## 9. Traceability
 
-All 50 requirements (LNK-001…050) are proven by at least one test (LNT-001…053); LNK-043 is now also proven by LNT-052 and LNK-050 by LNT-053. Every test proves at least one requirement. Every screen (LNK-S01…S07) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. §5.2 scenario #11 (link forwarded to a third party) is proven by LNT-015, LNT-016, LNT-017 and LNT-021, with vendor- and golden-path-specific effects tested in their own specs.
+All 53 requirements (LNK-001…053) are proven by at least one test (LNT-001…056; the Wave 7 LNK-051…053 by LNT-054…056); LNK-043 is now also proven by LNT-052 and LNK-050 by LNT-053. Every test proves at least one requirement. Every screen (LNK-S01…S07) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. §5.2 scenario #11 (link forwarded to a third party) is proven by LNT-015, LNT-016, LNT-017 and LNT-021, with vendor- and golden-path-specific effects tested in their own specs.
 
 ## Appendix A: Link permission defaults and purpose catalog
 
