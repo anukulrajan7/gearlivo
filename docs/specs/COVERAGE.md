@@ -3,6 +3,7 @@
 Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other specs may *contribute* to an ID and list it as `PRD IDs contributed`.
 
 - Generated from the PRD §4 tables on 2026-10-27. Keep in sync; the Wave 5 check fails on drift.
+- **Wave 7 (2026-10-29):** section 3 lists the proposed addendum IDs (BIZ-01…37, RNT-13, FIN-11) with one owner each, pending founder decision D-13. The 110 PRD IDs in section 1 are untouched except that the Kind of RNT-10, RNT-11, FIN-06, FIN-07 and FIN-10 now reads "Outline content in a promoted spec", because recurring-billing-and-swaps and payments-and-tax-invoices are Draft full specs for their v1 slices.
 - **Kind:** Full = P0 full spec. Outline = P1/P2 outline spec. Future full = full spec for a P1/P2 ID, written ahead (H-23). AI-09 (P2) is the one P2 ID owned by a full spec, because it was pulled forward ([guardrails §4](../product/scope-and-guardrails.md#4-video-evidence-and-ai-condition-comparison)).
 
 ## 1. Owner per PRD ID
@@ -44,8 +45,8 @@ Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other s
 | RNT-07 | P0 | Rental statuses: draft, reserved, active, partially returned, complete… | [rental-golden-path](rental-golden-path/spec.md) | GP | Full |
 | RNT-08 | P0 | Upcoming due-date and overdue return list. | [rental-golden-path](rental-golden-path/spec.md) | GP | Full |
 | RNT-09 | P0 | Rental records, basic contract PDF, terms and acknowledgments. | [rental-golden-path](rental-golden-path/spec.md) | GP | Full |
-| RNT-10 | P1 | Recurring billing schedule and prorated mid-term changes. | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | RBS | Outline |
-| RNT-11 | P1 | Swap or upgrade/downshift with financial impact and audit. | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | RBS | Outline |
+| RNT-10 | P1 | Recurring billing schedule and prorated mid-term changes. | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | RBS | Outline content in a promoted spec (Wave 7) |
+| RNT-11 | P1 | Swap or upgrade/downshift with financial impact and audit. | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | RBS | Outline content in a promoted spec (Wave 7) |
 | RNT-12 | P2 | Public booking storefront and online checkout. | [booking-storefront](booking-storefront/spec.md) | BKS | Outline |
 | ACT-01 | P0 | Start DELIVER, COLLECT, RETURN, INSPECT, REPAIR, REPLACE, EXTEND actio… | [smart-actions](smart-actions/spec.md) | SA | Full |
 | ACT-02 | P0 | Action lifecycle: requested → proposed → approved → assigned → executi… | [smart-actions](smart-actions/spec.md) | SA | Full |
@@ -86,11 +87,11 @@ Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other s
 | FIN-03 | P0 | Deposit held/released/adjusted with reason and approver. | [rental-golden-path](rental-golden-path/spec.md) | GP | Full |
 | FIN-04 | P0 | Draft basic bill/invoice record and PDF export with configurable field… | [rental-finance](rental-finance/spec.md) | RF | Full |
 | FIN-05 | P0 | Track customer receivables and payment references. | [rental-finance](rental-finance/spec.md) | RF | Full |
-| FIN-06 | P1 | Recurring charges and proration for swaps/partial periods. | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | RBS | Outline |
-| FIN-07 | P1 | Payment gateway/payment link integration. | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) | PTI | Outline |
+| FIN-06 | P1 | Recurring charges and proration for swaps/partial periods. | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | RBS | Outline content in a promoted spec (Wave 7) |
+| FIN-07 | P1 | Payment gateway/payment link integration. | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) | PTI | Outline content in a promoted spec (Wave 7) |
 | FIN-08 | P1 | Exports/integration for Tally/Zoho/accounting tools. | [data-export-and-integrations](data-export-and-integrations/spec.md) | DXI | Outline |
 | FIN-09 | P2 | Cost and profitability by asset cohort. | [insights-and-analytics](insights-and-analytics/spec.md) | INS | Outline |
-| FIN-10 | P2 | Formal tax compliant invoice issuing and credit notes. | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) | PTI | Outline |
+| FIN-10 | P2 | Formal tax compliant invoice issuing and credit notes. | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) | PTI | Outline content in a promoted spec (Wave 7) |
 | COM-01 | P0 | Transactional status alerts for renewals, returns and action changes. | [notifications](notifications/spec.md) | NTF | Full |
 | COM-02 | P0 | Notification preferences and business contact configuration. | [notifications](notifications/spec.md) | NTF | Full |
 | COM-03 | P0 | Communications log linked to the rental/action. | [notifications](notifications/spec.md) | NTF | Full |
@@ -138,3 +139,85 @@ Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other s
 | 10 | Deposit refund attempt repeated | rental-golden-path (GPT-031) | rental-finance (payment retry) |
 | 11 | Vendor link forwarded to third party | secure-links | vendors, rental-golden-path (GPT-017) |
 | 12 | Customer contact data amended mid-rental | customers | notifications |
+
+## 3. Proposed PRD addendum IDs (pending founder D-13)
+
+**Not in force.** [`docs/product/`](../product/) is read-only, and the IDs below come from [prd-addendum-proposal](../strategy/prd-addendum-proposal.md) (BIZ-01…24, RNT-13, FIN-11) and [business-model §4.1](../strategy/business-model.md) (BIZ-25…37). They count toward the section 1 totals only if the founder adopts the addendum (decision D-13, [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md)). If adopted, the total becomes 110 + 37 BIZ + RNT-13 + FIN-11 = **149 IDs**. AI-09 moves to P1 by the same decision; its owner (evidence-video-ai) does not change. B1 applies to every BIZ ID.
+
+Each ID has exactly one proposed owner. "Header claims it?" compares that owner with the `PRD IDs owned` line of the spec.
+
+| ID | Phase | Requirement (short) | Proposed owner spec | Prefix | Kind | Header claims it? | Contributed by |
+|---|---|---|---|---|---|---|---|
+| BIZ-01 | P0 | Public marketing site: value pages for the PRD §7.2 search topics, pricing page, trust… | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | plans-and-subscription, privacy-terms-and-data-lifecycle |
+| BIZ-02 | P0 | Public interactive walkthrough of rent → swap → return on fictional data, no login | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | product-telemetry |
+| BIZ-03 | P0 | Free QR asset label generator | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | — |
+| BIZ-04 | P0 | Free importable inventory sheet (PRD §7.2 lead magnet) | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | — |
+| BIZ-05 | P0 | Free rental quote calculator with PDF quote | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | product-telemetry |
+| BIZ-06 | P1 | Free fleet ROI / payback calculator | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | — |
+| BIZ-07 | P1 | Free printable handover and return condition checklist per category | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | — |
+| BIZ-08 | P1 | Free B2B laptop rental agreement template | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | — |
+| BIZ-09 | P0 | Self-serve signup starts a trial and records the signup source (campaign, free tool use… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | marketing-site-and-free-tools, product-telemetry, workspace-and-team |
+| BIZ-10 | P0 | Trial lifecycle: length, banner with days left, expiry to read-only with export, founde… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | platform-admin-and-support, privacy-terms-and-data-lifecycle, workspace-and-team |
+| BIZ-11 | P0 | Plan catalogue and entitlements: asset and user limits, feature gates, quotas; 80% warn… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | platform-admin-and-support |
+| BIZ-12 | P0 | Subscription checkout and payment by UPI, card or netbanking; monthly and annual | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | — |
+| BIZ-13 | P0 | Gearlivo's own invoice or receipt to the operator, with GST when Gearlivo is registered | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | — |
+| BIZ-14 | P0 | Renewal, failed payment with grace period, upgrade, downgrade, cancel; a typed cancella… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | product-telemetry |
+| BIZ-15 | P0 | Account closure and data takeout: on cancel or trial end, the owner can download their… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | privacy-terms-and-data-lifecycle |
+| BIZ-16 | P0 | Legal acceptance: ToS, privacy policy and data-processing terms accepted at signup and… | [privacy-terms-and-data-lifecycle](privacy-terms-and-data-lifecycle/spec.md) | LGL | Full (new, Wave 7) | yes | marketing-site-and-free-tools, plans-and-subscription, product-telemetry, workspace-and-team |
+| BIZ-17 | P0 | Privacy-safe product telemetry: anonymous site funnel, and in-product events (signup, d… | [product-telemetry](product-telemetry/spec.md) | TEL | Full (new, Wave 7) | yes | marketing-site-and-free-tools, plans-and-subscription |
+| BIZ-18 | P0 | Metrics: compute the north star and the 5 supporting metrics per org per month, plus MR… | [product-telemetry](product-telemetry/spec.md) | TEL | Full (new, Wave 7) | yes | plans-and-subscription, platform-admin-and-support |
+| BIZ-19 | P0 | Founder platform console: org list, plan, trial and usage; extend a trial; grant a comp… | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | plans-and-subscription |
+| BIZ-20 | P0 | Help centre: help articles, linked in context from the setup checklist and empty states | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | — |
+| BIZ-21 | P0 | Support contact: a published support channel outside the product, plus an owner-granted… | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | — |
+| BIZ-22 | P1 | Service status page and planned-maintenance notices to org owners | [platform-operations-and-trust](platform-operations-and-trust/spec.md) | OPS | Full (new, Wave 7) | **platform-operations-and-trust, platform-admin-and-support** | — |
+| BIZ-23 | P0 | Lifecycle notices to the org owner: trial ending, payment failed, payment received, lim… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | — |
+| BIZ-24 | P0 | Usage view for the owner: assets, users, AI runs and storage against the plan | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | platform-admin-and-support |
+| BIZ-25 | P0 | Catalogue of add-ons and one-off products (extra users, Setup Pack, import, kit), sold… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | platform-admin-and-support |
+| BIZ-26 | P0 | Founding offer: seat cap, discount term, price lock, annual prepay, pro-rata refund if… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | — |
+| BIZ-27 | P0 | Concierge onboarding: written scope, owner's time-boxed audited grant, import only via… | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | plans-and-subscription |
+| BIZ-28 | P0 | Label-kit order form: size, address, GSTIN, payment link, dispatch status by a fixed no… | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | plans-and-subscription |
+| BIZ-29 | P0 | Pre-printed codes can be unbound. A staff scan of an unbound code from the org's batch… | [asset-catalog](asset-catalog/spec.md) | CAT | Full (existing spec) | no: header update needed | marketing-site-and-free-tools |
+| BIZ-30 | P1 | Org branding L1: logo and one accent, on external surfaces only (link pages, notice hea… | [design-system](design-system/spec.md) | DS | Full (existing spec) | no: header update needed | — |
+| BIZ-31 | P1 | "Powered by" badge with org referral code; removable on customer links only with L2; al… | [secure-links](secure-links/spec.md) | LNK | Full (existing spec) | no: header update needed | marketing-site-and-free-tools, plans-and-subscription |
+| BIZ-32 | P2 | Custom domain for link pages (CNAME, managed TLS) | [secure-links](secure-links/spec.md) | LNK | Full (existing spec) | no: header update needed | — |
+| BIZ-33 | P2 | Custom sender domain for notices, operator-verified SPF/DKIM, fallback to the shared su… | [notifications](notifications/spec.md) | NTF | Full (existing spec) | no: header update needed | — |
+| BIZ-34 | P1 | Prepaid usage packs (AI runs, storage, +500 assets) | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | — |
+| BIZ-35 | P1 | Priority support entitlement: published response target on the off-product channel; mon… | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | plans-and-subscription |
+| BIZ-36 | P1 | Referral and partner programme: codes, attribution via the BIZ-09 signup source, commis… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | — |
+| BIZ-37 | P2 | Aggregated benchmark report | [insights-and-analytics](insights-and-analytics/spec.md) | INS | Outline | no: header update needed | — |
+| RNT-13 | P0 | Per-period billing schedule for long rentals in whole periods: each month's rent is pos… | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | RBS | Full (promoted, Wave 7) | yes | payments-and-tax-invoices |
+| FIN-11 | P0 | GST tax invoice and credit note for B2B rentals: GST fields, SAC per category, gapless… | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) | PTI | Full (promoted, Wave 7) | yes | — |
+
+### 3.1 Ownership clashes resolved (integrator)
+
+| ID | Clash | Resolution |
+|---|---|---|
+| BIZ-16 | The addendum names workspace-and-team; [WAVE-7-DECISIONS §3 #2](../strategy/WAVE-7-DECISIONS.md) and the LGL header name privacy-terms-and-data-lifecycle | **Owner: privacy-terms-and-data-lifecycle.** workspace-and-team holds only the hooks (WSP-047..049, `LEGAL_ACCEPTANCE_REQUIRED` on `org.create` and `member.acceptInvite`) and lists BIZ-16 as contributed |
+| BIZ-22 | platform-admin-and-support (ADM) and platform-operations-and-trust (OPS) both list it as owned; the addendum put it in ADM at P1 | **Owner: platform-operations-and-trust, in v1.** OPS builds the status page and incident notices (OPS-027, OPS-028). ADM drops BIZ-22 from its owned list and keeps `admin.maintenance.announce` (v1.x) as a contributor. The ADM header needs this edit (queued) |
+
+### 3.2 Other BIZ IDs with zero or more than one owner
+
+| ID | Finding | Action |
+|---|---|---|
+| BIZ-35 | ADM owns it; SUB lists it as contributed (the priority-support entitlement) | One owner (ADM). No clash; SUB and ADM must agree the entitlement name `priority_support` (they do) |
+| BIZ-27 | ADM owns it; SUB and MKT list it as contributed | One owner (ADM). No clash |
+| BIZ-29 | No spec header claims it. The proposed owner is asset-catalog; MKT's cross-spec asks (§5.z, CAT-010, CAT-026) describe the claimable code pool | Owner assigned here. asset-catalog gains the header claim in the I2 content pass (queued) |
+| BIZ-30 | Proposed owner design-system; no header or requirement mentions it. The design-system spec holds the palette work (DS-057, DS-058) but not the runtime accent slot | Owner assigned here. Needs a design-system requirement or a decision to defer (queued) |
+| BIZ-31 | Proposed owner secure-links; MKT contributes the badge link target. No secure-links header claim yet | Owner assigned. secure-links gains the claim in the I2 pass (queued); D-6 sets who may remove the badge |
+| BIZ-32 | Proposed owner secure-links; P2, needs a hosting ADR | Owner assigned; deferred |
+| BIZ-33 | Proposed owner notifications; P2; no header claim | Owner assigned; deferred |
+| BIZ-37 | Proposed owner insights-and-analytics, an outline (P2) | Allowed: the P0 check only fails for P0 IDs owned by an outline |
+| BIZ-30 and COM-06 | COM-06 (RESHAPE, branding fields only, reminders-and-channels) overlaps BIZ-30 org branding L1 | Different surfaces (notice header and templates vs. external accent). Ownership stays as listed; reminders-and-channels to note the link at promotion |
+
+No BIZ ID has zero owners in this table. Six (BIZ-29, 30, 31, 32, 33, 37) have a proposed owner that does not yet claim the ID in its header, which is a content change, not an ownership gap.
+
+### 3.3 Existing IDs whose scope narrows (owners unchanged)
+
+| ID | Owner | Change if D-13 is adopted |
+|---|---|---|
+| RNT-10 | recurring-billing-and-swaps | Scope narrows to proration and mid-term changes; the whole-period schedule moves to RNT-13 |
+| FIN-10 | payments-and-tax-invoices | Scope narrows to e-invoice (IRN), QR and full compliance; the basic tax invoice and credit note move to FIN-11 |
+| AI-09 | evidence-video-ai | Phase P2 to P1; owner unchanged |
+| COM-07, FND-07 | reminders-and-channels, data-export-and-integrations | Phase unchanged; COM-07 first in the P1 queue |
+
+The promotion of recurring-billing-and-swaps and payments-and-tax-invoices to full specs changes their **kind** in section 1 (RNT-10, RNT-11, FIN-06, FIN-07, FIN-10 stay as outline content inside a promoted file), not their owner.

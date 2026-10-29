@@ -777,7 +777,9 @@ Legend:
 - `scoped: <rule>`: allowed only under the attribute rule, checked in `can()`.
 - **Owner spec**: where the command or read scope is defined.
 
-Separation of duties applies to every `*.approve` key: the proposer can never approve their own proposal (WSP-024).
+Separation of duties applies to every `*.approve` key: the proposer can never approve their own proposal (WSP-024), **except** the solo-owner exception: an `owner` who is the only active member able to approve that proposal may approve it with a reason of 10 to 200 characters. The approval is written with `self_approved = true` and shown as "Self-approved (only approver)" (WSP-053..055; founder decision D-1, default recorded 2026-10-29 and pending confirmation). If D-1 is decided "ban", the owner cells below revert to `scoped: not proposer`.
+
+**Matrix and gate class.** This matrix says *who* may do a thing. The gate class of each command (`read`, `custody`, `money`, `growth`, `admin`, `lifecycle`, WSP-040) says *when*, by organization lifecycle state. Both must allow it. Platform operators are not in this matrix: their keys are in A.21.
 
 ### A.1 Read scope (drives navigation and sync)
 
@@ -803,8 +805,14 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `approvalPolicy.manage` | yes | no | no | no |
 | `session.revokeOthers` | yes | no | no | no |
 | `ai.settings.manage` | yes | no | no | no |
+| `legal.accept` (own; Terms, Privacy Notice) | yes | yes | yes | yes |
+| `account.delete` (own account) | yes | yes | yes | yes |
+| `legal.dpa.accept` (accept the DPA for the organization) | yes | no | no | no |
+| `org.close` (close the organization; covers `org.reopen`) | yes | no | no | no |
+| `privacyRequest.manage` (see and resolve privacy requests) | yes | no | no | no |
+| `securityNotice.read` (incident and breach notices addressed to the organization) | yes | no | no | no |
 
-`member.leave`, `profile.update` and `session.revoke` (own) are allowed for every role.
+`member.leave`, `profile.update` and `session.revoke` (own) are allowed for every role. So are `legal.accept` and `account.delete` (own), exactly like `member.leave`; the last four rows are owner only in v1 (privacy-terms-and-data-lifecycle LGL-OQ-13). `org.settings.manage` also holds the privacy contact (`privacyContact.update`) and decides who receives platform incident, maintenance and app-update notices (OPS-027), so those need no key of their own. Every row above is owned by workspace-and-team (hooks) or privacy-terms-and-data-lifecycle (LGL).
 
 ### A.3 Rentals, handover, return, inspection
 
@@ -814,7 +822,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `rental.reserve` | yes | yes | no | no | rental-golden-path |
 | `rental.cancel` | yes | yes | no | no | rental-golden-path |
 | `rental.amendDates.propose` | yes | yes | no | no | extensions (also covers `extension.decline`) |
-| `rental.amendDates.approve` | scoped: not proposer | scoped: approval policy, not proposer | no | no | extensions |
+| `rental.amendDates.approve` | scoped: not proposer, or solo-owner exception (WSP-053) | scoped: approval policy, not proposer | no | no | extensions |
 | `contract.render` | yes | yes | no | no | rental-golden-path |
 | `handover.scanOut` | yes | yes | yes | no | rental-golden-path |
 | `handover.recordCondition` | yes | yes | yes | no | rental-golden-path |
@@ -830,7 +838,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | Permission | owner | operations | warehouse | technician | Owner spec |
 |---|---|---|---|---|---|
 | `action.propose` | yes | yes | no | no | smart-actions |
-| `action.approve` | scoped: not proposer | scoped: approval policy, not proposer | no | no | smart-actions |
+| `action.approve` | scoped: not proposer, or solo-owner exception (WSP-053) | scoped: approval policy, not proposer | no | no | smart-actions |
 | `action.assign` | yes | yes | no | no | smart-actions |
 | `action.cancel` | yes | yes | no | no | smart-actions |
 | `action.start` | yes | yes | scoped: assigned to them | scoped: assigned to them | smart-actions |
@@ -847,7 +855,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `deposit.record` | yes | yes | no | no | rental-golden-path |
 | `deposit.release` | yes | yes | no | no | rental-golden-path |
 | `deposit.adjust.propose` | yes | yes | no | no | rental-golden-path |
-| `deposit.adjust.approve` | scoped: not proposer | no | no | no | rental-golden-path |
+| `deposit.adjust.approve` | scoped: not proposer, or solo-owner exception (WSP-053) | no | no | no | rental-golden-path |
 | `payment.record` | yes | scoped: must name a rental | no | no | rental-finance |
 
 ### A.6 Links, evidence, AI
@@ -890,7 +898,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `vendor.manage` (create, update, deactivate) | yes | yes | no | no | vendors |
 | `vendorAssignment.manage` (create, withdraw, cost propose) | yes | yes | no | no | vendors |
 | `vendorAssignment.verify` (verify, reopen) | yes | yes | no | scoped: REPAIR assigned to them | vendors |
-| `vendorAssignment.cost.approve` (approve, reject) | scoped: not proposer | scoped: approval policy, not proposer | no | no | vendors |
+| `vendorAssignment.cost.approve` (approve, reject) | scoped: not proposer, or solo-owner exception (WSP-053) | scoped: approval policy, not proposer | no | no | vendors |
 | `vendor.handoff` | yes | yes | scoped: REPAIR assigned to them | scoped: REPAIR assigned to them | vendors |
 | `vendor.receiveBack` | yes | yes | scoped: REPAIR assigned to them | scoped: REPAIR assigned to them | vendors |
 
@@ -917,11 +925,18 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `payment.reverse` | yes | no | no | no | rental-finance |
 | `pricePolicy.manage` | yes | no | no | no | rental-finance |
 | `charge.propose` | yes | yes | no | no | rental-finance |
-| `charge.approve` | scoped: not proposer | no | no | no | rental-finance |
+| `charge.approve` | scoped: not proposer, or solo-owner exception (WSP-053) | no | no | no | rental-finance |
 | `charge.reject` | scoped: not proposer (the proposer may withdraw) | scoped: own proposal only (withdraw) | no | no | rental-finance |
 | `charge.reverse` | yes | no | no | no | rental-finance |
 | `invoice.manage` | yes | scoped: one rental | no | no | rental-finance |
 | `invoiceTemplate.manage` | yes | no | no | no | rental-finance |
+| `billingSchedule.manage` (repost a reversed billing period) | yes | no | no | no | recurring-billing-and-swaps |
+| `taxSettings.manage` (tax profile, rules, numbering series, e-invoice flag) | yes | no | no | no | payments-and-tax-invoices |
+| `taxInvoice.issue` (issue a GST tax invoice, render its PDF) | yes | no | no | no | payments-and-tax-invoices |
+| `creditNote.propose` | yes | no | no | no | payments-and-tax-invoices |
+| `creditNote.approve` | scoped: not proposer, or solo-owner exception (WSP-053; PTI-OQ-26 asks whether D-1 covers it) | no | no | no | payments-and-tax-invoices |
+
+PTI Appendix E asked for its four keys "in A.4"; they are placed here in A.11 with the other money keys. The `tax_invoicing` platform flag is a separate gate (PTI-001) and not a permission. `billingSchedule.manage` is requested by recurring-billing-and-swaps; its schedule reads use `finance.read`.
 
 ### A.12 AI intake
 
@@ -995,6 +1010,48 @@ Rows are inert while the IP gate is closed.
 | `call.recording.play` | yes | yes | no | no | ai-voice-receptionist |
 | `call.review` | scoped: not the proposer of an action it approves | scoped: same | no | no | ai-voice-receptionist |
 
+### A.19 Plans and billing (Gearlivo's own invoice to the organization)
+
+Rows are owned by plans-and-subscription (SUB). `operations`, `warehouse` and `technician` see no plan screen, price, invoice or usage; they only receive the replicated plan-status row that disables a button with one fixed line (SUB-053).
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `plan.read` (plan, usage, own invoices) | yes | no | no | no | plans-and-subscription |
+| `plan.manage` (order, change, cancel) | yes | no | no | no | plans-and-subscription |
+| `billingProfile.manage` (billing details, GSTIN) | yes | no | no | no | plans-and-subscription |
+| `referral.read` (v1.x) | yes | no | no | no | plans-and-subscription |
+
+### A.20 Support access and service orders
+
+| Permission | owner | operations | warehouse | technician | Owner spec |
+|---|---|---|---|---|---|
+| `supportAccess.manage` (create and revoke a support grant) | yes | no | no | no | platform-admin-and-support |
+| `supportAccess.read` (grants and the access log) | yes | no | no | no | platform-admin-and-support |
+| `serviceOrder.read` (concierge and setup orders for this organization) | yes | yes | no | no | platform-admin-and-support |
+| `serviceOrder.confirm` (confirm a delivered order or ask for changes) | yes | no | no | no | platform-admin-and-support |
+
+An owner cannot extend an active grant (ADM-016). A support actor inside a grant never holds any key outside the grant's scope allowlist (ADM-020); every money, custody, approval, member, settings, link, notice and export key is off for it.
+
+### A.21 Platform operator keys (outside the role matrix)
+
+These keys belong to platform operator actors (the founder, `platform_owner`, in v1). They are kept in a separate table in `packages/domain`, never evaluated by `can()` for an organization member, and cannot be placed in a custom role (CFG-02, ADM-001). Operator commands run through the operator pipeline (ADM-003). A platform operator reads no tenant business data without an owner grant (ADM-006).
+
+| Key | `platform_owner` (v1) | `platform_support` (v1.x) | Owner spec | Used for |
+|---|---|---|---|---|
+| `platform.org.read` | yes | yes | platform-admin-and-support | Tenant lookup, metadata and usage |
+| `platform.org.manage` | yes | no | platform-admin-and-support | Plan state, trial, complimentary plan, abuse flag, suspend |
+| `platform.support.open` | yes | yes | platform-admin-and-support | Open a support session inside a grant |
+| `platform.serviceOrder.manage` | yes | yes | platform-admin-and-support | Concierge and setup service orders |
+| `platform.maintenance.announce` (v1.x) | yes | no | platform-admin-and-support | Console version of the maintenance notice |
+| `platform.billing.read` | yes | no | plans-and-subscription | Plan list, open orders, renewals, trials, MRR |
+| `platform.billing.manage` | yes | no | plans-and-subscription | Catalogue, offer, orders, payments, entitlement override |
+| `platform.referral.manage` (v1.x) | yes | no | plans-and-subscription | Partners, commission payouts |
+| `platform.metrics.read` | yes | no | product-telemetry (also named by platform-admin-and-support) | Telemetry dashboard and aggregates |
+| `platform.kitOrder.manage` | yes | no | marketing-site-and-free-tools (ADM to adopt) | Label-kit orders and print file |
+| `platform.breach.notify` | yes | no | privacy-terms-and-data-lifecycle (named `breach.notify` there) | Send a breach notice |
+
+Duplicates settled: `platform.metrics.read` is named by both ADM and TEL (one key). `platform.org.manage` (ADM) and `platform.billing.manage` (SUB) both reach plan changes; whether they are one key is queued for the founder. Privacy-queue and archive access (LGL-038) rides on the ADM platform-schema ADR (ADR-0019, to be written).
+
 ### Resolutions
 
 - **Separation of duties on owner rows.** smart-actions and extensions listed `action.approve` and `rental.amendDates.approve` as plain `yes` for the owner, while vendors, finance and deposits say "not proposer". The stricter form applies to every `*.approve` key, so the owner rows read `scoped: not proposer`. The rest of the matrix is unchanged.
@@ -1003,4 +1060,7 @@ Rows are inert while the IP gate is closed.
 - **`vendorAssignment.verify` vs `repair.verify`.** Technicians may verify only a vendor job on their own REPAIR action through `vendorAssignment.verify`; `repair.verify` stays owner and operations. Both keys stay as proposed because they gate different commands.
 - **`conversation.read` for warehouse.** Stays `no` (MSG-OQ-05) until decided.
 - **Other keys** (`ai.settings.manage`, `asset.retire`, `asset.cost.read`, `link.issue` for warehouse) match across specs; no conflict was found.
+- **Wave 7 solo-owner exception (D-1).** Every `*.approve` owner cell reads `scoped: not proposer, or solo-owner exception (WSP-053)` (default; reverts if D-1 is decided "ban"). The earlier resolution above ("the proposer can never approve") now has this one exception.
+- **Wave 7 keys added by the integrator:** SUB (4, A.19), LGL and WSP (6, A.2), ADM (4, A.20), PTI (4, A.11), RBS (1, A.11), and 11 operator keys (A.21). TEL, OPS, REL, MKT, GP, ONB, DS, EVD, SHL, HOM and SA add no organization key.
+- **`pricePolicy.manage` stays owner only** (A.11). The first-rental quick start (ONB-S10) lets an operations user create a rate only with this key, so an operations user sees "Ask an owner to set the rate" (ONB-050). Whether operations should hold it is queued.
 - **Keys of outline-only specs** (`parts.adjust`, `role.manage`) are not listed. They enter when their spec is promoted.

@@ -1,32 +1,39 @@
 # Founder review guide
 
 - **Date:** 2026-10-29
-- **State:** All specs written and integrated (Waves 0–6). Wave 6 added Gate-1 research notes for all 13 outlines and Draft code standards in [`docs/standards/`](../standards/README.md). **Nothing is Approved yet**, so no product code may start (spec gate, AGENTS.md).
+- **State:** All specs written and integrated (Waves 0–7). Wave 6 added Gate-1 research notes for the 13 outlines and Draft code standards in [`docs/standards/`](../standards/README.md). Wave 7 added the sellability specs (7 new, 2 promoted outlines, 8 amended) and the founder decisions memo. **Nothing is Approved yet**, so no product code may start (spec gate, AGENTS.md).
+- **Read first:** [`docs/strategy/WAVE-7-DECISIONS.md`](../strategy/WAVE-7-DECISIONS.md). It lists what is already decided (H-27…H-30), what all the experts agree on, and the 13 decisions (D-1…D-13) that need you. Every Wave 7 spec assumes the recommended default for now.
 - **Your job:** read, decide, and move specs from **Draft → Approved**.
 
 ## 1. What exists
 
 | | Count |
 |---|---|
-| Full specs (P0 + 2 future, IP-gated) | 21 |
-| Outline specs (P1/P2) | 13 |
-| Requirements (EARS) | 1,072 |
-| Acceptance tests (Given/When/Then) | 1,207 |
-| PRD IDs with exactly one owner | 110 / 110 ([COVERAGE](COVERAGE.md)) |
-| Commands in the registry / error codes | 174 / 92 ([commands-and-sync §5](commands-and-sync/spec.md)) |
-| Permission keys in the role matrix | ~104 ([workspace-and-team Appendix A](workspace-and-team/spec.md)) |
-| Open questions with a proposed default | 288 ([OPEN-QUESTIONS](OPEN-QUESTIONS.md)) |
-| Research notes (Gate 1) | 34 / 34 specs ([docs/research](../research/)) |
+| Specs in total | 41 (30 full or promoted, 11 outline) |
+| Full specs: P0 (19) · Wave 7 new (7) · Wave 7 promoted from outline (2, v1 slice only) · future, IP-gated (2) | 30 |
+| Outline specs (P1/P2) | 11 |
+| Requirements (EARS) | 1,547 |
+| Acceptance tests (Given/When/Then) | 1,797 |
+| PRD IDs with exactly one owner | 110 / 110 ([COVERAGE](COVERAGE.md) §1) |
+| Proposed addendum IDs (BIZ-01…37, RNT-13, FIN-11), one owner each, pending D-13 | 39 ([COVERAGE](COVERAGE.md) §3) |
+| Commands in the registry / error codes | 276 / 130, plus 13 system jobs ([commands-and-sync §5](commands-and-sync/spec.md)) |
+| Permission keys | 123 organization keys in the role matrix (A.1–A.20) and 11 platform operator keys (A.21) ([workspace-and-team Appendix A](workspace-and-team/spec.md)) |
+| Open questions with a proposed default | 484 ([OPEN-QUESTIONS](OPEN-QUESTIONS.md)); rebuilt by script in Wave 7, which now includes rows the Wave 6 file skipped |
+| Research notes (Gate 1) | 41 / 41 specs ([docs/research](../research/)) |
 | Code standards (Draft) | 10 docs, 186 `STD-` rules, 9 path rules, 7 skills; 10 `STD-OQ` + 5 points to confirm ([standards README](../standards/README.md)) |
-| Founder decisions recorded | H-1 … H-26 ([PLAN §5](PLAN.md#5-founder-decisions-defaults-accepted-2026-10-27)) |
-| Clickable prototype (57 screens) | `cd docs/prototype && pnpm dev` → http://localhost:5180 |
+| Founder decisions recorded | H-1 … H-30 ([PLAN §5](PLAN.md#5-founder-decisions-defaults-accepted-2026-10-27)); D-1 … D-13 waiting ([WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md)) |
+| Integration queue | 100 rows ([INTEGRATION-QUEUE](INTEGRATION-QUEUE.md)); Wave 7 rows #63–#100 |
+| Clickable prototype (57 screens) | `cd docs/prototype && pnpm dev` → http://localhost:5180 (not updated in Wave 7) |
 
-**Integrity checks** (2026-10-28):
-- 0 duplicate IDs
-- 0 untested requirements
-- 0 tests citing unknown requirements
-- 0 bare `OQ-`
-- 0 broken links
+The requirement and test counts are a snapshot taken while the Wave 7 content pass (I2) was still editing six specs; they can rise slightly. Counts come from a script over `docs/specs/*/spec.md` (definitions in the requirements and test sections; the traceability table is not counted).
+
+**Integrity checks** (2026-10-29, Wave 7 integrator):
+- 0 duplicate requirement, test, open-question, screen, command or error IDs
+- 0 requirements without a test, 0 tests citing an unknown requirement
+- 1 bare open-question ID (OPT-003 in platform-operations-and-trust, queued as #99; two other matches are the format examples in `_vocabulary.md` and PLAN)
+- 0 broken relative links in the files the integrator changed and in the 9 new or promoted specs
+- Registry: every command and error code named in the 9 new specs is in the registry or listed as an alias; the exceptions are in [commands-and-sync §5.1 resolutions](commands-and-sync/spec.md#51-path-registry)
+- Non-overlap lint: 37 warnings outside §2 in the Wave 7 specs, all negations, the Data Protection Board, or "reply within N hours" (queue #100)
 
 ## 2. Blockers before ANY code
 
@@ -46,8 +53,9 @@
 | 4. Service and money | [service-and-replacement](service-and-replacement/spec.md), [extensions](extensions/spec.md), [vendors](vendors/spec.md), [rental-finance](rental-finance/spec.md) | Where rules about money and custody bite |
 | 5. AI, comms, views | [ai-intake](ai-intake/spec.md), [notifications](notifications/spec.md), [search-and-history](search-and-history/spec.md), [home-and-reports](home-and-reports/spec.md), [onboarding-and-import](onboarding-and-import/spec.md) | These depend on all the above |
 | 6. IP-gated future | [rental-messaging](rental-messaging/spec.md), [ai-voice-receptionist](ai-voice-receptionist/spec.md) | Review the shape now; code waits for B1 |
-| 7. Outlines | The 13 outline specs in the [index](README.md) | Check intent and verdicts only; new OQs and queue rows 54–62 came from Wave 6 research |
+| 7. Outlines | The 11 remaining outline specs in the [index](README.md) (recurring-billing-and-swaps and payments-and-tax-invoices were promoted in Wave 7) | Check intent and verdicts only; new OQs and queue rows 54–62 came from Wave 6 research |
 | 8. Code standards | [standards README](../standards/README.md) first (STD-OQ-01..10, points to confirm), then the doc for the stack you will build first | Approve before the first build slice; rules and skills point at these docs |
+| 9. Sellability (Wave 7) | **First:** [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md), then [plans-and-subscription](plans-and-subscription/spec.md), [privacy-terms-and-data-lifecycle](privacy-terms-and-data-lifecycle/spec.md), [platform-admin-and-support](platform-admin-and-support/spec.md), [product-telemetry](product-telemetry/spec.md), [platform-operations-and-trust](platform-operations-and-trust/spec.md), [mobile-release-and-versioning](mobile-release-and-versioning/spec.md), [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md), then the two promoted v1 slices [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) and [payments-and-tax-invoices](payments-and-tax-invoices/spec.md), and last the Wave 7 amendments (look for "Wave 7" in workspace-and-team §4.8–4.14, rental-golden-path §4.15, onboarding-and-import §4.11, design-system E.8, evidence-video-ai §4.7, app-shell, home-and-reports, smart-actions) | These are what make Gearlivo sellable: plans, legal, support, metrics, backups, the Play release and the public site. Each requirement is tagged `v1` or `v1.x`, so you can approve the `v1` subset. B1 gates every outward-facing or money-taking part |
 
 **For each spec, read in this order:**
 1. §1 job
@@ -71,6 +79,10 @@ Then open the matching prototype screen.
 | Messaging exceptions (`MessageList`, conversation links, vendor conversations) | design-system DS-043, secure-links LNK-043, vendors | They exist only inside rental-messaging (IP-gated) |
 | Queue #40: move CFG-04 (extra equipment categories) to asset-catalog? | [INTEGRATION-QUEUE](INTEGRATION-QUEUE.md) | A COVERAGE ownership change |
 | Queue #51: who owns `return.request` (a recipient's "Request return")? Proposed: rental-golden-path | INTEGRATION-QUEUE | A command without an owner |
+| D-1 solo-owner approval (WSP-053…055, owner cells in Appendix A) | workspace-and-team §4.12 · [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md) | Without it a one-person org can never adjust a deposit. Default: self-approve with a reason and a visible flag. Queue #97 lists what reverts if you say no |
+| Activation definition (setup complete vs first real handover) | queue #63 · ONB-004 · TEL-OQ-03 | Drives the trial banner, the 14-day window and your north-star metric |
+| Concierge rate-setting, `pricePolicy.manage` owner only, archive hard delete | queue #64, #65, #73 | Three small decisions that change what a Setup Pack promises and what the first-rental page can do |
+| New ADRs and amendments before the sellable specs can be Approved | queue #66–#70 (ADR-0019 support access, 0015/0016 amendments, 0010 amendment, payment gateway, hosting) | Several Wave 7 specs depend on them |
 
 ## 5. Spikes (throwaway code in `spikes/<name>/`, each with a `RESULT.md`)
 

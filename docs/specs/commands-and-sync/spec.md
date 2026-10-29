@@ -169,7 +169,7 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 | CMD-048 | When the session expires while commands are queued (CMD-019), the app shall show a re-auth sheet that names the original user's email and the number of saved changes, shall not clear the current screen, and shall refuse a different account's sign-in as the owner of those commands. | event | §9.2 |
 | CMD-049 | When the server responds `UNSUPPORTED_VERSION`, the app shall show a blocking update-required screen that states the saved changes are safe, offers "Update app", and offers no way to discard them. | event | §9.2 |
 | CMD-050 | When the user signs out with unsynced commands, the dialog shall show the count, "Sync now" (disabled with "Needs connection" while offline) and "Sign out and discard", the latter requiring a second confirmation step that repeats the count (CMD-029). | event | §9.4 |
-| CMD-051 | The registry shall assign every command type exactly one path kind from `online-only`, `offline-capable`, `link-api`, `inbound-webhook` or `read`; the system shall verify the signature of every `inbound-webhook` request before any processing, and shall apply each provider event at most once, keyed by the provider event id. | ubiquitous | §9.2 |
+| CMD-051 | The registry shall assign every command type exactly one path kind from `online-only`, `offline-capable`, `link-api`, `public-api`, `inbound-webhook` or `read` (amended 2026-10-29, Wave 7: `public-api` for anonymous, rate-limited, gate-checked public calls, MKT and LGL); the system shall verify the signature of every `inbound-webhook` request before any processing, and shall apply each provider event at most once, keyed by the provider event id. | ubiquitous | §9.2 |
 
 ## 5. Commands
 
@@ -185,186 +185,299 @@ Every entry has exactly one path kind (CMD-004, CMD-051):
 | `offline-capable` | Staff command that records a physical fact where it happened. Queued on the device (CMD-007). |
 | `link-api` | Called by an external party with a capability token, not a session. Always online. Follows the link envelope (LNK-022..027). |
 | `inbound-webhook` | A provider-originated HTTP route outside the command pipeline, like the sign-in routes. Authenticated by the provider's signature, idempotent on the provider event id, no `command_id`. |
+| `public-api` | **Wave 7 (marketing-site-and-free-tools).** An anonymous call from a public page or email link: no session, no organization, no capability token (a signed withdrawal token is allowed). Rate-limited, gate-checked (`PUBLIC_SURFACE_CLOSED`), never offline-queued, writes no organization data, no `command_log` row with an org. Idempotent on a request key. Distinct from `link-api`, which always carries a capability token. Needs CMD-004 and CMD-051 to name it (queue) |
 | `read` | An online query with no `command_id` and no `command_log` row. Runs `authenticate → org check → can() → validate → read` under `SET LOCAL app.org_id`. Disabled offline (CMD-005). |
 
 Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`, `calls.list` and similar) are SQL on the device, not server calls, and are not registered. The IP-gated column marks entries that exist only behind H-23: no code until the employment/IP check passes.
 
-| Command | Path | Owner spec | IP-gated? | Notes |
-|---|---|---|---|---|
-| `rental.createDraft` | online-only | rental-golden-path | no | Draft plus price preview |
-| `rental.reserve` | online-only | rental-golden-path | no | Only draft to reserved transition; carries `preview_hash`, may return `PRICE_CHANGED` (queue #11) |
-| `rental.amendDates` | online-only | extensions | no | Umbrella name from the initial registry, kept for continuity. Implemented as `rental.amendDates.propose` and `.approve`; do not call it directly (Resolutions) |
-| `rental.cancel` | online-only | rental-golden-path | no |  |
-| `deposit.record` | online-only | rental-golden-path | no |  |
-| `deposit.release` | online-only | rental-golden-path | no |  |
-| `deposit.adjust.propose` | online-only | rental-golden-path | no | Approval flow, separation of duties |
-| `deposit.adjust.approve` | online-only | rental-golden-path | no | Not the proposer |
-| `payment.record` | online-only | rental-finance | no | Money command, `command_id` required |
-| `action.propose` | online-only | smart-actions | no | Accepts `supersedes_action_id` (queue #20); also called in-process by `ai.proposal.accept` |
-| `action.approve` | online-only | smart-actions | no | Not the proposer; also runs EXTEND date effect (SA-031) |
-| `action.assign` | online-only | smart-actions | no |  |
-| `action.cancel` | online-only | smart-actions | no |  |
-| `inspection.markReady` | online-only | rental-golden-path | no | Blocked by open repair (queue #21) |
-| `member.invite` | online-only | workspace-and-team | no |  |
-| `member.changeRole` | online-only | workspace-and-team | no |  |
-| `link.issue` | online-only | secure-links | no | URL returned once; purpose `conversation` added by rental-messaging |
-| `link.revoke` | online-only | secure-links | no |  |
-| `evidence.createUpload` | online-only | evidence-video-ai | no | Starts multipart upload |
-| `evidence.completeUpload` | online-only | evidence-video-ai | no | Uploader only |
-| `ai.finding.review` | online-only | evidence-video-ai | no |  |
-| `handover.acknowledge` | link-api | rental-golden-path | no | Purpose `handover_ack`, single use. The on-device path is `handover.acknowledgeOnDevice` |
-| `vendor.evidence.createUpload` | link-api | evidence-video-ai | no | Purpose `vendor_upload`; does not consume the link |
-| `vendor.evidence.completeUpload` | link-api | evidence-video-ai | no | Consumes the link |
-| `handover.scanOut` | offline-capable | rental-golden-path | no |  |
-| `handover.recordCondition` | offline-capable | rental-golden-path | no |  |
-| `handover.complete` | offline-capable | rental-golden-path | no | One per line; the last line completes DELIVER |
-| `return.scanIn` | offline-capable | rental-golden-path | no |  |
-| `return.recordAccessories` | offline-capable | rental-golden-path | no |  |
-| `inspection.record` | offline-capable | rental-golden-path | no |  |
-| `action.start` | offline-capable | smart-actions | no | All action types |
-| `action.addObservation` | offline-capable | smart-actions | no |  |
-| `evidence.capture` | offline-capable | evidence-video-ai | no | Also used with step `catalog` (asset-catalog, CAT-016) |
-| `org.create` | online-only | workspace-and-team | no |  |
-| `member.resendInvite` | online-only | workspace-and-team | no |  |
-| `member.revokeInvite` | online-only | workspace-and-team | no |  |
-| `member.acceptInvite` | online-only | workspace-and-team | no | Invite token plus matching signed-in email |
-| `member.remove` | online-only | workspace-and-team | no |  |
-| `member.leave` | online-only | workspace-and-team | no |  |
-| `org.settings.update` | online-only | workspace-and-team | no | Also carries org default locale (queue #35) |
-| `approvalPolicy.update` | online-only | workspace-and-team | no |  |
-| `profile.update` | online-only | workspace-and-team | no |  |
-| `session.revoke` | online-only | workspace-and-team | no | Cited by app-shell (SHL-010); owned here |
-| `org.switch` | online-only | app-shell | no | No `can()` key: membership check; `ORG_SWITCH_BLOCKED` when unsynced commands exist |
-| `model.create` | online-only | asset-catalog | no |  |
-| `model.update` | online-only | asset-catalog | no | Also archives and restores |
-| `asset.create` | online-only | asset-catalog | no |  |
-| `asset.update` | online-only | asset-catalog | no |  |
-| `asset.retire` | online-only | asset-catalog | no |  |
-| `asset.markLost` | online-only | asset-catalog | no |  |
-| `asset.markFound` | online-only | asset-catalog | no |  |
-| `label.generate` | online-only | asset-catalog | no | PDF link valid 15 minutes |
-| `customer.create` | online-only | customers | no | May return the `POSSIBLE_DUPLICATE` warning (not an error) |
-| `customer.update` | online-only | customers | no |  |
-| `recipient.create` | online-only | customers | no |  |
-| `recipient.update` | online-only | customers | no |  |
-| `recipient.deactivate` | online-only | customers | no |  |
-| `contact.change.propose` | online-only | customers | no |  |
-| `contact.verify` | online-only | customers | no |  |
-| `contact.resendVerification` | online-only | customers | no |  |
-| `link.resolve` | link-api | secure-links | no | Safe GET, token in `Authorization` header; never consumes |
-| `link.otp.request` | link-api | secure-links | no |  |
-| `link.otp.verify` | link-api | secure-links | no |  |
-| `link.list` | read | secure-links | no | Staff panel query by record; not synced; needs `link.read` |
-| `action.reject` | online-only | smart-actions | no | Not the proposer |
-| `action.block` | online-only | smart-actions | no |  |
-| `action.unblock` | online-only | smart-actions | no |  |
-| `action.amend` | online-only | smart-actions | no | Blocked while `executing` (SA-029) |
-| `contract.render` | online-only | rental-golden-path | no | Immutable PDF revision; `TERMS_TEMPLATE_MISSING` |
-| `handover.acknowledgeOnDevice` | offline-capable | rental-golden-path | no | On-device signature path of GP-016; permission reuses `handover.complete` |
-| `evidence.presignParts` | online-only | evidence-video-ai | no | Fresh part URLs, same uploader |
-| `evidence.abortUpload` | online-only | evidence-video-ai | no | Frees the multipart on retake (EVD-026) |
-| `vendor.evidence.presignParts` | link-api | evidence-video-ai | no | Purpose `vendor_upload`; does not consume the link |
-| `ai.settings.update` | online-only | evidence-video-ai | no | Also turns AI intake on or off |
-| `issue.report` | link-api | service-and-replacement | no | Capability link, or the public `public_code` path (rate-limited, no customer data returned); ai-intake runs in-process |
-| `service.quarantine` | online-only | service-and-replacement | no |  |
-| `replacement.reserve` | online-only | service-and-replacement | no |  |
-| `replacement.complete` | online-only | service-and-replacement | no | Completes REPLACE; new unit must be acknowledged |
-| `repair.recordCost` | online-only | service-and-replacement | no | Insert-only cost line or reversal |
-| `repair.verify` | online-only | service-and-replacement | no | Vendor-route REPAIR `executing` to `verified`; see Resolutions on overlap with `vendorAssignment.verify` |
-| `repair.recordDiagnosis` | offline-capable | service-and-replacement | no | Insert-only |
-| `repair.recordResult` | offline-capable | service-and-replacement | no | Completes in-house REPAIR (vendor route from `verified`) |
-| `rental.amendDates.propose` | online-only | extensions | no | EXTEND propose; convert a `requested` action |
-| `rental.amendDates.approve` | online-only | extensions | no | Thin alias of `action.approve` for EXTEND; dates change in the same transaction |
-| `extension.request` | link-api | extensions | no | Purpose `extension_request` or `recipient_device_page`; consumes one use |
-| `extension.decline` | online-only | extensions | no | `requested` to `cancelled`, reason `declined` |
-| `return.request` | link-api | unassigned (LNK-OQ-09) | no | Reserved name only: typed COLLECT/RETURN request from the device page. Not buildable until a spec owns it |
-| `vendor.create` | online-only | vendors | no |  |
-| `vendor.update` | online-only | vendors | no |  |
-| `vendor.deactivate` | online-only | vendors | no |  |
-| `vendorAssignment.create` | online-only | vendors | no |  |
-| `vendorAssignment.withdraw` | online-only | vendors | no |  |
-| `vendorAssignment.cost.propose` | online-only | vendors | no |  |
-| `vendorAssignment.cost.approve` | online-only | vendors | no | Not the proposer; shared approval function (SA-032, queue #17) |
-| `vendorAssignment.cost.reject` | online-only | vendors | no | Not the proposer |
-| `vendorAssignment.verify` | online-only | vendors | no | Action `verified`, spend recorded, link revoked |
-| `vendorAssignment.reopen` | online-only | vendors | no | Round + 1; action stays `executing` |
-| `vendor.handoff` | offline-capable | vendors | no | Custody to vendor; unit `repair` (H-26) |
-| `vendor.receiveBack` | offline-capable | vendors | no | Custody to stock; unit `inspection` |
-| `vendor.accept` | link-api | vendors | no | Purpose `vendor_assignment`, OTP grant |
-| `vendor.decline` | link-api | vendors | no | Purpose `vendor_assignment`, OTP grant |
-| `vendor.updatePromise` | link-api | vendors | no | Purpose `vendor_assignment`, OTP grant |
-| `vendor.reportDone` | link-api | vendors | no | Purpose `vendor_assignment`, OTP grant |
-| `pricePolicy.create` | online-only | rental-finance | no |  |
-| `pricePolicy.supersede` | online-only | rental-finance | no |  |
-| `charge.propose` | online-only | rental-finance | no |  |
-| `charge.approve` | online-only | rental-finance | no | Not the proposer |
-| `charge.reject` | online-only | rental-finance | no |  |
-| `charge.reverse` | online-only | rental-finance | no | Append-only reversal |
-| `payment.reverse` | online-only | rental-finance | no | Full-amount reversal entry |
-| `invoice.createDraft` | online-only | rental-finance | no |  |
-| `invoice.renderPdf` | online-only | rental-finance | no |  |
-| `invoiceTemplate.update` | online-only | rental-finance | no |  |
-| `pricing.preview` | read | rental-finance | no | Reserved in vocabulary 13; `finance.read` any scope |
-| `finance.customerBalance` | read | rental-finance | no | `finance.read` full |
-| `finance.statement` | read | rental-finance | no | `finance.read` full |
-| `finance.statementPdf` | read | rental-finance | no | `finance.read` full |
-| `finance.receivables` | read | rental-finance | no | `finance.read` full |
-| `finance.rentalMoney` | read | rental-finance | no | `finance.read` rental scope or full |
-| `ai.intake.create` | online-only | ai-intake | no | Also an in-process call from `issue.report` as `system` |
-| `ai.intake.retry` | online-only | ai-intake | no |  |
-| `ai.proposal.accept` | online-only | ai-intake | no | Optional `edits` is the edit-and-accept path; there is no `ai.proposal.edit` |
-| `ai.proposal.reject` | online-only | ai-intake | no |  |
-| `notice.retry` | online-only | notifications | no |  |
-| `notificationPreference.update` | online-only | notifications | no |  |
-| `orgContact.update` | online-only | notifications | no |  |
-| `preference.optOut` | link-api | notifications | no | Purpose `preference_opt_out`; replaces `notice.preference.optOut`; unlimited uses |
-| `POST /webhooks/resend` | inbound-webhook | notifications | no | Resend delivery events: signature verified, idempotent (NTF-022) |
-| `notices.list` | read | notifications | no | `notice.read` |
-| `notice.detail` | read | notifications | no | `notice.read` |
-| `notices.needsAttention` | read | notifications | no | `notice.read` |
-| `notices.backlog` | read | notifications | no | `notice.read` |
-| `history.fetchOlder` | read | search-and-history | no | Role-projected page older than a cursor |
-| `history.export` | read | search-and-history | no | Streamed file; audit `history.exported`; `history.export` permission |
-| `export.request` | online-only | home-and-reports | no | Creates an export job; audit |
-| `export.estimate` | read | home-and-reports | no |  |
-| `export.list` | read | home-and-reports | no |  |
-| `export.status` | read | home-and-reports | no |  |
-| `export.download` | read | home-and-reports | no | `export.download` returns a presigned URL and writes an audit entry |
-| `import.upload` | online-only | onboarding-and-import | no |  |
-| `import.validate` | online-only | onboarding-and-import | no | Creates no business record; may run many times |
-| `import.commit` | online-only | onboarding-and-import | no | Returns 202, background job (ADR-0010) |
-| `import.revert` | online-only | onboarding-and-import | no | Compensating events, `voided` flag, no deletes (queue #43) |
-| `importTemplate.save` | online-only | onboarding-and-import | no |  |
-| `demo.create` | online-only | onboarding-and-import | no | Returns 202, background job |
-| `demo.remove` | online-only | onboarding-and-import | no | Returns 202, background job |
-| `onboarding.progress` | read | onboarding-and-import | no |  |
-| `import.get` | read | onboarding-and-import | no |  |
-| `import.list` | read | onboarding-and-import | no |  |
-| `import.rows` | read | onboarding-and-import | no |  |
-| `importTemplate.list` | read | onboarding-and-import | no |  |
-| `client-config` | read | app-shell | no | Returns `min_app_version` per platform for the update-required check before a command is sent |
-| `receptionist.settings.update` | online-only | ai-voice-receptionist | yes (H-23) | Provider credentials stored, never returned |
-| `call.proposal.accept` | online-only | ai-voice-receptionist | yes (H-23) | Thin wrapper over `ai.proposal.accept` after `call.review` |
-| `call.proposal.reject` | online-only | ai-voice-receptionist | yes (H-23) | Thin wrapper over `ai.proposal.reject` |
-| `call.callback.schedule` | online-only | ai-voice-receptionist | yes (H-23) |  |
-| `call.callback.complete` | online-only | ai-voice-receptionist | yes (H-23) | Reason codes, no free text |
-| `call.subject.attach` | online-only | ai-voice-receptionist | yes (H-23) | Posts one `voice_transcript` message |
-| `call.recording.requestUrl` | read | ai-voice-receptionist | yes (H-23) | Signed URL, 5 minutes, single use; writes an audit event |
-| `telephony.event.ingest` | inbound-webhook | ai-voice-receptionist | yes (H-23) | Provider signature verified, idempotent (AVR-005); no user session |
-| `conversation.open` | online-only | rental-messaging | yes (H-23) |  |
-| `conversation.close` | online-only | rental-messaging | yes (H-23) | Revokes `conversation` links |
-| `message.send` | online-only | rental-messaging | yes (H-23) | Staff send: window, consent, translation review, sensitivity checks |
-| `message.redact` | online-only | rental-messaging | yes (H-23) | Tombstone |
-| `conversation.markRead` | online-only | rental-messaging | yes (H-23) | Best effort |
-| `conversation.summarise` | online-only | rental-messaging | yes (H-23) |  |
-| `messagingConsent.revoke` | online-only | rental-messaging | yes (H-23) |  |
-| `messaging.settings.update` | online-only | rental-messaging | yes (H-23) |  |
-| `message.translate.preview` | read | rental-messaging | yes (H-23) | No write; translation, back-translation, fact check, preview ID |
-| `message.sendFromLink` | link-api | rental-messaging | yes (H-23) | Link variant of `message.send`; purpose `conversation`, after OTP |
-| `messagingConsent.grant` | link-api | rental-messaging | yes (H-23) | Phone code step, then consent version appended |
-| `messagingConsent.revokeFromLink` | link-api | rental-messaging | yes (H-23) |  |
-| `POST /webhooks/whatsapp` | inbound-webhook | rental-messaging | yes (H-23) | Signature verified, idempotent (MSG-023, MSG-024); `GET` answers the verification challenge |
-| `message.appendTranscript` | online-only | rental-messaging | yes (H-23) | Internal system command (in-process, actor `system`) called by ai-voice-receptionist (MSG-032); no HTTP route |
+**Wave 7 columns.**
+- `plan_gate` (from plans-and-subscription §5.2): `none`, or the gate that applies: `state` (rejected with `PLAN_RESTRICTED` while the org is in `custody_safe`), `limit:<key>` (`PLAN_LIMIT_REACHED` at 100%), `feature:<key>` (`PLAN_FEATURE_UNAVAILABLE`) or `ceiling:<key>`. Only the seven commands on SUB's closed allow-list have a value. Build rule (SUB-012): no value on an `offline-capable` command or on any command SUB-010 lists as never gated.
+- **Gate class** (from workspace-and-team WSP-040): `read`, `custody`, `money`, `growth`, `admin` or `lifecycle`, which decides by org lifecycle state whether the command runs (`ORG_LIFECYCLE_BLOCKED`). Wave 7 adds one proposed value, `exempt`, for commands outside the org gate: the operator pipeline (ADM-003), public routes and the telemetry exception. Existing rows are filled only where the table in WSP-040 names the command or its kind; every other existing row says `none`, which means **not yet classified**, and the WSP-040 registry check fails until each one has a class (WSP-OQ-10, INTEGRATION-QUEUE).
+
+**Path notes (Wave 7).**
+- `public-api` is a new path kind (see the table above): `qrPool.reserve`, `lead.submit`, `lead.withdraw`, `labelKitOrder.submit`, `handoff.create` (marketing-site-and-free-tools), `privacyRequest.submit`, `privacyRequest.verify`, `consent.record`, `consent.withdraw` (privacy-terms-and-data-lifecycle) and `telemetry.site` (product-telemetry).
+- **Telemetry exception.** `telemetry.track` is registered `online-only` but is not run through the CMD-008 pipeline: it authenticates, checks the org and validates, writes no `command_log` row, takes no `command_id`, is idempotent on `event_id`, and counts rejections instead of returning an error toast. `telemetry.site` has the same shape on the `public-api` path and always answers `204`.
+- **Operator pipeline.** Commands whose Notes say "Operator pipeline" run for a platform operator through `authenticate → platform.can() → validate → transaction → platform audit` (ADM-003/ADM-004). They carry `platform.*` keys, never `can()` keys, and have no sync token (ADM-022).
+- **System jobs** are not commands. They have no route and no pipeline, run as actor `system`, and are listed below only so that audit names stay unique.
+
+| Command | Path | Owner spec | IP-gated? | `plan_gate` | Gate class | Notes |
+|---|---|---|---|---|---|---|
+| `rental.createDraft` | online-only | rental-golden-path | no | `state` | growth | Draft plus price preview |
+| `rental.reserve` | online-only | rental-golden-path | no | `state` | growth | Only draft to reserved transition; carries `preview_hash`, may return `PRICE_CHANGED` (queue #11) |
+| `rental.amendDates` | online-only | extensions | no | none | none | Umbrella name from the initial registry, kept for continuity. Implemented as `rental.amendDates.propose` and `.approve`; do not call it directly (Resolutions) |
+| `rental.cancel` | online-only | rental-golden-path | no | none | none |  |
+| `deposit.record` | online-only | rental-golden-path | no | none | money |  |
+| `deposit.release` | online-only | rental-golden-path | no | none | money |  |
+| `deposit.adjust.propose` | online-only | rental-golden-path | no | none | money | Approval flow, separation of duties |
+| `deposit.adjust.approve` | online-only | rental-golden-path | no | none | money | Not the proposer |
+| `payment.record` | online-only | rental-finance | no | none | money | Money command, `command_id` required |
+| `action.propose` | online-only | smart-actions | no | none | none | Accepts `supersedes_action_id` (queue #20); also called in-process by `ai.proposal.accept` |
+| `action.approve` | online-only | smart-actions | no | none | none | Not the proposer; also runs EXTEND date effect (SA-031) |
+| `action.assign` | online-only | smart-actions | no | none | none |  |
+| `action.cancel` | online-only | smart-actions | no | none | none |  |
+| `inspection.markReady` | online-only | rental-golden-path | no | none | custody | Blocked by open repair (queue #21) |
+| `member.invite` | online-only | workspace-and-team | no | `state` + `limit:staff_users` | growth |  |
+| `member.changeRole` | online-only | workspace-and-team | no | none | admin |  |
+| `link.issue` | online-only | secure-links | no | `feature:vendor_links` (vendor purposes only) | growth | URL returned once; purpose `conversation` added by rental-messaging |
+| `link.revoke` | online-only | secure-links | no | none | none |  |
+| `evidence.createUpload` | online-only | evidence-video-ai | no | none | custody | Starts multipart upload |
+| `evidence.completeUpload` | online-only | evidence-video-ai | no | none | custody | Uploader only |
+| `ai.finding.review` | online-only | evidence-video-ai | no | none | none |  |
+| `handover.acknowledge` | link-api | rental-golden-path | no | none | custody | Purpose `handover_ack`, single use. The on-device path is `handover.acknowledgeOnDevice` |
+| `vendor.evidence.createUpload` | link-api | evidence-video-ai | no | none | custody | Purpose `vendor_upload`; does not consume the link |
+| `vendor.evidence.completeUpload` | link-api | evidence-video-ai | no | none | custody | Consumes the link |
+| `handover.scanOut` | offline-capable | rental-golden-path | no | none | custody |  |
+| `handover.recordCondition` | offline-capable | rental-golden-path | no | none | custody |  |
+| `handover.complete` | offline-capable | rental-golden-path | no | none | custody | One per line; the last line completes DELIVER |
+| `return.scanIn` | offline-capable | rental-golden-path | no | none | custody |  |
+| `return.recordAccessories` | offline-capable | rental-golden-path | no | none | custody |  |
+| `inspection.record` | offline-capable | rental-golden-path | no | none | custody |  |
+| `action.start` | offline-capable | smart-actions | no | none | custody | All action types |
+| `action.addObservation` | offline-capable | smart-actions | no | none | none |  |
+| `evidence.capture` | offline-capable | evidence-video-ai | no | none | custody | Also used with step `catalog` (asset-catalog, CAT-016) |
+| `org.create` | online-only | workspace-and-team | no | none | none |  |
+| `member.resendInvite` | online-only | workspace-and-team | no | none | none |  |
+| `member.revokeInvite` | online-only | workspace-and-team | no | none | none |  |
+| `member.acceptInvite` | online-only | workspace-and-team | no | none | growth | Invite token plus matching signed-in email |
+| `member.remove` | online-only | workspace-and-team | no | none | admin |  |
+| `member.leave` | online-only | workspace-and-team | no | none | none |  |
+| `org.settings.update` | online-only | workspace-and-team | no | none | admin | Also carries org default locale (queue #35) |
+| `approvalPolicy.update` | online-only | workspace-and-team | no | none | admin |  |
+| `profile.update` | online-only | workspace-and-team | no | none | none |  |
+| `session.revoke` | online-only | workspace-and-team | no | none | none | Cited by app-shell (SHL-010); owned here |
+| `org.switch` | online-only | app-shell | no | none | none | No `can()` key: membership check; `ORG_SWITCH_BLOCKED` when unsynced commands exist |
+| `model.create` | online-only | asset-catalog | no | none | growth |  |
+| `model.update` | online-only | asset-catalog | no | none | none | Also archives and restores |
+| `asset.create` | online-only | asset-catalog | no | `state` + `limit:active_assets` | growth |  |
+| `asset.update` | online-only | asset-catalog | no | none | none |  |
+| `asset.retire` | online-only | asset-catalog | no | none | none |  |
+| `asset.markLost` | online-only | asset-catalog | no | none | none |  |
+| `asset.markFound` | online-only | asset-catalog | no | none | none |  |
+| `label.generate` | online-only | asset-catalog | no | none | none | PDF link valid 15 minutes |
+| `customer.create` | online-only | customers | no | none | growth | May return the `POSSIBLE_DUPLICATE` warning (not an error) |
+| `customer.update` | online-only | customers | no | none | none |  |
+| `recipient.create` | online-only | customers | no | none | none |  |
+| `recipient.update` | online-only | customers | no | none | none |  |
+| `recipient.deactivate` | online-only | customers | no | none | none |  |
+| `contact.change.propose` | online-only | customers | no | none | none |  |
+| `contact.verify` | online-only | customers | no | none | none |  |
+| `contact.resendVerification` | online-only | customers | no | none | none |  |
+| `link.resolve` | link-api | secure-links | no | none | none | Safe GET, token in `Authorization` header; never consumes |
+| `link.otp.request` | link-api | secure-links | no | none | none |  |
+| `link.otp.verify` | link-api | secure-links | no | none | none |  |
+| `link.list` | read | secure-links | no | none | read | Staff panel query by record; not synced; needs `link.read` |
+| `action.reject` | online-only | smart-actions | no | none | none | Not the proposer |
+| `action.block` | online-only | smart-actions | no | none | none |  |
+| `action.unblock` | online-only | smart-actions | no | none | none |  |
+| `action.amend` | online-only | smart-actions | no | none | none | Blocked while `executing` (SA-029) |
+| `contract.render` | online-only | rental-golden-path | no | none | none | Immutable PDF revision; `TERMS_TEMPLATE_MISSING` |
+| `handover.acknowledgeOnDevice` | offline-capable | rental-golden-path | no | none | custody | On-device signature path of GP-016; permission reuses `handover.complete` |
+| `evidence.presignParts` | online-only | evidence-video-ai | no | none | custody | Fresh part URLs, same uploader |
+| `evidence.abortUpload` | online-only | evidence-video-ai | no | none | custody | Frees the multipart on retake (EVD-026) |
+| `vendor.evidence.presignParts` | link-api | evidence-video-ai | no | none | custody | Purpose `vendor_upload`; does not consume the link |
+| `ai.settings.update` | online-only | evidence-video-ai | no | `ceiling:ai_runs_month` | none | Also turns AI intake on or off |
+| `issue.report` | link-api | service-and-replacement | no | none | none | Capability link, or the public `public_code` path (rate-limited, no customer data returned); ai-intake runs in-process |
+| `service.quarantine` | online-only | service-and-replacement | no | none | none |  |
+| `replacement.reserve` | online-only | service-and-replacement | no | none | none |  |
+| `replacement.complete` | online-only | service-and-replacement | no | none | custody | Completes REPLACE; new unit must be acknowledged |
+| `repair.recordCost` | online-only | service-and-replacement | no | none | none | Insert-only cost line or reversal |
+| `repair.verify` | online-only | service-and-replacement | no | none | custody | Vendor-route REPAIR `executing` to `verified`; see Resolutions on overlap with `vendorAssignment.verify` |
+| `repair.recordDiagnosis` | offline-capable | service-and-replacement | no | none | custody | Insert-only |
+| `repair.recordResult` | offline-capable | service-and-replacement | no | none | custody | Completes in-house REPAIR (vendor route from `verified`) |
+| `rental.amendDates.propose` | online-only | extensions | no | none | none | EXTEND propose; convert a `requested` action |
+| `rental.amendDates.approve` | online-only | extensions | no | none | none | Thin alias of `action.approve` for EXTEND; dates change in the same transaction |
+| `extension.request` | link-api | extensions | no | none | none | Purpose `extension_request` or `recipient_device_page`; consumes one use |
+| `extension.decline` | online-only | extensions | no | none | none | `requested` to `cancelled`, reason `declined` |
+| `return.request` | link-api | unassigned (LNK-OQ-09) | no | none | none | Reserved name only: typed COLLECT/RETURN request from the device page. Not buildable until a spec owns it |
+| `vendor.create` | online-only | vendors | no | none | none |  |
+| `vendor.update` | online-only | vendors | no | none | none |  |
+| `vendor.deactivate` | online-only | vendors | no | none | none |  |
+| `vendorAssignment.create` | online-only | vendors | no | none | none |  |
+| `vendorAssignment.withdraw` | online-only | vendors | no | none | none |  |
+| `vendorAssignment.cost.propose` | online-only | vendors | no | none | none |  |
+| `vendorAssignment.cost.approve` | online-only | vendors | no | none | none | Not the proposer; shared approval function (SA-032, queue #17) |
+| `vendorAssignment.cost.reject` | online-only | vendors | no | none | none | Not the proposer |
+| `vendorAssignment.verify` | online-only | vendors | no | none | custody | Action `verified`, spend recorded, link revoked |
+| `vendorAssignment.reopen` | online-only | vendors | no | none | none | Round + 1; action stays `executing` |
+| `vendor.handoff` | offline-capable | vendors | no | none | custody | Custody to vendor; unit `repair` (H-26) |
+| `vendor.receiveBack` | offline-capable | vendors | no | none | custody | Custody to stock; unit `inspection` |
+| `vendor.accept` | link-api | vendors | no | none | none | Purpose `vendor_assignment`, OTP grant |
+| `vendor.decline` | link-api | vendors | no | none | none | Purpose `vendor_assignment`, OTP grant |
+| `vendor.updatePromise` | link-api | vendors | no | none | none | Purpose `vendor_assignment`, OTP grant |
+| `vendor.reportDone` | link-api | vendors | no | none | none | Purpose `vendor_assignment`, OTP grant |
+| `pricePolicy.create` | online-only | rental-finance | no | none | none |  |
+| `pricePolicy.supersede` | online-only | rental-finance | no | none | none |  |
+| `charge.propose` | online-only | rental-finance | no | none | money |  |
+| `charge.approve` | online-only | rental-finance | no | none | money | Not the proposer |
+| `charge.reject` | online-only | rental-finance | no | none | money |  |
+| `charge.reverse` | online-only | rental-finance | no | none | money | Append-only reversal |
+| `payment.reverse` | online-only | rental-finance | no | none | money | Full-amount reversal entry |
+| `invoice.createDraft` | online-only | rental-finance | no | none | money |  |
+| `invoice.renderPdf` | online-only | rental-finance | no | none | money |  |
+| `invoiceTemplate.update` | online-only | rental-finance | no | none | none |  |
+| `pricing.preview` | read | rental-finance | no | none | read | Reserved in vocabulary 13; `finance.read` any scope; for `monthly` lines also returns `schedule[]` and, for an extension, `added[]` and `removed[]` periods (RBS-036) |
+| `finance.customerBalance` | read | rental-finance | no | none | read | `finance.read` full |
+| `finance.statement` | read | rental-finance | no | none | read | `finance.read` full |
+| `finance.statementPdf` | read | rental-finance | no | none | read | `finance.read` full |
+| `finance.receivables` | read | rental-finance | no | none | read | `finance.read` full |
+| `finance.rentalMoney` | read | rental-finance | no | none | read | `finance.read` rental scope or full |
+| `charges.pendingApproval` | read | rental-finance | no | none | read | Home exception X02 (RF-057, missed in Wave 5). `charge.approve`; viewer-filtered, not own proposals |
+| `finance.receivables.summary` | read | rental-finance | no | none | read | Home exception X19 (RF-057, missed in Wave 5). `finance.read` full |
+| `billing.periodsNotPosted` | read | rental-finance | no | none | read | Home exception X22 "Rent not posted" (RF-057, RBS-017). `finance.read` full |
+| `ai.intake.create` | online-only | ai-intake | no | none | growth | Also an in-process call from `issue.report` as `system` |
+| `ai.intake.retry` | online-only | ai-intake | no | none | none |  |
+| `ai.proposal.accept` | online-only | ai-intake | no | none | none | Optional `edits` is the edit-and-accept path; there is no `ai.proposal.edit` |
+| `ai.proposal.reject` | online-only | ai-intake | no | none | none |  |
+| `notice.retry` | online-only | notifications | no | none | none |  |
+| `notificationPreference.update` | online-only | notifications | no | none | none |  |
+| `orgContact.update` | online-only | notifications | no | none | none |  |
+| `preference.optOut` | link-api | notifications | no | none | none | Purpose `preference_opt_out`; replaces `notice.preference.optOut`; unlimited uses |
+| `POST /webhooks/resend` | inbound-webhook | notifications | no | none | none | Resend delivery events: signature verified, idempotent (NTF-022) |
+| `notices.list` | read | notifications | no | none | read | `notice.read` |
+| `notice.detail` | read | notifications | no | none | read | `notice.read` |
+| `notices.needsAttention` | read | notifications | no | none | read | `notice.read` |
+| `notices.backlog` | read | notifications | no | none | read | `notice.read` |
+| `history.fetchOlder` | read | search-and-history | no | none | read | Role-projected page older than a cursor |
+| `history.export` | read | search-and-history | no | none | read | Streamed file; audit `history.exported`; `history.export` permission |
+| `export.request` | online-only | home-and-reports | no | none | admin | Creates an export job; audit; dataset `posted_charges` (PTI-030) needs `finance.read` full |
+| `export.estimate` | read | home-and-reports | no | none | read |  |
+| `export.list` | read | home-and-reports | no | none | read |  |
+| `export.status` | read | home-and-reports | no | none | read |  |
+| `export.download` | read | home-and-reports | no | none | read | `export.download` returns a presigned URL and writes an audit entry |
+| `import.upload` | online-only | onboarding-and-import | no | none | growth |  |
+| `import.validate` | online-only | onboarding-and-import | no | none | growth | Creates no business record; may run many times |
+| `import.commit` | online-only | onboarding-and-import | no | `state` + `limit:active_assets` | growth | Returns 202, background job (ADR-0010) |
+| `import.revert` | online-only | onboarding-and-import | no | none | none | Compensating events, `voided` flag, no deletes (queue #43) |
+| `importTemplate.save` | online-only | onboarding-and-import | no | none | none |  |
+| `demo.create` | online-only | onboarding-and-import | no | none | growth | Returns 202, background job |
+| `demo.remove` | online-only | onboarding-and-import | no | none | none | Returns 202, background job |
+| `onboarding.progress` | read | onboarding-and-import | no | none | read |  |
+| `import.get` | read | onboarding-and-import | no | none | read |  |
+| `import.list` | read | onboarding-and-import | no | none | read |  |
+| `import.rows` | read | onboarding-and-import | no | none | read |  |
+| `importTemplate.list` | read | onboarding-and-import | no | none | read |  |
+| `client-config` | read | app-shell | no | none | read | Returns `min_app_version` per platform for the update-required check before a command is sent; also returns `recommended_app_version`, `store_url`, `updated_at` per platform (REL-017) |
+| `receptionist.settings.update` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Provider credentials stored, never returned |
+| `call.proposal.accept` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Thin wrapper over `ai.proposal.accept` after `call.review` |
+| `call.proposal.reject` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Thin wrapper over `ai.proposal.reject` |
+| `call.callback.schedule` | online-only | ai-voice-receptionist | yes (H-23) | none | none |  |
+| `call.callback.complete` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Reason codes, no free text |
+| `call.subject.attach` | online-only | ai-voice-receptionist | yes (H-23) | none | none | Posts one `voice_transcript` message |
+| `call.recording.requestUrl` | read | ai-voice-receptionist | yes (H-23) | none | read | Signed URL, 5 minutes, single use; writes an audit event |
+| `telephony.event.ingest` | inbound-webhook | ai-voice-receptionist | yes (H-23) | none | none | Provider signature verified, idempotent (AVR-005); no user session |
+| `conversation.open` | online-only | rental-messaging | yes (H-23) | none | none |  |
+| `conversation.close` | online-only | rental-messaging | yes (H-23) | none | none | Revokes `conversation` links |
+| `message.send` | online-only | rental-messaging | yes (H-23) | none | none | Staff send: window, consent, translation review, sensitivity checks |
+| `message.redact` | online-only | rental-messaging | yes (H-23) | none | none | Tombstone |
+| `conversation.markRead` | online-only | rental-messaging | yes (H-23) | none | none | Best effort |
+| `conversation.summarise` | online-only | rental-messaging | yes (H-23) | none | none |  |
+| `messagingConsent.revoke` | online-only | rental-messaging | yes (H-23) | none | none |  |
+| `messaging.settings.update` | online-only | rental-messaging | yes (H-23) | none | none |  |
+| `message.translate.preview` | read | rental-messaging | yes (H-23) | none | read | No write; translation, back-translation, fact check, preview ID |
+| `message.sendFromLink` | link-api | rental-messaging | yes (H-23) | none | none | Link variant of `message.send`; purpose `conversation`, after OTP |
+| `messagingConsent.grant` | link-api | rental-messaging | yes (H-23) | none | none | Phone code step, then consent version appended |
+| `messagingConsent.revokeFromLink` | link-api | rental-messaging | yes (H-23) | none | none |  |
+| `POST /webhooks/whatsapp` | inbound-webhook | rental-messaging | yes (H-23) | none | none | Signature verified, idempotent (MSG-023, MSG-024); `GET` answers the verification challenge |
+| `message.appendTranscript` | online-only | rental-messaging | yes (H-23) | none | none | Internal system command (in-process, actor `system`) called by ai-voice-receptionist (MSG-032); no HTTP route |
+| `plan.order.request` | online-only | plans-and-subscription | no | none | admin | Key `plan.manage`. A downgrade creates a `scheduled` order; reserves a founding seat |
+| `plan.order.cancel` | online-only | plans-and-subscription | no | none | admin | Key `plan.manage` |
+| `plan.cancel.schedule` | online-only | plans-and-subscription | no | none | admin | Key `plan.manage`; fixed reason code (SUB-036) |
+| `plan.cancel.withdraw` | online-only | plans-and-subscription | no | none | admin | Key `plan.manage` |
+| `billingProfile.update` | online-only | plans-and-subscription | no | none | admin | Key `billingProfile.manage`; `GSTIN_INVALID` |
+| `checkout.start` | online-only | plans-and-subscription | no | none | admin | **v1.x.** Key `plan.manage`; hosted checkout URL (SUB-027). Needs the payment-gateway ADR (queue) |
+| `plan.get` | read | plans-and-subscription | no | none | read | Key `plan.read` |
+| `plan.usage.get` | read | plans-and-subscription | no | none | read | Key `plan.read`; as-of time included |
+| `plan.invoice.list` | read | plans-and-subscription | no | none | read | Key `plan.read`; own invoices, receipts, credit notes |
+| `plan.invoice.get` | read | plans-and-subscription | no | none | read | Key `plan.read` |
+| `referral.get` | read | plans-and-subscription | no | none | read | **v1.x.** Key `referral.read` |
+| `platformCatalog.publish` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline (ADM-003). Key `platform.billing.manage` |
+| `platformOffer.update` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage` |
+| `platformTrial.extend` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage`. Overlaps `admin.org.extendTrial` (see Resolutions) |
+| `platformSubscription.setPlan` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage`. Overlaps `admin.org.grantComplimentary` (see Resolutions) |
+| `platformEntitlement.override` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage`; time-boxed |
+| `platformOrder.create` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage` |
+| `platformOrder.recordInvoice` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage` |
+| `platformOrder.recordPayment` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage`. Records money Gearlivo receives from operators only (D-12) |
+| `platformPayment.reverse` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage`; reversal entry |
+| `platformOrder.setFulfilment` | online-only | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.manage` |
+| `platformPartner.create` | online-only | plans-and-subscription | no | none | exempt | **v1.x.** Operator pipeline. Key `platform.referral.manage` |
+| `platformCommission.recordPayout` | online-only | plans-and-subscription | no | none | exempt | **v1.x.** Operator pipeline. Key `platform.referral.manage` |
+| `platform.billing.list` | read | plans-and-subscription | no | none | exempt | Operator pipeline. Key `platform.billing.read` |
+| `gateway.webhook` | inbound-webhook | plans-and-subscription | no | none | none | **v1.x.** Provider signature, idempotent on the provider event id (SUB-028); outside the pipeline |
+| `legal.accept` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `legal.accept` (every role, own); `legal.dpa.accept` for `dpa`. `STALE_STATE` if a newer version exists |
+| `account.delete.request` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `account.delete` (own); fresh OTP; sessions revoked; `ACCOUNT_DELETE_BLOCKED` for a sole owner |
+| `account.delete.cancel` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Own, signed in; the only call a scheduled-for-deletion account can make (WSP-052) |
+| `org.close.request` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `org.close`; org becomes `closed`, export queued |
+| `org.reopen` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `org.close`; allowed while `closed` (WSP-040); not after purge. LGL wrote `PLAN_LIMIT`; read as `PLAN_LIMIT_REACHED` (see Resolutions) |
+| `privacyContact.update` | online-only | privacy-terms-and-data-lifecycle | no | none | admin | Key `org.settings.manage` |
+| `privacyRequest.prepareSummary` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `privacyRequest.manage` |
+| `privacyRequest.executeErasure` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `privacyRequest.manage`; runs as a job; applies CUR-034 and the retention matrix |
+| `privacyRequest.resolve` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `privacyRequest.manage`; outcome plus reason code; sends the outcome notice |
+| `breach.notify` | online-only | privacy-terms-and-data-lifecycle | no | none | exempt | Operator pipeline. LGL names the key `breach.notify`; see Resolutions for the `platform.` form |
+| `privacyRequest.submit` | public-api | privacy-terms-and-data-lifecycle | no | none | exempt | Public, unauthenticated, rate-limited; emails a code. LGL wrote `link-api (public)`; see Resolutions |
+| `privacyRequest.verify` | public-api | privacy-terms-and-data-lifecycle | no | none | exempt | Public; `OTP_INVALID`. Creates the request and routes it |
+| `consent.record` | public-api | privacy-terms-and-data-lifecycle | no | none | exempt | Public, rate-limited, idempotent by request key; appends a consent row |
+| `consent.withdraw` | public-api | privacy-terms-and-data-lifecycle | no | none | exempt | Public; signed unsubscribe token in the request; `LINK_INVALID` if not valid |
+| `supportGrant.create` | online-only | platform-admin-and-support | no | none | admin | Key `supportAccess.manage` (owner); `GRANT_ALREADY_ACTIVE` |
+| `supportGrant.revoke` | online-only | platform-admin-and-support | no | none | admin | Key `supportAccess.manage`; ends the grant and its sessions |
+| `supportGrant.list` | read | platform-admin-and-support | no | none | read | Key `supportAccess.read` |
+| `supportAccessLog.list` | read | platform-admin-and-support | no | none | read | Key `supportAccess.read`; one grant, paged |
+| `serviceOrder.get` | read | platform-admin-and-support | no | none | read | Key `serviceOrder.read` (owner, operations) |
+| `serviceOrder.confirm` | online-only | platform-admin-and-support | no | none | admin | Key `serviceOrder.confirm` (owner); `review` to `completed` |
+| `serviceOrder.requestChanges` | online-only | platform-admin-and-support | no | none | admin | Key `serviceOrder.confirm` (owner); `review` to `in_progress` with a reason code |
+| `support.contact.get` | read | platform-admin-and-support | no | none | exempt | No key; signed in or public; phone, WhatsApp and hours from config |
+| `admin.org.lookup` | read | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.read`. Audit entry on every lookup |
+| `admin.org.get` | read | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.read`. Metadata and usage only; audit entry |
+| `admin.org.setPlanState` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Calls the SUB plan-state change (see Resolutions) |
+| `admin.org.extendTrial` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Wrapper over `platformTrial.extend` (see Resolutions) |
+| `admin.org.grantComplimentary` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Wrapper over `platformSubscription.setPlan` (see Resolutions) |
+| `admin.org.clearComplimentary` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Removes the complimentary override |
+| `admin.org.flag` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Internal abuse flag |
+| `admin.org.clearFlag` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage` |
+| `admin.org.suspend` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Abuse state `suspended`; owner notice; `ORG_SUSPENDED` follows (ADM-012) |
+| `admin.org.unsuspend` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage` |
+| `admin.supportSession.open` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.support.open`. Needs an active grant; token bound to grant, org and operator; no sync token (ADM-022) |
+| `admin.supportSession.close` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.support.open` |
+| `admin.serviceOrder.create` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.serviceOrder.manage`. Concierge or setup order (BIZ-25) |
+| `admin.serviceOrder.setState` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.serviceOrder.manage`. `in_progress`, `awaiting_owner` or `cancelled` |
+| `admin.serviceOrder.setDeliverable` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.serviceOrder.manage` |
+| `admin.serviceOrder.requestReview` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.serviceOrder.manage`. Builds the summary; moves to `review` |
+| `admin.serviceOrder.recordDeliveryMode` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.serviceOrder.manage`. Sets `screen_share` (D-7) |
+| `admin.maintenance.announce` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.maintenance.announce`. **v1.x.** Queues the maintenance notice (see Resolutions for the notice name) |
+| `telemetry.track` | online-only | product-telemetry | no | none | exempt | **Telemetry exception** (TEL): authenticate, org check, validate; no `command_log` row, no `command_id`; idempotent on `event_id`; rejections counted, never a toast. Any signed-in member, no key |
+| `telemetry.site` | public-api | product-telemetry | no | none | exempt | Anonymous site events; always `204`; no `command_log` row; MKT calls it `telemetry.record` (see Resolutions) |
+| `metrics.get` | read | product-telemetry | no | none | exempt | Operator pipeline. Key `platform.metrics.read`. Snapshot rows for a month, with status and definition version |
+| `metrics.orgMonth.get` | read | product-telemetry | no | none | exempt | Operator pipeline. Key `platform.metrics.read`. Per-org rows for one month |
+| `metrics.funnel.get` | read | product-telemetry | no | none | exempt | Operator pipeline. Key `platform.metrics.read`. Funnel rows by month and source |
+| `metrics.eventHealth.get` | read | product-telemetry | no | none | exempt | Operator pipeline. Key `platform.metrics.read`. Accepted and rejected counts per event |
+| `metrics.exportAggregates` | read | product-telemetry | no | none | exempt | Operator pipeline. Key `platform.metrics.read`. CSV of metric and funnel rows |
+| `qrPool.reserve` | public-api | marketing-site-and-free-tools | no | none | exempt | Gate-checked (`PUBLIC_SURFACE_CLOSED`); returns N unclaimed `public_code`s and a batch key |
+| `lead.submit` | public-api | marketing-site-and-free-tools | no | none | exempt | Lead plus one consent row per ticked purpose; `CONSENT_NOTICE_STALE` |
+| `lead.withdraw` | public-api | marketing-site-and-free-tools | no | none | exempt | Withdrawal token; all purposes for the contact |
+| `labelKitOrder.submit` | public-api | marketing-site-and-free-tools | no | none | exempt | Order `requested`, reference returned; idempotent on `request_id` |
+| `handoff.create` | public-api | marketing-site-and-free-tools | no | none | exempt | One-time token for staged data, 24 hours; only if site and app origins differ (MKT-OQ-03) |
+| `labelKitOrder.setStatus` | online-only | marketing-site-and-free-tools | no | none | exempt | Operator pipeline. Key `platform.kitOrder.manage` (not yet in ADM; queue) |
+| `labelKitOrder.allocate` | online-only | marketing-site-and-free-tools | no | none | exempt | Operator pipeline. Key `platform.kitOrder.manage`; `POOL_EXHAUSTED`; exports the print file |
+| `billing.period.repost` | online-only | recurring-billing-and-swaps | no | none | money | Key `billingSchedule.manage` (owner); one new `charge_posted` for a reversed period |
+| `billing.schedule` | read | recurring-billing-and-swaps | no | none | read | Key `finance.read` (rental scope or full) |
+| `taxProfile.update` | online-only | payments-and-tax-invoices | no | none | admin | Key `taxSettings.manage`. New profile version; the e-invoice flag change is audited |
+| `taxRule.create` | online-only | payments-and-tax-invoices | no | none | admin | Key `taxSettings.manage`. `TAX_RULE_OVERLAP` |
+| `taxRule.supersede` | online-only | payments-and-tax-invoices | no | none | admin | Key `taxSettings.manage` |
+| `taxSeries.create` | online-only | payments-and-tax-invoices | no | none | admin | Key `taxSettings.manage` |
+| `taxSeries.retire` | online-only | payments-and-tax-invoices | no | none | admin | Key `taxSettings.manage` |
+| `taxInvoice.issue` | online-only | payments-and-tax-invoices | no | none | money | Key `taxInvoice.issue`. Numbered immutable invoice; posts a `tax` charge; off until the `tax_invoicing` flag is on (CA gate) |
+| `taxInvoice.renderPdf` | online-only | payments-and-tax-invoices | no | none | money | Key `taxInvoice.issue`. Shaped PDF (DS-060) |
+| `creditNote.propose` | online-only | payments-and-tax-invoices | no | none | money | Key `creditNote.propose` |
+| `creditNote.approve` | online-only | payments-and-tax-invoices | no | none | money | Key `creditNote.approve`. Not the proposer; the solo-owner exception (WSP-053) is PTI-OQ-26 |
+| `creditNote.reject` | online-only | payments-and-tax-invoices | no | none | money | Key `creditNote.approve`. The proposer may withdraw |
+| `creditNote.renderPdf` | online-only | payments-and-tax-invoices | no | none | money | Key `creditNote.propose` or `creditNote.approve` |
+| `tax.profile` | read | payments-and-tax-invoices | no | none | read | Key `taxSettings.manage` |
+| `tax.rules` | read | payments-and-tax-invoices | no | none | read | Key `taxSettings.manage` |
+| `tax.series` | read | payments-and-tax-invoices | no | none | read | Key `taxSettings.manage` |
+| `taxInvoice.preview` | read | payments-and-tax-invoices | no | none | read | Key `taxInvoice.issue`. Takes a draft id and an optional place of supply |
+| `taxInvoice.list` | read | payments-and-tax-invoices | no | none | read | Key `finance.read` (full) |
+| `taxInvoice.get` | read | payments-and-tax-invoices | no | none | read | Key `finance.read` (full) |
+| `creditNote.get` | read | payments-and-tax-invoices | no | none | read | Key `finance.read` (full) |
 
 Feature specs own each command's payload, permission and rules. A new command type must be added to this registry first (CMD-004).
 
@@ -383,6 +496,41 @@ Feature specs own each command's payload, permission and rules. A new command ty
 - `ai.intake.create` and `message.appendTranscript` are also called in-process by another handler (`issue.report`, ai-voice-receptionist). The in-process call runs as `system` with the same validation; the registry holds the externally callable entry.
 - `return.request` is a reserved link-api name with no owner (LNK-OQ-09); it must be assigned before it is built.
 - Not registry entries: the Better Auth routes `auth.code.request`, `auth.code.verify` and `auth.magicLink.verify` (unauthenticated, rate-limited, WSP-001..005); the WebSocket messages `presence.join`, `presence.leave` and `presence.heartbeat` (no database rows); and the local operation `outbox.discard`.
+
+
+**System jobs (Wave 7; not commands, no path kind).** Actor `system`; each is idempotent.
+
+| Job | Owner spec | Notes |
+|---|---|---|
+| `org.lifecycle.transition` | workspace-and-team | Requested by SUB or LGL; writes the lifecycle state with a reason code and an audit event (WSP-039) |
+| `subscription.sweepTrials` | plans-and-subscription | Trial end (SUB-007) |
+| `subscription.sweepPeriods` | plans-and-subscription | Period end, grace, scheduled cancel (SUB-034, SUB-036, SUB-050) |
+| `subscription.createRenewals` | plans-and-subscription | Renewal orders (SUB-033) |
+| `subscription.expireOrders` | plans-and-subscription | Order expiry (SUB-021) |
+| `subscription.scanNotices` | plans-and-subscription | Plan notices (SUB-016, SUB-043) |
+| `usage.snapshot` | plans-and-subscription | Usage snapshots (SUB-044) |
+| `account.delete.execute` | privacy-terms-and-data-lifecycle | Executes a scheduled account deletion (LGL-032) |
+| `org.purge.execute` | privacy-terms-and-data-lifecycle | Purges a closed org (LGL-037, LGL-038) |
+| `retention.run` | privacy-terms-and-data-lifecycle | Applies the retention schedule (LGL-021) |
+| `metrics.snapshot.run` | product-telemetry | Writes snapshots for one period and definition version (TEL-023) |
+| `analytics.purgeOrg` | product-telemetry | Deletes an org's events and per-org snapshots on deletion (TEL-036) |
+| `billing.postDuePeriods` | recurring-billing-and-swaps | Posts due rent periods; idempotent per period id (RBS-010..012) |
+
+**Resolutions, Wave 7** (naming conflicts settled while merging the Wave 7 requests):
+
+- **`PLAN_LIMIT` is `PLAN_LIMIT_REACHED`.** workspace-and-team (WSP-045, `member.invite`, `member.acceptInvite`) and privacy-terms-and-data-lifecycle (`org.reopen`) wrote `402 PLAN_LIMIT` with copy `wsp.error.planLimit`. plans-and-subscription defines `402 PLAN_LIMIT_REACHED` (`sub.error.limitReached`) and owns the entitlement check. SUB's name wins; `PLAN_LIMIT` is an alias and is not registered. WSP's limit key `users` is SUB's `staff_users`. The detail fields `key`, `limit`, `used` are kept.
+- **Three "blocked" codes, one precedence.** `ORG_LIFECYCLE_BLOCKED` (workspace-and-team: gate class by state, including `closed`), `PLAN_RESTRICTED` (SUB-011: the five growth commands while `custody_safe`) and `ORG_SUSPENDED` (ADM-012: abuse suspension) can all describe a rejected growth command. **Proposed precedence:** a suspended org returns `ORG_SUSPENDED`; else a command on SUB's plan-gate list in `custody_safe` returns `PLAN_RESTRICTED`; else any other class and state block returns `ORG_LIFECYCLE_BLOCKED`. The three stay separate because they carry different detail and different owner copy. `ORG_READ_ONLY` (cto-review §6, mentioned in the ADM text) is not a code: there is no read-only state (D-3), and WSP-OQ-12 settles on `ORG_LIFECYCLE_BLOCKED`. WSP-039 records a suspension as `custody_safe` with reason `suspended`, while SUB's `custody_safe_reason` has no such value (queue).
+- **Operator plan commands.** `admin.org.extendTrial`, `admin.org.grantComplimentary` and `admin.org.setPlanState` (ADM) call the same domain functions as `platformTrial.extend` and `platformSubscription.setPlan` (SUB). **Proposed:** one handler per function; the `admin.org.*` names are the console entry points and `platform.org.manage` is the console key, `platform.billing.manage` the billing-screen key. Founder to confirm one key (queue).
+- **`telemetry.record` is `telemetry.site`.** marketing-site-and-free-tools (MKT-046) calls the public site-event endpoint `telemetry.record` and says product-telemetry owns it. TEL names it `telemetry.site`. One command, TEL's name; `telemetry.record` is not registered.
+- **LGL public commands are `public-api`.** privacy-terms-and-data-lifecycle wrote `link-api (public)` for `privacyRequest.submit`, `privacyRequest.verify`, `consent.record` and `consent.withdraw`. `link-api` means a capability token (CMD-051), so they are registered as `public-api` (they are anonymous and token-less).
+- **System jobs are not commands.** workspace-and-team (`org.lifecycle.transition`), privacy-terms-and-data-lifecycle and product-telemetry asked to register their jobs as commands. They are listed in the system-jobs table instead; CMD-004 covers commands only.
+- **`breach.notify` is an operator key.** LGL names the operator permission `breach.notify`. In the platform operator key table it is `platform.breach.notify` (all operator keys carry the `platform.` prefix); the command name stays `breach.notify`.
+- **`platform.kitOrder.manage`** (MKT) is an operator key whose owner is ADM, but ADM's key list does not include it. Added to the platform operator key table; ADM to adopt (queue).
+- **Maintenance notice name.** ADM `admin.maintenance.announce` queues a `maintenance_planned` notice; platform-operations-and-trust defines `platform_maintenance` (and `platform_incident`) with recipients by `org.settings.manage`. **Proposed:** one notice type, `platform_maintenance`; ADM's `maintenance_planned` is an alias (queue).
+- **`export.get` is `export.status`.** payments-and-tax-invoices (PTI-S09, §5 reads) calls the export-job read `export.get` and labels it existing. The registered read is `export.status`; PTI should use that name (queue).
+- **Support actors.** Support actors run existing tenant commands inside the scope allowlist (ADM-020) and add no commands of their own.
+- Reused, not new: `INVOICE_EMPTY` (PTI), `RATE_LIMITED`, `UNSUPPORTED_VERSION` (REL), `VALIDATION_FAILED`, `NOT_FOUND`, `INVALID_TRANSITION`, `STALE_STATE`, `OTP_INVALID`, `LINK_INVALID`, `FORBIDDEN` (with `separation_of_duties` and the new detail `solo_eligible: true`, WSP-053).
+- **Wave 7 merge status.** After the Wave 7 merge this table has 276 entries (174 existing, 102 added) plus 13 system jobs; the error table below has 130 codes. Not registered, because they are local: `help.diagnostics.compose` (ADM-039) and the existing `outbox.discard`.
 
 ### 5.2 Error code registry
 
@@ -482,6 +630,44 @@ Rows from the initial registry come first, then shared codes, then codes added b
 | 422 | `SENSITIVE_NEEDS_TEMPLATE` | Sensitive content must use a template | `rejected` | `msg.error.sensitive` | rental-messaging |
 | 422 | `PARTICIPANT_INVALID` | Participant not allowed for this subject | `rejected` | `msg.error.participant` | rental-messaging |
 | 422 | `ATTACHMENT_REJECTED` | Attachment type or size not allowed | `rejected` | `msg.error.attachment` | rental-messaging |
+| 402 | `PLAN_RESTRICTED` | Org is in `custody_safe` ("Limited mode") and the command is on the plan-gate list (SUB-011). Carries `custody_safe_reason`. A signal only; no payment flow is implied | `rejected`; show the plan `DisabledReason` by role (SUB-053); never queue or retry | `sub.error.planRestricted` | plans-and-subscription |
+| 402 | `PLAN_LIMIT_REACHED` | A counted resource is at 100% of the plan limit (assets, staff users). Detail `key`, `limit`, `used`. Replaces workspace-and-team's `PLAN_LIMIT` | `rejected`; show the plan `DisabledReason` by role; never queue or retry | `sub.error.limitReached` | plans-and-subscription |
+| 402 | `PLAN_FEATURE_UNAVAILABLE` | The plan does not include this feature (for example vendor links) | `rejected`; plan `DisabledReason` by role | `sub.error.featureUnavailable` | plans-and-subscription |
+| 422 | `PLAN_NOT_AVAILABLE` | Plan or add-on is not on the current catalogue or offer | `rejected` with field error | `sub.error.planNotAvailable` | plans-and-subscription |
+| 409 | `ORDER_ALREADY_OPEN` | The org already has an open plan order | `rejected`; link to the open order | `sub.error.orderOpen` | plans-and-subscription |
+| 409 | `FOUNDING_SEATS_FULL` | No founding-offer seat left | `rejected`; show the standard price | `sub.error.seatsFull` | plans-and-subscription |
+| 422 | `OFFER_TERMS_NOT_ACCEPTED` | Offer terms were not ticked | `rejected` with field error | `sub.error.termsNotAccepted` | plans-and-subscription |
+| 422 | `GSTIN_INVALID` | GSTIN fails the format or state-code check | `rejected` with field error | `sub.error.gstinInvalid` | plans-and-subscription |
+| 422 | `INVOICE_TOTALS_MISMATCH` | Recorded Gearlivo invoice lines do not add up to the total (operator) | `rejected` | `sub.error.invoiceTotals` | plans-and-subscription |
+| 409 | `INVOICE_NUMBER_DUPLICATE` | Gearlivo invoice number already recorded (operator) | `rejected` | `sub.error.invoiceDuplicate` | plans-and-subscription |
+| 409 | `PAYMENT_REFERENCE_DUPLICATE` | Payment reference already recorded against a Gearlivo plan order (operator). Not the same code as `DUPLICATE_PAYMENT_REFERENCE`, which is an operator's own customer payment | `rejected` | `sub.error.paymentDuplicate` | plans-and-subscription |
+| 409 | `PAYMENT_ALREADY_REVERSED` | Gearlivo plan payment already reversed (operator). Not the same code as `ALREADY_REVERSED` (rental-finance) | `rejected` | `sub.error.alreadyReversed` | plans-and-subscription |
+| 409 | `TRIAL_EXTENSION_LIMIT` | The trial was already extended the maximum number of times (operator) | `rejected` | `sub.error.trialExtensionLimit` | plans-and-subscription |
+| 403 | `ORG_LIFECYCLE_BLOCKED` | The command's gate class is not allowed in the org's lifecycle state (WSP-040, WSP-041). Detail `state`, `class`. Used for `closed` and for any class and state block that is not on the SUB plan-gate list | `rejected`; stays visible in the outbox with its reason when queued; `DisabledReason` `wsp.lifecycle.blocked.<state>` | `wsp.error.lifecycleBlocked` | workspace-and-team |
+| 428 | `LEGAL_ACCEPTANCE_REQUIRED` | The current Terms (or a DPA) have not been accepted | `rejected`; open the acceptance screen (LGL-S01) | `lgl.error.acceptanceRequired` | privacy-terms-and-data-lifecycle |
+| 409 | `ACCOUNT_DELETE_BLOCKED` | The user is the only active owner of an organization that is not closed (LGL-031, WSP-016) | `rejected`; show the blocking organizations | `lgl.error.deleteBlocked` | privacy-terms-and-data-lifecycle |
+| 403 | `SUPPORT_GRANT_REQUIRED` | No active support grant for the org (operator) | `rejected`; no retry | `adm.error.grantRequired` | platform-admin-and-support |
+| 403 | `SUPPORT_GRANT_EXPIRED` | Grant expired or revoked; also returned mid-session (operator) | Session ends; show the banner | `adm.error.grantExpired` | platform-admin-and-support |
+| 403 | `SUPPORT_SCOPE_DENIED` | A support actor used a key outside the scope allowlist (ADM-020) | `rejected`; logged | `adm.error.scopeDenied` | platform-admin-and-support |
+| 409 | `GRANT_ALREADY_ACTIVE` | The org already has an active support grant | `rejected` | `adm.error.grantActive` | platform-admin-and-support |
+| 403 | `ORG_SUSPENDED` | The action is blocked while the org is suspended for abuse (ADM-012) | `rejected`, with the reason and the support contact | `adm.error.orgSuspended` | platform-admin-and-support |
+| 503 | `MAINTENANCE_MODE` | Gearlivo is being updated. Always sent with `Retry-After`. Never read as an unsupported version (REL-019) | Transient (CMD-018): keep the queue, retry after `Retry-After`; "Gearlivo is being updated. Changes you make are kept on this device and sent afterwards." | `ops.error.maintenance` | platform-operations-and-trust |
+| 503 | `PUBLIC_SURFACE_CLOSED` | The public site gate (`site.mode`, release record) is closed for this action | `rejected`; page shows the waitlist state | `mkt.error.surfaceClosed` | marketing-site-and-free-tools |
+| 409 | `CONSENT_NOTICE_STALE` | The consent notice version in the form is no longer current | `rejected`; reload the form with the new notice | `mkt.error.noticeStale` | marketing-site-and-free-tools |
+| 409 | `POOL_EXHAUSTED` | Not enough unclaimed codes in the QR pool (operator) | `rejected` | `mkt.error.poolExhausted` | marketing-site-and-free-tools |
+| 409 | `PERIOD_ALREADY_BILLED` | The billing period already has a live charge | `rejected` | `rbs.error.alreadyBilled` | recurring-billing-and-swaps |
+| 409 | `PERIOD_NOT_REPOSTABLE` | The period is not in a state that can be reposted (not reversed, or superseded) | `rejected` | `rbs.error.notRepostable` | recurring-billing-and-swaps |
+| 409 | `TAX_INVOICING_DISABLED` | The `tax_invoicing` platform flag is off (CA sign-off pending) | `rejected`; no retry | `pti.error.disabled` | payments-and-tax-invoices |
+| 409 | `E_INVOICE_APPLIES` | The org answered that e-invoicing applies; Gearlivo's PDF is not the final invoice | `rejected`; explain | `pti.error.eInvoice` | payments-and-tax-invoices |
+| 422 | `TAX_PROFILE_INCOMPLETE` | The org tax profile is missing a required field | `rejected`; link to Settings | `pti.error.profileIncomplete` | payments-and-tax-invoices |
+| 422 | `TAX_RULE_MISSING` | No tax rule covers the charge on its date | `rejected`; link to the rules | `pti.error.ruleMissing` | payments-and-tax-invoices |
+| 409 | `TAX_RULE_OVERLAP` | Tax rule window overlaps another | `rejected` | `pti.error.ruleOverlap` | payments-and-tax-invoices |
+| 422 | `PLACE_OF_SUPPLY_REQUIRED` | Place of supply cannot be derived and was not given | `rejected` with field error | `pti.error.placeRequired` | payments-and-tax-invoices |
+| 409 | `CHARGE_ALREADY_INVOICED` | The charge is already on a tax invoice. Also returned by `charge.reverse`, `reverseRentCharges` and `rental.cancel` ("issue a credit note first") | `rejected` | `pti.error.alreadyInvoiced` | payments-and-tax-invoices |
+| 409 | `DRAFT_ALREADY_ISSUED` | The draft invoice was already issued as a tax invoice | `rejected`; open the tax invoice | `pti.error.draftIssued` | payments-and-tax-invoices |
+| 422 | `CREDIT_EXCEEDS_INVOICE` | Credit note total exceeds the invoice's uncredited amount | `rejected` with field error | `pti.error.creditExceeds` | payments-and-tax-invoices |
+| 409 | `SERIES_EXHAUSTED` | The numbering series has no number left | `rejected` | `pti.error.seriesExhausted` | payments-and-tax-invoices |
+| 409 | `SERIES_RETIRED` | The numbering series is retired | `rejected` | `pti.error.seriesRetired` | payments-and-tax-invoices |
 
 Feature specs register new codes in this table before using them. English messages are in the copy table (§6.5); copy for codes with a feature prefix lives in the owning spec's copy table.
 
@@ -498,12 +684,16 @@ Feature specs register new codes in this table before using them. English messag
 - `EXTENSION_CONFLICT` is deliberately not a code: the exclusion violation is `RESERVATION_CONFLICT`, with `context: extension` selecting `exn.error.conflict`.
 - `POSSIBLE_DUPLICATE` is a warning in a successful `customer.create` result, not an error.
 - `FORBIDDEN` with detail `reason: separation_of_duties` (smart-actions, rental-finance, extensions, vendors) uses `sa.error.selfApproval`; it is not a separate code.
+- **Wave 7 additions.** 38 codes were added (plans-and-subscription 13, workspace-and-team 1, privacy-terms-and-data-lifecycle 2, platform-admin-and-support 5, platform-operations-and-trust 1, marketing-site-and-free-tools 3, recurring-billing-and-swaps 2, payments-and-tax-invoices 11). `PLAN_LIMIT` (workspace-and-team) is an alias of `PLAN_LIMIT_REACHED`; see the Wave 7 resolutions under §5.1 for the precedence between `ORG_LIFECYCLE_BLOCKED`, `PLAN_RESTRICTED` and `ORG_SUSPENDED`. No other duplicate code was found.
+- `PAYMENT_REFERENCE_DUPLICATE` and `PAYMENT_ALREADY_REVERSED` (Gearlivo's own plan payments, operator only) are deliberately different codes from `DUPLICATE_PAYMENT_REFERENCE` and `ALREADY_REVERSED` (an operator's customer payments, rental-finance). The two domains never share a handler.
+- `MAINTENANCE_MODE` (503) is transient and is never an unsupported version; the update check keeps `UNSUPPORTED_VERSION` (426) for real version failures (REL-019).
+- The 402 codes `PLAN_RESTRICTED`, `PLAN_LIMIT_REACHED` and `PLAN_FEATURE_UNAVAILABLE` are signals only; no payment flow is implied (SUB-OQ-20).
 
 ### 5.x Registry ownership and additions
 
 This spec **owns** the §5.1 path registry and the §5.2 error code registry. Other specs do not edit them directly; they **request additions** in their own §5.x (command type with path; error code with HTTP status and copy key; permission key), and the integrator merges the request here and adds the `cmd.error.*` copy row. A code without a copy key is not accepted into the registry. This spec requests no additions of its own beyond the copy keys above.
 
-**Wave 5 merge status.** The registries above include every command and error code named in the §5 and §5.x of the 21 full specs (174 commands, routes and reads; 92 error codes). Not covered here, because they live in other files: permission keys (workspace-and-team Appendix A), vocabulary enums, and the per-spec copy rows for feature-prefixed error keys. Requests still open against other specs are tracked in `docs/specs/INTEGRATION-QUEUE.md`.
+**Merge status (Wave 7, 2026-10-29).** The registries above include every command and error code named in the §5 and §5.x of all full specs (276 commands, routes and reads plus 13 system jobs; 130 error codes). Wave 5 had 174 and 92. Not covered here, because they live in other files: permission keys (workspace-and-team Appendix A), vocabulary enums, and the per-spec copy rows for feature-prefixed error keys. Requests still open against other specs are tracked in `docs/specs/INTEGRATION-QUEUE.md`.
 
 
 ### 5.y Design-system requests

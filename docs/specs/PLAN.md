@@ -78,6 +78,12 @@ Ownership per PRD ID: [COVERAGE.md](COVERAGE.md). Scenario owners (PRD §5.2): C
 
 `StatusChip` · `StateBadge` · `RecordHeader` + `DetailLayout` · `PrimaryActionBar` + `DisabledReason` · `ConfirmDangerous` · `AssetCard` · `ScanSheet` (mobile) / `ScanField` (web) · `AccessoryChecklist` · `EvidenceCapture` / `EvidenceUploader` / `EvidenceGrid` · `AISuggestionPanel` + `AIProposalCard` · `ActionTimeline` (event log, **no input box**) · `MoneyAmount` + `PriceBreakdown` · `ApprovalBanner` · `ConflictAlternatives` · `DiscrepancyList` · `OrgDate` / `DateRangeField` · `SignaturePad` (typed-name alternative mandatory) · `CountTile` · `EmptyState` / `ErrorState` / `LoadingSkeleton` / `OfflineBanner` / `StaleLabel` · `LinkPageShell` + `OtpStep` · `DataTable` (web) / `RecordList` (mobile). No board or kanban views anywhere.
 
+**Added in Wave 5 (DS-049, DS-050; the list above missed them):** `TranscriptView` (no input) · `AudioPlayer` · `UsageMeter` · `WizardSteps` · `FileDropzone` · `FieldDiff` · `OtpInput` · `WeekHoursEditor`.
+
+**Added in Wave 7 (DS-051, [design-system E.8](design-system/spec.md#e8-wave-7-composites-and-extensions-2026-10-29)), 11 composites:** `PlanBanner` · `UpgradeSheet` · `PlanCard` · `PlanCompare` · `BillingSummary` · `GstinField` · `ConsentNotice` · `MarketingShell` · `PublicToolShell` · `HandoffCard` · `LocaleSwitcher`. Platform list gains **P** (public pages: indexable marketing and free-tool pages), next to M, W and L. Extensions in DS-053..056: `UsageMeter`, `WizardSteps`, `FileDropzone`, `PriceBreakdown` variant `gst`, `OfflineBanner` variant `compact`.
+
+**Requested by Wave 7 specs, not in the design system yet (needs a DS-0xx row, queued for the design-system writer or the founder):** `PosterVideo` (marketing-site-and-free-tools §5.y: native video with poster, captions, transcript link, pause, loads on click; platform P) · `SupportSessionBar` and `HelpLink` (platform-admin-and-support §5.y) · `MetricTile` and `FunnelBar` (product-telemetry §5.y). Conditional, only if DS says existing primitives are not enough: `LegalDocViewer` and `CountdownLabel` (privacy-terms-and-data-lifecycle), an `UpdateSheet` variant of the re-auth sheet (mobile-release-and-versioning), and a `StateBadge` variant for "Self-approved" (workspace-and-team).
+
 Names and slot structure are identical on web and mobile; implementations are separate per platform.
 
 ## 4. Waves

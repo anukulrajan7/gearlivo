@@ -10,11 +10,11 @@ The full loop is in [`.claude/skills/spec-driven/SKILL.md`](../../.claude/skills
 
 | File | Purpose |
 |---|---|
-| **[REVIEW-GUIDE.md](REVIEW-GUIDE.md)** | **Start here:** reading order, blockers, high-impact items, spikes, how to approve |
-| [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) | All 288 undecided open questions with proposed defaults (generated) |
-| [INTEGRATION-QUEUE.md](INTEGRATION-QUEUE.md) | Cross-spec changes applied in Wave 5 (53 items; 4 left for founder or approval) |
-| [PLAN.md](PLAN.md) | Accepted programme plan: waves, decisions H-1…H-26, verification |
-| [COVERAGE.md](COVERAGE.md) | Owner spec for each of the 110 PRD IDs; §5.2 scenario owners |
+| **[REVIEW-GUIDE.md](REVIEW-GUIDE.md)** | **Start here:** reading order, blockers, high-impact items, spikes, how to approve. For Wave 7, read [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md) first |
+| [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) | All 484 undecided open questions with proposed defaults (generated; rebuilt by script in Wave 7) |
+| [INTEGRATION-QUEUE.md](INTEGRATION-QUEUE.md) | Cross-spec changes: Wave 5 (rows 1–62) and Wave 7 (rows 63–100; 8 are in progress with the content integrator) |
+| [PLAN.md](PLAN.md) | Accepted programme plan: waves, decisions H-1…H-30, verification |
+| [COVERAGE.md](COVERAGE.md) | Owner spec for each of the 110 PRD IDs; §5.2 scenario owners; §3 proposed addendum IDs (BIZ-01…37, RNT-13, FIN-11), pending D-13 |
 | [_vocabulary.md](_vocabulary.md) | Canonical states, roles, ID formats, composites, reserved command names |
 | [_template.md](_template.md) | Full spec template (EARS + Given/When/Then + 9-part UI/UX) |
 | [_outline-template.md](_outline-template.md) | Outline template for P1/P2 |
@@ -55,8 +55,8 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | O2 | [branches-and-stock-locations](branches-and-stock-locations/spec.md) | `BRS` | Outline |
 | O3 | [asset-lifecycle-advanced](asset-lifecycle-advanced/spec.md) | `ALA` | Outline |
 | O4 | [corporate-client-access](corporate-client-access/spec.md) | `CCA` | Outline |
-| O5 | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) | `RBS` | Outline |
-| O6 | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) | `PTI` | Outline |
+| O5 | recurring-billing-and-swaps | `RBS` | **Promoted in Wave 7** to a Draft full spec for the v1 slice (see the Wave 7 table below) |
+| O6 | payments-and-tax-invoices | `PTI` | **Promoted in Wave 7** to a Draft full spec for the v1 slice (see the Wave 7 table below) |
 | O7 | [booking-storefront](booking-storefront/spec.md) | `BKS` | Outline |
 | O8 | [policies-templates-and-custom-roles](policies-templates-and-custom-roles/spec.md) | `PTR` | Outline |
 | O9 | [courier-and-bulk-handover](courier-and-bulk-handover/spec.md) | `CBH` | Outline |
@@ -64,6 +64,24 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | O11 | [parts-and-purchasing](parts-and-purchasing/spec.md) | `PPU` | Outline |
 | O12 | [reminders-and-channels](reminders-and-channels/spec.md) | `RCH` | Outline |
 | O13 | [ai-assistants-advanced](ai-assistants-advanced/spec.md) | `AAD` | Outline |
+
+### Wave 7: sellability specs (Draft)
+
+Read [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md) first. Each spec tags requirements `v1` or `v1.x`; a spec can be Approved for its `v1` subset. B1 gates every outward-facing or money-taking part.
+
+| # | Spec | Req / test prefix | Wave | Status |
+|---|---|---|---|---|
+| 20 | [plans-and-subscription](plans-and-subscription/spec.md) | `SUB` / `SBT` | 7 | Draft |
+| 21 | [privacy-terms-and-data-lifecycle](privacy-terms-and-data-lifecycle/spec.md) | `LGL` / `LGT` | 7 | Draft (lawyer review before Approved) |
+| 22 | [platform-admin-and-support](platform-admin-and-support/spec.md) | `ADM` / `ADT` | 7 | Draft (needs ADR-0019, support access) |
+| 23 | [product-telemetry](product-telemetry/spec.md) | `TEL` / `TLT` | 7 | Draft |
+| 24 | [platform-operations-and-trust](platform-operations-and-trust/spec.md) | `OPS` / `OPT` | 7 | Draft |
+| 25 | [mobile-release-and-versioning](mobile-release-and-versioning/spec.md) | `REL` / `RLT` | 7 | Draft |
+| 26 | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | `MKT` / `MKS` | 7 | Draft (B1 gate) |
+| 27 | [recurring-billing-and-swaps](recurring-billing-and-swaps/spec.md) (v1 slice: monthly schedule, RNT-13) | `RBS` / `RBT` | 7 (promoted from outline O5) | Draft |
+| 28 | [payments-and-tax-invoices](payments-and-tax-invoices/spec.md) (v1 slice: GST tax invoice and credit note, FIN-11) | `PTI` / `PTT` | 7 (promoted from outline O6) | Draft (CA review before release) |
+
+Amended in Wave 7 (still Draft): workspace-and-team, rental-golden-path, onboarding-and-import, design-system, evidence-video-ai, app-shell, home-and-reports, smart-actions. Feature-spec content changes to rental-finance, extensions, customers, asset-catalog, notifications and secure-links are tracked in [INTEGRATION-QUEUE](INTEGRATION-QUEUE.md).
 
 ### Future full specs, IP-gated (H-23)
 
@@ -75,6 +93,22 @@ The spec may be written now. **Code is blocked until the employment/IP check pas
 | F2 | [ai-voice-receptionist](ai-voice-receptionist/spec.md) | `AVR` / `AVT` | Draft (IP gate) |
 
 Each spec lives at `docs/specs/<name>/spec.md`. A row is linked here once the spec exists.
+
+### Registered prefixes (Wave 7 additions)
+
+Requirement / test prefixes added in Wave 7. None collides with a PRD prefix (`FND AST CUS RNT ACT HND SRV VND FIN COM AI RPT CFG`, plus the proposed `BIZ`).
+
+| Spec | Requirement | Test | Screen | Open question | Copy namespace |
+|---|---|---|---|---|---|
+| plans-and-subscription | `SUB-` | `SBT-` | `SUB-S` | `SUB-OQ-` | `sub.` |
+| privacy-terms-and-data-lifecycle | `LGL-` | `LGT-` | `LGL-S` | `LGL-OQ-` | `lgl.` |
+| platform-admin-and-support | `ADM-` | `ADT-` | `ADM-S` | `ADM-OQ-` | `adm.` |
+| product-telemetry | `TEL-` | `TLT-` | `TEL-S` | `TEL-OQ-` | `tel.` |
+| platform-operations-and-trust | `OPS-` | `OPT-` | `OPS-S` | `OPS-OQ-` | `ops.` |
+| mobile-release-and-versioning | `REL-` | `RLT-` | `REL-S` | `REL-OQ-` | `rel.` |
+| marketing-site-and-free-tools | `MKT-` | `MKS-` | `MKT-S` | `MKT-OQ-` | `mkt.` |
+| recurring-billing-and-swaps (promoted) | `RBS-` | `RBT-` | `RBS-S` | `RBS-OQ-` | `rbs.` |
+| payments-and-tax-invoices (promoted) | `PTI-` | `PTT-` | `PTI-S` | `PTI-OQ-` | `pti.` |
 
 ## Rules
 
