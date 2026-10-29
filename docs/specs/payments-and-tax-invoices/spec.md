@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/payments-and-tax-invoices.md)
 - **PRD IDs owned:** FIN-07 (P1), FIN-10 (P2)
 - **Reserved prefix:** `PTI-` (requirements, when promoted) · key rules `PTI-K01…PTI-K11`
 - **Non-overlap verdict:** CLEAR

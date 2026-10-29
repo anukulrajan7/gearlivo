@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/recurring-billing-and-swaps.md)
 - **PRD IDs owned:** RNT-10 (P1), RNT-11 (P1), FIN-06 (P1)
 - **Reserved prefix:** `RBS-` (requirements, when promoted) · key rules `RBS-K01…RBS-K11`
 - **Non-overlap verdict:** CLEAR

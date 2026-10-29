@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/branches-and-stock-locations.md)
 - **PRD IDs owned:** FND-08 (P2), AST-11 (P2)
 - **Reserved prefix:** `BRS-` (requirements, when promoted) · key rules `BRS-K01…BRS-K09`
 - **Non-overlap verdict:** CLEAR

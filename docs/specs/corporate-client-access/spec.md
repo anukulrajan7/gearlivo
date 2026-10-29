@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/corporate-client-access.md)
 - **PRD IDs owned:** CUS-05 (P1), CUS-06 (P2)
 - **Reserved prefix:** `CCA-` (requirements, when promoted) · key rules `CCA-K01…CCA-K09`
 - **Non-overlap verdict:** RESHAPE (a read-only allocation view plus typed requests; never a client helpdesk portal. CUS-06 is a fixed approval step, not a workflow builder.)

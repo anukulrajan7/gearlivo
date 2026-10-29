@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/booking-storefront.md)
 - **PRD IDs owned:** RNT-12 (P2)
 - **Reserved prefix:** `BKS-` (requirements, when promoted) · key rules `BKS-K01…BKS-K09`
 - **Non-overlap verdict:** CLEAR

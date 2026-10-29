@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/asset-lifecycle-advanced.md)
 - **PRD IDs owned:** AST-09 (P1), AST-10 (P1), AST-12 (P2), CFG-04 (P2)
 - **Reserved prefix:** `ALA-` (requirements, when promoted) · key rules `ALA-K01…ALA-K10`
 - **Non-overlap verdict:** CLEAR

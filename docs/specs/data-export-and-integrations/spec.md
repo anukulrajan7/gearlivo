@@ -3,6 +3,7 @@
 - **Kind:** Outline
 - **Status:** Outline
 - **Date:** 2026-10-28
+- **Research:** [notes](../../research/data-export-and-integrations.md)
 - **PRD IDs owned:** FND-07 (P1), FIN-08 (P1), CFG-03 (P2)
 - **Reserved prefix:** `DXI-` (requirements, when promoted) · key rules `DXI-K01…DXI-K10`
 - **Non-overlap verdict:** RESHAPE (CFG-03 only: webhooks and connectors are a fixed event catalogue, never an automation builder). FND-07 and FIN-08 are CLEAR.
