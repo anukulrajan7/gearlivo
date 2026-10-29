@@ -36,6 +36,10 @@ Fail the review on any of these, whatever else is good:
 - anything resembling tickets, chat or email intake
 - a sync-rule change with no leak test
 
-## 5. Report
+## 5. Explainer and agent
+
+Check STD-DOC ([`human-docs.md`](../../../docs/standards/human-docs.md)): `docs/explainers/<feature>.md` and the package README exist, are current, and list the official docs used. A missing or stale explainer is a Blocker (STD-DOC-10). Then run the `gearlivo-reviewer` agent for an independent pass and merge its findings into the report.
+
+## 6. Report
 
 Group findings as **Blocker**, **Should fix** and **Nit:** (optional, prefixed). Cite rule IDs (for example `STD-TS-03`). Approve when the change clearly improves code health, even if not perfect. Mention any rule that depends on an open question as "(default, pending STD-OQ-nn)" and do not block on it.

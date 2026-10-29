@@ -33,13 +33,14 @@ Tenant isolation everywhere. Money and custody are append-only. AI never commits
 |---|---|---|---|
 | [`README.md`](README.md) | n/a | this index, open questions | `gearlivo-standards` |
 | [`typescript.md`](typescript.md) | `STD-TS` | tsconfig, ESLint, types, module boundaries | rules `typescript.md`, `domain-and-contracts.md` |
-| [`react-web.md`](react-web.md) | `STD-RW` | React 19 web, forms, tables, a11y | rule `react-web.md`; skill `gearlivo-build-screen` |
+| [`react-web.md`](react-web.md) | `STD-WEB`, `STD-SDK` | React 19 web, forms, tables, a11y | rule `react-web.md`; skill `gearlivo-build-screen` |
 | [`react-native.md`](react-native.md) | `STD-RN` | React Native CLI, lists, offline UI | rule `react-native.md`; skill `gearlivo-build-screen` |
-| [`hono-backend.md`](hono-backend.md) | `STD-HB` | Hono, commands, errors, jobs, logs | rule `hono-backend.md`; skill `gearlivo-add-command` |
-| [`postgres-and-migrations.md`](postgres-and-migrations.md) | `STD-PG` | RLS, grants, migrations | rule `database.md`; skill `gearlivo-write-migration` |
-| [`testing.md`](testing.md) | `STD-TE` | test shape, leak tests, e2e | rule `testing.md`; skill `gearlivo-write-tests` |
+| [`hono-backend.md`](hono-backend.md) | `STD-API` | Hono, commands, errors, jobs, logs | rule `hono-backend.md`; skill `gearlivo-add-command` |
+| [`postgres-and-migrations.md`](postgres-and-migrations.md) | `STD-DB` | RLS, grants, migrations | rule `database.md`; skill `gearlivo-write-migration` |
+| [`testing.md`](testing.md) | `STD-TEST` | test shape, leak tests, e2e | rule `testing.md`; skill `gearlivo-write-tests` |
 | [`security.md`](security.md) | `STD-SEC` | OWASP mapping, secrets, AI limits | rule `security.md` |
 | [`shared-conventions.md`](shared-conventions.md) | `STD-SHR` | naming, errors, money, dates, i18n, commits, checklists | skills `gearlivo-review`, `gearlivo-commit` |
+| [`human-docs.md`](human-docs.md) | `STD-DOC` | READMEs, feature explainers, comments, research-first | rule `human-docs.md`; agents `gearlivo-reviewer`, `gearlivo-debugger` |
 | [`ai-tooling.md`](ai-tooling.md) | `STD-AI` | how rules and skills map to docs | all skills |
 
 The `sdk` rule (`.claude/rules/sdk.md`) points to `react-web.md` and `react-native.md`.

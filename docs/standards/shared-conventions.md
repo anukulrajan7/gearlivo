@@ -102,6 +102,7 @@ Copy into the PR template (planned). Tick or write "n/a".
 - [ ] Migration states its phase (`expand | migrate | contract`) and new tables have `org_id`, forced RLS and a policy.
 - [ ] New copy has keys in `en`; error codes are in the registry.
 - [ ] Security-sensitive change: ASVS item IDs listed ([`STD-SEC-14`](security.md)).
+- [ ] Explainer updated (STD-DOC): `docs/explainers/<feature>.md` and the package README match the new behaviour.
 - [ ] No new dependency without an Accepted ADR or a `spikes/` result.
 
 ## Code-review checklist

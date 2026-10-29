@@ -357,3 +357,76 @@ So 8 weeks needs about 25 focused hours a week next to a full-time job, with AI 
 - **GST:** if Gearlivo is GST-registered, the price may include 18% GST, which shrinks net further.
 
 This is a pricing and sales question for the PM and Marketing reviews. The technical point: **keep the lean column** until there are more than ~30 orgs. With the full architecture and paid tiers, running costs alone could eat most of the target.
+
+### 8.5 Founder decisions that change §8.1–§8.4 (2026-10-29)
+
+| Decision | Effect on this section |
+|---|---|
+| **Single VPS: accepted** (ADR-0011 is being amended) | §8.2 change 2 stands. PowerSync Service and its storage DB now share the box too, so size it up: roughly 8 vCPU / 16–32 GB, **~₹4,000–7,000/month** (unverified). That replaces the server line in §8.4; the lean total becomes ~₹4,500–9,000/month. Watch replication-slot lag even more closely (risk #9): a full disk now stops the API as well. |
+| **Deferring PowerSync and the RN app: rejected** (ADR-0004/0007 unchanged) | §8.2 change 1 is withdrawn. v1 includes the offline-first RN CLI app, sync rules and the offline queue. The §8.1 hour table (web-only) no longer applies; §8.6 replaces it. Add the Play developer fee ($25, once). |
+| **Ship mode:** Claude writes the code; the founder reviews; a reviewer agent and a debugger agent help; every change ships a human explainer doc | The founder's hours move from writing to **deciding, reviewing, testing on devices and debugging**. Those hours shrink but do not disappear (§8.6). |
+
+### 8.6 Re-estimate with full architecture + ship mode
+
+**Everything here is an estimate (±30–40%).**
+
+**What AI-written code still costs the founder.** These hours do not go away in ship mode:
+
+| Human-only work | Why the agents can't absorb it |
+|---|---|
+| **Review** of invariant code: RLS policies, sync rules, idempotency, the exclusion constraint, ledger writes | AGENTS.md makes these security and money code. A reviewer agent catches patterns, but the founder must understand every line, because he is the only on-call. Budget ~40–50% of hand-writing time for this code, ~20% for UI. |
+| **Explainer docs** | Reading and checking one per change is ~10% on top of review. Batch them per slice, not per commit. |
+| **Real Android device testing** | Camera, QR scan, airplane-mode handovers, app kill while queued, SQLCipher, a low-end phone. Someone has to hold the phone. |
+| **Spikes that need hardware** | `walking-skeleton` and `rn-reusables-cli` need builds on a real device and a pass/fail call (B3). |
+| **Debugging sync** | Ordering, replay, token expiry and slot-lag bugs depend on timing. The debugger agent can read logs and `adb` output, but someone has to reproduce the bug on a device. This is the biggest overrun risk. |
+| **Accounts and credentials** | VPS, DNS, R2, Resend, Sentry, Play Console, the signing key. Never give these to an agent. |
+| **Play closed testing** | Recruit **12 testers opted in for 14 consecutive days** (§2.1), then apply for production and wait for review. This is **calendar time** that no amount of coding shortens. |
+| **Decisions and learning** | B1 (legal), the B2 answer (ADR-0001, the founder's own learning exercise), approving v1 subsets and their OQs. |
+
+**Founder hours per slice (ship mode).** The scope is the §8.2 v0 subset plus the offline RN app for scan, handover, return and inspection.
+
+| Slice | Claude builds | Founder: decide + review + test (h) | For comparison: hand-written (h) |
+|---|---|---|---|
+| S0 | Infra on 1 VPS, CI, backups; `walking-skeleton` (Better Auth → PowerSync JWT → RLS → one offline command → result syncs back; two-org leak test); `rn-reusables-cli` spike | **22–30** (credentials, device runs, spike verdicts, approving subsets, B2) | 55–70 |
+| S1 | commands-and-sync (online + offline paths, batch endpoint, status contract, minimal outbox), workspace-and-team subset, app-shell web + mobile, design-system subset | **24–32** (idempotency and sync-rule review) | 75–95 |
+| S2 | Assets, labels, customers, CSV import; mobile scan with vision-camera | **14–18** | 45–60 |
+| S3 | Golden path: web draft/reserve; mobile handover, return and inspection offline; photo upload queue (single presigned PUT); discrepancies | **28–38** (offline device testing, reservation review) | 80–100 |
+| S4 | Money + extend (web, online-only) | **12–16** (strict ledger review) | 30–40 |
+| S5 | 4 emails, home counts, plan state, Terms acceptance, deletion request, events table | **10–14** | 25–35 |
+| S6 | §5.2 suite (#1–#4, #9, #10), tenancy + per-role sync leak tests, Playwright + Maestro, restore drill | **18–26** (incl. a sync-debugging buffer) | 40–55 |
+| S7 | Signed release, listing, Data safety form, closed test | **6–10**, plus **≥14 days of calendar time** | 10–15 |
+| | **Total** | **~134–184 h**; **~160–220 h** with 20% contingency for sync debugging | ~360–470 h |
+
+**Realistic launch date (estimate, starting 2026-11-02):**
+
+| Founder hours a week | Founder work done (160–220 h) | Play gate | **Realistic public launch** |
+|---|---|---|---|
+| **12 h/week** | 13–18 weeks → early Feb to early Mar 2027 | The closed test overlaps the last 2–3 weeks | **~mid-February to early March 2027** |
+| **20 h/week** | 8–11 weeks → late Dec 2026 to mid-Jan 2027 | The closed test must start by ~2026-12-08 for a 12-29 launch | **~mid-January 2027** (2026-12-29 only at the optimistic end) |
+
+The binding constraints are the founder's review queue and the Play calendar, not Claude's throughput. Even if the code were instant, the founder's hours for S0 + S7 + device testing alone would land around mid-December.
+
+**What must still be cut to get closest to 2026-12-29 (recommendation; the founder decides):**
+1. **Mobile does field work only** (H-10 already says this): scan, handover, return, inspection, due list. No asset, customer, rental, money or settings screens on mobile.
+2. **Offline only where it matters.** Offline-capable commands are handover, return, inspection, scan and photo. Everything else is online-only.
+3. **Thin outbox.** Keep the status contract (queued / synced / rejected) and Discard (CMD-014..016, 043). Cut "Edit and resubmit" (CMD-042) and held commands from another user (CMD-020/046): v1 is one user per device, and sign-out warns before wiping (CMD-029/050).
+4. **Two sync scopes.** Owner and operations see the whole org; warehouse and technician see their assigned actions and those assets. Leak tests per role stay mandatory.
+5. **Take the RNR fallback quickly.** If `rn-reusables-cli` fails a check by its third session, switch to our own wrappers over `@rn-primitives` (ADR-0015 fallback). Don't debug the spike for weeks.
+6. **Still out:**
+   - Video, AI, the 6 extra languages, iOS
+   - Secure links (use the typed-name acknowledgement on the device)
+   - Vendors, service, demo workspace, presence, search UI
+   - Import revert UI, invoice template editing, delivery-log UI
+7. **Explainer docs are one page per slice,** not per commit, so the founder reads them in one sitting.
+8. **Use the closed track as the pilot channel.** The first paying pilots can install the app as closed testers. The web admin can launch publicly on 2026-12-29 even if the Play production listing comes in January. This is the most realistic way to "launch on 12-29".
+
+**Does the 2026-12-08 go/no-go still make sense?** **Yes, but with new criteria and an earlier checkpoint:**
+- **Checkpoint 2026-11-20:** walking skeleton passes on a real Android phone (offline command → sync → server state, two-org leak test). `rn-reusables-cli` has a written verdict. If either fails, 2026-12-29 is off. Re-plan for mid-January.
+- **Go/no-go 2026-12-08.** All of these must hold:
+  - (a) A signed build is on the closed track with **≥12 testers opted in**. Without this, the 14-day rule makes a 12-29 Play launch impossible.
+  - (b) Reserve with the exclusion constraint works, and the duplicate offline handover test (§5.2 #2) passes on a real device.
+  - (c) The B1 outcome is known.
+  - If (a) fails: launch the web admin on 12-29 with the app on the closed track for pilots only.
+  - If (b) or (c) fails: **move the launch.** Do not cut reservation, money or tenancy tests to hold the date.
+
+**Start recruiting the 12 testers now** (friendly operators and their staff, friends with Android phones). It costs nothing and removes a hard calendar blocker.

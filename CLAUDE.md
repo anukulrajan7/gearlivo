@@ -15,6 +15,8 @@
 | Write a migration or RLS policy | `gearlivo-write-migration` |
 | Build a web or mobile screen | `gearlivo-build-screen` |
 | Write tests for a requirement ID | `gearlivo-write-tests` |
+| Review a change | `gearlivo-reviewer` agent |
+| Bug, failing test or slow path | `gearlivo-debugger` agent |
 | Commit message / PR description | `gearlivo-commit` |
 
 Path-scoped rules in `.claude/rules/` load automatically when matching files are touched.
