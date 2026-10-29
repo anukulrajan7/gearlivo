@@ -51,3 +51,20 @@ An operator wants to send a link, have the customer pay, and see the receivable 
 - **PTI-OQ-04:** add the per-org "e-invoice applies" flag and the Rs 5 crore PAN-level trigger as the rule of thumb (finding 1).
 - **PTI-K09:** state that SAC and GST rate are org-editable data, not code constants (finding 3).
 - **PTI-K04:** add "if the callback is late, the pay page shows confirming and checks by API" (finding 5).
+
+## Wave 7 promotion notes (2026-10-29): FIN-11 slice
+
+No new sources were consulted. The v1 slice of the spec (GST tax invoice, credit note, gapless numbering, "e-invoice applies" flag, no IRN) was written from the sources above. Status of each GST claim as used in the spec:
+
+| Claim | Source and status | How the spec treats it |
+|---|---|---|
+| E-invoicing applies above ₹5 crore aggregate turnover (PAN level) | EY alert on CBIC Notification 10/2023: secondary source, not the notification | Never stated as fact in the app. Per-org flag plus CA question (PTI-005, PTI-OQ-04, PTI-OQ-20) |
+| 30-day reporting window for ₹10 crore and above | Secondary sources only: **unverified** | Not used in any rule. CA question |
+| SAC 997315 (computers) and 997314 (other office machinery) | Tally Solutions page: secondary | Shown only as an unverified suggestion, never prefilled as a stored value (PTI-008) |
+| GST rate for rental of computers: 12% or 18%, rate-change claim of 22 September 2025 | Sources disagree; the claim could not be verified | No rate is hard-coded or suggested; org-editable data (PTI-006), CA question |
+| CGST Rule 46 invoice particulars | Page could not be opened | Appendix A field set is a proposal; CA question |
+| Gapless serial number unique in a financial year, 16-character limit, separate credit-note series | Exact rule text not opened; the 16-character limit is from general knowledge, not from a source consulted | Numbering is built to be gapless by design (PTI-016); format and length are CA questions |
+| Place of supply, CGST+SGST versus IGST, reverse charge, rounding, credit note time limit, composition-scheme orgs | No source consulted | Defaults in the spec, each a CA question (section 2.3 of the spec) |
+| Razorpay webhook and payment-link behaviour | Razorpay docs: primary for that vendor | Used only for the v1.x gateway part |
+
+Every row that is not primary becomes a "CA to confirm" question. The CA review is a hard gate before the spec can be Approved.

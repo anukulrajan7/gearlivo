@@ -46,3 +46,14 @@ An owner of a monthly-rental business wants to bill the same customer on the rig
 
 - **RBS-OQ-04 / §2:** state in one line that RBS never debits a customer; any auto-debit belongs to PTI and must follow the RBI e-mandate framework (finding 1).
 - **RBS-K05:** add that generated periods are visible at least 24 hours before their due date, so a later mandate flow can notify in time (finding 2).
+
+## Wave 7 promotion notes (2026-10-29): RNT-13 slice
+
+No new sources were consulted. The v1 slice is the whole-period monthly schedule only; findings 1, 2, 4 and 5 above shaped it, and findings 3 (variable debits and mandate caps) and 6 stay with the not-in-v1 parts.
+
+- Finding 1 (generating a charge is not debiting): RBS-016 says RBS never debits.
+- Finding 2 (24-hour visibility): periods are visible from the moment they are generated (RBS-008); no pre-bill notice in v1.
+- Finding 4 (reversal plus repost): corrections are reversals (RBS-022, RBS-023, RBS-027) and an owner-only repost (RBS-028).
+- Finding 5 (determinism): v1 has no rounding at all, because every period is the snapshot rate; remainder-paise rules wait for proration (RBS-102).
+- New reshape: a long rental is a list of whole periods on one rental line, posted by a scheduled job on each period's start date. It is not a subscription and not a repeating task.
+- Open points added: weekly rentals (RBS-OQ-09), anchoring on the start day versus the 1st of the month (RBS-OQ-10), late-synced returns (RBS-OQ-11).
