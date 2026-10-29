@@ -2,7 +2,7 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/branches-and-stock-locations.md)
 - **PRD IDs owned:** FND-08 (P2), AST-11 (P2)
 - **Reserved prefix:** `BRS-` (requirements, when promoted) · key rules `BRS-K01…BRS-K09`
@@ -77,11 +77,12 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 
 | ID | Question | Proposed default |
 |---|---|---|
-| BRS-OQ-01 | Are branches inside one org or separate orgs linked by a parent? | Inside one org; separate legal entities use separate orgs (multi-org users exist, H-22) |
+| BRS-OQ-01 | Are branches inside one org or separate orgs linked by a parent? | Inside one org; separate legal entities use separate orgs (multi-org users exist, H-22). Tax registration per branch is a separate question: see BRS-OQ-06 |
 | BRS-OQ-02 | Does a rental belong to one branch? | Yes: the dispatching branch; lines may be fulfilled from other branches via transfer |
 | BRS-OQ-03 | Can staff belong to several branches? | Yes, many-to-many with one role per membership |
 | BRS-OQ-04 | Is bin-level tracking required or optional? | Optional: branch plus location is enough for most orgs |
 | BRS-OQ-05 | Who confirms a transfer received short? | Receiver records the discrepancy; owner or operations resolves |
+| BRS-OQ-06 | If an org holds a GSTIN per branch, does moving rental units between two of them need an invoice or challan? | Verify with the chartered accountant ([PTI-OQ-05](../payments-and-tax-invoices/spec.md#8-open-questions)) before promotion. It is not a Gearlivo rule and does not change the custody model |
 
 ## 9. Promotion criteria
 

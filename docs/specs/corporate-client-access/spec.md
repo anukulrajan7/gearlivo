@@ -2,11 +2,11 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/corporate-client-access.md)
 - **PRD IDs owned:** CUS-05 (P1), CUS-06 (P2)
 - **Reserved prefix:** `CCA-` (requirements, when promoted) · key rules `CCA-K01…CCA-K09`
-- **Non-overlap verdict:** RESHAPE (a read-only allocation view plus typed requests; never a client helpdesk portal. CUS-06 is a fixed approval step, not a workflow builder.)
+- **Non-overlap verdict:** RESHAPE, CLEAR after the reshape per the research note (a read-only allocation view plus typed requests; never a client helpdesk portal. CUS-06 is a fixed approval step, not a workflow builder.)
 
 An outline records intent, rules and risks so nothing is forgotten. It is **not** buildable: promote it to a full spec ([_template.md](../_template.md)) first.
 
@@ -38,7 +38,7 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | CCA-K01 | Client access is scoped to exactly one `customer` of one org. Row-level security enforces it: no other customer's rentals, rates, deposits, staff notes or evidence can be returned, even by a crafted request ([ADR-0006](../../architecture/adr/0006-identity-authorization-tenancy.md), PRD §5.1 invariant 10). |
 | CCA-K02 | The viewer is read-only. Every change a client wants is a typed request that creates a proposal in the operator's queue (`origin = link_request`); it never changes rental dates, custody or money by itself. |
 | CCA-K03 | Client admins sign in by OTP to a verified contact on that customer (CUS-03). Sessions are short, revocable by the operator, and every sign-in and view is audited. |
-| CCA-K04 | A client user sees what the recipient link page would reveal, plus the customer's own list. It never sees internal fields: cost, vendor, condition grade, discrepancy detail, AI findings. |
+| CCA-K04 | A client user sees what the recipient link page would reveal, plus the customer's own list. It never sees internal fields: cost, vendor, condition grade, discrepancy detail, AI findings. Client admins see the recipient's name and the device only; contact details and ID evidence are hidden by default. |
 | CCA-K05 | An approval from a customer approver (CUS-06) is recorded as a distinct event with approver identity, timestamp and the exact typed action approved. It satisfies only the customer-side condition; it never replaces the org's own approval (invariant 5, separation of duties). |
 | CCA-K06 | Designated actions needing customer approval are a fixed list chosen by the operator from typed action types (for example adding devices above N units). No free-form conditions. |
 | CCA-K07 | The approver cannot be the requester of the same action. A pending customer approval expires, and an expired approval does not allocate assets or money. |
@@ -82,6 +82,7 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | CCA-OQ-03 | Can the client admin reassign a device to another employee? | No: view only; changes come through typed requests to the operator |
 | CCA-OQ-04 | Multiple approvers or levels? | One approver level in the first release; revisit with evidence |
 | CCA-OQ-05 | Which actions are approvable by default? | Adding devices to a rental above a threshold; extensions above a duration |
+| CCA-OQ-06 | How long does a client admin keep seeing a recipient's name after the device is returned, and is the client company a joint controller of its employees' data? | Follows the org's retention setting. Verify with legal / privacy review before promotion (the DPDP Rules text was not opened) |
 
 ## 9. Promotion criteria
 

@@ -2,7 +2,7 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/reminders-and-channels.md)
 - **PRD IDs owned:** VND-06 (P1), COM-05 (P1), COM-06 (P1), COM-07 (P1), AI-08 (P1), per [COVERAGE.md](../COVERAGE.md). COM-08 belongs to [rental-messaging](../rental-messaging/spec.md) and AI-07 to [ai-voice-receptionist](../ai-voice-receptionist/spec.md); neither is owned here.
 - **Reserved prefix:** `RCH-` (requirements, when promoted) · key rules `RCH-K`
@@ -42,12 +42,12 @@ The operator wants the right person told at the right time without typing it: th
 | RCH-K01 | **Fixed, code-defined reminder types.** Each has a trigger date (a field already on a rental, invoice or vendor assignment), a bounded offset, a time of day, a maximum count and a minimum gap. The owner can switch a type on or off and change its timing within bounds. There are no free-form types. New types arrive by a spec change. |
 | RCH-K02 | **Idempotent jobs.** Each send is keyed by (reminder type, subject record, schedule slot, recipient, channel). A duplicate job execution, a restart or a clock change creates at most one send (COM-05, PRD §5.1 #7). |
 | RCH-K03 | **Throttle and stop rules.** A reminder stops as soon as the condition is gone (returned, paid, vendor updated the promise or completed). It never exceeds the type's maximum count or minimum gap, and an org-wide daily cap per recipient applies. |
-| RCH-K04 | **Outbound only.** Inbound messages are not read, parsed or classified here. Only delivery receipts and opt-out signals from providers are processed. Conversations belong to [rental-messaging](../rental-messaging/spec.md) behind the IP gate. |
-| RCH-K05 | **Consent before activation, per channel and per contact.** WhatsApp and SMS need recorded consent (contact, channel, time, source, wording version) before the first send, and cannot be turned on for an org until its sender setup is complete (RCH-K06). Email remains the default channel (CUS-03 verified contacts). |
-| RCH-K06 | **Compliant sender before activation (COM-07).** For SMS, the org's entity, sender header and every content template are registered under the DLT/TRAI rules. For WhatsApp, the business account is verified and each template is approved for each locale. A channel shows as "needs setup" with the exact missing step until all are done. The owner explicitly activates. |
+| RCH-K04 | **Outbound only.** Inbound messages are not read, parsed or classified here. Only delivery receipts and opt-out signals from providers are processed. Any inbound WhatsApp or SMS message gets one fixed automatic answer, "This number sends notices only" plus the org's support phone, because WhatsApp policy asks for a clear path to a human. Nothing else from the message is stored beyond opt-out keywords. Conversations belong to [rental-messaging](../rental-messaging/spec.md) behind the IP gate. |
+| RCH-K05 | **Consent before activation, per channel and per contact.** WhatsApp and SMS need recorded consent (contact, channel, time, source, locale, wording version) before the first send, and the time of any revocation is stored, and cannot be turned on for an org until its sender setup is complete (RCH-K06). Email remains the default channel (CUS-03 verified contacts). |
+| RCH-K06 | **Compliant sender before activation (COM-07).** For SMS, the org's entity, sender header and every content template are registered under the DLT/TRAI rules. For WhatsApp, the business account is verified and each template is approved for each locale. A channel shows as "needs setup" with the exact missing step until all are done. The owner explicitly activates. The SMS category and header suffix are recorded per notice type; which category applies is a legal call (RCH-OQ-09). |
 | RCH-K07 | **Transactional only.** A notice states a fact about the recipient's own rental, action or invoice. It contains no offers, no upsell, no review requests. Anything promotional is out of scope. |
 | RCH-K08 | **Only verified contacts and honoured opt-outs.** Sends use verified contact methods (CUS-03) and the contact's preferences. Opt-outs from a link or from a provider signal are applied at send time, and a suppressed notice is logged with its reason (NTF-036). Mandatory types (`otp` and similar) are never opted out. |
-| RCH-K09 | **Quiet hours for WhatsApp and SMS.** The reserved `quiet_hours` field (NTF-038) is used. Default window is 09:00 to 20:00 in the recipient's timezone (org timezone as fallback). A held send moves to the next window, never silently dropped. Email has no quiet hours. |
+| RCH-K09 | **Quiet hours for WhatsApp and SMS.** The reserved `quiet_hours` field (NTF-038) is used. Default window is 09:00 to 20:00 in the recipient's timezone (org timezone as fallback). This is a product courtesy default, not a regulatory window; no source for a legal send-time window has been found. A held send moves to the next window, never silently dropped. Email has no quiet hours. |
 | RCH-K10 | **Branding is data, not content.** A branding change applies to notices sent after it, never to those already sent. Sender contact addresses cannot be on a domain Gearlivo receives mail for (NTF-040). Logos pass type, size and contrast checks. |
 | RCH-K11 | **Human approval for AI drafts (AI-08).** A draft is shown to staff with the filled variables and source record. It is sent only after an authorised human approves it (`ai.proposal.status` values `accepted` or `edited_and_accepted`). AI cannot send, cannot add a promise of a date, price or replacement, and cannot contact a person without scope and consent (PRD §6.3). |
 | RCH-K12 | **Facts come from records, not from AI.** Dates, amounts, serials, names and addresses in a notice are slot-filled from the record and never typed by the model. An AI-written optional note is short, has no facts of its own, and is checked against a banned-promise list before display. |
@@ -89,7 +89,7 @@ Prototype: `reminders` (Scheduled reminders). Web admin only for settings; mobil
 |---|---|---|
 | RCH-S01 Scheduled reminders | Settings → Notices → `/settings/reminders` | `DataTable` (rows per type: timing, count, status), `StateBadge`, `DisabledReason`, `ConfirmDangerous` (turn on or off) |
 | RCH-S02 Reminder type detail | Settings → Notices → type | `DetailLayout`, `OrgDate`, preview card per locale, `DisabledReason` |
-| RCH-S03 Channels and setup checklist | Settings → Notices → Channels | `DataTable`, `StateBadge` (needs setup, active), `DisabledReason`, `ApprovalBanner` (activation) |
+| RCH-S03 Channels and setup checklist (includes a health check for an SMS header left unused, RCH-OQ-10) | Settings → Notices → Channels | `DataTable`, `StateBadge` (needs setup, active), `DisabledReason`, `ApprovalBanner` (activation) |
 | RCH-S04 Consent log | Customer detail → Contacts | `DataTable`, `StatusChip` |
 | RCH-S05 Branding | Settings → Business contact (extends the P0 sender identity form) | `DetailLayout`, preview per locale, `ErrorState` for failed checks |
 | RCH-S06 AI draft for approval | Rental, invoice or vendor assignment page; Home exception list | `AISuggestionPanel`, `AIProposalCard`, `PrimaryActionBar` (Approve, Edit, Reject) |
@@ -109,7 +109,7 @@ Prototype: `reminders` (Scheduled reminders). Web admin only for settings; mobil
 
 | ID | Question | Proposed default |
 |---|---|---|
-| RCH-OQ-01 | How are STOP messages on WhatsApp or SMS handled if inbound is not read? | The provider's opt-out keyword handling is switched on and its signal is mapped to the contact's opt-out. No other inbound content is stored. Confirm with the provider during the spike. |
+| RCH-OQ-01 | How are STOP messages on WhatsApp or SMS handled if inbound is not read? | The provider's opt-out keyword handling is switched on and its signal is mapped to the contact's opt-out. No other inbound content is stored. Any other inbound message gets the fixed "notices only" answer with the support phone (RCH-K04). Confirm with the provider during the spike. |
 | RCH-OQ-02 | Do vendors have notice preferences? | Yes, per vendor contact: on or off for `vendor_promise_overdue`. Default on, since the reminder relates to an active assignment. |
 | RCH-OQ-03 | New `notice.type` values? | Proposed: `pickup_reminder`, `invoice_due`, `vendor_promise_overdue`, `appointment_confirmed`. For the integrator's vocabulary on promotion. |
 | RCH-OQ-04 | Is the logo in COM-06 included? | Yes, one image, in notices that support it, with alt text and size limits. |
@@ -117,6 +117,8 @@ Prototype: `reminders` (Scheduled reminders). Web admin only for settings; mobil
 | RCH-OQ-06 | Which provider for WhatsApp and SMS? | Open. A spike compares price, DLT support, template tooling and delivery receipts. |
 | RCH-OQ-07 | May an optional AI note be added to WhatsApp templates? | No. WhatsApp text is the approved template only. The note exists only on email. |
 | RCH-OQ-08 | Who may approve AI drafts? | Owner and operations. Warehouse and technician cannot. |
+| RCH-OQ-09 | Which TRAI category applies to each notice type: Service (header suffix "-S") or Transactional ("-T")? A return-due reminder does not fit "within thirty minutes of a customer action"; a type sent right after a booking (`appointment_confirmed`) might. | Working assumption: register Service for most types. Verify with legal before promotion; the 2025 amendment was read, later amendments were not |
+| RCH-OQ-10 | After a customer revokes consent, is re-capture blocked for 90 days for DLT-registered consent, and is an SMS header deactivated after 90 days unused? | Verify with legal and the provider before promotion. Working assumption: block re-capture for 90 days after revocation, and add a "header unused" health check to the channel checklist (RCH-S03) |
 
 ## 8. Promotion criteria
 

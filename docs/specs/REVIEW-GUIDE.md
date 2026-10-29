@@ -1,7 +1,7 @@
 # Founder review guide
 
-- **Date:** 2026-10-28
-- **State:** All specs written and integrated (Waves 0–5). **Nothing is Approved yet**, so no product code may start (spec gate, AGENTS.md).
+- **Date:** 2026-10-29
+- **State:** All specs written and integrated (Waves 0–6). Wave 6 added Gate-1 research notes for all 13 outlines and Draft code standards in [`docs/standards/`](../standards/README.md). **Nothing is Approved yet**, so no product code may start (spec gate, AGENTS.md).
 - **Your job:** read, decide, and move specs from **Draft → Approved**.
 
 ## 1. What exists
@@ -15,7 +15,9 @@
 | PRD IDs with exactly one owner | 110 / 110 ([COVERAGE](COVERAGE.md)) |
 | Commands in the registry / error codes | 174 / 92 ([commands-and-sync §5](commands-and-sync/spec.md)) |
 | Permission keys in the role matrix | ~104 ([workspace-and-team Appendix A](workspace-and-team/spec.md)) |
-| Open questions with a proposed default | 270 ([OPEN-QUESTIONS](OPEN-QUESTIONS.md)) |
+| Open questions with a proposed default | 288 ([OPEN-QUESTIONS](OPEN-QUESTIONS.md)) |
+| Research notes (Gate 1) | 34 / 34 specs ([docs/research](../research/)) |
+| Code standards (Draft) | 10 docs, 186 `STD-` rules, 9 path rules, 7 skills; 10 `STD-OQ` + 5 points to confirm ([standards README](../standards/README.md)) |
 | Founder decisions recorded | H-1 … H-26 ([PLAN §5](PLAN.md#5-founder-decisions-defaults-accepted-2026-10-27)) |
 | Clickable prototype (57 screens) | `cd docs/prototype && pnpm dev` → http://localhost:5180 |
 
@@ -44,7 +46,8 @@
 | 4. Service and money | [service-and-replacement](service-and-replacement/spec.md), [extensions](extensions/spec.md), [vendors](vendors/spec.md), [rental-finance](rental-finance/spec.md) | Where rules about money and custody bite |
 | 5. AI, comms, views | [ai-intake](ai-intake/spec.md), [notifications](notifications/spec.md), [search-and-history](search-and-history/spec.md), [home-and-reports](home-and-reports/spec.md), [onboarding-and-import](onboarding-and-import/spec.md) | These depend on all the above |
 | 6. IP-gated future | [rental-messaging](rental-messaging/spec.md), [ai-voice-receptionist](ai-voice-receptionist/spec.md) | Review the shape now; code waits for B1 |
-| 7. Outlines | The 13 outline specs in the [index](README.md) | Check intent and verdicts only |
+| 7. Outlines | The 13 outline specs in the [index](README.md) | Check intent and verdicts only; new OQs and queue rows 54–62 came from Wave 6 research |
+| 8. Code standards | [standards README](../standards/README.md) first (STD-OQ-01..10, points to confirm), then the doc for the stack you will build first | Approve before the first build slice; rules and skills point at these docs |
 
 **For each spec, read in this order:**
 1. §1 job

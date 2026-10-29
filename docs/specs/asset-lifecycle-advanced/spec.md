@@ -2,7 +2,7 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/asset-lifecycle-advanced.md)
 - **PRD IDs owned:** AST-09 (P1), AST-10 (P1), AST-12 (P2), CFG-04 (P2)
 - **Reserved prefix:** `ALA-` (requirements, when promoted) · key rules `ALA-K01…ALA-K10`
@@ -39,11 +39,11 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | ALA-K03 | A label sheet render is a read: it changes no asset state and writes only an audit entry for who printed what. |
 | ALA-K04 | Warranty and maintenance dates are facts or schedules on the asset or model. A reminder is derived, produces a typed proposal (INSPECT or REPAIR), and never changes asset state by itself (approval is separate from execution, invariant 5). |
 | ALA-K05 | Reminders are scoped to one asset and are deduplicated per due date, so a missed or repeated run does not create twin reminders. |
-| ALA-K06 | Depreciation is computed as an explicit book value entry (integer paise, method, period), never a silent overwrite of cost. Corrections are new entries with a reason (invariant 9). |
+| ALA-K06 | Depreciation is computed as an explicit book value entry (integer paise, method, period), never a silent overwrite of cost. Corrections are new entries with a reason (invariant 9). The UI labels the figure "management value, not tax depreciation", because statutory depreciation is charged on a block of assets, not per unit. Gearlivo ships no statutory rate table; the owner enters method and rate per model. |
 | ALA-K07 | Disposal needs finance approval by a user who did not propose it. It moves the asset to `retired` through the existing lifecycle (no new stored state) and records buyer or reason, proceeds and approver. |
 | ALA-K08 | An asset with an open rental, reservation, repair action or custody away from a stock location cannot be disposed (checked server-side). |
 | ALA-K09 | A new equipment category adds spec fields and checklist items only. It cannot add stored states, bypass readiness checks, or change reservation rules, so every category obeys the same core state machine (CFG-04 guardrail). |
-| ALA-K10 | Disposal proceeds and write-offs are exported to accounting through `data-export-and-integrations`; Gearlivo does not file or compute tax on them. |
+| ALA-K10 | Disposal proceeds and write-offs are exported to accounting through `data-export-and-integrations`; Gearlivo does not file or compute tax on them. The disposal export carries book value, proceeds and date per unit, so the accountant can update their own block. |
 
 ## 4. Dependencies
 
@@ -83,9 +83,10 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 |---|---|---|
 | ALA-OQ-01 | Which label printers and sheet sizes first? | A4 sheet templates and one thermal size; browser print PDF, no printer drivers |
 | ALA-OQ-02 | Reminder lead times? | Org default 30, 14, 7 days before expiry; maintenance by calendar interval or rental-days |
-| ALA-OQ-03 | Which depreciation methods? | Straight-line and declining balance only, per asset model, display-only |
+| ALA-OQ-03 | Which depreciation methods? | Straight-line and declining balance only, per asset model, display-only. No statutory rate table; the owner enters the rate (see ALA-K06) |
 | ALA-OQ-04 | Does disposal require buyer details? | Optional free text for buyer and invoice reference; proceeds as a typed money entry |
 | ALA-OQ-05 | Do P2 categories need different readiness checks? | Yes, as checklist items only; no new states |
+| ALA-OQ-06 | Should Gearlivo suggest a default depreciation rate per category (for example for laptops)? | No. Tax rates and rules change and the one source seen is a vendor page. Verify with the accountant before promotion; until then the owner enters the rate |
 
 ## 9. Promotion criteria
 

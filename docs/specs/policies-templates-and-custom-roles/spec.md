@@ -2,11 +2,11 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/policies-templates-and-custom-roles.md)
 - **PRD IDs owned:** ACT-08 (P1), ACT-09 (P1), ACT-10 (P2), CFG-02 (P1), per [COVERAGE.md](../COVERAGE.md)
 - **Reserved prefix:** `PTR-` (requirements, when promoted) · key rules `PTR-K`
-- **Non-overlap verdict:** **RESHAPE.** No generic SLA engine, no escalation trees, no workflow builder. Policies are per-type due offsets and overdue surfacing, simulated before activation. Custom roles are composed from existing permissions only. ACT-10 (P2) is reshaped to "follow-on proposals" and is **PARKED** until evidence exists (see §5).
+- **Non-overlap verdict:** **RESHAPE** (CLEAR after the reshape, per the research note). No generic SLA engine, no escalation trees, no workflow builder. Policies are per-type due offsets and overdue surfacing, simulated before activation. Custom roles are composed from existing permissions only. ACT-10 (P2) is reshaped to "follow-on proposals" and is **PARKED** until evidence exists (see §5).
 
 An outline records intent, rules and risks so nothing is forgotten. It is **not** buildable: promote it to a full spec ([_template.md](../_template.md)) first.
 
@@ -47,8 +47,8 @@ The owner of a 200-unit rental business wants the shop to behave the same way ev
 | PTR-K06 | Overdue surfacing means a flag on the action, a line in the Home exceptions list and an existing fixed notice to the owner. There are **no levels, no chains of owners and no auto-reassign**. |
 | PTR-K07 | A template may **add** checklist items and **reorder** them. It cannot remove or weaken what a P0 spec requires (for example the serial-label photo at dispatch, the signature or typed name, accessory reconciliation). Required evidence is the union of the system minimum and the template. |
 | PTR-K08 | A template is attached to one equipment category and one `action.type`. The action stores a **snapshot** of the template version at creation, so later edits never change an action in progress. |
-| PTR-K09 | A custom role contains **only permission keys that exist in the default matrix** (WSP Appendix A). The editor offers a list, not free text. The role cannot hold `role.manage`, ownership transfer or workspace export unless it is `owner`. |
-| PTR-K10 | A custom role cannot grant more than its creator holds, and only the `owner` role can create or edit roles. At least one `owner` must always exist (WSP last-owner rule). |
+| PTR-K09 | A custom role contains **only permission keys that exist in the default matrix** (WSP Appendix A). The editor offers a list, not free text. The role cannot hold `role.manage`, ownership transfer or workspace export unless it is `owner`. A permission key added after a custom role was saved is **off** for that role until the owner turns it on, so a release never silently widens a role. The editor marks keys that are "new since you last saved". |
+| PTR-K10 | A custom role cannot grant more than its creator holds, and only the `owner` role can create or edit roles. At least one `owner` must always exist (WSP last-owner rule). The first rule is a forward guard: while only `owner` edits roles and holds every key, it is always satisfied. |
 | PTR-K11 | Every command is still checked on the server with `can()` (CMD-008). Hiding a button is not a permission. A role change reaches sync scope within the sync-token lifetime (CMD-028). |
 | PTR-K12 | Per-role visibility is limited to the existing switches: read scope per resource, and money visibility (owner-only amounts stay owner-only unless the matrix already lets another role see them). A role that hides money also hides it in exports. |
 | PTR-K13 | Policies and roles are changes to records and are audited with old value, new value, actor and reason (PRD §5.1 #9). Deleting is "retire", never remove. |
@@ -106,7 +106,7 @@ The applied-by-policy origin shows on an action as a `StatusChip` "Created by po
 | PTR-OQ-04 | Should a policy support a "per customer" override? | No in P1. Per-customer rules become a drift risk. Revisit with evidence. |
 | PTR-OQ-05 | Does overdue surfacing need an owner notice at all, or is Home enough? | Home plus one fixed owner notice (`return_overdue`-style), off by default for policy flags. Decided in [reminders-and-channels](../reminders-and-channels/spec.md). |
 | PTR-OQ-06 | Should ACT-10 be dropped from the PRD instead of parked? | Park it. Revisit only if follow-on proposals show up as a repeated manual step in the first 6 months of P1. |
-| PTR-OQ-07 | Is a per-role visibility change retroactive for synced devices? | Yes, within the sync-token lifetime (CMD-028). Data already on a device is wiped by the normal scope change. |
+| PTR-OQ-07 | Is a per-role visibility change retroactive for synced devices? | Yes, within the sync-token lifetime (CMD-028). Data already on a device is wiped by the normal scope change. Each custom-role change needs a test that a revoked permission is rejected by the server on the next command and that synced data leaves scope within the token lifetime. |
 
 ## 8. Promotion criteria
 
@@ -117,3 +117,5 @@ Promote to a full spec when **all** hold:
 - the non-overlap check in §5 is re-run and the founder confirms RESHAPE still holds.
 
 ACT-10 stays parked until follow-on proposals are asked for by at least 3 orgs.
+
+Policy simulation (PTR-K03) and forward-only policy versions (PTR-K04) are our own design, not found in any competitor. Judge them by owner use in pilots; do not assume they are wanted.

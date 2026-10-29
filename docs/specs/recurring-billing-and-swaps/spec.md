@@ -2,7 +2,7 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/recurring-billing-and-swaps.md)
 - **PRD IDs owned:** RNT-10 (P1), RNT-11 (P1), FIN-06 (P1)
 - **Reserved prefix:** `RBS-` (requirements, when promoted) · key rules `RBS-K01…RBS-K11`
@@ -27,7 +27,7 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | Recurring billing schedule per rental: generated billing periods with dates, amount and status (RNT-10) | Whole billable periods at reservation (P0, H-17) → [rental-finance](../rental-finance/spec.md). Charge types, approval and ledger stay there |
 | Proration for mid-term changes: swap, upgrade, downshift, partial first or last period (RNT-10, FIN-06) | Dynamic or tiered pricing, discounts → parked; pricing remains rate × periods |
 | Swap or upgrade/downshift commercial impact with preview, approval and audit (RNT-11) | The physical swap (return old unit, hand over new unit, acknowledgement) → [service-and-replacement](../service-and-replacement/spec.md) (SRV-06) and [rental-golden-path](../rental-golden-path/spec.md). RBS prices it |
-| Reversal and re-posting of affected period charges, consistent ledger (FIN-06) | Dunning, reminders on dues, payment collection → `reminders-and-channels` (COM-05), [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) |
+| Reversal and re-posting of affected period charges, consistent ledger (FIN-06) | Dunning, reminders on dues, payment collection → `reminders-and-channels` (COM-05), [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md). RBS never debits a customer: generating a period is not collecting money, and any auto-debit belongs to PTI and must follow the RBI e-mandate framework |
 | Receivables view showing recurring periods (prototype `receivables`) | Aged receivables analytics → `insights-and-analytics` (RPT-06) |
 
 ## 3. Key rules and invariants
@@ -38,7 +38,7 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | RBS-K02 | Period boundaries use contractual calendar dates in the org timezone, not server time (PRD §5.1 invariant 8). Day-count and month-end rules are stored with the schedule version, so history never reinterprets. |
 | RBS-K03 | Charges are append-only. A proration adjusts by posting a `reversal` of the affected period charge and a new `charge_posted` for the corrected amount, never editing the old amount (invariant 9). |
 | RBS-K04 | All amounts are integer paise. Proration rounding is deterministic (documented rule, remainder paise assigned to the last day/period) so sums always match the original period total. |
-| RBS-K05 | Generated charges start as `estimated` and post only after the org's approval policy is satisfied. Auto-generation under a pre-approved schedule is allowed only where the owner turned it on; the first change in rate, quantity or dates always needs a human (invariants 5 and 6, H-18). |
+| RBS-K05 | Generated periods are visible at least 24 hours before their due date, so a later collection flow can notify in time. Generated charges start as `estimated` and post only after the org's approval policy is satisfied. Auto-generation under a pre-approved schedule is allowed only where the owner turned it on; the first change in rate, quantity or dates always needs a human (invariants 5 and 6, H-18). |
 | RBS-K06 | A swap prices from a preview (`pricing.preview` extended): old unit stops at the swap effective time, new unit starts. Both units are never billed for the same period beyond the agreed overlap day policy, and any overlap is explicit and reconciled (RNT-11 acceptance). |
 | RBS-K07 | The swap financial impact is approved separately from physical execution. Approving the price does not move custody and executing custody does not post money by itself ([smart-actions](../smart-actions/spec.md) separates approval from execution). |
 | RBS-K08 | The old and new reservation windows must satisfy the no-double-booking exclusion constraint for both units ([ADR-0001](../../architecture/adr/0001-reservation-concurrency.md)); a swap is the one modelled transfer that releases prior custody. |
@@ -84,6 +84,9 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | RBS-OQ-03 | Do swaps charge an overlap day? | No overlap charge by default; the later unit starts when the earlier ends |
 | RBS-OQ-04 | Are generated periods auto-posted or approval-gated? | Estimated, then posted by approval policy; auto-post only when the owner opts in |
 | RBS-OQ-05 | Are invoices auto-created per period? | Draft invoice per period; issuing formal tax invoices is [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) |
+| RBS-OQ-06 | If auto-debit is ever added, which RBI e-mandate limits and authentication rules apply, and must a mid-term swap that raises the amount get a new authorization? | Verify against the primary RBI circular and the current 2026 framework (only a news report was read) before any auto-debit work. Until then RBS never debits |
+| RBS-OQ-07 | Do B2B laptop customers pay by mandate at all? | Unknown; most may pay by bank transfer. Collect evidence from trial orgs before building anything for mandates |
+| RBS-OQ-08 | GST on a swap difference (same SAC, two periods)? | Verify with the accountant in the PTI review (PTI-OQ-05) before promotion |
 
 ## 9. Promotion criteria
 

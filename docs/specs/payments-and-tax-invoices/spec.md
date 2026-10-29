@@ -2,10 +2,10 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/payments-and-tax-invoices.md)
 - **PRD IDs owned:** FIN-07 (P1), FIN-10 (P2)
-- **Reserved prefix:** `PTI-` (requirements, when promoted) · key rules `PTI-K01…PTI-K11`
+- **Reserved prefix:** `PTI-` (requirements, when promoted) · key rules `PTI-K01…PTI-K12`
 - **Non-overlap verdict:** CLEAR
 
 An outline records intent, rules and risks so nothing is forgotten. It is **not** buildable: promote it to a full spec ([_template.md](../_template.md)) first.
@@ -38,14 +38,15 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | PTI-K01 | Gateway callbacks are idempotent on the provider's payment id. A repeated, reordered or replayed callback posts at most one `payment_recorded` entry; later duplicates are logged, not posted (FIN-07 acceptance, invariant 7). |
 | PTI-K02 | The payment link is a capability link scoped to one customer and one receivable amount, expiring and revocable ([ADR-0006](../../architecture/adr/0006-identity-authorization-tenancy.md), invariant 10). It reveals only what is needed to pay: org name, invoice or rental reference, amount. |
 | PTI-K03 | The amount is fixed server-side in integer paise when the link is created. The client cannot change it; a partial payment option is an explicit org setting with a minimum. |
-| PTI-K04 | A gateway success webhook is verified by signature and by re-querying the provider before posting. The callback never trusts client-side redirect results. |
+| PTI-K04 | A gateway success webhook is verified by signature and by re-querying the provider before posting. The callback never trusts client-side redirect results. If the callback is late, the pay page shows "confirming", checks the provider by API and never shows "paid" from a browser redirect. |
 | PTI-K05 | Money recorded from a gateway is an append-only ledger entry with provider reference, fees as a separate entry, and reconciliation status. Fee and settlement differences are new entries, never edits. |
 | PTI-K06 | A refund or chargeback is a `reversal` that links to the original payment, requires human approval, and is idempotent. No automatic refund (human approval for money). |
 | PTI-K07 | A tax invoice, once issued, is immutable and numbered from a gapless series per org and financial year. Corrections are credit notes referencing the invoice, never edits. |
 | PTI-K08 | A credit note is a new document and a ledger `reversal` or `charge_posted` adjustment with reason and an approver who is not the proposer. |
-| PTI-K09 | GST logic (rates, place of supply, reverse charge, rounding, e-invoice thresholds) is reviewed by a domain expert before any release (PRD FIN-10 guardrail). Until then every invoice stays marked DRAFT. |
+| PTI-K09 | GST logic (rates, place of supply, reverse charge, rounding, e-invoice thresholds) is reviewed by a domain expert before any release (PRD FIN-10 guardrail). Until then every invoice stays marked DRAFT. SAC codes and GST rates are org-editable data per asset category, reviewed by the accountant, not code constants. |
 | PTI-K10 | Money and tax documents are never sent or changed by AI. AI may only draft a reminder text for human approval. |
 | PTI-K11 | Gateway credentials are per org (or per platform sub-merchant), stored encrypted, never returned to the client, and rotating them is audited. |
+| PTI-K12 | Each org has a flag "e-invoice applies". When it is on, the app refuses to call a Gearlivo PDF the final tax invoice. Gearlivo does not build IRN generation until PTI-OQ-04 is decided. |
 
 ## 4. Dependencies
 
@@ -89,10 +90,11 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | PTI-OQ-01 | Which gateway first? | Pick by official fees, UPI support and webhook quality at promotion time; model behind a gateway adapter |
 | PTI-OQ-02 | Do we hold funds or does the org's own gateway account receive them? | Org's own gateway account; Gearlivo never touches funds |
 | PTI-OQ-03 | Partial payments through the link? | Off by default; org setting with a minimum |
-| PTI-OQ-04 | Is e-invoice (IRN) in scope? | Not until expert review decides threshold applicability for typical customers |
+| PTI-OQ-04 | Is e-invoice (IRN) in scope? | Not until expert review decides threshold applicability for typical customers. Per-org flag "e-invoice applies" (PTI-K12). Rule of thumb to confirm: applies above Rs 5 crore aggregate turnover (PAN level, per secondary sources); whether a shorter reporting window applies to larger taxpayers is unverified. Verify with the accountant before promotion |
 | PTI-OQ-05 | Who owns the GST expert review and when? | Founder engages a chartered accountant before FIN-10 promotion |
 | PTI-OQ-06 | Do gateway fees pass to the customer? | No: fees recorded as an org cost entry |
 | PTI-OQ-07 | Do we issue invoices at charge posting or on request? | On request, from an approved draft |
+| PTI-OQ-08 | Which SAC code and GST rate apply to each asset category (for example computers versus other office machinery)? Sources disagree on the current rate. | Verify with the chartered accountant against the primary notification before promotion. Meanwhile SAC and rate are org-editable data (PTI-K09) |
 
 ## 9. Promotion criteria
 

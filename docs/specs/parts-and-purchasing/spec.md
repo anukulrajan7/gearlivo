@@ -2,7 +2,7 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/parts-and-purchasing.md)
 - **PRD IDs owned:** SRV-08 (P2), VND-08 (P2), per [COVERAGE.md](../COVERAGE.md)
 - **Reserved prefix:** `PPU-` (requirements, when promoted) · key rules `PPU-K`
@@ -26,7 +26,7 @@ A rental business with a workshop (or a trusted repair vendor) wants to know whi
 |---|---|
 | **Parts catalog and stock (SRV-08):** parts by SKU (not serialized), quantity on hand per stock location, append-only stock movements, consumption against a REPAIR action, reorder level | Rentable asset stock and bins → [branches-and-stock-locations](../branches-and-stock-locations/spec.md) (AST-11). Parts are never rentable. |
 | **Warranty claim (SRV-08):** a REPAIR action marked as warranty with claim number, service centre, dates and outcome, linked to the asset's warranty metadata | Direct OEM or service-centre APIs → only if a partner offers one; P2 default is manual claim reference |
-| **Purchase orders (VND-08):** draft, approve, send, receive (in whole or in parts), close, cancel. A PO is for parts, a fleet purchase or a vendor service | A general purchase-request or approval workflow for anything else → banned (generic task) |
+| **Purchase orders (VND-08):** draft, approve, send, receive (in whole or in parts), short-close a line with a reason, close, cancel. A PO is for parts, a fleet purchase or a vendor service | A general purchase-request or approval workflow for anything else → banned (generic task) |
 | **Negotiated rates (VND-08):** per vendor, per service or part, effective dates, used as the suggested cost on an assignment | Automatic invoice approval, 3-way match engine → not built |
 | **Vendor payable reference (VND-08):** each PO and received amount carries references so it reconciles with the external accounting record, and exports go through [data-export-and-integrations](../data-export-and-integrations/spec.md) | Making payments, bank integrations, tax filing → not built; accounting tools remain the books |
 | Receiving purchased laptops into the fleet | Batch asset creation and label sheets → [asset-lifecycle-advanced](../asset-lifecycle-advanced/spec.md) (AST-09) |
@@ -42,11 +42,11 @@ A rental business with a workshop (or a trusted repair vendor) wants to know whi
 | PPU-K05 | A **warranty claim** never decides coverage by itself. Eligibility is shown from the warranty end date (AST-07) and a human marks the claim. A warranty repair can still change asset state only through the normal REPAIR action and its verification (PRD §5.1 #4). |
 | PPU-K06 | A **purchase order** is a record with a fixed state machine, owned by a vendor, with line items and amounts. It must be linked to a vendor, and every line to a part, a service or a fleet purchase. A PO without a vendor and a purpose cannot be created. |
 | PPU-K07 | **Approval and execution are separate.** A PO above the org's threshold needs a second authorised person (owner by default) before it can be `sent`. The creator cannot approve their own PO. Sending a PO commits nothing in rental state or money until goods or work are received (PRD §5.1 #5). |
-| PPU-K08 | **Receiving is per line and per quantity.** A partial receipt does not close the PO. A receipt of laptops creates assets only through the asset spec (serials captured at receipt), never by editing quantity. |
+| PPU-K08 | **Receiving is per line and per quantity.** A partial receipt does not close the PO. A PO line can be **short-closed**: the remaining quantity is closed with a required reason (vendor short-supply, cancelled, wrong item), and the unreceived quantity stays visible in history. A receipt of laptops creates assets only through the asset spec (serials captured at receipt), never by editing quantity. |
 | PPU-K09 | **Negotiated rates suggest, they do not bind.** They prefill the cost on a vendor assignment. The actual cost recorded at completion (VND-04) is what is stored. A difference is highlighted, not overwritten. |
 | PPU-K10 | **Money is append-only and reconcilable.** Amounts are integer paise. A PO amount change after `sent` is a new revision with a reason, not an edit in place. Each PO and each receipt carries an external reference field so totals can be matched to the accounting record (VND-08 acceptance). |
 | PPU-K11 | A vendor sees a PO only through a one-time capability link bound to that PO, with an expiry and revocation (PRD §5.1 #10). The vendor can acknowledge or decline, and cannot see other POs or rates. No messaging. |
-| PPU-K12 | Vendor payable is a **view** (what is owed and what is received) with exports. Gearlivo does not hold funds or record bank detail. |
+| PPU-K12 | Vendor payable is a **view** (what is owed and what is received) with exports. Gearlivo does not hold funds or record bank detail. A PO can carry optional "agreed payment terms (days)", and the view shows the due date and days outstanding. Gearlivo shows dates only and builds no tax logic. |
 
 ## 4. Dependencies
 
@@ -100,6 +100,8 @@ No prototype screen yet; the P2 roadmap lists it under vendors and repairs. Web 
 | PPU-OQ-04 | Where do the PO and vendor payable permissions sit? | Proposed keys `po.create`, `po.approve`, `po.receive`, `parts.adjust`, `rate.manage`. Owner has all; operations has create and receive; technician can consume parts only. |
 | PPU-OQ-05 | Which warranty-integration partners are in scope? | None named. Revisit when a manufacturer or an authorised service centre offers an API. |
 | PPU-OQ-06 | Do we need a vendor-side acknowledgment of a PO? | Yes, a simple accept or decline on the link, recorded as an event. No free text back. |
+| PPU-OQ-07 | Solo-owner approval: when the creator is the only person who can approve a PO above the threshold, what is the rule? | Follow whatever Smart Actions decides for a solo owner (SA-OQ-01 currently keeps separation of duties and warns). If self-approval is ever allowed, only for the `owner`, with a mandatory reason and an audit entry |
+| PPU-OQ-08 | Should a vendor carry an optional self-declared "micro or small enterprise" flag, and does a late-payment tax rule (reported as section 43B(h) with a 45-day limit) apply to the buyer? | Verify with legal and the chartered accountant before promotion; the only source is a secondary news summary. Gearlivo builds no tax logic. The flag, if added, is optional and self-declared |
 
 ## 8. Promotion criteria
 

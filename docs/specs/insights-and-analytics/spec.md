@@ -2,7 +2,7 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/insights-and-analytics.md)
 - **PRD IDs owned:** SRV-07 (P1), VND-07 (P1), FIN-09 (P2), RPT-04 (P1), RPT-05 (P1), RPT-06 (P1), per [COVERAGE.md](../COVERAGE.md)
 - **Reserved prefix:** `INS-` (requirements, when promoted) · key rules `INS-K`
@@ -38,7 +38,7 @@ Metric definitions below are binding on promotion. A figure without a stated den
 
 | ID | Rule |
 |---|---|
-| INS-K01 | **Utilization** = billable days ÷ rentable days over the period, per unit, then by model as the sum of billable days ÷ sum of rentable days (not the average of unit percentages). **Billable day** = a calendar day (org timezone) on which the unit's rental line is `out`. Overdue days count as billable days but are shown separately. **Rentable day** = a day the unit is in the fleet and not `retired`, `lost`, `repair` or `inspection`. The definition is printed under every utilization chart (PRD RPT-04). |
+| INS-K01 | **Utilization** = billable days ÷ rentable days over the period, per unit, then by model as the sum of billable days ÷ sum of rentable days (not the average of unit percentages). Two figures are shown under each chart: utilization of **fleet days** (all days the unit is in the fleet and not `retired` or `lost`) as the headline, so repair time is not hidden, and utilization of **rentable days** (the definition below), with the gap labelled "downtime". **Billable day** = a calendar day (org timezone) on which the unit's rental line is `out`. Overdue days count as billable days but are shown separately. **Rentable day** = a day the unit is in the fleet and not `retired`, `lost`, `repair` or `inspection`. The definition is printed under every utilization chart (PRD RPT-04). |
 | INS-K02 | **Repair turnaround** = days from `assigned` (or hand-off to vendor) to `verified`. Only actions that reached `verified` or `completed` in the period are counted. Open ones are listed as "in progress" and never averaged (RPT-05). Median and the 90th percentile are shown, not just the mean. |
 | INS-K03 | **Vendor on-time rate** = jobs verified on or before the promised date ÷ jobs verified that had a promised date. Jobs without a promise are excluded and counted separately. The vendor's current promised date at completion is used; earlier changes are shown as "promise changed n times". |
 | INS-K04 | **Repeat repair rate** = verified REPAIR jobs on a serial that had another verified REPAIR for the same fault category within 30 days ÷ all verified REPAIR jobs. The window and category are shown. |
@@ -51,6 +51,8 @@ Metric definitions below are binding on promotion. A figure without a stated den
 | INS-K11 | **Freshness is disclosed.** Each view shows "as of \<time\>" (`StaleLabel`). Metrics are served from precomputed summaries refreshed on a schedule, not computed on the sync path. |
 | INS-K12 | **Staff are not scored.** No metric ranks or rates staff members or end users of devices (PRD §1.4). Vendors and models are scored; people are not. |
 | INS-K13 | **Small samples are labelled.** Any rate with fewer than 5 observations is shown as a count with a "small sample" label, not as a percentage. |
+| INS-K14 | **Dollar utilization** = billed rent over the trailing 12 months ÷ purchase cost, with the exclusions disclosed as in INS-K08. It uses billed rent only, never estimated. |
+| INS-K15 | **No default target.** The utilization target line (RPT-04) is set by the owner per category and is hidden until set. No benchmark for IT-equipment rental was found, so any default would be invented. Utilization values use a neutral colour, never green and red, because higher is not always better (an over-used fleet wears out). |
 
 ## 4. Dependencies
 
@@ -84,7 +86,8 @@ Prototype: `insights` (fleet utilization) and `vendor-score` (vendors and repair
 
 **Chart rules (from the prototype):**
 - one hue per chart, never colour alone to carry meaning;
-- a dashed, labelled target line (for example "Target 75%") where the org has set a target;
+- a dashed, labelled target line where the owner has set a target (none by default, INS-K15);
+- a neutral colour for utilization values, not green and red;
 - a table view for every chart, reachable by keyboard and by screen reader, with the same numbers;
 - hover or focus shows the exact value; units and period are in the title;
 - the definition (denominator) is printed under each chart;
@@ -103,12 +106,14 @@ Prototype: `insights` (fleet utilization) and `vendor-score` (vendors and repair
 | ID | Question | Proposed default |
 |---|---|---|
 | INS-OQ-01 | Do overdue days count as billable days in utilization? | Yes (the unit is out and earning), with overdue days shown separately. |
-| INS-OQ-02 | Where does a unit in `inspection` for a long time sit? | Excluded from rentable days like `repair`, but a separate "days in inspection" figure is shown so slow inspection stays visible. |
-| INS-OQ-03 | Is the utilization target per org or per model? | Per org with an optional per-model override. |
+| INS-OQ-02 | Where does a unit in `inspection` for a long time sit? | Excluded from rentable days like `repair`, but counted in fleet days, and a separate "days in inspection" figure is shown so slow inspection stays visible. |
+| INS-OQ-03 | Is the utilization target per org or per model? | Per category, set by the owner, with no default (INS-K15). |
 | INS-OQ-04 | Refresh cadence for summaries? | Nightly, plus a manual "refresh now" at most once per hour. Refine after load testing. |
 | INS-OQ-05 | Can a technician or warehouse role see vendor scorecards? | Operations and owner see all. Technician sees only counts for jobs assigned to them. Money columns follow INS-K09. |
 | INS-OQ-06 | Do we backfill metrics for imported history (H-15 opening handover)? | Only from the `opening_balance` date. Earlier days are marked "no data", not zero. |
 | INS-OQ-07 | Are cohort cost assumptions entered by the owner (for example useful life)? | Not in P2 first release. Show purchase price and recorded costs only, until the depreciation spec exists. |
+| INS-OQ-08 | Is dollar utilization (INS-K14) shown per unit and model, or only by cohort? | By model and cohort. Per unit only if owners ask |
+| INS-OQ-09 | Do owners want scheduled report emails (a competitor offers them)? | No, out of scope here. Revisit if owners ask |
 
 ## 8. Promotion criteria
 

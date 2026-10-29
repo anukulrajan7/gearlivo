@@ -2,7 +2,7 @@
 
 - **Kind:** Outline
 - **Status:** Outline
-- **Date:** 2026-10-28
+- **Date:** 2026-10-29
 - **Research:** [notes](../../research/booking-storefront.md)
 - **PRD IDs owned:** RNT-12 (P2)
 - **Reserved prefix:** `BKS-` (requirements, when promoted) · key rules `BKS-K01…BKS-K09`
@@ -41,7 +41,7 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | BKS-K05 | Inventory exposure is controlled by the org: only models and quantity caps the org publishes are visible; individual serials, customers and other rentals are never exposed. Hold-back quantity is configurable. |
 | BKS-K06 | A temporary hold during checkout expires after a short period and releases cleanly; an expired hold cannot be paid for. |
 | BKS-K07 | Public endpoints are tenant-scoped by the storefront slug, rate-limited, bot-protected, and read only the published catalog view. Row-level security applies as for all tenants (PRD §5.1). |
-| BKS-K08 | New customers from the storefront are marked unverified until OTP; high-value or first-time bookings can require staff approval (human approval for money and inventory commitment). |
+| BKS-K08 | New customers from the storefront are marked unverified until OTP; high-value or first-time bookings can require staff approval (human approval for money and inventory commitment). A notice is shown before the OTP step, and the booking stores the notice version and the consent record. An unverified draft expires and its personal data is erased. |
 | BKS-K09 | Cancellation, refund and deposit handling follow the same approved commands as staff flows; refund needs human approval. |
 
 ## 4. Dependencies
@@ -81,9 +81,10 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | BKS-OQ-01 | Instant booking or request-to-book? | Request-to-book by default; instant booking per org setting for known customers |
 | BKS-OQ-02 | Custom domain per org? | Subdomain slug first; custom domain later |
 | BKS-OQ-03 | Is payment mandatory at booking? | No; deposit payment optional per org once PTI exists |
-| BKS-OQ-04 | Can unknown companies book at all? | Yes with OTP and manual approval for first booking |
+| BKS-OQ-04 | Can unknown companies book at all? | Yes with OTP and manual approval for first booking. The storefront is for businesses only: the form asks for a company name and states that bookings are for businesses |
 | BKS-OQ-05 | Where are public pages hosted and cached? | Separate public bundle, cached catalog view, availability read live |
 | BKS-OQ-06 | Do we show exact stock counts? | No: show "available" or a capped number set by the org |
+| BKS-OQ-07 | How long is an unverified draft kept before erasure, and what notice and consent wording does the DPDP Rules text require? | Verify with legal review before promotion (the Rules text was not opened). Until then the period is a short org-level setting |
 
 ## 9. Promotion criteria
 
