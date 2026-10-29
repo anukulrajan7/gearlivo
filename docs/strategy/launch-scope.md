@@ -7,6 +7,16 @@
 
 > **B1 gates everything public.** No landing page, free tool, public demo, signup, trial or sale goes live until the employment/IP agreement check (B1, [REVIEW-GUIDE §2](../specs/REVIEW-GUIDE.md#2-blockers-before-any-code)) has passed. B1 also blocks all code. This document does not plan around B1. It describes what ships **after** B1 passes.
 
+**Milestones (founder targets, updated 2026-10-29):**
+
+| # | Milestone | Target date | Scope |
+|---|---|---|---|
+| M1 | **Launch the 8-week cut** | about 2026-12-29 | [§7](#7-first-milestone-v1-in-8-weeks) |
+| M2 | **₹20,000 a month NET** (MRR after running costs). This is the **first** business milestone | about 2027-02-28 | [§7.4](#74-paying-orgs-needed-for-20000-net) |
+| M3 | ₹1,00,000 MRR (later goal) | not dated | §5.4, gate G3 |
+
+Sections 2–6 describe the **full** sellable v1. §7 is the thinnest cut of it that can be sold first.
+
 ## 1. Definition of a sellable v1
 
 A stranger with no personal connection to the founder can do all of this, with no call and no manual database work:
@@ -100,7 +110,7 @@ These cuts leave every PRD §5.1 invariant in place. Items marked **H-** change 
 | C8 | Owner export of one record's history (`history.export`) and server paging of older history | Two online reads | Disputes rely on the on-screen history |
 | C9 | AI intake limited to en-IN and hi-IN, staff note plus link form (keep AI-01…04) | Evaluation sets for 5 locales | "AI-native" claim narrower at launch |
 
-**Do not cut:** offline handover, the exclusion constraint, the append-only ledger, the scoped links, CSV import with dry run and revert, or the setup checklist. They *are* the product.
+**Do not cut from the full v1:** offline handover, the exclusion constraint, the append-only ledger, the scoped links, CSV import with dry run and revert, or the setup checklist. They *are* the product. The 8-week cut in §7 delays only offline handover (to v1.1) and says so openly. It never touches the other five.
 
 ## 5. Packaging
 
@@ -159,6 +169,8 @@ All thresholds are **HYPOTHESES** for the founder to confirm. "Paying org" means
 |---|---|
 | **G0: allowed to build** | B1 passed. v1 specs Approved (P0 full specs + RBS/PTI slices + new BIZ specs). Their ADRs Accepted. B2 and B3 spikes have a RESULT.md |
 | **G1: allowed to launch publicly** (MVP core exit) | All 12 PRD §5.2 scenarios pass as automated tests. The golden path, including an offline handover, passes on one low-end Android phone and one web browser. A 14-day dogfood on the demo data set needs **zero** manual DB changes. A restore drill meets the RPO/RTO set in the hosting ADR. A real ₹1 subscription payment, renewal and cancellation work end to end. A FIN-11 invoice is signed off by a CA. ToS, privacy policy and DPA are published. Brand and domain checks are done |
+| **G1-8w: allowed to launch the 8-week cut (M1)** | Same as G1, but limited to the §7 scope. The §5.2 scenarios that apply pass: #2 is tested as an *online* retry, #8 waits for AI intake, and #11 is tested on the acknowledgement link. The real ₹1 payment is a gateway payment link. The CA sign-off moves to v1.1 with FIN-11 |
+| **M2: first business milestone** | By about 2027-02-28: MRR (annual counted as one-twelfth) minus monthly running costs and gateway fees ≥ ₹20,000, from independent paying orgs (§7.4) |
 | **G2: product-market signal** | Within 120 days of launch: **≥ 10 paying orgs**; at least 6 of them with weekly business activity in 6 of their first 8 paid weeks; activation ≥ 40% of non-demo signups within 14 days; trial→paid ≥ 15% of activated orgs; verified handover rate ≥ 90%; month-2 logo retention ≥ 80%; **zero** invariant breaches (double booking, ledger edit, cross-tenant read); founder support ≤ 5 hours a week |
 | **G3: business goal** | ₹1,00,000 MRR (about 40 orgs, §5.4) with net MRR retention ≥ 100% over 3 months |
 | **G4: P1 expansion** | One outline at a time, only when its own §8 criteria are met with data from G2 orgs |
@@ -166,3 +178,68 @@ All thresholds are **HYPOTHESES** for the founder to confirm. "Paying org" means
 ### 6.1 Risk from "GTM without customer calls"
 
 We respect PRD §7.2 and plan no customer calls. This makes three PRD §7.3 risks harder to see early: "will not pay for workflow" (watch G2 trial→paid and retention), "demand is enterprise-led" (watch activation and asset counts at signup), and "onboarding is too costly for a solo founder" (watch the G2 support-hours limit). Telemetry (BIZ-17/18) and BIZ-14 cancellation reasons are the only ways to hear these risks, so both are v1.
+
+## 7. First milestone: v1 in 8 weeks
+
+**Goal:** sell something real by about 2026-12-29, and reach ₹20,000 a month net by about 2027-02-28 (M1, M2).
+
+**Honest timing.** B1 blocks all code, and the cut's specs must be Approved before building starts (AGENTS.md). For the date to hold, B1 has to pass and the §7.1 specs have to be Approved by about **2026-11-12**. That leaves roughly 6 part-time weeks to build. The CTO owns the effort estimate. This section defines the *thinnest product* that is still honest to sell. It does not promise that 6 weeks is enough.
+
+### 7.1 What is in, what is manual, what waits
+
+**Build** = in the product at M1. **Concierge** = the founder or the operator does it by hand, outside the product or through normal product screens. **Deferred** = v1.1, inside the M2 window, unless marked "later".
+
+| Area (spec) | Build at M1 | Concierge | Deferred |
+|---|---|---|---|
+| Platform (commands-and-sync, app-shell, design-system) | **Web app only**, responsive so staff can use a phone browser. Writes are online-only with `command_id` idempotency. The screen always shows sent, done or failed (principle 7). English (en-IN) only | — | Offline queue and the RN mobile app (v1.1; the CTO must confirm against ADR-0004). hi-IN next, then the other 5 locales (**H-24**). Presence. Org switcher (**H-22**) |
+| workspace-and-team | Email OTP sign-in, create workspace, invites, 4 default roles, approval points with the D-1 solo-owner rule | Ownership transfer on request | Session list, holiday calendar |
+| asset-catalog | Models, serialized units, serial uniqueness, stored states, QR label PDF, asset detail. QR opens in the phone's own camera (H-12), with manual serial search as the fallback | — | Batch tools (P1) |
+| customers | Customer orgs, recipients, addresses. Contact changes are versioned and append-only | — | OTP verification of a changed email (CUS-03). Until then a changed contact shows "unverified" |
+| secure-links | **One purpose:** the handover acknowledgement link. It expires, can be revoked and is scoped (invariant 10) | — | Recipient device page (CUS-04), issue-report, vendor and extension links |
+| rental-golden-path | The whole loop: draft → reserve (exclusion constraint) → deliver (scan or select, accessories, photos, acknowledgement) → due list → full or partial return → inspection → ready. Deposits. English contract PDF | — | Contract terms in other locales |
+| rental-finance + RNT-13 | Price policies, preview, charges with approval, manual payments, balance, statement, DRAFT invoice. **Monthly whole-period schedule (RNT-13)** | The operator issues statutory GST invoices in Tally or Zoho from a monthly CSV of posted charges | FIN-11 tax invoice (v1.1, after CA sign-off) |
+| smart-actions, service-and-replacement, extensions | All 7 action types with approvals, assignment and timeline. Staff record faults and choose REPAIR (in-house) or REPLACE, with the two-chain swap. Staff-side extend or shorten with delta preview and conflict check | Customers report faults by phone or WhatsApp to the operator, as today | Public QR report page (SRV-01), suggested next actions (ACT-06), customer extension request |
+| vendors | Directory. Assignment from an approved REPAIR. Staff enter the promise, actual date and cost. Internal verification | Staff type in what the vendor tells them | Vendor link and vendor uploads |
+| evidence-video-ai | Photo capture and upload from the browser, with hash, immutable records and the checklist | — | Video, resumable background upload, all AI checks |
+| ai-intake | — (the manual path, AI-04, *is* the M1 product) | — | AI-01…03 in en-IN and hi-IN (v1.1) |
+| notifications | Fixed system emails: OTP, invite, acknowledgement link, reservation confirmed, return due soon, return overdue. Opt-out honoured. Delivery status shown | The founder watches bounces | Retry UI, org-wide delivery log |
+| search-and-history, home-and-reports | Server search by serial, business ID or customer. Read-only history tab. Count tiles, "Needs you" rows, rental-line CSV export | — | Local FTS, Indic search, history export, per-role Home |
+| onboarding-and-import | CSV import of assets and customers with preflight, dry run, duplicate policy and **revert**. Opening handover (`opening_balance`). Activation event (ONB-004) and the checklist | **Concierge import:** for founding customers, the founder maps messy sheets asynchronously, under owner-granted access (BIZ-19/21). No calls | Demo workspace (a recorded walkthrough video stands in) |
+| BIZ | BIZ-01 (one landing page + pricing + legal pages), BIZ-03 QR labels, BIZ-04 inventory sheet, BIZ-09 signup + trial, BIZ-11 (asset and user limits only), BIZ-16 legal acceptance, BIZ-17 (signup, activation and weekly activity events), BIZ-19 (set plan, extend trial) | BIZ-12…14: the founder sends a gateway payment or subscription link, issues the invoice from an accounting tool, and sets the plan in the console. BIZ-18: a monthly query. BIZ-20/21: a few help pages plus a support email or WhatsApp number outside the product. BIZ-15: takeout via exports. BIZ-02: a recorded video | BIZ-05 quote calculator and the interactive BIZ-02 (v1.1). BIZ-06…08, BIZ-22, automated BIZ-23/24 (later) |
+
+**Concierge rule:** the founder never edits money, custody or state in the database. Concierge work goes through product commands under the owner's time-boxed, audited grant, or happens outside the product. A manual DB change fails G1-8w.
+
+### 7.2 What this cut changes elsewhere in this document
+
+- **O6 (payments-and-tax-invoices):** the FIN-11 slice moves from M1 to v1.1. The Tally CSV is the stand-in until then.
+- **O5 (recurring-billing-and-swaps):** the RNT-13 slice stays in M1, because long rentals can't be billed monthly without it.
+- **Cut list:** C1, C2, C3, C4, C5, C6, C7, C8 are all taken. C9 becomes "AI intake in v1.1".
+- **Selling message at M1:** "Run every rental with proof and no double booking." Do not claim "AI-assisted" until v1.1 ships AI intake.
+
+### 7.3 Founding-customer pre-sales
+
+**Recommendation: yes, but only after B1 passes, and as a capped, self-serve offer.**
+
+- **Why:** M2 is a short window. Paid commitments from strangers are the strongest evidence the PRD accepts (§7.2), and they fund running costs early.
+- **Offer shape:** a limited number of "founding operator" seats (for example 15–20), paid **annually in advance** at a founding discount, with the price locked for a fixed term. The marketing expert sets the discount, seat count and term.
+- **Self-serve, no calls:** a founding page on the landing site with a gateway payment link. Onboarding is the concierge import (§7.1).
+- **Protect the buyer:** a written pro-rata refund if M1 slips past a stated date, or if the product is withdrawn (for example for legal reasons). Treat prepaid cash as unearned until each month is delivered.
+- **Gates before the first rupee:** B1 passed. Legal entity and GST registration decided (D-3). ToS, refund policy and privacy policy published (BIZ-16). A working walkthrough to show, at least as a recorded video.
+- **How it counts toward M2:** an annual prepay counts as **one-twelfth per month** of MRR, never as one month's cash. Report cash separately. A founding discount *lowers* revenue per org, so it raises the number of orgs M2 needs (§7.4). Pre-sales help M2 through certainty and cash, not through higher revenue per org.
+
+### 7.4 Paying orgs needed for ₹20,000 net
+
+Formula: **orgs = (₹20,000 + fixed monthly running costs) ÷ net contribution per org.**
+
+- **ARPA:** ₹2,249 a month excluding GST (marketing estimate).
+- **Net contribution:** about **₹2,100** per org. That is ARPA minus about 2% gateway fee, minus about ₹100 a month variable cost per org (AI, storage and email; a HYPOTHESIS for the CTO to replace).
+- **Fixed running costs:** the CTO is estimating them. The table shows a range.
+
+| Fixed running costs a month | Orgs at full price (₹2,100 each) | Orgs if half are founding seats at 30% off (≈ ₹1,770 blended) |
+|---|---|---|
+| ₹5,000 | **12** | 15 |
+| ₹10,000 | **15** | 17 |
+| ₹15,000 | **17** | 20 |
+| ₹20,000 | **20** | 23 |
+
+**Reading the table:** M2 needs roughly **12–20 paying orgs within 2 months of launch**. That is about a third to a half of the 40 orgs for ₹1L MRR. It is aggressive for no-call, organic acquisition from zero. Founding pre-sales before M1 are the most realistic way to start M1 with several orgs already paying. The marketing review owns the funnel behind these numbers.

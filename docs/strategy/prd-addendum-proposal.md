@@ -11,7 +11,9 @@
 
 **Phases** use the PRD meanings, with one note: **P0 here means "required for the sellable v1"** ([launch-scope §1](launch-scope.md#1-definition-of-a-sellable-v1)).
 
-**B1 applies to every BIZ- ID.** None goes live before the employment/IP check passes.
+**B1 applies to every BIZ- ID**, including founding-customer pre-sales. None goes live before the employment/IP check passes.
+
+**For the 8-week cut (M1),** several P0 BIZ- IDs are done by hand at first: BIZ-02 as a recorded video, BIZ-12…15, BIZ-18, BIZ-20/21. BIZ-05 moves to v1.1. They stay P0 for the full v1. See [launch-scope §7.1](launch-scope.md#71-what-is-in-what-is-manual-what-waits).
 
 ### 1.1 Marketing site, public demo and free tools
 

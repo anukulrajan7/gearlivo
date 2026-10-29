@@ -60,7 +60,7 @@ Each principle restates an existing invariant, guardrail or founder decision. No
 
 | Horizon | Phase | Outcome (what is true for operators) | Evidence needed to move on (PRD §8.2) |
 |---|---|---|---|
-| **Year 1** | P0 → sellable v1 | A stranger with 100–1,000 laptops finds Gearlivo, moves off spreadsheets within a week without a call, runs every rental with proof, bills monthly and pays us. The founder reaches about **40 paying orgs and ₹1 lakh MRR** (see §8). | Real-device flow passes every PRD §5.2 scenario with no manual DB changes. Independent paying businesses use verified workflows week after week. |
+| **Year 1** | P0 → sellable v1 | A stranger with 100–1,000 laptops finds Gearlivo, moves off spreadsheets within a week without a call, runs every rental with proof, bills monthly and pays us. First comes the 8-week cut, then ₹20k a month net within 2 months of launch. Within the year the founder works toward about **40 paying orgs and ₹1 lakh MRR** (see §8). | Real-device flow passes every PRD §5.2 scenario with no manual DB changes. Independent paying businesses use verified workflows week after week. |
 | **Year 2** | P1, promoted one outline at a time | Operators stop chasing. Reminders arrive on the channel people read. Customers pay through a link. Invoices reach Tally without retyping. Large clients see their own fleet. Staff time per rental goes down, and Growth plans and add-ons grow revenue per org. If B1 clears, rental conversations and the AI receptionist become possible (H-23). | Each outline's own §8 promotion criteria, met with data from paying orgs. |
 | **Year 3** | P2 | Multi-location operators run branches in one workspace. Owners decide which models to buy, which units to retire and which vendors to drop, using Gearlivo data. Adjacent categories (AV, cameras, tools) and a booking storefront open new segments. | Retention and expansion justify the deeper scope (PRD §8.2). |
 
@@ -82,12 +82,14 @@ The first six items are the employer non-overlap rules (guardrails §2.1). They 
 
 ## 8. How we will know it works
 
-### 8.1 Founder business goal (added Wave 7)
+### 8.1 Founder business goals (added Wave 7)
 
-> **₹1,00,000 monthly recurring revenue (MRR) from paying operators after launch.**
+> **First milestone (M2):** ₹20,000 a month **net** (MRR minus running costs) by about 2027-02-28, within 2 months of launching the 8-week cut (about 2026-12-29). That is roughly **12–20 paying orgs**, depending on running costs ([launch-scope §7.4](launch-scope.md#74-paying-orgs-needed-for-20000-net)).
+>
+> **Later goal (M3):** ₹1,00,000 monthly recurring revenue (MRR) from paying operators.
 
 - MRR is counted **excluding GST and gateway fees**, and annual plans count as one-twelfth per month.
-- At the HYPOTHESIS prices in PRD §7.1, this means about **40 paying orgs** at a 60% Starter / 40% Growth mix. The range is 25 orgs if all are on Growth and 67 if all are on Starter ([launch-scope §5.4](launch-scope.md#54-what-1-lakh-mrr-implies)). The marketing review owns the funnel maths.
+- At the HYPOTHESIS prices in PRD §7.1, ₹1L MRR means about **40 paying orgs** at a 60% Starter / 40% Growth mix. The range is 25 orgs if all are on Growth and 67 if all are on Starter ([launch-scope §5.4](launch-scope.md#54-what-1-lakh-mrr-implies)). The marketing review owns the funnel maths.
 - This goal sits **next to** the north star, not above it. Revenue without verified workflows would mean we sold a spreadsheet replacement, and PRD §7.3 says that market is cheap and crowded.
 
 ### 8.2 North star (PRD §8.1)
