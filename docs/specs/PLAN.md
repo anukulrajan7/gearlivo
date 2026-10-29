@@ -93,6 +93,7 @@ Names and slot structure are identical on web and mobile; implementations are se
 | 4 | HOM, ONB | Aggregators |
 | 5 | Integrator | Merge registries, rename open-question IDs, owned/contributed headers, index/coverage/AGENTS/decision log/TECH-STACK updates, run checks, grilling pass |
 | 6 | Research writer A (O1–O7) · Research writer B (O8–O13) · Standards researcher, then standards writers | Gate-1 research notes for all 13 outlines (H-21); `docs/research/code-standards.md`; then `docs/standards/` (shared, React web, React Native, Hono/backend, Postgres, testing, security) + matching Claude skills / path-scoped rules. Founder reviews the design and the standards after this wave |
+| 7 | CTO reviewer · Product (PM) reviewer · Marketing/GTM researcher (parallel), then integrator synthesis, then spec writers | `docs/strategy/` (cto-review, product-vision, launch-scope, prd-addendum-proposal, market-and-gtm, WAVE-7-DECISIONS). Then specs for the **sellable v1**: new specs for gaps all three agree on, promotion of launch-critical outlines. Disagreements go to the founder. `docs/product/*` stays read-only; new PRD needs are proposals |
 
 **Single-writer files:**
 
