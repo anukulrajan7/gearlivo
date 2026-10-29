@@ -92,6 +92,7 @@ Names and slot structure are identical on web and mobile; implementations are se
 | 3 | SVC, EXN, VEN, RF, ITK (+ ADR-0017), NTF, SRH | Dependent features |
 | 4 | HOM, ONB | Aggregators |
 | 5 | Integrator | Merge registries, rename open-question IDs, owned/contributed headers, index/coverage/AGENTS/decision log/TECH-STACK updates, run checks, grilling pass |
+| 6 | Research writer A (O1–O7) · Research writer B (O8–O13) · Standards researcher, then standards writers | Gate-1 research notes for all 13 outlines (H-21); `docs/research/code-standards.md`; then `docs/standards/` (shared, React web, React Native, Hono/backend, Postgres, testing, security) + matching Claude skills / path-scoped rules. Founder reviews the design and the standards after this wave |
 
 **Single-writer files:**
 
