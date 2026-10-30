@@ -140,9 +140,11 @@ Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other s
 | 11 | Vendor link forwarded to third party | secure-links | vendors, rental-golden-path (GPT-017) |
 | 12 | Customer contact data amended mid-rental | customers | notifications |
 
-## 3. Proposed PRD addendum IDs (pending founder D-13)
+## 3. PRD addendum IDs (adopted 2026-10-30, D-13 / H-31)
 
-**Not in force.** [`docs/product/`](../product/) is read-only, and the IDs below come from [prd-addendum-proposal](../strategy/prd-addendum-proposal.md) (BIZ-01…24, RNT-13, FIN-11) and [business-model §4.1](../strategy/business-model.md) (BIZ-25…37). They count toward the section 1 totals only if the founder adopts the addendum (decision D-13, [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md)). If adopted, the total becomes 110 + 37 BIZ + RNT-13 + FIN-11 = **149 IDs**. AI-09 moves to P1 by the same decision; its owner (evidence-video-ai) does not change. B1 applies to every BIZ ID.
+**In force since 2026-10-30.** The founder adopted the addendum (H-31), so these IDs now count: **149 IDs in total**, each with exactly one owner. The PRD file itself stays read-only; this section and [prd-addendum-proposal](../strategy/prd-addendum-proposal.md) are the record. The text below is kept as written before adoption.
+
+**Before adoption (historical):** not in force. [`docs/product/`](../product/) is read-only, and the IDs below come from [prd-addendum-proposal](../strategy/prd-addendum-proposal.md) (BIZ-01…24, RNT-13, FIN-11) and [business-model §4.1](../strategy/business-model.md) (BIZ-25…37). They count toward the section 1 totals only if the founder adopts the addendum (decision D-13, [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md)). If adopted, the total becomes 110 + 37 BIZ + RNT-13 + FIN-11 = **149 IDs**. AI-09 moves to P1 by the same decision; its owner (evidence-video-ai) does not change. B1 applies to every BIZ ID.
 
 Each ID has exactly one proposed owner. "Header claims it?" compares that owner with the `PRD IDs owned` line of the spec.
 

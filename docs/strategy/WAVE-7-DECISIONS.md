@@ -42,7 +42,9 @@
 | 8 | UX amendments: web counter handover (GP-S12), first-rental quick start (ONB-S10), `set_rates` checklist item, import fast lane + `.xlsx`, new composites (DS-051) | Amend | Activation drops from ~29 screens on 2 devices to ~11 on 1 ([ux-review](ux-review.md)) |
 | 9 | Tag every P0 requirement `v1` or `v1.x` | Integrator | So the build plan can follow the cut in [cto-review §8.6](cto-review.md) |
 
-## 4. Founder decisions needed (recommended default first)
+## 4. Founder decisions (recommended default first)
+
+> **Decided 2026-10-30 (H-31): the founder accepted every recommendation below, D-1…D-13.** Spec text tagged "(default, pending D-n)" is now decided; the tag wording is cleaned up when each spec is next edited or approved.
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
