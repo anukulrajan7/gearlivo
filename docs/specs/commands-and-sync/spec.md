@@ -231,6 +231,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `vendor.evidence.createUpload` | link-api | evidence-video-ai | no | none | custody | Purpose `vendor_upload`; does not consume the link |
 | `vendor.evidence.completeUpload` | link-api | evidence-video-ai | no | none | custody | Consumes the link |
 | `handover.scanOut` | offline-capable | rental-golden-path | no | none | custody |  |
+| `handover.removeScan` | online-only | rental-golden-path | no | none | custody | Added 2026-10-30 (design, founder-accepted; GP-078): web counter undo of a wrong committed scan before `handover.complete`. Inserts a removal record and `action_event` `scan_removed`; updates or deletes nothing; refused with `INVALID_TRANSITION` after completion. Permission: same as `handover.scanOut` |
 | `handover.recordCondition` | offline-capable | rental-golden-path | no | none | custody |  |
 | `handover.complete` | offline-capable | rental-golden-path | no | none | custody | One per line; the last line completes DELIVER |
 | `return.scanIn` | offline-capable | rental-golden-path | no | none | custody |  |
