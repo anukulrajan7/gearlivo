@@ -3,7 +3,7 @@
 - **Kind:** Full
 - **Status:** Approved (founder, 2026-10-30). Its ADRs are Accepted (0006, 0010, 0015, 0016); its §8 proposed defaults are accepted. The Appendix A.21 platform-operator rows take effect with platform-admin-and-support and the provisional ADR-0019, not with this approval. Open integration-queue items that touch this spec (#57, #65, #84, #94, #103, #108) are resolved before the requirements they affect are built.
 - **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7: org lifecycle, legal acceptance, account deletion, solo-owner approval, onboarding merge)
-- **Amended (design):** Amended after approval 2026-10-30 (design changes, founder-accepted); status stays Approved. Applied: WSP-C3 of [spec-change-list](../../design/spec-change-list.md) §9 (English and Hindi at launch on the field app, H-33 #3), marked "(amended 2026-10-30, design; founder-accepted)". The other rows addressed to this spec (SC-WSP-01, WSP-C1, WSP-C2) are not applied until the founder accepts them. Test WST-073 is new. No new command, error code or permission key.
+- **Amended (design):** Amended after approval 2026-10-30 (design changes, founder-accepted); status stays Approved. Applied from [spec-change-list](../../design/spec-change-list.md) §9: WSP-C3 (English and Hindi at launch on the field app, H-33 #3), SC-WSP-01 (web sign-in as one page with two states), WSP-C1 (mobile sign-in: "Send sign-in link", "Open email app", auto-verify on the 6th digit, lockup, language switch) and WSP-C2 (mobile is invite-first; creating a workspace is web-only in v1). Changed requirements are marked "(amended 2026-10-30, design; founder-accepted)". New requirements WSP-061…063 carry the tag `v1`; new tests WST-073…076. OTP and magic-link rules (WSP-001…005) are unchanged. No new command, error code or permission key.
 - **PRD IDs owned:** FND-01, FND-02, CFG-01
 - **PRD IDs contributed:** ACT-04 (approval points and thresholds), FND-06 (audit events for membership, roles, settings), §9.2 identity and tenant isolation, BIZ-09 and BIZ-10 (trial at creation and lifecycle hooks; billing rules are SUB's), BIZ-16 (hooks only; owned by privacy-terms-and-data-lifecycle)
 - **§5.2 scenarios tested:** none directly. WST-016 supports CMD-021 (permission revoked while commands are queued).
@@ -12,7 +12,7 @@
 - **Depends on specs:** [commands-and-sync](../commands-and-sync/spec.md), [design-system](../design-system/spec.md), [app-shell](../app-shell/spec.md) · Wave 7: [plans-and-subscription](../plans-and-subscription/spec.md) (SUB: plans, entitlements, trial and billing rules), [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) (LGL: legal acceptance, account deletion, close and purge)
 - **Platforms:**
   - Web admin: full.
-  - Mobile: sign in, create workspace, accept invite, profile and sessions.
+  - Mobile: sign in, accept invite, profile and sessions. Creating a workspace is web-only in v1 (WSP-063; amended 2026-10-30, design; founder-accepted).
 - **Prefixes:** requirements `WSP-` · tests `WST-` · screens `WSP-S` · open questions `WSP-OQ-` · copy namespace `wsp.`
 - **Design system version:** design-system Draft 2026-10-27
 
@@ -22,7 +22,7 @@ Vocabulary: [_vocabulary.md](../_vocabulary.md). This spec is the **single write
 
 ## 1. Job to be done
 
-An owner of a 300-laptop rental business signs up on their phone, names the company, and invites a warehouse lead, two delivery staff and a technician. Each person should see only what their job needs, from the first minute.
+An owner of a 300-laptop rental business signs up in the browser, names the company, and invites a warehouse lead, two delivery staff and a technician. Each person should see only what their job needs, from the first minute.
 
 Later the owner changes working hours for Diwali, raises the amount above which deposit deductions need approval, and removes a staff member who left. That person's phone must stop seeing company data immediately.
 
@@ -85,6 +85,8 @@ Today this means shared spreadsheet logins and WhatsApp groups nobody can remove
 | WSP-003 | If more than 5 codes are requested for one email within an hour, or 5 wrong codes are entered for one code, then the system shall respond `429 RATE_LIMITED` with `Retry-After`, and invalidate the current code after the 5th wrong attempt. | unwanted | v1 | §9.4 |
 | WSP-004 | When a code or magic link is verified, the system shall create a database session (ADR-0006) bound to the device and platform. A first-time email gets a user record with no org membership. | event | v1 | §9.2 |
 | WSP-005 | If a code or link is expired, already used, or wrong, then the system shall reject it with `OTP_INVALID`, without saying which of the three it was. | unwanted | v1 | §9.4 |
+| WSP-061 | When a user on the web app submits a well-formed email on the sign-in page, the system shall show the 6-digit code cells on the same page, below the email, with the email shown and a "Change" control that returns to the email state. When the 6th digit is typed or pasted, the system shall submit the code without a further tap. The code and the magic link are the same as in WSP-001, and a wrong code counts toward the limits in WSP-003 and fails as in WSP-005. (amended 2026-10-30, design; founder-accepted) | event | v1 | FND-01, §9.4 |
+| WSP-062 | On the field app (mobile), the sign-in screen shall show the horizontal Gearlivo lockup, the language switch (English and हिन्दी, preselected from the phone's language; WSP-026, SHL-C8), the email field and the primary "Send sign-in link". The email shall carry the magic link `/auth/link/:token` and the 6-digit code (WSP-001). The next screen shall show "Open email app" and the code field, which submits when the 6th digit is entered, with no Verify tap. Opening the link from the email shall open the app and sign in (WSP-004). WSP-001…005 apply unchanged: same code and link lifetime, same identical response for known and unknown emails, same rate limits and `OTP_INVALID`. (amended 2026-10-30, design; founder-accepted) | event | v1 | FND-01, §9.4 |
 
 ### 4.2 Workspace
 
@@ -143,8 +145,8 @@ Today this means shared spreadsheet logins and WhatsApp groups nobody can remove
 | ID | Requirement | Type | Tag | PRD |
 |---|---|---| --- |---|
 | WSP-033 | When a user is about to remove a member, demote an owner, change the timezone or turn off an approval point, the UI shall use `ConfirmDangerous` with the specific consequence text from §6.5. | event | v1 | §3.4 |
-| WSP-034 | The code input shall support platform one-time-code autofill (iOS `oneTimeCode`, Android SMS-retriever-free autofill from email apps, and web `autocomplete="one-time-code"`), and announce errors in a polite live region. | ubiquitous | v1 | §9.4 |
-| WSP-035 | While a user has no organization membership, the app shall show only the create-workspace form (WSP-S04) with the pending invites for the signed-in email (WSP-056) and the helper "Waiting for an invite? Ask your admin to invite \<email\>". (amended 2026-10-29, Wave 7) | state | v1 | FND-01 |
+| WSP-034 | The code input shall support platform one-time-code autofill (iOS `oneTimeCode`, Android SMS-retriever-free autofill from email apps, and web `autocomplete="one-time-code"`), and announce errors in a polite live region. When the 6th digit is typed or pasted, it shall submit the code (WSP-061, WSP-062) and announce "Verifying" in the same live region. (amended 2026-10-30, design; founder-accepted) | ubiquitous | v1 | §9.4 |
+| WSP-035 | While a user has no organization membership, the web app shall show only the create-workspace form (WSP-S04) with the pending invites for the signed-in email (WSP-056) and the helper "Waiting for an invite? Ask your admin to invite \<email\>". The field app shows the invite-first screen of WSP-063 instead. (amended 2026-10-29, Wave 7; amended 2026-10-30, design; founder-accepted) | state | v1 | FND-01 |
 | WSP-036 | The settings screens shall be hidden from users without `org.settings.manage`. The team list shall be read-only for `operations`, and hidden for `warehouse` and `technician`. | ubiquitous | v1 | FND-02 |
 | WSP-037 | Where separation of duties is shown in approval settings, the UI shall show it as a locked "Always on" row with the reason "The person who proposes can never approve", and, while the solo-owner exception is enabled, a second line explaining it and a count of self-approved decisions this month (WSP-054). (amended 2026-10-29, Wave 7) | optional | v1 | ACT-04 |
 
@@ -212,9 +214,10 @@ The rule keeps separation of duties as the norm and adds one narrow, flagged exc
 
 | ID | Requirement | Type | Tag | PRD |
 |---|---|---|---|---|
-| WSP-056 | The system shall merge WSP-S03 into WSP-S04. After a first sign-in with no membership, the app shall show WSP-S04 at `/workspace/new` directly. If pending invites exist for the verified email, S04 shall list them above the form as join cards (inviter, organization, role) leading to WSP-S05. Invites for any other email shall never be listed. The route `/welcome` belongs to onboarding-and-import (ONB-S01) only. | event | v1 | FND-01 |
+| WSP-056 | The system shall merge WSP-S03 into WSP-S04. After a first sign-in with no membership, the web app shall show WSP-S04 at `/workspace/new` directly. If pending invites exist for the verified email, S04 shall list them above the form as join cards (inviter, organization, role) leading to WSP-S05. Invites for any other email shall never be listed. The route `/welcome` belongs to onboarding-and-import (ONB-S01) only. The field app uses the invite-first screen of WSP-063 and never shows the form. (amended 2026-10-30, design; founder-accepted) | event | v1 | FND-01 |
 | WSP-057 | WSP-S04 shall ask an optional fleet size band (`up_to_50`, `51_150`, `151_250`, `251_500`, `over_500`) and store it on the organization. It is not personal data and is used only for plan suggestions and activation analysis. | optional | v1 | BIZ-09 |
-| WSP-058 | WSP-S04 shall ask "How do you want to start?" with `my_file` (default), `sample_data`, `one_laptop`. On creation the system shall store the choice and open ONB-S01 at `/welcome`, highlighting the matching checklist item: `my_file` → import (ONB-S03), `sample_data` → demo (ONB-S02), `one_laptop` → add asset (CAT-S03). The choice is a hint and grants or blocks nothing. | event | v1 | FND-03 |
+| WSP-058 | On the web, WSP-S04 shall ask "How do you want to start?" with `my_file` (default), `sample_data`, `one_laptop`. On creation the system shall store the choice and open ONB-S01 at `/welcome`, highlighting the matching checklist item: `my_file` → import (ONB-S03), `sample_data` → demo (ONB-S02), `one_laptop` → add asset (CAT-S03). The choice is a hint and grants or blocks nothing. | event | v1 | FND-03 |
+| WSP-063 | While a user on the field app (mobile) has no organization membership in v1, the app shall show the invite-first screen. With one pending invite for the verified email, it shows that invite (the WSP-S05 card) with "Join {org}" as the only primary. With several, it lists join cards that open WSP-S05. Invites for any other email are never listed (WSP-056). With no invite, it shows "There is no workspace for {email}. Ask your owner to invite this email." and "Use a different email", and no create-workspace form. The field app shall have no entry to WSP-S04, including from the org switcher. Creating a workspace is web-only in v1. This is a UI scope rule only: it grants and removes no permission and changes no check of `org.create` (WSP-006, WSP-047). (amended 2026-10-30, design; founder-accepted) | state | v1 | FND-01 |
 
 ### 4.14 Audit of personal fields (added 2026-10-29, Wave 7)
 
@@ -236,7 +239,7 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). All are **o
 
 | Command | Permission | Success effect | Error codes | Requirements |
 |---|---|---|---|---|
-| `org.create` (amended 2026-10-29, Wave 7: also takes `termsAccepted`, `fleetSizeBand`, `startChoice`) | signed in | New org in `trial`; caller is `owner`; DPA acceptance recorded | `VALIDATION_FAILED`, `LEGAL_ACCEPTANCE_REQUIRED` | WSP-006, WSP-007, WSP-038, WSP-047, WSP-056..058 |
+| `org.create` (amended 2026-10-29, Wave 7: also takes `termsAccepted`, `fleetSizeBand`, `startChoice`; amended 2026-10-30, design: offered on web only in v1, WSP-063) | signed in | New org in `trial`; caller is `owner`; DPA acceptance recorded | `VALIDATION_FAILED`, `LEGAL_ACCEPTANCE_REQUIRED` | WSP-006, WSP-007, WSP-038, WSP-047, WSP-056..058, WSP-063 |
 | `member.invite` | `member.manage` | Pending invite + system email | `ALREADY_MEMBER`, `VALIDATION_FAILED`, `RATE_LIMITED`, `PLAN_LIMIT_REACHED`, `ORG_LIFECYCLE_BLOCKED` | WSP-009, WSP-010, WSP-041, WSP-045, WSP-046 |
 | `member.resendInvite` | `member.manage` | New expiry; email re-sent | `INVITE_INVALID`, `RATE_LIMITED` | WSP-013 |
 | `member.revokeInvite` | `member.manage` | Invite revoked | `INVITE_INVALID` | WSP-013 |
@@ -251,7 +254,7 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). All are **o
 | `org.lifecycle.transition` (system; requested by SUB or LGL, no user permission) | system | State changed with reason code + audit | `INVALID_TRANSITION` | WSP-038, WSP-039 |
 | Commands owned elsewhere that this spec gates or extends: `legal.accept`, `account.delete.request`, `account.delete.cancel`, `org.close.request`, `org.reopen` (LGL); every `*.approve` command accepts an optional `soloApproval { reason, confirmed }` (WSP-053) | see owner | see owner | `FORBIDDEN` (detail `solo_eligible`), `ORG_LIFECYCLE_BLOCKED` | WSP-040, WSP-041, WSP-047..055 |
 
-Sign-in endpoints (`auth.code.request`, `auth.code.verify`, `auth.magicLink.verify`) are Better Auth routes outside the command pipeline. They are unauthenticated and rate-limited (WSP-001..005).
+Sign-in endpoints (`auth.code.request`, `auth.code.verify`, `auth.magicLink.verify`) are Better Auth routes outside the command pipeline. They are unauthenticated and rate-limited (WSP-001..005, WSP-061, WSP-062). Submitting on the 6th digit calls `auth.code.verify` as before. (amended 2026-10-30, design; founder-accepted)
 
 ### 5.x Registry additions (for the integrator)
 
@@ -277,6 +280,7 @@ Sign-in endpoints (`auth.code.request`, `auth.code.verify`, `auth.magicLink.veri
 - **home-and-reports:** an exception row for actions whose assignee was removed.
 - **notifications:** use the org calendar (WSP-022) for reminder timing; invites and codes use `notice.type = otp` / a new `member_invite` type. **Vocabulary ask:** add `member_invite` to `notice.type`.
 - **search-and-history:** render "Former member" (WSP-017) for actors without an active membership.
+- **app-shell (2026-10-30, design):** on the field app the org switcher offers no "New workspace" in v1 (WSP-063); on web it does.
 - **app-shell:** the org switcher reads memberships from this spec; SHL-OQ-01 (does operations see Settings?) is answered here as **no**: operations gets a read-only Team list only.
 - **Wave 7 asks (2026-10-29):**
   - **plans-and-subscription (SUB):** owns the transitions into and out of `trial`, `active`, `past_due`, `custody_safe`; the entitlement check API and the `PLAN_LIMIT_REACHED` error; banner content; trial length (D-2). WSP-OQ-07 is answered by WSP-045/046.
@@ -297,10 +301,10 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 | Screen ID | Name | Platform | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| WSP-S01 | Sign in | W, M | `/sign-in`; app launch when signed out | anyone | Send code | Launch, sign-out, session expiry | WSP-001..003, WSP-049, WSP-050 |
-| WSP-S02 | Enter code | W, M | `/sign-in/code`; magic link `/auth/link/:token` | anyone | Verify | From S01; email link | WSP-004, WSP-005, WSP-034 |
+| WSP-S01 | Sign in (amended 2026-10-30, design; founder-accepted) | W, M | `/sign-in`; app launch when signed out | anyone | Web: Send code. Mobile: Send sign-in link | Launch, sign-out, session expiry | WSP-001..003, WSP-049, WSP-050, WSP-061, WSP-062 |
+| WSP-S02 | Enter code (amended 2026-10-30, design; founder-accepted): on web the second state of the S01 page (no separate route); on mobile a screen "Check your email" | W, M | web: `/sign-in` (code state); mobile screen; magic link `/auth/link/:token` | anyone | Web: Verify (fallback; submits on the 6th digit). Mobile: Open email app (code submits on the 6th digit) | From S01; email link | WSP-004, WSP-005, WSP-034, WSP-061, WSP-062 |
 | WSP-S03 | **Retired: merged into WSP-S04** (amended 2026-10-29, Wave 7). The ID is kept so old references still resolve and is never reused. Its route `/welcome` now belongs to ONB-S01 | — | — | — | — | — | WSP-035, WSP-056 |
-| WSP-S04 | Create workspace (amended 2026-10-29, Wave 7: absorbs S03; fleet size, start choice, Terms checkbox, pending-invite cards) | W, M | `/workspace/new` (was `/welcome/create`) | signed in | Create workspace | First sign-in with 0 memberships; org switcher "New workspace" | WSP-006..008, WSP-035, WSP-047, WSP-056..058 |
+| WSP-S04 | Create workspace (amended 2026-10-29, Wave 7: absorbs S03; fleet size, start choice, Terms checkbox, pending-invite cards; amended 2026-10-30, design: the form is web-only in v1; on mobile the same place is the invite-first screen of WSP-063) | W (M: invite-first variant only) | `/workspace/new` (was `/welcome/create`) | signed in | Web: Create workspace. Mobile: Join {org} | First sign-in with 0 memberships; web org switcher "New workspace" | WSP-006..008, WSP-035, WSP-047, WSP-056..058, WSP-063 |
 | WSP-S05 | Accept invite | W, M | `/invite/:token` (universal link) | invitee | Join \<org\> | Invite email; S04 invite cards | WSP-011, WSP-012, WSP-048 |
 | WSP-S06 | Team | W | `/settings/team` | owner (full), operations (read-only) | Invite member | Sidebar → Settings → Team | WSP-013, WSP-036 |
 | WSP-S07 | Invite member (dialog) | W | over S06 | owner | Send invite | S06 | WSP-009, WSP-010 |
@@ -326,25 +330,36 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
   3. Primary "Verify"
   4. "Resend code" (disabled with a countdown)
   5. "Use a different email"
+- **Web (SC-WSP-01; WSP-061):** S01 and S02 are one page with two states. State 1 shows the email and the primary "Send code". After send, state 2 keeps the email (with "Change", which returns to state 1) and shows "Enter the 6-digit code we emailed you.", the `OtpInput`, "Resend code" with a countdown and the primary "Verify" as a fallback. Typing or pasting the 6th digit submits; no tap is needed. Focus moves to the first cell when state 2 appears. The magic link works as before.
+- **Mobile (WSP-C1; WSP-062):** S01 shows the horizontal lockup, the language switch (English | हिन्दी as two 56 dp buttons), the work email, the primary "Send sign-in link" and "Needs internet for first sign-in." S02 ("Check your email") shows "We sent a sign-in link and a code to \<email\>", "Open email app", "Or type the code:" with the `OtpInput`, "Resend in 0:42" and "Use a different email". There is no Verify button; the 6th digit submits. The legal footer of WSP-049 stays on S01.
+- **Unchanged:** WSP-001…005 (code and link lifetime, identical response for known and unknown emails, rate limits, `OTP_INVALID`).
 - **Data:** none. Better Auth endpoints only.
 
-```
+Web S01 → S02 (one page)
+┌ Sign in ──────────────────────┐   ┌ Sign in ──────────────────────┐
+│ Work email                    │   │ a@acme.in             Change  │
+│ [ a@acme.in               ]   │   │ Enter the 6-digit code we     │
+│ [      Send code      ]       │ → │ emailed you.                  │
+│ Terms · Privacy · Delete acct │   │ [4][7][1][ ][ ][ ]            │
+└───────────────────────────────┘   │ Resend in 0:24  [ Verify ]    │
+                                    └───────────────────────────────┘
+
 Mobile S01                         Mobile S02
 ┌──────────────────────────┐      ┌──────────────────────────┐
-│  Gearlivo                │      │  ← Back                  │
-│  Run your rental fleet   │      │  Enter the code          │
-│                          │      │  Sent to a@acme.in       │
-│  Work email              │      │  ┌─┐┌─┐┌─┐ ┌─┐┌─┐┌─┐    │
-│  [ a@acme.in          ]  │      │  └─┘└─┘└─┘ └─┘└─┘└─┘    │
-│                          │      │  (error text, live)      │
-│  [   Send code   ]       │      │  [     Verify     ]      │
-│  We'll email a 6-digit   │      │  Resend in 0:42          │
-│  code. No password.      │      │  Use a different email   │
-└──────────────────────────┘      └──────────────────────────┘
-```
+│ [G] Gearlivo             │      │ ← Back                   │
+│ [ English ] [ हिन्दी  ]  │      │ Check your email         │
+│ Your work email          │      │ We sent a sign-in link   │
+│ [ a@acme.in           ]  │      │ and a code to a@acme.in  │
+│ Needs internet for       │      │ [   Open email app    ]  │
+│ first sign-in.           │      │ Or type the code:        │
+│ [ Send sign-in link   ]  │      │ [ _ _ _ _ _ _ ]          │
+│ Terms · Privacy · Delete │      │ Resend in 0:42           │
+└──────────────────────────┘      │ Use a different email    │
+                                  └──────────────────────────┘
 
 #### WSP-S03 (retired) / WSP-S04 Create workspace (amended 2026-10-29, Wave 7)
 
+- **Platform (amended 2026-10-30, design; founder-accepted):** the form below is web-only in v1 (WSP-063). On mobile this place is the invite-first screen: with a pending invite, "Join {org}" is the only primary; with none, "There is no workspace for \<email\>. Ask your owner to invite this email." and "Use a different email". There is no create form and no entry to it on mobile.
 - **Purpose:** first-run step (FND-01). WSP-S03 "No workspace yet" is merged into this screen when no invite is pending ([ux-review](../../strategy/ux-review.md) recommendation 4). The ID WSP-S03 is retired, not reused; `/welcome` now belongs only to ONB-S01.
 - **Pending invites (WSP-056):** if invites exist for the verified email, a section "You've been invited" above the form lists join cards (inviter, organization, role). Each card opens WSP-S05. Invites for other emails never appear.
 - **Fields** (single column):
@@ -359,8 +374,7 @@ Mobile S01                         Mobile S02
 - **Helper line:** "Waiting for an invite? Ask your admin to invite \<email\>." (kept from the old S03)
 - **Primary:** "Create workspace". On success the organization is in `trial` and the app opens ONB-S01 (`/welcome`) with the matching checklist item highlighted. A "Sign out" link stays available.
 
-```
-Mobile S04 (no invite pending)
+Web S04 (no invite pending)
 ┌──────────────────────────┐
 │  Create your workspace   │
 │  Business name           │
@@ -381,7 +395,19 @@ Mobile S04 (no invite pending)
 │  Ask your admin to invite│
 │  a@acme.in               │
 └──────────────────────────┘
-```
+
+Mobile, one pending invite         Mobile, no invite
+┌──────────────────────────┐      ┌──────────────────────────┐
+│ You're invited           │      │ There is no workspace    │
+│ ┌──────────────────────┐ │      │ for ravi@acme.in. Ask    │
+│ │ Acme Rentals         │ │      │ your owner to invite     │
+│ │ Role: Warehouse      │ │      │ this email.              │
+│ │ Invited by Anil      │ │      │                          │
+│ └──────────────────────┘ │      │ [ Use a different email ]│
+│ Not you? Use a different │      └──────────────────────────┘
+│ email                    │
+│ [ Join Acme Rentals   ]  │
+└──────────────────────────┘
 
 #### WSP-S05 Accept invite
 
@@ -485,8 +511,10 @@ Web S10
 | Region / element | Web (shadcn/ui) | Mobile (RN Reusables) | DS composite | Notes |
 |---|---|---|---|---|
 | Email field, form fields | `Input`, `Label`, `Form` (react-hook-form + zod) | `Input`, `Label` | — | Errors associated with fields |
-| Code entry | `InputOTP` | RNR input group (gap → DS) | `OtpInput` (DS request §5.y) | Autofill one-time-code |
+| Code entry | `InputOTP` | RNR input group (gap → DS) | `OtpInput` (DS request §5.y) | Autofill one-time-code; submits on the 6th digit (WSP-061, WSP-062) |
 | Primary buttons | `Button` | `Button` | `PrimaryActionBar` | One primary per screen |
+| Language switch, "Open email app" (S01/S02 mobile) | n/a (web shows the locale picker of app-shell) | Two 56 dp `Button`s (SHL-C8); "Open email app" as a secondary `Button` | — | Mobile only (WSP-062); never colour alone |
+| Invite-first screen (S04 mobile) | n/a | `Card`, `Button`; `EmptyState` for the no-invite message | `EmptyState` | WSP-063; no create form |
 | Timezone select | `Command` + `Popover` (combobox) | Native picker sheet | — | Searchable |
 | Members table | TanStack Table + `Table` | — (web only) | `DataTable` | Server-side sort and filter |
 | Role choice | `RadioGroup` | `RadioGroup` | — | Each option has a description |
@@ -518,7 +546,7 @@ Screen coverage: S01 ✓ S02 ✓ S03 ✓ (retired, merged into S04) S04 ✓ S05 
 | Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected | Conflict | Permission hidden | Disabled with reason | Error |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | WSP-S01 | Button spinner "Sending…" | form | n/a | form | n/a | `OfflineBanner`; Send disabled `common.needsConnection` | "Sending…" | n/a (online-only) | → S02 | `RATE_LIMITED` → `wsp.signin.tooMany` | n/a | n/a | Send until email valid | `wsp.error.generic` |
-| WSP-S02 | "Verifying…" | 6 empty cells | n/a | — | n/a | Verify disabled | "Verifying…" | n/a | → S03 / Home | `OTP_INVALID` → `wsp.error.codeInvalid`; `RATE_LIMITED` → `wsp.signin.tooMany` | n/a | n/a | Resend with countdown | `wsp.error.generic` |
+| WSP-S02 | "Verifying…" | 6 empty cells | n/a | — | n/a | Code entry disabled (mobile: no Verify button) | "Verifying…" | n/a | → S04 (web) or S05 / Home (mobile: WSP-063) | `OTP_INVALID` → `wsp.error.codeInvalid`; `RATE_LIMITED` → `wsp.signin.tooMany` | n/a | n/a | Resend with countdown | `wsp.error.generic` |
 | WSP-S03 | retired: merged into WSP-S04 (amended 2026-10-29, Wave 7) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | WSP-S04 (amended 2026-10-29, Wave 7) | skeleton while pending invites load | form with defaults, no invite cards | n/a | form (+ invite cards when pending) | n/a | Create disabled | "Creating…" | n/a | → ONB-S01 `/welcome` | `VALIDATION_FAILED` per field; `LEGAL_ACCEPTANCE_REQUIRED` → `lgl.error.acceptanceRequired` | n/a | n/a | Create until name valid and Terms ticked (`wsp.create.termsReason`) | `wsp.error.generic` |
 | WSP-S05 | skeleton | n/a | n/a | invite card | n/a | Join disabled | "Joining…" | n/a | → Home of org | `INVITE_INVALID` → `wsp.invite.invalid`; `INVITE_EMAIL_MISMATCH` → `wsp.error.inviteEmailMismatch`; `LEGAL_ACCEPTANCE_REQUIRED` → `lgl.error.acceptanceRequired`; `PLAN_LIMIT_REACHED` → `wsp.error.planLimit`; `ORG_LIFECYCLE_BLOCKED` → `wsp.error.lifecycleBlocked` (amended 2026-10-29, Wave 7) | n/a | n/a | Join until Terms ticked (when needed) | `wsp.error.generic` |
@@ -621,6 +649,15 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | `wsp.profile.legal` | Terms and privacy you accepted | S11 section | 40 | — |
 | `wsp.profile.deleteAccount` | Delete account | S11 danger zone entry (WSP-050) | 20 | — |
 | `wsp.signin.deleteLink` | Delete your account | S01 footer link | 25 | — |
+| `wsp.signin.sendLink` | Send sign-in link | S01 primary on mobile (WSP-062) | 25 | — |
+| `wsp.signin.needsInternet` | Needs internet for first sign-in. | S01 mobile helper | 40 | — |
+| `wsp.code.checkEmail` | Check your email | S02 mobile heading | 25 | — |
+| `wsp.code.sentLinkTo` | We sent a sign-in link and a code to {email} | S02 mobile, under heading | 60 | `email` |
+| `wsp.code.openMail` | Open email app | S02 mobile button | 20 | — |
+| `wsp.code.orType` | Or type the code: | S02 mobile | 25 | — |
+| `wsp.code.change` | Change | Web code state: edits the email (WSP-061) | 10 | — |
+| `wsp.code.webPrompt` | Enter the 6-digit code we emailed you. | Web code state | 50 | — |
+| `wsp.noWorkspace.body` | There is no workspace for {email}. Ask your owner to invite this email. | Mobile, no pending invite (WSP-063). The button is `wsp.code.otherEmail` | 90 | `email` |
 
 ### 6.6 Accessibility checklist
 
@@ -644,7 +681,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | Screen | Web xl ≥1280 | Web lg 1024 | Web md 768 | Web < md | Link 360–480 | Mobile compact < 380dp | Mobile regular |
 |---|---|---|---|---|---|---|---|
 | WSP-S01/S02 | Centered card 400px | same | same | full width, 16px padding | n/a | full width, keyboard-aware | full width |
-| WSP-S03/S04 | Centered card 480px | same | same | full width | n/a | single column, sticky primary | single column |
+| WSP-S03/S04 | Centered card 480px | same | same | full width | n/a | invite-first screen only (WSP-063): single column, full width | same |
 | WSP-S05 | Centered card 480px | same | same | full width | n/a | full width | full width |
 | WSP-S06 | Table, all columns | hides "Last active" | hides "Email" (shown under name) | stacked rows (card list) | n/a | n/a (web only) | n/a |
 | WSP-S07 | Dialog 480px | same | same | full-screen sheet | n/a | n/a | n/a |
@@ -653,7 +690,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WSP-S10 | List 880px max | same | threshold below the switch | stacked rows | n/a | n/a | n/a |
 | WSP-S11 | Two columns | same | one column | one column | n/a | one column | one column |
 
-*Amended 2026-10-29, Wave 7:* S03 is retired; S04 is single column on mobile, with a sticky primary; invite cards stack above the form.
+*Amended 2026-10-29, Wave 7:* S03 is retired; invite cards stack above the form. *Amended 2026-10-30, design; founder-accepted:* S04's form is web-only in v1; on mobile only the invite-first screen of WSP-063 shows (single column, sticky primary "Join {org}"). Web S01/S02 are one page with two states.
 
 ### 6.8 Offline and permission variants
 
@@ -662,7 +699,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WSP-S01 | No | Send code | full | full | full | full |
 | WSP-S02 | No | Verify, Resend | full | full | full | full |
 | WSP-S03 | retired (merged into S04) | n/a | n/a | n/a | n/a | n/a |
-| WSP-S04 | No | Create workspace | full | full | full | full |
+| WSP-S04 | No | Create workspace (web only in v1; mobile shows Join {org} only, WSP-063) | full | full | full | full |
 | WSP-S05 | No | Join | full | full | full | full |
 | WSP-S06 | Read (synced copy) | Invite, Resend, Revoke | full | read-only | hidden | hidden |
 | WSP-S07 | No | Send invite | full | hidden | hidden | hidden |
@@ -715,8 +752,8 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WST-032 | integration | **Given** a user active in org A **when** they request org B's invite, member, settings or session IDs **then** `404 NOT_FOUND`, with no B data in the body. | WSP-031 |
 | WST-033 | integration | **Given** operations, warehouse and technician users **when** each sends every command in §5 that needs an owner permission **then** each gets `FORBIDDEN`. | WSP-032 |
 | WST-034 | e2e-web | **Given** an owner **when** they remove a member, demote an owner, change timezone and turn off an approval point **then** each shows `ConfirmDangerous` with the §6.5 consequence text before anything is sent. | WSP-033 |
-| WST-035 | a11y | **Given** S02 on web, iOS and Android **when** a code arrives **then** autofill offers it, pasting 6 digits fills all cells, and a wrong code is announced by the screen reader. | WSP-034 |
-| WST-036 | e2e-mobile | **Given** a signed-in user with 0 memberships **when** the app opens **then** only S03 shows, with "Create a workspace" and the invite helper containing their email. **Amended 2026-10-29, Wave 7:** the single screen is the create-workspace form WSP-S04 (no separate S03), listing pending invites for the verified email, with the invite helper containing their email. | WSP-035, WSP-056 |
+| WST-035 | a11y | **Given** S02 on web, iOS and Android **when** a code arrives **then** autofill offers it, pasting 6 digits fills all cells and submits, and a wrong code is announced by the screen reader. **Also (amended 2026-10-30, design; founder-accepted):** "Verifying" is announced politely after the 6th digit, and on web focus lands on the first cell when the code state appears. | WSP-034, WSP-061 |
+| WST-036 | e2e-web | **Given** a signed-in user with 0 memberships **when** the app opens **then** only S03 shows, with "Create a workspace" and the invite helper containing their email. **Amended 2026-10-29, Wave 7:** the single screen is the create-workspace form WSP-S04 (no separate S03), listing pending invites for the verified email, with the invite helper containing their email. **Amended 2026-10-30, design; founder-accepted:** this holds on web; the field app shows the invite-first screen instead (WST-076). | WSP-035, WSP-056 |
 | WST-037 | e2e-web | **Given** each role **when** it opens Settings and Team **then** the owner sees all, operations sees a read-only Team list only, and warehouse and technician see neither. | WSP-036 |
 | WST-038 | a11y | **Given** S10 **when** it is navigated by keyboard and screen reader **then** the separation-of-duties and deposit rows are announced as "Always on, cannot be changed" with the reason text visible. **Also (amended 2026-10-29, Wave 7):** the solo-owner line and count are announced after the locked rows. | WSP-037, WSP-054 |
 | WST-039 | a11y | **Given** every WSP screen **when** axe runs and text is scaled to 200% **then** there are no violations and no clipped text. | WSP-033, WSP-034, WSP-036 |
@@ -754,6 +791,9 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WST-071 | review | **Given** the §5.x integrator list **then** every new key, error and matrix wording change is present in the registry or Appendix A after the integrator merge. *Verified by review* (integrator checklist). | WSP-019, WSP-040, WSP-053 |
 | WST-072 | integration | **Given** invites accepted, revoked and expired 89 and 91 days ago, sign-in codes expired 2 days and 2 hours ago, and sessions revoked 29 and 31 days ago with a device and push registration **when** `retention.run` runs **then** only the 91-day invites have a pseudonymised email (role, inviter, times and outcome kept), the 2-day code is deleted, the 31-day session and its device and push registration are deleted, the log holds counts only, and a second run changes nothing. (Wave 7) | WSP-060 |
 | WST-073 | e2e-mobile | **Given** the field app at launch **when** a user opens Profile & sessions **then** the picker offers English and हिन्दी, each in its own script, and no other locale; **when** they pick हिन्दी **then** the whole field UI switches to Hindi at once, serials and amounts stay in Latin digits, stored data is unchanged, and the choice persists across restart; **given** the office web app at launch **then** it shows English only. (2026-10-30, design; founder-accepted) | WSP-026 |
+| WST-074 | e2e-web | **Given** the signed-out web sign-in page **when** a well-formed email is submitted **then** the code cells appear on the same page below the email, with the email shown and "Change", and the route does not change to a second page; **when** "Change" is used **then** the email state returns. **When** 6 digits are pasted, or the 6th digit is typed, **then** the code is submitted with no further tap and a right code signs in. **When** the magic link `/auth/link/:token` is opened instead **then** it signs in as before. **Given** 5 wrong codes sent this way **then** the code is invalidated and the 6th request in an hour gets `429` with `Retry-After`, and known and unknown emails get the same response (the rules of WST-002, WST-003, WST-005 hold unchanged). (amended 2026-10-30, design; founder-accepted) | WSP-061, WSP-001..005 |
+| WST-075 | e2e-mobile | **Given** a phone with the app signed out **when** it opens **then** sign-in shows the horizontal lockup, English and हिन्दी buttons (preselected from the phone language; one tap switches the screen at once) and "Send sign-in link" as the one primary. **When** the email is sent **then** the next screen shows "Open email app" and the code field, and the email holds both the link and the code. **When** the 6th digit is typed or pasted **then** it verifies with no Verify button; **when** the link in the email is opened **then** the app opens and signs in. **Given** 5 wrong codes **then** the same `RATE_LIMITED` and `OTP_INVALID` results as on web. (amended 2026-10-30, design; founder-accepted) | WSP-062, WSP-001..005, WSP-026 |
+| WST-076 | e2e-mobile | **Given** a signed-in user with no membership and one pending invite for the verified email (and another invite for a different email) **when** the field app opens **then** only the first invite shows, with "Join {org}" as the only primary, and no create-workspace form, no route to `/workspace/new` and no "New workspace" in the org switcher. **Given** several pending invites for the email **then** join cards list and each opens WSP-S05. **Given** no invite **then** it shows "There is no workspace for {email}. Ask your owner to invite this email." and "Use a different email", which signs out and returns to sign-in. **Given** the same user on web **then** WSP-S04 shows the create form (WST-036, WST-062). `org.create` checks (Terms, `428 LEGAL_ACCEPTANCE_REQUIRED`) are unchanged (WST-050). (amended 2026-10-30, design; founder-accepted) | WSP-063, WSP-035, WSP-056 |
 
 ## 8. Open questions
 
@@ -776,7 +816,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 
 ## 9. Traceability
 
-All 60 requirements (WSP-001…060) are proven by at least one test (WST-001…073; WSP-060 by WST-072; the amended WSP-026 by WST-027 and WST-073) or marked *verified by review* (WST-071 for the registry and matrix merge). Every test proves at least one requirement. Every screen (WSP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8; WSP-S03 is retired and merged into WSP-S04 (amended 2026-10-29, Wave 7).
+All 63 requirements (WSP-001…063) are proven by at least one test (WST-001…076; WSP-060 by WST-072; the amended WSP-026 by WST-027 and WST-073; the 2026-10-30 additions WSP-061 by WST-074, WSP-062 by WST-075, WSP-063 by WST-076) or marked *verified by review* (WST-071 for the registry and matrix merge). Every test proves at least one requirement. Every screen (WSP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8; WSP-S03 is retired and merged into WSP-S04 (amended 2026-10-29, Wave 7).
 
 ## Appendix A: Default role × permission matrix
 
@@ -836,6 +876,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `rental.amendDates.approve` | scoped: not proposer, or solo-owner exception (WSP-053) | scoped: approval policy, not proposer | no | no | extensions |
 | `contract.render` | yes | yes | no | no | rental-golden-path |
 | `handover.scanOut` | yes | yes | yes | no | rental-golden-path |
+| `handover.removeScan` (uses the `handover.scanOut` key; added 2026-10-30, GP-078) | yes | yes | yes | no | rental-golden-path |
 | `handover.recordCondition` | yes | yes | yes | no | rental-golden-path |
 | `handover.complete` | yes | yes | yes | no | rental-golden-path |
 | `accessory.waiveAtDispatch` | yes | yes | no | no | rental-golden-path |
