@@ -4,6 +4,7 @@
 - **Status:** Draft
 - **Date:** 2026-10-27
 - **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendation 9): the bottom Scan button on SA-S01 (SA-065). The new requirement carries the tag `v1`. Also 2026-10-29 (Wave 7 integration): the solo-owner approval exception of [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055 on `action.approve` (SA-025 amended, SA-OQ-01 answered, SAT-028 and SAT-068 adjusted, new SAT-076; default, pending D-1).
+- **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-SA-01…03 and SA-C1…C4 (H-33; rulings: a charge or action is approved from Home in a side sheet, the owner approves on the phone, merged field Today with Scan as the ink primary on Today only). Changed requirements are marked "(amended 2026-10-30, design)"; new requirements SA-066…071 carry the tag `v1`; new tests are SAT-077…082. Same change seen twice and applied once: SC-SA-01 with SC-HOM-03. SA-040 is unchanged: the tap on Start is the explicit start. No new command, error code or permission key. Status stays Draft.
 - **PRD IDs owned:** ACT-01, ACT-02, ACT-03, ACT-04, ACT-05, ACT-06
 - **PRD IDs contributed:** RPT-02 (pending approvals and failed actions surfaced on Home; Home is owned by home-and-reports)
 - **§5.2 scenarios tested:** #5 and #7, the state-machine part only (owners: service-and-replacement for #5, vendors for #7). SAT-056 and SAT-057 cover them.
@@ -159,8 +160,8 @@ Notes:
 | ID | Requirement | Type | PRD | Slice |
 |---|---|---|---| --- |
 | SA-046 | The system shall compute suggested next actions on asset and rental detail from current state and the SA-017 eligibility function only. It shall never offer an invalid type, shall show an existing open conflicting action instead of a duplicate offer, shall order by urgency (overdue first) and then type, and shall work from the local replica offline. | ubiquitous | ACT-06 | v1.x |
-| SA-047 | The mobile "My actions" list shall show only open actions assigned to the signed-in user, grouped Overdue / Today / Upcoming. It shall have no "New" button and no free-title entry. It shall also show the bottom Scan button of SA-065. (amended 2026-10-29, Wave 7) | ubiquitous | ACT-03, ACT-01 | v1 |
-| SA-048 | The web actions view shall be a `DataTable` with fixed columns and server-side filters by type, state, assignee and due, plus a fixed "Awaiting my approval" quick filter. It shall have no board, kanban, custom columns, custom statuses or saved views. | ubiquitous | ACT-03, §4.13 | v1 |
+| SA-047 | The mobile "My actions" list shall show only open actions assigned to the signed-in user, grouped Overdue / Today / Later ("Upcoming" is renamed "Later"). It shall have no "New" button and no free-title entry. In mobile v1 it is shown inside Today as "My jobs" (SA-069, HOM-053) and the Scan button is Today's (SA-065). (amended 2026-10-29, Wave 7; amended 2026-10-30, design) | ubiquitous | ACT-03, ACT-01 | v1 |
+| SA-048 | The web actions view shall be a `DataTable` with fixed columns and server-side filters by type, state, assignee and due, plus a fixed "Awaiting my approval" quick filter. Quick filters are chips with counts, and active filters show as removable chips (SA-068). It shall have no board, kanban, custom columns, custom statuses or saved views. (amended 2026-10-30, design) | ubiquitous | ACT-03, §4.13 | v1 |
 | SA-049 | The system shall provide Home selectors for pending approvals (`proposed` and amendments, for users who may approve), `requested` items awaiting review, overdue, `blocked`, "Assignee no longer in team", and rejected action commands, each visible only to roles with read scope. | ubiquitous | RPT-02, ACT-03 | v1 |
 
 ### 4.8 Authorization, isolation, audit, money visibility
@@ -187,7 +188,20 @@ Notes:
 | SA-062 | When `action.propose` carries `supersedes_action_id` naming a `requested` action of a different type on the same target (for example REPAIR superseding a requested REPLACE, or REPLACE superseding a REPAIR), the system shall, in one transaction, create the new action, cancel the named one with reason `superseded` and re-point links that referenced it. Otherwise it shall respond `ACTION_TARGET_INELIGIBLE`. | event | ACT-01, ACT-02 | v1.x |
 | SA-063 | When the handover of the last open line of a DELIVER completes (per-line `handover.complete` and that line's acknowledgement, GP-016, or the line is released), the system shall move the DELIVER `executing → completed` with outcome `delivered_acknowledged`. While any line is open it stays `executing` (GP-045). | event | ACT-01, HND-01 | v1 |
 | SA-064 | While a vendor REPAIR is `executing`, the system shall take a vendor cost above the estimate through the vendors spec's `vendorAssignment.cost.*` commands on the shared approval function (SA-032), not through `action.amend`, because `action.amend` is blocked in `executing` (SA-029). | state | ACT-04, VND-05 | v1.x |
-| SA-065 | The mobile "My actions" screen (SA-S01) shall mount the shell's `ScanDock` (SHL-004): a full-width Scan button of at least 56dp with icon and text at the bottom of the screen in the thumb zone, directly above the tab bar. It shall open the `ScanSheet` in lookup mode (`single`, CAT-028) with the manual serial alternative, shall work offline, shall hide while the on-screen keyboard is open, and shall supplement the header Scan control without replacing it. It shall use the secondary appearance and add no create control or free-title entry (SA-047, SA-055). `v1`. | state | ACT-03, §3.4 | v1 |
+| SA-065 | The mobile Today screen (HOM-S02) shall carry the shell's Scan button (SHL-004, HOM-046): a full-width button of at least 56dp with icon and text at the bottom of the screen in the thumb zone, directly above the tab bar, as Today's primary action. It shall open the `ScanSheet` in lookup mode (`single`, CAT-028) with the manual serial alternative, shall work offline and shall hide while the on-screen keyboard is open. The list it sits under adds no create control or free-title entry (SA-047, SA-055). It moved from SA-S01 to Today, which absorbs SA-S01 in mobile v1. `v1`. (amended 2026-10-29, Wave 7; amended 2026-10-30, design) | state | ACT-03, §3.4 | v1 |
+
+### 4.10 Design changes (2026-10-30)
+
+From [spec-change-list](../../design/spec-change-list.md) SC-SA-01…03 and SA-C1…C4. They change entry points, layout and wording only. The approval policy, separation of duties, the solo-owner exception and the lifecycle are unchanged.
+
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---|---|
+| SA-066 | On web, the approval review (SA-S04) shall open as a side sheet over Home and over the action or record it was opened from; the route `/actions/:actionId/review` stays for links and opens the same review as a page. Closing the sheet returns to the page underneath. Separation of duties (SA-025) and the solo-owner exception apply unchanged, and the server decides. | event | ACT-04, §5.1 #5 | v1 |
+| SA-067 | The UI shall show an action's type as a word in every user-facing string: Delivery, Pickup, Return, Inspection, Repair, Replacement, Extension (for `DELIVER`, `COLLECT`, `RETURN`, `INSPECT`, `REPAIR`, `REPLACE`, `EXTEND`). The codes stay in data, commands, logs and the audit trail. | ubiquitous | ACT-01, §3.4 | v1 |
+| SA-068 | The actions table (SA-S05) shall render normal states (assigned, on time, completed) with the `quiet` stamp and exceptions (overdue, blocked, assignee no longer in team) with state colour, each with icon and text. It shall show the quick filters of SA-048 as chips with counts from the same server query, and show active filters as removable chips. A count shall never be shown without its filter, and no filter shall hide rows by a read or assigned state of its own (HOM-008). | ubiquitous | ACT-03 | v1 |
+| SA-069 | In mobile v1, My actions shall be shown inside Today as "My jobs", grouped Overdue / Today / Later, and there shall be no Actions tab (the tab returns in v1.x). The list rules of SA-047 are unchanged: assigned-only, no "New" button and no free-title entry. | state | ACT-03, ACT-01 | v1 |
+| SA-070 | When the assignee of an `assigned` or `executing` DELIVER, COLLECT, RETURN or INSPECT taps "Start" or "Continue" on Today or on a scan result (CAT-C1), the system shall send `action.start` when the action is `assigned` and then open the type's step directly. SA-S02 stays reachable as "Job details" in the flow header. The tap is the explicit start (SA-040 is unchanged): no feature command shall start an action implicitly. | event | ACT-02, ACT-03, §5.1 #3 | v1 |
+| SA-071 | The approval review (SA-S04) shall stay on mobile in v1 for `owner` and `operations`, opened from Today "Needs your approval" (HOM-055). It is online-only; separation of duties and the solo-owner rule (SA-025) are unchanged. | ubiquitous | ACT-04, §5.1 #5 | v1 |
 
 ## 5. Commands
 
@@ -259,17 +273,17 @@ These move `executing → completed` or `executing → verified` by calling the 
 
 ## 6. UI/UX
 
-Uses [design-system](../design-system/spec.md) tokens and composites, and the [app-shell](../app-shell/spec.md) navigation. Mobile has the **Actions** tab (`action.read`, assigned-only for technician). Web has **Actions** in the sidebar.
+Uses [design-system](../design-system/spec.md) tokens and composites, and the [app-shell](../app-shell/spec.md) navigation. Mobile v1 has no Actions tab: the assigned list is the "My jobs" section of Today (SA-069; the tab returns in v1.x). Web has **Actions** in the sidebar. (amended 2026-10-30, design)
 
 ### 6.1 Screen inventory
 
 | Screen ID | Name | Platform | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| SA-S01 | My actions | M | Actions tab root | owner, operations, warehouse, technician | Open the first item | Tab; Home tile | SA-037, SA-038, SA-047, SA-057, SA-065 |
+| SA-S01 | My actions (in mobile v1, the "My jobs" section of Today) | M | Inside Today (v1); Actions tab root (v1.x) | owner, operations, warehouse, technician | Open the first item | Today (v1); tab (v1.x) | SA-037, SA-038, SA-047, SA-057, SA-065, SA-069, SA-070 |
 | SA-S02 | Action detail | M, W | M: `Actions/:actionId`. W: `/actions/:actionId` | by read scope | One next step (SA-056) | S01, S05, asset and rental detail, Home | SA-005, SA-042, SA-045, SA-056, SA-059 |
 | SA-S03 | Propose action (sheet / dialog; amend mode) | M, W | Over asset detail or rental detail | owner, operations | Propose | SA-S09 rows; asset and rental detail; accepted AI proposal | SA-017, SA-021, SA-022, SA-023, SA-028, SA-060 |
-| SA-S04 | Approval review | M, W | M: `Actions/:actionId/review`. W: `/actions/:actionId/review` | owner, operations (not the proposer, except a solo owner, WSP-053) | Approve | `ApprovalBanner` on S02; S05 filter; Home | SA-024..026, SA-030, SA-058, SA-059 |
-| SA-S05 | Actions table | W | `/actions` | owner, operations, warehouse (read), technician (own) | Open action | Sidebar; Home; member detail count | SA-048, SA-037, SA-049 |
+| SA-S04 | Approval review | M, W | M: `Actions/:actionId/review`. W: side sheet over Home or the record; `/actions/:actionId/review` for links | owner, operations (not the proposer, except a solo owner, WSP-053) | Approve | `ApprovalBanner` on S02; S05 filter; Home (side sheet on web, SA-066); Today "Needs your approval" (mobile, SA-071) | SA-024..026, SA-030, SA-058, SA-059 |
+| SA-S05 | Actions table | W | `/actions` | owner, operations, warehouse (read), technician (own) | Open action | Sidebar; Home; member detail count | SA-048, SA-037, SA-049, SA-067, SA-068 |
 | SA-S06 | Assign / reassign (sheet / dialog) | M, W | Over S02 or S05 row | owner, operations | Assign | S02 primary; S05 row | SA-033..036 |
 | SA-S07 | Reason dialog (cancel, reject, block, unblock) | M, W | Over S02 or S04 | by command | Confirm | S02 secondary; S04 | SA-008..010, SA-026, SA-058 |
 | SA-S08 | Add note (observation sheet) | M, W | Over S02, from an event row | event author | Save note | Event row "Add note" | SA-043, SA-044 |
@@ -279,12 +293,14 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 #### SA-S01 My actions (mobile)
 
+In mobile v1 this list is the "My jobs" section of Today (HOM-053, SA-069), grouped Overdue / Today / Later, and the Scan button below is Today's primary (SA-065). Tapping a row's "Start" or "Continue" follows SA-070. (amended 2026-10-30, design)
+
 - **Purpose:** *What's next* for me.
 - **Content priority:**
-  1. Group **Overdue** (count), then **Today**, then **Upcoming**
+  1. Group **Overdue** (count), then **Today**, then **Later** (was Upcoming)
   2. Each row: type `StateBadge`, linked asset or rental label, due (org time), state, flags (blocked reason, "Assignee no longer in team" never shown here because the list is mine)
   3. Offline and sync status via the shell
-- **Actions:** tap row → S02. No create button. Pull to refresh. The bottom of the screen has a full-width Scan button (the Scan dock, SA-065) directly above the tab bar, so a one-handed user can scan inside the thumb zone; the header Scan control stays. (amended 2026-10-29, Wave 7)
+- **Actions:** tap row → S02. No create button. Pull to refresh. The bottom of Today has a full-width Scan button (SA-065, HOM-046) directly above the tab bar, so a one-handed user can scan inside the thumb zone. (amended 2026-10-29, Wave 7; amended 2026-10-30, design)
 - **Data:** `useMyActions()` selector over the local replica (assigned = me, state ∈ requested..executing, blocked). Groups from SA-038.
 
 ```
@@ -300,8 +316,8 @@ Mobile S01
 │   R-1101 · 5:00 pm        │
 │ ▸ ⚙ Inspect · DL-0388    │
 │   Today 6:00 pm · Blocked │
-│ Upcoming (4)             │
-│ [ ▢  Scan             ]  │
+│ Later (4)                │
+│ [ ▢  Scan a laptop    ]  │
 └──────────────────────────┘
 ```
 
@@ -330,6 +346,7 @@ Mobile S01
 | `completed`, `cancelled` | none, history only | none | none |
 
 - **Secondary:** Add note (own event), Amend (S03 amend mode), Block (S07), Cancel (S07, `ConfirmDangerous`).
+- **Mobile v1 (SA-070):** the assignee normally reaches the type's step from "Start" or "Continue" on Today or a scan result; this screen stays reachable as "Job details" in the flow header. (amended 2026-10-30, design)
 - **Layout:** Mobile single scroll, `PrimaryActionBar` pinned at the bottom (`DetailLayout.Footer`). Web two panes: record and terms on the left, side pane with timeline.
 - **Data:** `useAction(id)`, `useActionEvents(id)`, `useEvidence(actionId)`; commands per §5.
 
@@ -364,6 +381,8 @@ Web S02 (lg+)
 
 #### SA-S04 Approval review
 
+On web it opens as a side sheet over Home or the record (SA-066); on mobile v1 it opens from Today "Needs your approval" for owner and operations (SA-071). (amended 2026-10-30, design)
+
 - **Purpose:** *What changed* and who decides.
 - **Content priority:**
   1. What is proposed, by whom, when, and the linked asset or rental
@@ -378,7 +397,7 @@ Web S02 (lg+)
 
 - **Purpose:** the team's open work by type, state, owner, due.
 - **Columns (fixed):** Type, Target (asset or rental), State (`StateBadge`), Assignee (with "Assignee no longer in team" flag), Due (`OrgDate`, overdue marked), Updated.
-- **Filters (server-side):** type, state, assignee, due (overdue / today / next 7 days / range). Quick filters: "Awaiting my approval", "Overdue", "Assignee no longer in team", "Mine".
+- **Filters (server-side):** type, state, assignee, due (overdue / today / next 7 days / range). Quick filters, as chips with counts: "Awaiting my approval", "Overdue", "Assignee no longer in team", "Mine"; active filters show as removable chips; normal states use the `quiet` stamp (SA-068). Type shows as a word (SA-067). (amended 2026-10-30, design)
 - **Actions:** row → S02. No bulk actions, no inline state change, no board toggle.
 - **Data:** `useActionsTable(filters, sort, page)` server-side.
 
@@ -445,14 +464,14 @@ Screen coverage: SA-S01 ✓ SA-S02 ✓ SA-S03 ✓ SA-S04 ✓ SA-S05 ✓ SA-S06 �
 
 | Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected | Conflict | Permission hidden | Disabled with reason | Error |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| SA-S01 | `LoadingSkeleton` rows | `sa.my.empty` | n/a | grouped list | `StaleLabel` | works from replica, the Scan dock too; `OfflineBanner` | n/a | row shows queued start marker | row updates | `sa.error.*` on row from outbox (CMD-037) | n/a | tab hidden without `action.read` | Scan (header and dock) disabled while the camera is denied: `shl.scan.denied` | `ErrorState` |
-| SA-S02 | skeleton | n/a | `common.timeline.empty` | detail | `StaleLabel` | read; online-only steps disabled `common.offline.needsConnection` | "Saving…" | "Queued: saved on this device" (start, note) | toast `sa.detail.saved` | `INVALID_TRANSITION` → `cmd.error.invalidTransition`; `STALE_STATE` → `cmd.error.staleState`; `FORBIDDEN` → `cmd.error.forbidden` | `STALE_STATE`: banner "Updated by someone else", reload | technician not assigned: SHL-S09 Not available (404) | proposer on own proposal: `sa.approval.proposerReason` | `ErrorState` |
+| SA-S01 | `LoadingSkeleton` rows | `sa.my.empty` (in Today: `hom.today.noJobs`) | n/a | grouped list | `StaleLabel` | works from replica, the Scan dock too; `OfflineBanner` | n/a | row shows queued start marker | row updates | `sa.error.*` on row from outbox (CMD-037) | n/a | tab hidden without `action.read` | Scan (header and dock) disabled while the camera is denied: `shl.scan.denied` | `ErrorState` |
+| SA-S02 | skeleton | n/a | `common.timeline.empty` | detail | `StaleLabel` | read; online-only steps disabled `common.offline.needsConnection` | "Saving…" | "Saved on this phone" (start, note) | toast `sa.detail.saved` | `INVALID_TRANSITION` → `cmd.error.invalidTransition`; `STALE_STATE` → `cmd.error.staleState`; `FORBIDDEN` → `cmd.error.forbidden` | `STALE_STATE`: banner "Updated by someone else", reload | technician not assigned: SHL-S09 Not available (404) | proposer on own proposal: `sa.approval.proposerReason` | `ErrorState` |
 | SA-S03 | skeleton | form, preset target | n/a | form | n/a | Propose disabled `common.offline.needsConnection` | "Saving…" | n/a (online-only) | → S02 | `DUPLICATE_OPEN_ACTION` → `sa.error.duplicateOpen`; `ACTION_TARGET_INELIGIBLE` → `sa.error.targetIneligible`; `VALIDATION_FAILED` per field | `RESERVATION_CONFLICT` → `ConflictAlternatives` | hidden for warehouse, technician | Propose until valid | `sa.error.generic` |
 | SA-S04 | skeleton | n/a | n/a | diff + decision | `StaleLabel` | Approve/Reject disabled | "Approving…" | n/a (online-only) | → S02, toast `sa.approval.approved` | `FORBIDDEN` → `sa.error.selfApproval`; `FORBIDDEN` with `solo_eligible` → `wsp.error.soloEligible` (Wave 7); `VALIDATION_FAILED` (solo reason) per field; `STALE_STATE` → `cmd.error.staleState` | `RESERVATION_CONFLICT` → `ConflictAlternatives` | hidden without `action.approve` | proposer: `sa.approval.proposerReason`; solo owner: Approve until the reason is 10 to 200 characters | `ErrorState` |
 | SA-S05 | table skeleton | `sa.table.empty` | `common.empty.filtered.title` | table | `StaleLabel` | read (synced copy) + banner | n/a | n/a | n/a | n/a | n/a | hidden without `action.read`; technician sees own only | n/a | `ErrorState` |
 | SA-S06 | skeleton | n/a | n/a | form | n/a | Assign disabled | "Assigning…" | n/a (online-only) | toast `sa.assign.saved` | `ASSIGNEE_INELIGIBLE` → `sa.error.assigneeIneligible`; `VALIDATION_FAILED` (past due) | `STALE_STATE` → `cmd.error.staleState` | hidden for warehouse, technician | Assign until assignee and due valid | `sa.error.generic` |
 | SA-S07 | n/a | form | n/a | form | n/a | Confirm disabled | "Saving…" | n/a (online-only) | toast `sa.reason.saved` | `INVALID_TRANSITION` → `cmd.error.invalidTransition` | `STALE_STATE` | by command permission | Confirm until reason chosen | `sa.error.generic` |
-| SA-S08 | n/a | empty text area | n/a | text + counter | n/a | works | "Saving…" | "Queued: saved on this device" | toast `sa.note.saved` | `OBSERVATION_EXISTS` → `sa.error.observationExists`; `VALIDATION_FAILED` → `sa.note.tooLong` | n/a | own events only | Save until 1–500 characters | `sa.error.generic` |
+| SA-S08 | n/a | empty text area | n/a | text + counter | n/a | works | "Saving…" | "Saved on this phone" | toast `sa.note.saved` | `OBSERVATION_EXISTS` → `sa.error.observationExists`; `VALIDATION_FAILED` → `sa.note.tooLong` | n/a | own events only | Save until 1–500 characters | `sa.error.generic` |
 | SA-S09 | skeleton rows | n/a (renders nothing) | n/a | open + suggested rows | `StaleLabel` | works from replica; Propose disabled | n/a | n/a | n/a | n/a | n/a | Propose hidden for warehouse, technician | Duplicate shown as link, not offer | `ErrorState` |
 
 ### 6.5 Copy
@@ -465,7 +484,11 @@ Type and state labels come from `common.state.actionType.*` and `common.state.ac
 | `sa.my.title` | My actions | S01 heading | 20 | — |
 | `sa.my.group.overdue` | Overdue ({count}) | Group header | 24 | `count` |
 | `sa.my.group.today` | Today ({count}) | Group header | 24 | `count` |
-| `sa.my.group.upcoming` | Upcoming ({count}) | Group header | 24 | `count` |
+| `sa.my.group.upcoming` | Later ({count}) | Group header (renamed from Upcoming; key kept; amended 2026-10-30, design) | 24 | `count` |
+| `sa.type.label` | {type, select, deliver {Delivery} collect {Pickup} return {Return} inspect {Inspection} repair {Repair} replace {Replacement} other {Extension}} | Action type as a word everywhere in the UI (SA-067) | 14 | `type` |
+| `sa.table.chipCount` | {label} · {count} | Quick filter chip with its count (SA-068) | 30 | `label`, `count` |
+| `sa.table.removeFilter` | Remove filter: {label} | Accessible name of a removable chip | 40 | `label` |
+| `sa.action.jobDetails` | Job details | Link in the mobile flow header (SA-070) | 14 | — |
 | `sa.my.empty` | Nothing is assigned to you right now. | S01 first run | 50 | — |
 | `sa.row.due` | Due {when} | Row | 24 | `when` (org date/time) |
 | `sa.row.overdueBy` | {days, plural, one {# day overdue} other {# days overdue}} | Row | 30 | `days` |
@@ -548,7 +571,7 @@ Type and state labels come from `common.state.actionType.*` and `common.state.ac
 | `sa.note.saved` | Note saved | Toast | 15 | — |
 | `sa.note.tooLong` | Notes can be up to 500 characters. | Error | 40 | — |
 | `sa.table.empty` | No actions yet. Propose one from an asset or rental. | S05 first run | 60 | — |
-| `sa.table.filterAwaitingMe` | Awaiting my approval | Quick filter | 25 | — |
+| `sa.table.filterAwaitingMe` | Awaiting my approval | Quick filter chip | 25 | — |
 | `sa.table.filterOverdue` | Overdue | Quick filter | 12 | — |
 | `sa.table.filterAssigneeGone` | Assignee no longer in team | Quick filter (matches `wsp.team.assigneeGone`) | 30 | — |
 | `sa.suggest.title` | Next steps | S09 section | 15 | — |
@@ -661,7 +684,7 @@ Rules from the template apply. Observation text is user content and is never use
 | SAT-039 | integration | **Given** an `executing` action **when** reassigned **then** state stays, the event names both people, the old assignee stops receiving it at next sync, and their queued commands upload as `FORBIDDEN`. | SA-036 |
 | SAT-040 | integration | **Given** an assignee removed from the team while their actions are `assigned` and `executing` **when** lists load **then** both show "Assignee no longer in team", nothing is reassigned automatically, and an operator can reassign both. | SA-037 |
 | SAT-041 | unit | **Given** due times around midnight in Asia/Kolkata and a server in UTC **when** groups are computed at 23:50 and 00:10 org time **then** Overdue / Today / Upcoming follow the org date. **When** the org timezone changes **then** labels recompute and stored instants are unchanged. | SA-038 |
-| SAT-042 | e2e-mobile | **Given** an offline phone with an `assigned` action **when** the assignee taps Start **then** it shows "Queued: saved on this device", then "Synced" on reconnect, and the action is `executing` with both device and server time. | SA-039, SA-057 |
+| SAT-042 | e2e-mobile | **Given** an offline phone with an `assigned` action **when** the assignee taps Start **then** it shows "Saved on this phone", then "Synced" on reconnect, and the action is `executing` with both device and server time. | SA-039, SA-057 |
 | SAT-043 | integration | **Given** an `assigned` action **when** `handover.scanOut` is sent before `action.start` **then** `INVALID_TRANSITION`. After start it is accepted. | SA-040 |
 | SAT-044 | integration | **Given** an offline start queued, then the server cancels the action **when** the device reconnects **then** `action.start` is rejected `INVALID_TRANSITION`, the outbox shows it as rejected with the reason, the action remains `cancelled`. A `handover.scanOut` queued behind it creates a custody discrepancy (CMD-022). | SA-041 |
 | SAT-045 | integration | **Given** an offline start after a reassign, and another after the asset was retired **when** uploaded **then** `FORBIDDEN` and `ACTION_TARGET_INELIGIBLE` respectively, both visible in the outbox. | SA-041, SA-018 |
@@ -692,10 +715,16 @@ Rules from the template apply. Observation text is user content and is never use
 | SAT-070 | integration | **Given** a `requested` REPLACE **when** a REPAIR is proposed with its `supersedes_action_id` **then** the REPLACE is `cancelled` with reason `superseded`, links point to the REPAIR, all in one transaction. With an id of another target or a non-`requested` action it returns `ACTION_TARGET_INELIGIBLE` and changes nothing. | SA-062 |
 | SAT-071 | integration | **Given** a DELIVER on 3 lines **when** two lines complete handover and acknowledgement **then** it stays `executing`. **When** the third completes (or is released) **then** it is `completed` with `delivered_acknowledged`. | SA-063 |
 | SAT-072 | integration | **Given** a vendor REPAIR in `executing` **when** `action.amend` is sent for a higher cost **then** `INVALID_TRANSITION`. **When** the cost is approved through `vendorAssignment.cost.*` by another user **then** it succeeds via the SA-032 function, and the proposer is refused (`FORBIDDEN`). | SA-064, SA-029 |
-| SAT-073 | e2e-mobile | **Given** each role on SA-S01 **when** it is shown **then** a full-width Scan button of at least 56dp sits directly above the tab bar, the header Scan control is still present, both open the `ScanSheet` in lookup `single` mode with manual serial entry, the dock works offline and hides while the keyboard is open, no create or free-title control appears, and scanning a known label opens the asset (CAT-028). | SA-065, SA-047 |
-| SAT-074 | a11y | **Given** SA-S01 with a screen reader and at 200% text **when** it is walked **then** the dock is reached after the list, labelled "Scan", stays at least 56dp, covers no row, and with the camera denied it is disabled with `shl.scan.denied` as visible text. | SA-065 |
-| SAT-075 | visual | **Given** SA-S01 at 360dp and 412dp, light and dark, `en-IN` and `ta-IN`, empty and populated **when** snapshots are taken **then** the dock and the tab bar do not overlap or clip and match the baselines. | SA-065 |
+| SAT-073 | e2e-mobile | **Given** each role on SA-S01 **when** it is shown **then** a full-width Scan button of at least 56dp sits directly above the tab bar, the header Scan control is still present, both open the `ScanSheet` in lookup `single` mode with manual serial entry, the dock works offline and hides while the keyboard is open, no create or free-title control appears, and scanning a known label opens the asset (CAT-028). **Amended 2026-10-30, design:** the list is the "My jobs" section of Today, the Scan button is Today's ink primary, the header has no Scan control on Today, and the group is named Later. | SA-065, SA-047 |
+| SAT-074 | a11y | **Given** SA-S01 (as Today's "My jobs") with a screen reader and at 200% text **when** it is walked **then** the dock is reached after the list, labelled "Scan", stays at least 56dp, covers no row, and with the camera denied it is disabled with `shl.scan.denied` as visible text. | SA-065 |
+| SAT-075 | visual | **Given** SA-S01 (as Today's "My jobs") at 360dp and 412dp, light and dark, `en-IN` and `ta-IN`, empty and populated **when** snapshots are taken **then** the dock and the tab bar do not overlap or clip and match the baselines. | SA-065 |
 | SAT-076 | integration | **Given** an org with one owner and one warehouse user and a REPLACE proposed by the owner that needs approval **when** the owner sends `action.approve` without `soloApproval` **then** `FORBIDDEN` with `separation_of_duties` and `solo_eligible: true`; **with** a 9-character reason **then** `VALIDATION_FAILED`; **with** a valid reason and `confirmed` **then** the action is `approved` and the event carries `self_approved`, the reason and eligible count 1. **Given** a second owner accepts an invite in the same instant **then** exactly one outcome holds (never both). The same holds for an amendment approval (SA-030). (Wave 7; default, pending D-1) | SA-025, SA-030 |
+| SAT-077 | e2e-web | **Given** a proposed action by operations and the owner on Home **when** the owner opens the approval row **then** SA-S04 opens as a side sheet over Home, and over the record when opened from it, closing returns to the same position, the proposer sees `DisabledReason` instead of Approve, and `/actions/:actionId/review` opens the same review as a page; exactly one approval event is written (SAT-028). (2026-10-30, design) | SA-066, SA-025 |
+| SAT-078 | unit | **Given** the copy lint over every `sa.`, `hom.`, `gp.` and `exn.` string and the rendered web and mobile screens **when** action types are shown **then** they read Delivery, Pickup, Return, Inspection, Repair, Replacement or Extension and no user-facing string contains `DELIVER`, `COLLECT`, `RETURN`, `INSPECT`, `REPAIR`, `REPLACE` or `EXTEND`, while commands, logs and the audit trail keep the codes. (2026-10-30, design) | SA-067 |
+| SAT-079 | e2e-web | **Given** actions in several states **when** SA-S05 loads **then** normal states show the `quiet` stamp with icon and text, overdue, blocked and assignee-gone rows carry state colour, quick filters are chips with counts equal to the server result, an active filter shows as a removable chip whose removal restores the rows, and there is no board, saved view or custom column. (2026-10-30, design) | SA-068, SA-048 |
+| SAT-080 | e2e-mobile | **Given** each role on a phone **when** the tab bar and Today are shown **then** there is no Actions tab, the assigned list appears as "My jobs" grouped Overdue / Today / Later, it holds only the user's open actions, and no "New" button or free-title entry exists. (2026-10-30, design) | SA-069, SA-047 |
+| SAT-081 | integration | **Given** an `assigned` DELIVER, an `executing` COLLECT and an RETURN assigned to someone else **when** the assignee taps Start on Today and Continue on a scan result **then** `action.start` is sent once for the `assigned` action (and none for the `executing` one), the type's step opens, a physical-fact command sent to a not-`executing` action is still refused with `INVALID_TRANSITION` (SAT-043), and SA-S02 opens from "Job details". (2026-10-30, design) | SA-070, SA-040 |
+| SAT-082 | e2e-mobile | **Given** an owner and an operations user on a phone with a pending approval by another user and one by themselves **when** they open Today "Needs your approval" **then** SA-S04 opens, Approve works online only ("Needs connection" offline), the own proposal shows `DisabledReason`, a solo owner still gives the reason (SAT-076), and a warehouse user sees no approval section. (2026-10-30, design) | SA-071, SA-025 |
 
 ## 8. Open questions
 
@@ -714,7 +743,7 @@ Rules from the template apply. Observation text is user content and is never use
 
 ## 9. Traceability
 
-All 65 requirements (SA-001…065) are proven by at least one test (SAT-001…076); the amended SA-047 and the new SA-065 are proven by SAT-073, SAT-074 and SAT-075; the Wave 7 amended SA-025 by SAT-028, SAT-068 and SAT-076. Every test proves at least one requirement. Every screen (SA-S01…S09) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8. Registry additions are in §5.x; cross-spec asks are in §5.z.
+All 71 requirements (SA-001…071) are proven by at least one test (SAT-001…082); design changes 2026-10-30: SA-066 by SAT-077; SA-067 by SAT-078; SA-068 by SAT-079 (and the amended SA-048 by SAT-079); SA-069 by SAT-080; SA-070 by SAT-081; SA-071 by SAT-082; the amended SA-047 and SA-065 by SAT-073, SAT-074, SAT-075 and SAT-080; the amended SA-047 and the new SA-065 are proven by SAT-073, SAT-074 and SAT-075; the Wave 7 amended SA-025 by SAT-028, SAT-068 and SAT-076. Every test proves at least one requirement. Every screen (SA-S01…S09) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8. Registry additions are in §5.x; cross-spec asks are in §5.z.
 
 ## Appendix A: `action.*` permission defaults
 

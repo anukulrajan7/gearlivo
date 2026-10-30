@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-29
+- **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) row SC-SUB-01 (and SC-ONB-05): `PlanBanner` placement on Home and the soft upgrade card after the first handover (H-31, DS-052). Changed requirements are marked "(amended 2026-10-30, design)"; the new requirement SUB-056 carries the tag **[v1]**; new tests are SBT-061 and SBT-062. No new command, error code or permission key. Status stays Draft.
 - **PRD IDs owned:** BIZ-09, BIZ-10, BIZ-11, BIZ-12, BIZ-13, BIZ-14, BIZ-15, BIZ-23, BIZ-24, BIZ-25, BIZ-26, BIZ-34, BIZ-36. These are **proposed** IDs from [prd-addendum-proposal §1.2](../../strategy/prd-addendum-proposal.md) and [business-model §4.1](../../strategy/business-model.md). [COVERAGE.md](../COVERAGE.md) lists them only after the founder adopts the addendum (Wave 7 decision D-13).
 - **PRD IDs contributed:** BIZ-01 (pricing page reads this catalogue), BIZ-16 (terms version stored on an order), BIZ-17 and BIZ-18 (plan events and MRR read), BIZ-19 (founder console hosts the plan panel), BIZ-27 and BIZ-28 (one-off products), BIZ-31 and BIZ-35 (feature flags only), CMD-004 (plan-gate registry column)
 - **§5.2 scenarios tested:** none owned. SBT-012 and SBT-010 show that billing state does not disturb scenarios #2 (offline handover submitted twice) and #10 (deposit refund repeated).
@@ -214,11 +215,12 @@ Anything not listed is rejected with `INVALID_TRANSITION`. `custody_safe` is sho
 
 | ID | Requirement | Type | PRD |
 |---|---|---|---|
-| SUB-051 | **[v1]** The UI shall show `PlanBanner` to users with `plan.manage` only, at the top of Home and the shell, in the variants `trial`, `ending` (7 days or fewer), `custody_safe`, `past_due` and `cancel_scheduled`. It shall use an icon with text. It shall never be rendered on custody, money, evidence or link screens; a lint shall fail the build if it is imported there. | ubiquitous | BIZ-10, BIZ-14 |
-| SUB-052 | **[v1]** The UI shall show `UpgradeSheet` only to users with `plan.manage`, only at entry points (new rental, invite dialog, import review, add asset, the plan screens), always with a "Not now" action. It shall never appear inside a handover, return, inspection, deposit, evidence or link screen, a `ConfirmDangerous`, or the outbox; a lint shall fail the build if it is imported there. | ubiquitous | BIZ-11 |
+| SUB-051 | **[v1]** The UI shall show `PlanBanner` to users with `plan.manage` only, on Home directly below the greeting line as one line with a `secondary` action (so Home keeps its own single primary), and in the shell elsewhere, in the variants `trial`, `ending` (7 days or fewer), `custody_safe`, `past_due` and `cancel_scheduled`. It shall use an icon with text. It shall never be rendered on custody, money, evidence or link screens; a lint shall fail the build if it is imported there.  (amended 2026-10-30, design) | ubiquitous | BIZ-10, BIZ-14 |
+| SUB-052 | **[v1]** The UI shall show `UpgradeSheet` only to users with `plan.manage`, only at entry points (new rental, invite dialog, import review, add asset, the plan screens, and the Home soft card of SUB-056), always with a "Not now" action. It shall never appear inside a handover, return, inspection, deposit, evidence or link screen, a `ConfirmDangerous`, or the outbox; a lint shall fail the build if it is imported there.  (amended 2026-10-30, design) | ubiquitous | BIZ-11 |
 | SUB-053 | **[v1]** The UI shall show a user without `plan.manage` at most one fixed line when plan state blocks them ("Your workspace plan needs attention. Ask your owner."), as a `DisabledReason`, with no price, no plan name and no link to billing. Users in `warehouse` and `technician` shall see no banner, no usage and no plan screen. | ubiquitous | BIZ-11 |
 | SUB-054 | **[v1]** The Plan and billing screen shall show the owner: plan name, `StateBadge`, renewal or trial end date, usage rows, how payment works, links to invoices and billing details, "Download your data", the next scheduled change if any, and the plan history from `subscription_event`. | ubiquitous | BIZ-10, BIZ-14 |
 | SUB-055 | **[v1]** The UI shall meet the §6.6 checklist: every status change on the plan screens announced in a polite live region; plan state never shown by colour alone; all text from §6.5 keys and fitting 40% text expansion. *Verified by design review* against the §6.6 checklist, plus the a11y and visual tests in §7. | ubiquitous | BIZ-10 |
+| SUB-056 | **[v1]** When an organization on `trial` has its first handover (activation, ONB-004), the UI shall show the owner (`plan.manage`) one soft upgrade card on Home at the next visit, below the greeting and `PlanBanner`, with a `secondary` "See plans" action that opens `UpgradeSheet` and a "Not now" action. It shall not appear on the handover receipt (GP-S12) or on any custody, money, evidence or link screen (SUB-051, DS-052; the lint covers it). "Not now", or opening the sheet, removes the card; the device keeps only a local flag, and the server stores no dismissal. The card is not shown outside a trial, to a user without `plan.manage`, or twice. | ubiquitous | BIZ-10, BIZ-11 |
 
 ## 5. Commands
 
@@ -306,7 +308,7 @@ Names and slots follow [ux-review §5](../../strategy/ux-review.md). The design-
 - **onboarding-and-import:** `import.validate` returns projected usage (SUB-017); ONB-S06 shows the plan note via `UpgradeSheet` (entry point, soft in a trial); ONB-012 demo exclusion is reused (SUB-004, SUB-015).
 - **evidence-video-ai:** AIC-020 takes its ceiling from the plan (SUB-019); EVD-OQ-14 default becomes 100 (Starter, Trial) and 500 (Growth); storage use is metered per org.
 - **secure-links:** `link.issue` for vendor purposes reads the `vendor_links` flag (SUB-018). The "Powered by" badge and L1 branding flags (BIZ-30, BIZ-31) read `feature_key` values from this catalogue; they are not built here.
-- **home-and-reports:** a `PlanBanner` slot on HOM-S01 for owners; export datasets `assets`, `customers`, `ledger_entries`, `owner_bundle` for takeout (SUB-037).
+- **home-and-reports:** a `PlanBanner` slot on HOM-S01 for owners, below the greeting line and above Needs you (HOM-049), and the soft upgrade card of SUB-056 below it (amended 2026-10-30, design); export datasets `assets`, `customers`, `ledger_entries`, `owner_bundle` for takeout (SUB-037).
 - **app-shell:** Settings → Plan and billing (owner, web); More → Plan (owner, mobile, read-only); route guard returns `NOT_FOUND` for other roles; `PlanBanner` host in the shell.
 - **platform-admin-and-support (ADM):** host SUB-S11 and SUB-S12 in the console; define the platform operator role and keys; the ADR for the operator access model must confine platform reads to the billing tables for these commands (SUB-049); show the BIZ-19 plan list from `platform.billing.list`.
 - **privacy-terms-and-data-lifecycle (LGL):** `org.close` and deletion entry; retention while in `custody_safe` (SUB-OQ-17); the terms version is checked before a first order.
@@ -337,7 +339,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 | SUB-S11 | Founder console: org plan panel | W | `/platform/orgs/:orgId/plan` (hosted by ADM) | platform operator | "Record payment" | Console org list; S12 | SUB-008, SUB-022..SUB-025, SUB-047, SUB-050 |
 | SUB-S12 | Founder console: billing queue | W | `/platform/billing` (hosted by ADM) | platform operator | "Open order" | Console home | SUB-021, SUB-033, SUB-039, SUB-040 |
 
-`PlanBanner` is a composite shown on Home and the shell for owners (SUB-051). It is not a screen.
+`PlanBanner` is a composite shown on Home (below the greeting) and the shell for owners (SUB-051). It is not a screen. The soft upgrade card of SUB-056 is a Home card that opens `UpgradeSheet` (SUB-S09). (amended 2026-10-30, design)
 
 ### 6.2 Per-screen spec
 
@@ -646,7 +648,8 @@ Web S12
 
 | Region / element | Web (shadcn/ui) | Mobile (RN Reusables) | DS composite | Notes |
 |---|---|---|---|---|
-| Trial / plan state strip | `Alert` | `Alert` | `PlanBanner` | Owner only; never on custody screens (SUB-051) |
+| Trial / plan state strip | `Alert` | `Alert` | `PlanBanner` | Owner only; one line below the Home greeting, `secondary` action; never on custody screens (SUB-051) |
+| Soft upgrade card (Home, after the first handover) | `Card` | n/a | `UpgradeSheet` trigger | Owner in a trial, once; "See plans" secondary, "Not now"; never on the receipt (SUB-056) |
 | Upgrade explanation | `Dialog` / `Sheet` | `Sheet` | `UpgradeSheet` | Entry points only; "Not now" (SUB-052) |
 | Plan summary | `Card` | `Card` | `BillingSummary`, `RecordHeader` | — |
 | Plan cards, comparison | `Card`, `Table` | — | `PlanCard`, `PlanCompare` | Price + GST line |
@@ -705,7 +708,10 @@ ICU placeholders: `{price}` is formatted by `MoneyAmount`; `{date}` by `OrgDate`
 | `sub.banner.limitedComplimentary` | Your free plan ended. Returns and payments still work. Choose a plan to start new rentals. | `complimentary_ended` | 100 | — |
 | `sub.banner.pastDue` | Invoice {number} is overdue. Pay by {date} to keep starting new rentals. | `past_due` | 90 | `number`, `date` |
 | `sub.banner.cancelScheduled` | Your plan ends on {date}. Nothing is deleted. | After cancel | 60 | `date` |
-| `sub.banner.choosePlan` | Choose a plan | Banner action | 20 | — |
+| `sub.banner.choosePlan` | Choose a plan | Banner action; `secondary` on Home (SUB-051) | 20 | — |
+| `sub.soft.title` | Your first rental is out. Keep going after your trial. | Home soft card after the first handover (SUB-056) | 70 | — |
+| `sub.soft.seePlans` | See plans | `secondary` action; opens `UpgradeSheet` | 14 | — |
+| `sub.soft.notNow` | Not now | Dismiss | 10 | — |
 | `sub.banner.viewInvoice` | View invoice | Banner action | 20 | — |
 | `sub.gate.newWork.owner` | Limited mode: new rentals are paused. Returns and payments still work. | `DisabledReason` for owners at an entry point | 90 | — |
 | `sub.gate.newWork.staff` | Your workspace plan needs attention. Ask your owner. | Fixed line for non-owners; no link | 60 | — |
@@ -915,7 +921,7 @@ Fake clock and a fixed timezone (`Asia/Kolkata`) in all date tests. Money in int
 | SBT-048 | integration | **Given** payment, reversal, invoice, event and commission rows **when** an UPDATE or DELETE runs as the app role **then** each is refused by the database. | SUB-048 |
 | SBT-049 | integration | **Given** orgs A and B **when** A's owner passes B's order, invoice or payment id, and the platform role tries to read B's rentals **then** the first returns `404 NOT_FOUND` and the second is denied; platform commands change billing tables only. | SUB-049 |
 | SBT-050 | integration | **Given** the platform operator **when** `setPlan` runs without a reason or end date, then with both (complimentary 60 days) **then** the first gets `VALIDATION_FAILED`; the second sets `complimentary` with zero MRR; at day 61 with no paid plan the org is `custody_safe` (`complimentary_ended`); an override of 2 extra users ends on its date. | SUB-050 |
-| SBT-051 | e2e-web | **Given** an owner and an operations user **when** the org is in each of `trial` (day 25), `custody_safe`, `past_due` and cancel-scheduled **then** the owner sees the right `PlanBanner` variant with icon and text on Home; operations sees no banner; the lint fails when `PlanBanner` is imported from a handover, return, deposit, evidence or link screen. | SUB-051 |
+| SBT-051 | e2e-web | **Given** an owner and an operations user **when** the org is in each of `trial` (day 25), `custody_safe`, `past_due` and cancel-scheduled **then** the owner sees the right `PlanBanner` variant with icon and text on Home, one line below the greeting with a `secondary` action and no second primary on Home; operations sees no banner; the lint fails when `PlanBanner` is imported from a handover, return, deposit, evidence or link screen. | SUB-051 |
 | SBT-052 | e2e-web | **Given** an owner **when** a gate is hit at new rental, invite dialog, import review and add asset **then** `UpgradeSheet` appears with "Not now"; it is absent from handover, return, inspection, deposit, evidence and link screens and from `ConfirmDangerous` (lint); a non-owner never sees it. | SUB-052 |
 | SBT-053 | e2e-mobile | **Given** a `warehouse` user in `custody_safe` **when** they try to start work that is blocked **then** they see "Your workspace plan needs attention. Ask your owner." with no price, plan name or link; the same for `operations`; neither has a plan screen or route (`NOT_FOUND`). | SUB-053 |
 | SBT-054 | e2e-web | **Given** an owner **when** S01 loads in each state **then** it shows plan, `StateBadge`, date, usage rows, how payment works, links, "Download your data", the scheduled change and the history including a "Changed by Gearlivo" line. | SUB-054 |
@@ -925,6 +931,8 @@ Fake clock and a fixed timezone (`Asia/Kolkata`) in all date tests. Money in int
 | SBT-058 | e2e-web | **Given** the owner is offline **when** S01, S03 and S05 open **then** the status line comes from the replica, money rows show "Needs connection", Place order, Cancel and Download are disabled with the reason, and no queued command exists. | SUB-054, SUB-020 |
 | SBT-059 | e2e-web | **Given** each screen S01 to S12 **when** driven through loading, empty, populated, stale, offline, pending, rejected, permission-hidden and disabled states **then** each shows the copy or behaviour in §6.4. | SUB-054 |
 | SBT-060 | integration | **Given** a founder console session **when** the full v1 path runs (trial org → order → invoice recorded → UPI payment recorded → plan active → renewal order → overdue → grace → limited mode → payment → active) **then** it completes using only §5.1 commands with zero manual database changes. | SUB-021, SUB-022, SUB-023, SUB-024, SUB-033, SUB-034 |
+| SBT-061 | e2e-web | **Given** an owner in each `PlanBanner` variant **when** Home loads **then** the banner is one line directly below the greeting, its action is `secondary`, Home still has exactly one primary (the top Needs you row or the first-run action), and a 200% text snapshot in `hi-IN` does not clip. (2026-10-30, design) | SUB-051 |
+| SBT-062 | e2e-web | **Given** a trial organization whose first handover just completed **when** the receipt (GP-S12) shows **then** it carries no plan UI (the DS-052 denylist test passes); **when** the owner next opens Home **then** one soft card appears below the greeting with "See plans" (secondary, opening `UpgradeSheet`) and "Not now", and after either the card is gone on later visits with no server-side dismissal stored; **given** a non-owner, a paid plan or a second visit **then** it is not shown. (2026-10-30, design) | SUB-056, SUB-052, SUB-051 |
 
 Tests cover: the happy path and every failure path (SBT-001 to SBT-060); offline behaviour (SBT-012, SBT-058); a revoked permission (SBT-057); tenant isolation (SBT-020, SBT-032, SBT-049); the §5.2 scenarios #2 and #10 not being disturbed by billing state (SBT-010, SBT-012); the UI states from §6.4 (SBT-059).
 
@@ -1013,11 +1021,12 @@ Every requirement has a test, or is marked *verified by review* / *verified by d
 | SUB-048 | SBT-048 |
 | SUB-049 | SBT-049 |
 | SUB-050 | SBT-050 |
-| SUB-051 | SBT-051 |
-| SUB-052 | SBT-052 |
+| SUB-051 | SBT-051, SBT-061 |
+| SUB-052 | SBT-052, SBT-062 |
 | SUB-053 | SBT-053, SBT-057 |
 | SUB-054 | SBT-054, SBT-058, SBT-059 |
 | SUB-055 | SBT-055, SBT-056 (*verified by design review* against §6.6) |
+| SUB-056 | SBT-062 |
 
 ## Appendix A. Launch catalogue seed (hypotheses, excluding 18% GST)
 

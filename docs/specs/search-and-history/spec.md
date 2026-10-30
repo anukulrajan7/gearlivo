@@ -4,6 +4,7 @@
 - **Status:** Draft
 - **Date:** 2026-10-28
 - **Amended:** Wave 7 integration 2026-10-29: SRH-OQ-10 answered by the single retention schedule (conflict C6). No requirement changed.
+- **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) row SC-SRH-01 (research F5; app-shell SHC-05 keyboard model): the palette opens with Recent records before typing, and scan bursts land here as a lookup. Changed requirements are marked "(amended 2026-10-30, design)"; new requirements SRH-046 and SRH-047 carry the tag `v1.x` (the palette's slice); new tests are SRT-053 and SRT-054. No new command, error code or permission key. Status stays Draft.
 - **PRD IDs owned:** FND-05, FND-06
 - **PRD IDs contributed:** §3.4 (every detail page answers "history"), §5.1 #3 and #9 (custody and money are append-only; reversals are shown, never edits), §9.2 (tenant isolation, role-scoped reads), §9.4 (auditability)
 - **§5.2 scenarios tested:** none directly. SRT tests reuse #3 (wrong serial) and #10 (repeated deposit refund) only to prove that the history shows the right events and the reversals.
@@ -103,11 +104,11 @@ A role's History tab and search results are projections of what sync delivered. 
 | ID | Requirement | Type | PRD | Slice |
 |---|---|---|---| --- |
 | SRH-017 | The system shall group results by type in the fixed order Assets, Rentals, Customers, Recipients, Actions, Vendors. It shall omit empty groups, show at most 5 per group in the palette and 8 on mobile, and offer "Show all {count}" per group. A rental result shall show the matched line serial ("includes SN …"), and an asset result shall show its state and custodian. | ubiquitous | FND-05 | v1.x |
-| SRH-018 | When the user presses ⌘K or Ctrl+K, or activates the top-bar search trigger (SHL-013), the system shall open the palette with focus in the input. When the query is empty, it shall list the device's recent searches. When the palette closes, focus shall return to the element that opened it. | event | FND-05 | v1.x |
+| SRH-018 | When the user presses ⌘K or Ctrl+K, or activates the top-bar search trigger (SHL-013), the system shall open the palette with focus in the input. When the query is empty, it shall list the device's recent records (SRH-046) and then its recent searches. When the palette closes, focus shall return to the element that opened it. (amended 2026-10-30, design) | event | FND-05 | v1.x |
 | SRH-019 | While the palette is open, the system shall follow the combobox pattern: ↑ and ↓ move through all items across groups, Home and End jump to the first and last, Enter opens the active item, Esc closes, and typing stays in the input. | state | FND-05, WCAG 2.1 | v1.x |
 | SRH-020 | When the user runs a search and opens a result, the system shall keep the query as a recent search: the last 8 per user and organization, stored only in a local-only table on the device, never sent to a server or to analytics, deletable one by one or all at once. | event | FND-05, §9.4 | v1.x |
 | SRH-021 | When a search finds nothing, the system shall say "No match among the records on this device" and, when offline or stale, show when the device last synced. It shall not claim that a record does not exist. | event | FND-05, §3.4 | v1.x |
-| SRH-022 | When the input receives a scanner burst (characters arriving faster than typing, ending in Enter) or the user scans with the mobile scan control, the system shall resolve the code through the asset lookup (CAT-026 `public_code` or normalised serial) and, if exactly one asset in scope matches, open it directly. Typing a serial by hand shall always remain possible. | event | FND-05, AST-04 | v1.x |
+| SRH-022 | When the input receives a scanner burst (characters arriving faster than typing, ending in Enter) or the user scans with the mobile scan control, the system shall resolve the code through the asset lookup (CAT-026 `public_code` or normalised serial) and, if exactly one asset in scope matches, open it directly. Typing a serial by hand shall always remain possible. The same resolution shall run for a scan burst that arrives outside any text field (SRH-047). (amended 2026-10-30, design) | event | FND-05, AST-04 | v1.x |
 | SRH-023 | The system shall return records only. It shall never return history events, messages or notes as search results, shall offer no write action from search, and shall not log query text. | ubiquitous | FND-05, guardrails §2 | v1.x |
 
 ### 4.4 The history event log
@@ -124,7 +125,7 @@ A role's History tab and search results are projections of what sync delivered. 
 | SRH-031 | The system shall record every correction to money or custody as a new event with `reverses_event_id`. The history shall show the reversal as its own row, mark the original as "Reversed" (derived, never written to the original), and keep both visible. | ubiquitous | FND-06, §5.1 #3, #9 | v1 |
 | SRH-032 | The system shall build the History a role may see on the **server**, by one function (`projectHistoryEvent(event, role)` in `packages/domain`) shared by sync rules, `history.fetchOlder` and `history.export`. It shall omit the events and remove the fields [Appendix C](#appendix-c-role-projection-of-history) says the role cannot see, and shall leave no placeholder row, no count and no gap marker for them. | ubiquitous | FND-06, §9.2 | v1 |
 | SRH-033 | The system shall show an event's evidence link only if the evidence metadata is in the role's sync scope; opening it follows `evidence.view` (EVD). | ubiquitous | FND-06, §9.2 | v1 |
-| SRH-034 | While a record has commands queued on this device (CMD-014), the History tab shall show one line "{count} changes waiting on this device" linking to Unsynced changes (CMD-S02). It shall not show a queued command as an event. | state | §3.4 | v1 |
+| SRH-034 | While a record has commands queued on this device (CMD-014), the History tab shall show one line "{count} changes waiting on this device" linking to Waiting to send (CMD-S02). It shall not show a queued command as an event. | state | §3.4 | v1 |
 
 ### 4.5 Pagination and older events
 
@@ -151,6 +152,8 @@ A role's History tab and search results are projections of what sync delivered. 
 | SRH-043 | The system shall show a History tab (web) or History section (mobile) on the asset, rental, action, customer, recipient and vendor detail pages, built from `ActionTimeline`, with no text field, composer, reply or reaction. | ubiquitous | FND-06, §3.4, DS-020 | v1 |
 | SRH-044 | Each History row shall show time, actor, an icon with a kind label, and a summary, and shall expand to show before/after values and linked evidence. State and reversal shall be shown by icon and text, never by colour alone. | ubiquitous | FND-06, WCAG 2.1 | v1 |
 | SRH-045 | The palette and the search screen shall announce the result count in a polite live region (debounced 500 ms), and a load of older events shall announce how many were added. Names shall render in their own script with the script's font and line-height token; serials and amounts shall use Latin digits; copy shall allow 40% expansion. | ubiquitous | FND-05, H-24, WCAG 2.1 | v1.x |
+| SRH-046 | When the user opens a record (asset, rental, customer, recipient, action or vendor) from anywhere in the app, the system shall keep it as a recent record: the last 8 per user and organization, stored only as record type and id in a local-only table on the device, never sent to a server or to analytics. When the palette opens with an empty query, it shall list them first, newest first, under "Recent records", each shown with the same row as a search result from the current local replica. A recent record that is no longer in the user's sync scope (role change, removal, CMD-028) shall not be listed, and the entry shall be deleted with the index (SRH-004, CMD-029). Recent records shall be deletable one by one or all at once. | event | FND-05, §9.2, §9.4 | v1.x |
+| SRH-047 | When a scan burst (characters arriving faster than typing, ending in Enter) arrives outside any text field and outside a flow's own `ScanField` (app-shell SHC-05), the system shall resolve the code with the lookup of SRH-022 and open the asset when exactly one asset in scope matches. When none or several match, it shall open the palette with the scanned code as the query and show the matches or "No match among the records on this device" (SRH-021), and shall not disclose whether the code exists elsewhere. A burst inside a flow goes to that flow's `ScanField`, not here. The lookup records nothing (CAT-030) and writes no custody movement. | event | FND-05, AST-04, §9.2 | v1.x |
 
 ## 5. Commands
 
@@ -211,14 +214,15 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 - **Content priority:**
   1. Input with placeholder "Search serial, ID, name…"
   2. Result groups in the fixed order (SRH-017)
+  2a. Recent records (empty query only, above recent searches): the last 8 records opened on this device (SRH-046)
   3. Recent searches (empty query only)
   4. Scope line: "Searching records on this device" and the last-sync time when stale/offline
   5. Footer hints (web): ↑↓ move · Enter open · Esc close
 - **Layout:**
   - Web: centred dialog, 560 px wide (prototype), results scroll inside; filter chips are not shown on web.
   - Mobile: full-screen, input in the header with a Scan button, filter chips (All / Assets / Rentals / Customers / Recipients / Actions / Vendors — only types the role can sync) under it, then sections.
-- **Actions:** primary: open the highlighted result. Secondary: "Show all {count}" in a group, scan, clear a recent search, "Clear recent searches". There is no dangerous action.
-- **Data:** SDK `useSearch(query, {types, limit})` (a watched FTS5 query plus `selectSearchResults`), `useRecentSearches()`. Row content comes from the existing selectors `selectAssetCard`, `selectRentalRow`, `selectCustomerRow`. No command.
+- **Actions:** primary: open the highlighted result. Secondary: "Show all {count}" in a group, scan, clear a recent search or record, "Clear recent searches", "Clear recent records". There is no dangerous action. A scan burst outside a text field lands here as a lookup (SRH-047).
+- **Data:** SDK `useSearch(query, {types, limit})` (a watched FTS5 query plus `selectSearchResults`), `useRecentSearches()`, `useRecentRecords()`. Row content comes from the existing selectors `selectAssetCard`, `selectRentalRow`, `selectCustomerRow`. No command.
 
 ```
 Web SRH-S01 (palette, query "8h2k")
@@ -236,7 +240,7 @@ Web SRH-S01 (palette, query "8h2k")
 ├───────────────────────────────────────────────────────────┤
 │ Searching records on this device        ↑↓ move  ⏎ open   │
 └───────────────────────────────────────────────────────────┘
-(empty query: "Recent searches" list with × per row and "Clear")
+(empty query: "Recent records" first, then the "Recent searches" list, each with × per row and "Clear")
 (no History group: events are not search results)
 
 Mobile SRH-S02 (query "venkat")
@@ -321,6 +325,7 @@ Mobile SRH-S03 (section)
 | Result groups | `CommandGroup` | `SectionHeader` in `RecordList` | `RecordList` | Headings are labels, not lanes |
 | Filter chips (S02, S03) | `ToggleGroup` | `ToggleGroup` | none | A filter, not a workspace |
 | Recent searches | `CommandGroup` | section | none | × button per row, "Clear recent searches" |
+| Recent records (SRH-046) | `CommandGroup` | section | none | Same row as a result; × button per row, "Clear recent records" |
 | Scope / stale line | text | text | `StaleLabel` | |
 | Empty / no match | `CommandEmpty` | `EmptyState` | `EmptyState` | |
 | Indexing banner | inline text | inline text | `LoadingSkeleton` + text | |
@@ -338,7 +343,7 @@ Mobile SRH-S03 (section)
 
 | Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected (code → copy key) | Conflict | Permission hidden | Disabled with reason | Error |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| SRH-S01 | "Indexing records on this device…" (`srh.search.indexing`) only on first build | recents empty: hint `srh.search.hint` | `srh.search.noMatch` | grouped results | `srh.search.lastSynced` | works; scope line shows last sync | n/a | n/a | n/a | n/a | n/a | types the role can't sync are silently absent | n/a | `srh.search.error` (index unavailable) with "Rebuild index" |
+| SRH-S01 | "Indexing records on this device…" (`srh.search.indexing`) only on first build | recents empty: hint `srh.search.hint`; recent records first when any exist (SRH-046) | `srh.search.noMatch` | grouped results | `srh.search.lastSynced` | works; scope line shows last sync | n/a | n/a | n/a | n/a | n/a | types the role can't sync are silently absent | n/a | `srh.search.error` (index unavailable) with "Rebuild index" |
 | SRH-S02 | as S01 | as S01 | `srh.search.noMatch` | sections | `srh.search.lastSynced` | works | n/a | n/a | n/a | n/a | n/a | chips for unsynced types are absent | n/a | `srh.search.error` |
 | SRH-S03 | `LoadingSkeleton` rows | `srh.history.empty` | `srh.history.emptyFiltered` | `ActionTimeline` | `StaleLabel` on the tab header | local events shown; Load older disabled `srh.history.needsConnection` | older page loading: `srh.history.loadingOlder` | `srh.history.queuedLine` | n/a | fetchOlder: `NOT_FOUND` → `srh.error.notFound`; `RATE_LIMITED` → `cmd.error.rateLimited` | n/a | classes the role can't see are absent (no chip, no row, no gap) | "Load older" disabled offline | `srh.history.error` with Retry |
 | SRH-S04 | button "Preparing…" | n/a | n/a | dialog ready | n/a | `srh.export.needsConnection` | `srh.export.preparing` | n/a | download started toast | `EXPORT_TOO_LARGE` → `srh.error.exportTooLarge`; `RATE_LIMITED` → `cmd.error.rateLimited`; `FORBIDDEN` → `cmd.error.forbidden` | n/a | action absent for non-owners | Download disabled offline | `srh.export.error` |
@@ -364,10 +369,13 @@ Sentence case; no concatenation; plan for 40% expansion (Hindi). Event-row copy 
 | srh.search.showAll | Show all {count} | Per group | 20 | `count` |
 | srh.search.resultsCount | {count, plural, one {# result} other {# results}} | Live region, debounced | 20 | `count` |
 | srh.search.rentalIncludes | includes SN {serial} | Rental row context | 28 | `serial` |
+| srh.search.recentRecords | Recent records | Group heading, above recent searches (SRH-046) | 20 | none |
+| srh.search.recentRecordsClear | Clear recent records | Button | 28 | none |
+| srh.search.recentRecordRemove | Remove {title} from recent records | Accessible name for × | 50 | `title` |
 | srh.search.recent | Recent searches | Group heading | 20 | none |
 | srh.search.recentClear | Clear recent searches | Button | 28 | none |
 | srh.search.recentRemove | Remove “{query}” from recent searches | Accessible name for × | 50 | `query` |
-| srh.search.recentNote | Saved on this device only | Tooltip/help | 30 | none |
+| srh.search.recentNote | Saved on this device only | Tooltip/help (recent searches and recent records) | 30 | none |
 | srh.search.scan | Scan | Mobile scan button label | 10 | none |
 | srh.search.scanNoMatch | No asset matches that code on this device | After a scan | 48 | none |
 | srh.search.filter | {type, select, all {All} asset {Assets} rental {Rentals} customer {Customers} recipient {Recipients} action {Actions} vendor {Vendors} other {Other}} | Chip label | 14 | `type` |
@@ -412,7 +420,7 @@ Sentence case; no concatenation; plan for 40% expansion (Hindi). Event-row copy 
 
 For SRH-S01 (palette):
 - [ ] Focus order: input first; items are reached by ↑/↓ with `aria-activedescendant`, not by Tab; Esc returns focus to the trigger.
-- [ ] Every action is reachable by keyboard: open, show all, remove a recent search (Delete key on the active recent), clear.
+- [ ] Every action is reachable by keyboard: open, show all, remove a recent search or record (Delete key on the active recent), clear.
 - [ ] Accessible names: input `role="combobox"`, list `role="listbox"`, groups with `aria-labelledby`, item name = type + title + context.
 - [ ] Result count is announced politely, debounced 500 ms (SRH-045).
 - [ ] Targets ≥ 24 px (web), rows 40 px.
@@ -494,7 +502,7 @@ No query text, no names, no ids. Events: `search_opened` (surface, entry: shortc
 | SRT-018 | unit | **Given** inputs `"`, `*`, `a:b`, `-x`, `(`, `x AND`, `NEAR(` and a 101-character string **when** searched **then** no error is raised, special characters are literal, and the long string is truncated to 100. | SRH-015 |
 | SRT-019 | integration | **Given** 1,000 assets, 2,000 rentals, 500 customers and 800 recipients indexed, in the web (wa-sqlite) and mobile (op-sqlite) test harness **when** 200 mixed queries run **then** p95 latency ≤ 100 ms (web) and ≤ 150 ms (mid-range Android reference device), typing never blocks the UI thread, and a newer query cancels an older one. | SRH-016 |
 | SRT-020 | e2e-web | **Given** the palette is open with results across types **when** the user looks at the list **then** groups are in the fixed order, empty groups are absent, at most 5 per group show, "Show all {count}" expands a group, and a rental row shows "includes SN …". | SRH-017 |
-| SRT-021 | e2e-web | **Given** any page **when** ⌘K (macOS) and Ctrl+K (Windows) are pressed, and the top-bar trigger is clicked **then** the palette opens with focus in the input and recents shown for an empty query; **when** Esc is pressed **then** focus returns to the opener. | SRH-018 |
+| SRT-021 | e2e-web | **Given** any page **when** ⌘K (macOS) and Ctrl+K (Windows) are pressed, and the top-bar trigger is clicked **then** the palette opens with focus in the input and, for an empty query, recent records first and then recent searches; **when** Esc is pressed **then** focus returns to the opener. | SRH-018 |
 | SRT-022 | e2e-web | **Given** results in three groups **when** ↓ ↑ Home End Enter Esc are used **then** the active item moves across groups, Enter opens it, and typing keeps going into the input. | SRH-019 |
 | SRT-023 | integration | **Given** 10 successive searches that each open a result **when** recents are read **then** the last 8 are kept, are in a local-only table, appear in no network request, and can be removed one by one and all at once. | SRH-020 |
 | SRT-024 | e2e-mobile | **Given** an offline device that last synced 40 minutes ago **when** a query has no match **then** the screen says "No match among the records on this device" with the last-sync time, and never says the record does not exist. | SRH-021 |
@@ -510,7 +518,7 @@ No query text, no names, no ids. Events: `search_opened` (surface, entry: shortc
 | SRT-034 | integration | **Given** the same rental history **when** read through sync as owner, operations, warehouse and technician, and through `history.fetchOlder` and `history.export` **then** each role gets exactly the Appendix C projection, and the three paths return identical projected events for the same page (parity test). | SRH-032, SRH-038, SRH-041 |
 | SRT-035 | integration | **Given** a warehouse device **when** its asset history is read **then** no money event, phone, email, or gap/count marker for omitted events is present anywhere in the local database, the API response or the UI. | SRH-032, SRH-003 |
 | SRT-036 | integration | **Given** an asset history with evidence on a warehouse device **when** the evidence belongs to another action **then** no link and no placeholder show; **when** it belongs to the user's action **then** the link opens the viewer. | SRH-033 |
-| SRT-037 | e2e-mobile | **Given** a handover queued offline **when** the asset's History section opens **then** one line "1 change waiting on this device" links to Unsynced changes and no event row for it appears; **after sync** the line is gone and the event is present. | SRH-034 |
+| SRT-037 | e2e-mobile | **Given** a handover queued offline **when** the asset's History section opens **then** one line "1 change waiting on this device" links to Waiting to send and no event row for it appears; **after sync** the line is gone and the event is present. | SRH-034 |
 | SRT-038 | integration | **Given** 10,000 events on one asset **when** the tab opens **then** the first page (50) renders in under 200 ms from SQLite, ordering is stable, class filters run in SQL, and keyset paging has no duplicates or skips. | SRH-035, SRH-039 |
 | SRT-039 | integration | **Given** a record with 10,000 events and the default window **when** the device syncs **then** at most 1,000 newest events (inside 12 months) are delivered and `older_exists` is true; **given** a warehouse role where all older events are money events **then** `older_exists` is false. | SRH-036 |
 | SRT-040 | e2e-web | **Given** the end of local events with `older_exists` **when** the user is online and clicks Load older events **then** a page loads and the live region says how many were added; **when** offline **then** the button is disabled with "Needs connection". | SRH-037, SRH-045 |
@@ -526,6 +534,8 @@ No query text, no names, no ids. Events: `search_opened` (surface, entry: shortc
 | SRT-050 | visual | **Given** names in 7 scripts, a 40%-longer Hindi label, and a long serial **when** the palette, search screen and History row render **then** no clipping, correct script fonts, Latin digits for serials and amounts. | SRH-045 |
 | SRT-051 | integration | **Given** a revoked member whose session is still open **when** they search or call `history.fetchOlder` **then** after the sync token lifetime the index holds no data, and the fetch returns `404 NOT_FOUND`/`FORBIDDEN` per CMD-021. | SRH-004, SRH-038 |
 | SRT-052 | integration | **Given** `searchText` and AI-origin fields **when** the index schema is dumped **then** only Appendix A fields are present, and no field outside the role's projection is indexed (schema allow-list test). | SRH-002, SRH-013 |
+| SRT-053 | integration | **Given** a user who opens 10 different records, one of which later leaves their sync scope (role change), and a second user in another organization on the same device **when** the palette opens with an empty query **then** the last 8 in-scope records are listed newest first as "Recent records" above recent searches, the out-of-scope one is absent, they are stored only as type and id in a local-only table and appear in no network request or analytics payload, each can be removed and all cleared, they are deleted at sign-out (CMD-029) and never shown to the second user. (2026-10-30, design) | SRH-046, SRH-018, SRH-004 |
+| SRT-054 | e2e-web | **Given** focus on a page body (no text field) **when** a scanner burst ending in Enter is typed **then** exactly one in-scope match opens the asset, none or several open the palette with the scanned code and the matches or the no-match text (no statement about other organizations), nothing is recorded by the lookup (CAT-030); **given** a burst inside a flow's `ScanField` **then** it goes to that field and not to the palette; **given** typed characters at normal speed **then** no lookup runs. (2026-10-30, design) | SRH-047, SRH-022 |
 
 Tests cover: the happy path and every failure path (SRT-018, 041, 044); offline behaviour (SRT-001, 024, 037, 040); a revoked permission (SRT-045, 051); tenant isolation (SRT-007, 041); the UI states from §6.4 (SRT-001, 024, 037, 040, 046); and the §5.2 scenarios #3 and #10 as supporting checks only (SRT-033). The sync-rule changes in §5.x need leak tests (SRT-002, 003, 004, 034, 035).
 
@@ -546,7 +556,7 @@ Tests cover: the happy path and every failure path (SRT-018, 041, 044); offline 
 
 ## 9. Traceability
 
-Every requirement has a test, or is marked *verified by review* / *verified by design review*. Every test proves at least one requirement. Every screen ID appears in §6.3, §6.4, §6.6, §6.7 and §6.8.
+Every requirement has a test, or is marked *verified by review* / *verified by design review*. Every test proves at least one requirement. Every screen ID appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Design changes 2026-10-30: SRH-046 is proven by SRT-053 (and the amended SRH-018 by SRT-021 and SRT-053); SRH-047 by SRT-054 (and the amended SRH-022 by SRT-025 and SRT-054).
 
 | Requirement | Tests |
 |---|---|

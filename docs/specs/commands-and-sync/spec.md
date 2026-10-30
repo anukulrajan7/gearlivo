@@ -4,6 +4,7 @@
 - **Status:** Approved (founder, 2026-10-30). Its ADRs are Accepted (0004, 0005, 0006, 0008; 0012 is Deferred and changes nothing); its §8 proposed defaults are accepted.
 - **Date:** 2026-10-27
 - **Amended:** Wave 7 integration 2026-10-29: payload-free `command_log` stub for 12 months (LGL-025, conflict C5): CMD-013 amended. §5.1 and §5.2 are not edited here.
+- **Amended (design):** Amended after approval 2026-10-30 (design changes, founder-accepted); status stays Approved. Applied rows of [spec-change-list](../../design/spec-change-list.md) §9: CMD-C1 (copy only), CMD-C2 (accepted amendment: navigation action and the discrepancy reference) and CMD-C3 (entry points and copy), with DSC-22 and DS-C9 (same wording, applied once) and the founder rulings of 2026-10-30 ("Not accepted" replaces "Rejected" in user-facing copy). New requirements CMD-052…054 carry the tag `v1`; new tests are CMT-052…054. The four statuses of CMD-014, their order, the queue rules (CMD-018), idempotency, `synced` only after commit and replica rows, never dropping silently (CMD-015), and the discrepancy rule (CMD-022) are unchanged. No new command or error code.
 - **PRD IDs owned:** none (mechanism spec)
 - **PRD IDs contributed:** §3.4 (queued/synced/rejected visible), §5.1 #7 (retries never double-commit), §9.2 (connectivity, tenant isolation, identity), §9.4 (offline behaviour, auditability)
 - **§5.2 scenarios tested:** #2 (owner: "Offline handover submitted twice")
@@ -109,7 +110,7 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 | ID | Requirement | Type | PRD | Slice |
 |---|---|---|---| --- |
 | CMD-014 | The SDK shall expose exactly one status per command: `pending` (online wait), `queued`, `synced` or `rejected` (with code and message). `synced` is set only after the server has committed **and** the resulting rows are present in the local replica. | ubiquitous | §3.4, §9.4 | v1 |
-| CMD-015 | If a command is rejected, then the SDK shall keep it visible with its reason and the allowed next steps ("Edit and resubmit" or "Discard"), and shall never drop it silently. | unwanted | §3.4 | v1 |
+| CMD-015 | If a command is rejected, then the SDK shall keep it visible with its reason and the allowed next steps ("Edit and resubmit" or "Discard", whose label is "Remove from phone"), and shall never drop it silently. (amended 2026-10-30, design; founder-accepted) | unwanted | §3.4 | v1 |
 | CMD-016 | While a command is `queued`, the UI shall show the affected record's last **server-confirmed** state plus a queued marker (for example "Handover queued"), and shall not show the intended result as current state. | state | §9.4 | v1 |
 | CMD-017 | The system shall return errors as RFC 9457 `application/problem+json` with a stable `code` from the registry in §5.2. | ubiquitous | §9.2 | v1 |
 
@@ -156,13 +157,13 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 | CMD-034 | The `StatusChip` shall render each command status (`pending`, `queued`, `synced`, `rejected`) with an icon **and** the label from the copy table (`cmd.status.*`), and shall never rely on colour alone. | ubiquitous | §3.4 | v1 |
 | CMD-035 | While a displayed record has not been refreshed from the server for longer than the stale threshold (CMD-OQ-06, default 10 minutes) and the device is offline, the UI shall show a `StaleLabel` "Last updated \<relative time\>" on that record. | state | §9.4 | v1 |
 | CMD-036 | When a command's status changes while the user is on a screen showing it, the UI shall announce the change once in a polite live region (web `aria-live="polite"`, mobile accessibility announcement), and shall merge changes arriving within 1 second into one announcement. | event | §3.4 | v1 |
-| CMD-037 | The outbox shall list rejected items first under "Needs attention", then queued items under "Waiting to sync". Within each section items shall be grouped by target record, groups ordered by their oldest item, and items inside a group in creation order. | ubiquitous | §3.4 | v1 |
+| CMD-037 | The outbox shall list rejected items first under the section `cmd.outbox.needsAttention` ("Not accepted"), then queued items under "Waiting to sync", with section headers in sentence case. (amended 2026-10-30, design; founder-accepted) Within each section items shall be grouped by target record, groups ordered by their oldest item, and items inside a group in creation order. | ubiquitous | §3.4 | v1 |
 | CMD-038 | The outbox shall show each item's age as a relative time computed from `client_created_at` corrected by the measured offset between device clock and server `Date` header. It shall never show a negative or future age; when the offset is unknown and the device time is behind the item time, it shall show "Just now". | ubiquitous | §9.4 | v1 |
 | CMD-039 | If a rejected item's target record no longer exists locally or is outside the user's sync scope, then the outbox shall show the item's type, age and reason only, shall show "Discard" as the sole action, and shall not reveal any data of the record. | unwanted | §9.2 | v1 |
 | CMD-040 | While the outbox holds 200 or more items, the list shall be virtualised; first render shall complete within 500 ms and scrolling shall hold 60 fps on the reference mid-range Android device, and a single status change shall re-render only the affected row. | state | §9.4 | v1 |
 | CMD-041 | When the app starts (cold start, including after a kill while offline), the SDK shall render each command's status and the unsynced count from the local `command_queue` before any network call completes. | event | §9.4 | v1 |
 | CMD-042 | When the user chooses "Edit and resubmit" on a rejected item, the app shall open the source form for that command type prefilled with the rejected payload. Submitting shall create a new command (new `command_id`); the rejected item shall be removed only after the new command is durably persisted. | event | §3.4 | v1.x |
-| CMD-043 | When the user chooses "Discard" on a rejected item, the app shall show a `ConfirmDangerous` naming the command type and record, and shall remove the item only after confirmation. For a command that records a physical fact, the confirmation shall state that the fact will not be recorded. | event | §3.4 | v1 |
+| CMD-043 | When the user chooses "Discard" (labelled "Remove from phone") on a rejected item, the app shall show a `ConfirmDangerous` naming the command type and record, and shall remove the item only after confirmation. For a command that records a physical fact, the confirmation shall state, from the problem body (CMD-053), either that the office already has a record of the unit to check (a discrepancy was created, CMD-022) or, when none was, that the physical event it describes will not be recorded. (amended 2026-10-30, design; founder-accepted) | event | §3.4 | v1 |
 | CMD-044 | The web top bar shall show one sync indicator with the states `online`, `syncing`, `reconnecting`, `offline` and `needs attention`, each with icon and text, and shall expose the count of in-flight and rejected commands in its accessible name. | ubiquitous | §3.4, §9.4 | v1 |
 | CMD-045 | Where the client is the mobile app, the More tab shall show a badge with the count of this user's queued and rejected commands, hidden at zero and capped at "99+", with an accessibility label that states the count and how many need attention. | optional | §3.4 | v1 |
 | CMD-046 | While commands saved by another user are held on the device (CMD-020), the outbox shall show only their count and a fixed explanation, never their type, record or payload; only an `owner` shall see a "Discard held changes" action, which uses `ConfirmDangerous`. | state | §9.2 | v1.x |
@@ -171,6 +172,9 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 | CMD-049 | When the server responds `UNSUPPORTED_VERSION`, the app shall show a blocking update-required screen that states the saved changes are safe, offers "Update app", and offers no way to discard them. | event | §9.2 | v1 |
 | CMD-050 | When the user signs out with unsynced commands, the dialog shall show the count, "Sync now" (disabled with "Needs connection" while offline) and "Sign out and discard", the latter requiring a second confirmation step that repeats the count (CMD-029). | event | §9.4 | v1 |
 | CMD-051 | The registry shall assign every command type exactly one path kind from `online-only`, `offline-capable`, `link-api`, `public-api`, `inbound-webhook` or `read` (amended 2026-10-29, Wave 7: `public-api` for anonymous, rate-limited, gate-checked public calls, MKT and LGL); the system shall verify the signature of every `inbound-webhook` request before any processing, and shall apply each provider event at most once, keyed by the provider event id. | ubiquitous | §9.2 | v1 |
+| CMD-052 | While CMD-042 is v1.x, the primary action of the rejected-command detail (CMD-S03) shall be "Open the job" when the command's action is open and in the user's scope. It shall be navigation only: it opens the job (SA-S02), sends no command and changes no queue item. Redoing the step creates a new command through the feature screen, and the rejected item is removed only after that new command is durably saved (the rule of CMD-042). When the job is closed, gone or out of scope, "Remove from phone" is the only action (CMD-039). "+AM+" | event | §3.4 | v1 |
+| CMD-053 | When a rejected physical-fact command caused the server to create a custody discrepancy (CMD-022), the problem response (CMD-017) shall carry its reference in one optional field `discrepancy_id`, and no other personal or record data. The SDK shall use the field only to choose the discard wording of CMD-043. A rejection that created no discrepancy shall omit the field. "+AM+" | event | §5.1 #3, HND-04 | v1 |
+| CMD-054 | The outbox (CMD-S02) shall open from the More tab, from the sync pill that field flows and Today show (app-shell SHL-C4), and from the "Fix first" row on Today (home-and-reports HOM-053). Its section headers shall be built in sentence case, not in capitals, so Indic scripts render correctly (DS-059). "+AM+" | event | §3.4 | v1 |
 
 ## 5. Commands
 
@@ -718,8 +722,8 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
 | CMD-S01 | StatusChip behaviour (pattern, not a screen) | M, W | Embedded in any record row or header | all | none (read-only) | Record headers, lists, outbox rows | CMD-034, CMD-036 |
-| CMD-S02 | Unsynced changes (outbox) | M | More → "Unsynced changes" | all (own items) | Open an item | More tab (badge), banner link, sign-out dialog | CMD-037, 038, 040, 041, 045 |
-| CMD-S03 | Rejected command detail | M | Outbox → item | all (own items) | Edit and resubmit | Outbox row | CMD-015, 039, 042, 043 |
+| CMD-S02 | Waiting to send (outbox; was "Unsynced changes") | M | More → "Waiting to send" | all (own items) | Open an item | More tab (badge), banner link, sign-out dialog, sync pill, Today "Fix first" row (amended 2026-10-30, design; founder-accepted) | CMD-037, 038, 040, 041, 045, 054 |
+| CMD-S03 | Change not accepted (detail; was "Rejected command detail") | M | Outbox → item | all (own items) | Edit and resubmit (v1.x); "Open the job" in v1 (CMD-052) | Outbox row | CMD-015, 039, 042, 043, 052, 053 |
 | CMD-S04 | Held commands from another user | M | Section at the bottom of CMD-S02 | all see count; `owner` may discard | none; owner: Discard held changes | Outbox | CMD-020, 046 |
 | CMD-S05 | Offline banner | M, W | Top of every authenticated screen | all | none (informational) | Connectivity change | CMD-005, 035, 047 |
 | CMD-S06 | Session-expired re-auth sheet | M, W | Modal sheet over current screen | all | Sign in | 401 `UNAUTHENTICATED` | CMD-019, 048 |
@@ -735,28 +739,28 @@ All screens answer the operator question **"what changed?"**; CMD-S02 and CMD-S0
 
 **CMD-S01 StatusChip behaviour.** *Content priority:* 1 icon, 2 label, 3 reason (rejected only, truncated to one line; full text in CMD-S03). *Layout:* inline chip; on rows it sits right-aligned; `compact` variant on dense rows. *Actions:* none; tapping a `rejected` chip opens CMD-S03. *Data:* `useCommandStatus(commandId)`; status mapping per CMD-014. Status transitions are announced (CMD-036).
 
-**CMD-S02 Unsynced changes.** *Content priority:* 1 rejected count and items ("Needs attention"), 2 queued items ("Waiting to sync") grouped by record, 3 uploads section (owned by evidence spec), 4 held-by-another-user count, 5 last-synced time. *Primary action:* open an item. *Secondary:* "Sync now" (only while online and the queue is non-empty). *Layout (mobile):* single column `RecordList`, sticky section headers, one row per command (type label, record name, age, `StatusChip`). *Data:* `useOutbox()` returning `{needsAttention[], waiting[], heldCount, uploads}` (selector over `command_queue`); no direct sync-engine import (CMD-033).
+**CMD-S02 Waiting to send.** *Content priority:* 1 not-accepted count and items ("Not accepted"), 2 queued items ("Waiting to sync") grouped by record, 3 uploads section (owned by evidence spec), 4 held-by-another-user count, 5 last-synced time. *Entry points:* More, the sync pill and the Today "Fix first" row (CMD-054). *Primary action:* open an item. *Secondary:* "Sync now" (only while online and the queue is non-empty). *Layout (mobile):* single column `RecordList`, sticky section headers, one row per command (type label, record name, age, `StatusChip`). *Data:* `useOutbox()` returning `{needsAttention[], waiting[], heldCount, uploads}` (selector over `command_queue`); no direct sync-engine import (CMD-033).
 
 ```
 +------------------------------------------+
-| <  Unsynced changes                      |
+| <  Waiting to send                       |
 +------------------------------------------+
 | [!] Offline: you can scan, hand over...  |   OfflineBanner
 +------------------------------------------+
-| NEEDS ATTENTION (1)                      |
+| Not accepted (1)                         |
 | Dell XPS 15 · SN 4F7K2                   |
 |  Return scanned in          Saved 2h ago |
-|  [x Rejected: rental cancelled]       >  |
+|  [x Not accepted: rental cancelled]   >  |
 +------------------------------------------+
-| WAITING TO SYNC (3)                      |
+| Waiting to sync (3)                      |
 | Dell XPS 15 · SN 4F7K2                   |
 |  Condition recorded         Saved 3h ago |
-|  [~ Queued: saved on this device]        |
+|  [~ Saved on this phone]                 |
 | Rental R-0142 · Acme Studios             |
 |  Handover completed         Saved 40m ago|
-|  [~ Queued: saved on this device]        |
+|  [~ Saved on this phone]                 |
 |  Inspection recorded        Saved 12m ago|
-|  [~ Queued: saved on this device]        |
+|  [~ Saved on this phone]                 |
 +------------------------------------------+
 | UPLOADS  (evidence-video-ai)             |
 +------------------------------------------+
@@ -767,13 +771,13 @@ All screens answer the operator question **"what changed?"**; CMD-S02 and CMD-S0
 +------------------------------------------+
 ```
 
-**CMD-S03 Rejected command detail.** *Content priority:* 1 reason (registry copy for the code), 2 what was attempted (command label, record, saved time), 3 the user's own payload summary (read-only), 4 next steps. *Primary action:* "Edit and resubmit" (CMD-042). *Secondary:* "Discard" (`ConfirmDangerous`, CMD-043). *Layout:* full screen detail on mobile, using `DetailLayout` with `PrimaryActionBar`. If the record is gone or out of scope: only "Discard" (CMD-039). `RESERVATION_CONFLICT` shows `ConflictAlternatives` per its feature spec; `VALIDATION_FAILED` lists fields. *Data:* `useCommand(commandId)`; reopens the source form through the feature spec's prefill entry.
+**CMD-S03 Change not accepted.** In v1 the primary action is "Open the job" (CMD-052); "Edit and resubmit" arrives with CMD-042 (v1.x). *Content priority:* 1 reason (registry copy for the code), 2 what was attempted (command label, record, saved time), 3 the user's own payload summary (read-only), 4 next steps. *Primary action:* "Edit and resubmit" (CMD-042). *Secondary:* "Discard" (`ConfirmDangerous`, CMD-043). *Layout:* full screen detail on mobile, using `DetailLayout` with `PrimaryActionBar`. If the record is gone or out of scope: only "Discard" (CMD-039). `RESERVATION_CONFLICT` shows `ConflictAlternatives` per its feature spec; `VALIDATION_FAILED` lists fields. *Data:* `useCommand(commandId)`; reopens the source form through the feature spec's prefill entry.
 
 ```
 +------------------------------------------+
-| <  Rejected change                       |
+| <  Change not accepted                   |
 +------------------------------------------+
-| [x] Rejected                             |
+| [x] Not accepted                         |
 |  This rental was cancelled, so the       |
 |  return can't be recorded. Operations    |
 |  has been told about the device.         |
@@ -782,13 +786,14 @@ All screens answer the operator question **"what changed?"**; CMD-S02 and CMD-S0
 |  Return scanned in                       |
 |  Dell XPS 15 · SN 4F7K2                  |
 |  Rental R-0142 · Acme Studios            |
-|  Saved on this device 2h ago             |
+|  Saved on this phone 2h ago              |
 |                                          |
 | What you entered                         |
 |  Condition: B   Accessories: 2 of 2      |
 +------------------------------------------+
-| [ Edit and resubmit ]   (primary)        |
-| [ Discard ]             (danger, outline)|
+| [ Open the job ]  (primary in v1; v1.x:  |
+|   Edit and resubmit)                     |
+| [ Remove from phone ]  (danger, outline) |
 +------------------------------------------+
 ```
 
@@ -835,7 +840,7 @@ Cell text is the copy key (under `cmd.`) or behaviour. `n/a` = not applicable.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | CMD-S01 | `LoadingSkeleton` chip | n/a | n/a | chip per status | `StaleLabel` beside chip | shows last status | `status.pending.*` | `status.queued` | `status.synced` | `status.rejected` + any §5.2 key | n/a | n/a | n/a | n/a |
 | CMD-S02 | `LoadingSkeleton` rows (local DB, under 200 ms) | `outbox.empty.title/body` | n/a | sections per CMD-037 | `stale.label` in footer | works; banner shown | n/a | rows `status.queued` | row leaves list after 3 s | row in Needs attention; any §5.2 key | `STALE_STATE`/`INVALID_TRANSITION` keys | n/a | "Sync now" → `disabled.needsConnection` | `outbox.error.title` |
-| CMD-S03 | `LoadingSkeleton` | n/a | n/a | detail per 6.2 | n/a | works (local data) | n/a | n/a (not shown for queued) | n/a | reason = §5.2 key of the code | `RESERVATION_CONFLICT` → alternatives | n/a | Edit hidden when record gone (`outbox.recordGone`) | `outbox.error.title` |
+| CMD-S03 | `LoadingSkeleton` | n/a | n/a | detail per 6.2 (v1 primary `rejected.action.open`) | n/a | works (local data) | n/a | n/a (not shown for queued) | n/a | reason = §5.2 key of the code | `RESERVATION_CONFLICT` → alternatives | n/a | Edit hidden when record gone (`outbox.recordGone`) | `outbox.error.title` |
 | CMD-S04 | n/a | section hidden at 0 | n/a | `held.title/body` | n/a | works | n/a | n/a | n/a | n/a | n/a | non-owner: `held.ownerOnly`, no action | Discard disabled for non-owner | `outbox.error.title` |
 | CMD-S05 | n/a | n/a | n/a | `banner.offline` | n/a | the banner itself | n/a | link shows queued count | `banner.synced` (2 s) | link shows needs-attention count | n/a | n/a | n/a | n/a |
 | CMD-S06 | spinner in "Sign in" | n/a | n/a | `reauth.*` | n/a | "Sign in" disabled → `disabled.needsConnection` | n/a | count of queued shown | closes on success | `error.unauthenticated` on failure | other account → `reauth.wrongUser` | n/a | n/a | `error.unknown` |
@@ -845,22 +850,22 @@ Cell text is the copy key (under `cmd.`) or behaviour. `n/a` = not applicable.
 
 ### 6.5 Copy
 
-Rules: sentence case; state only verified facts ("Queued" never says "sent"); no string concatenation; plan for 40% text expansion (Indian languages, H-24). Plurals use ICU. Max length counts English characters.
+Rules: sentence case; state only verified facts ("Saved on this phone" never says "sent"); no string concatenation; plan for 40% text expansion (Indian languages, H-24). Plurals use ICU. Max length counts English characters.
 
 | Key | English | Context / translator note | Max length | ICU placeholders / plurals |
 |---|---|---|---|---|
 | `cmd.status.pending.reserving` | Reserving… | Chip while an online-only reserve waits | 16 | none |
 | `cmd.status.pending.saving` | Saving… | Chip, generic online wait | 16 | none |
-| `cmd.status.queued` | Queued: saved on this device | Chip; means not yet accepted | 32 | none |
+| `cmd.status.queued` | Saved on this phone | Chip; means not yet accepted. The one queued wording everywhere (DSC-22); queued exists only in the phone app (amended 2026-10-30, design; founder-accepted) | 32 | none |
 | `cmd.status.synced` | Synced | Chip; server committed and replica has the rows | 12 | none |
-| `cmd.status.rejected` | Rejected: {reason} | Chip; reason is a short §5.2 label | 40 | `{reason}` |
+| `cmd.status.rejected` | Not accepted: {reason} | Chip; reason is a short §5.2 label. Founder ruling: "Not accepted" replaces "Rejected" in user-facing copy (amended 2026-10-30, design; founder-accepted) | 40 | `{reason}` |
 | `cmd.disabled.needsConnection` | Needs connection | Reason on any disabled online-only action | 20 | none |
-| `cmd.banner.offline` | Offline: you can scan, hand over and inspect. Reservations, approvals and payments need connection. | Offline banner | 110 | none |
+| `cmd.banner.offline` | Offline: you can scan, hand over, return and inspect, and photos are saved. Reservations, approvals and payments need connection. | Offline banner; adds returns and photos (amended 2026-10-30, design; founder-accepted) | 140 | none |
 | `cmd.banner.backOnline` | Back online. Syncing {count, plural, one {# change} other {# changes}}… | Shown while the queue drains | 50 | `{count}` plural |
 | `cmd.banner.synced` | All changes synced | Brief confirmation | 24 | none |
 | `cmd.stale.label` | Last updated {relativeTime} | `StaleLabel`; relative time from locale helper | 36 | `{relativeTime}` |
-| `cmd.outbox.title` | Unsynced changes | Screen title and More-tab row | 24 | none |
-| `cmd.outbox.needsAttention` | Needs attention | Section header for rejected items | 20 | none |
+| `cmd.outbox.title` | Waiting to send | Screen title and More-tab row (amended 2026-10-30, design; founder-accepted) | 24 | none |
+| `cmd.outbox.needsAttention` | Not accepted | Section header for rejected items, sentence case (amended 2026-10-30, design; founder-accepted) | 20 | none |
 | `cmd.outbox.waiting` | Waiting to sync | Section header for queued items | 20 | none |
 | `cmd.outbox.age` | Saved {age} | Row age; `{age}` is relative ("2h ago") | 24 | `{age}` |
 | `cmd.outbox.justNow` | Just now | Age when clock offset is unknown (CMD-038) | 12 | none |
@@ -870,15 +875,17 @@ Rules: sentence case; state only verified facts ("Queued" never says "sent"); no
 | `cmd.outbox.error.title` | Couldn't load unsynced changes | `ErrorState` title; retry button "Try again" | 40 | none |
 | `cmd.badge.a11y` | Unsynced changes, {count, plural, one {# waiting} other {# waiting}} | More-tab accessibility label | 48 | `{count}` plural |
 | `cmd.badge.a11yAttention` | Unsynced changes, {count, plural, one {# waiting} other {# waiting}}, {attention} need attention | Label when some are rejected | 72 | `{count}` plural, `{attention}` |
-| `cmd.rejected.title` | Rejected change | CMD-S03 title | 20 | none |
+| `cmd.rejected.title` | Change not accepted | CMD-S03 title (consequence of the "Not accepted" ruling) (amended 2026-10-30, design; founder-accepted) | 24 | none |
 | `cmd.rejected.whatYouDid` | What you did | Section label | 20 | none |
 | `cmd.rejected.whatYouEntered` | What you entered | Section label | 20 | none |
 | `cmd.rejected.action.edit` | Edit and resubmit | Primary action | 20 | none |
-| `cmd.rejected.action.discard` | Discard | Danger action | 12 | none |
-| `cmd.discard.title` | Discard this change? | `ConfirmDangerous` title | 28 | none |
+| `cmd.rejected.action.discard` | Remove from phone | Danger action; removes only the local queue item (amended 2026-10-30, design; founder-accepted) | 20 | none |
+| `cmd.rejected.action.open` | Open the job | Primary in v1 while CMD-042 is v1.x; navigation only (CMD-052) (amended 2026-10-30, design; founder-accepted) | 16 | none |
+| `cmd.discard.title` | Remove this change from the phone? | `ConfirmDangerous` title (consequence of the "Remove from phone" label) (amended 2026-10-30, design; founder-accepted) | 40 | none |
 | `cmd.discard.body` | {commandLabel} for {recordName} will be removed from this device and won't be recorded. | Confirmation body | 100 | `{commandLabel}`, `{recordName}` |
-| `cmd.discard.bodyFact` | {commandLabel} for {recordName} will be removed from this device. The physical event it describes won't be recorded. | Used for physical-fact commands (CMD-043) | 130 | `{commandLabel}`, `{recordName}` |
-| `cmd.discard.confirm` | Discard change | Confirm button | 16 | none |
+| `cmd.discard.bodyFact` | {commandLabel} for {recordName} will be removed from this phone. The office already has a record of {unit} to check. | Used for a physical-fact command whose rejection created a discrepancy: the problem body carries `discrepancy_id` (CMD-043, CMD-053) (amended 2026-10-30, design; founder-accepted) | 130 | `{commandLabel}`, `{recordName}`, `{unit}` |
+| `cmd.discard.bodyFactNone` | {commandLabel} for {recordName} will be removed from this phone. The physical event it describes won't be recorded. | Used for a physical-fact command whose rejection created no discrepancy (no `discrepancy_id`); the earlier wording kept for the case where it is true (amended 2026-10-30, design; founder-accepted) | 130 | `{commandLabel}`, `{recordName}` |
+| `cmd.discard.confirm` | Remove from phone | Confirm button (amended 2026-10-30, design; founder-accepted) | 20 | none |
 | `cmd.held.title` | Held on this device | CMD-S04 header | 24 | none |
 | `cmd.held.body` | {count, plural, one {# change from another user is} other {# changes from another user are}} held on this device. Details are hidden. They upload when that user signs in again. | Count only (CMD-046) | 150 | `{count}` plural |
 | `cmd.held.ownerOnly` | Only an owner can discard these. | Non-owner note | 36 | none |
@@ -901,9 +908,9 @@ Rules: sentence case; state only verified facts ("Queued" never says "sent"); no
 | `cmd.indicator.reconnecting` | Reconnecting… | Web top bar | 16 | none |
 | `cmd.indicator.offline` | Offline | Web top bar | 12 | none |
 | `cmd.indicator.attention` | {count, plural, one {# needs attention} other {# need attention}} | Web top bar | 24 | `{count}` plural |
-| `cmd.announce.queued` | {commandLabel} queued on this device | Live region | 60 | `{commandLabel}` |
+| `cmd.announce.queued` | {commandLabel} saved on this phone | Live region (consequence of DSC-22) (amended 2026-10-30, design; founder-accepted) | 60 | `{commandLabel}` |
 | `cmd.announce.synced` | {commandLabel} synced | Live region | 40 | `{commandLabel}` |
-| `cmd.announce.rejected` | {commandLabel} rejected: {reason} | Live region | 80 | `{commandLabel}`, `{reason}` |
+| `cmd.announce.rejected` | {commandLabel} not accepted: {reason} | Live region (consequence of the "Not accepted" ruling) (amended 2026-10-30, design; founder-accepted) | 80 | `{commandLabel}`, `{reason}` |
 | `cmd.announce.batch` | {count} changes synced | Live region, merged (CMD-036) | 28 | `{count}` |
 | `cmd.error.unknown` | Something went wrong. Try again. | Generic fallback | 40 | none |
 | `cmd.error.unauthenticated` | Your session expired. Sign in again to continue. | `UNAUTHENTICATED` | 56 | none |
@@ -931,7 +938,7 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 
 - [ ] **CMD-S01:** accessible name is the full label (not the icon); status change announced politely (CMD-036); icon + text, never colour alone.
 - [ ] **CMD-S02:** focus order is banner, Needs attention, Waiting, Uploads, Held; rows are single focus targets with a name like "Return scanned in, Dell XPS 15, saved 2 hours ago, rejected"; touch targets ≥ 48dp; list virtualisation keeps item counts exposed ("item 3 of 200").
-- [ ] **CMD-S03:** focus lands on the reason heading; "Edit and resubmit" first in focus order, "Discard" last; destructive action is separated by space and uses danger colour plus text.
+- [ ] **CMD-S03:** focus lands on the reason heading; the primary ("Open the job" in v1, "Edit and resubmit" from v1.x) first in focus order, "Remove from phone" last; destructive action is separated by space and uses danger colour plus text.
 - [ ] **CMD-S04:** content is a plain note; the owner action is reachable by keyboard/screen reader; non-owner note explains why no action exists.
 - [ ] **CMD-S05:** banner is a polite live region; does not steal focus; 4.5:1 contrast from tokens.
 - [ ] **CMD-S06:** focus moves into the sheet and returns to the previous element on close; the title is announced.
@@ -987,7 +994,7 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 | CMT-012 | integration | **Given** two parallel requests with the same `command_id` **when** both are processed **then** exactly one commit occurs, and both responses carry the same result. | CMD-012, §5.2 "Offline handover submitted twice" |
 | CMT-013 | integration | **Given** the retention job **when** it runs **then** no `command_log` entry younger than max offline age + 7 days is deleted. **Amended 2026-10-29, Wave 7:** an entry older than max offline age + 7 days has its payload deleted and its stub (type, ids, actor, time, status) kept; a stub older than 12 months is deleted; a retried command whose payload is gone but whose stub remains still returns the stored status and writes nothing. | CMD-013 |
 | CMT-014 | integration | **Given** an offline-capable command **when** the server commits it but the replica has not yet received the rows **then** the status stays `queued`; it becomes `synced` only after the rows arrive. | CMD-014 |
-| CMT-015 | e2e-mobile | **Given** a rejected command **when** the user opens the outbox **then** it is listed with reason, "Edit and resubmit" and "Discard", and it remains after an app restart. | CMD-015 |
+| CMT-015 | e2e-mobile | **Given** a rejected command **when** the user opens the outbox **then** it is listed with reason, "Edit and resubmit" (v1.x) and "Remove from phone", and it remains after an app restart. | CMD-015 |
 | CMT-016 | e2e-mobile | **Given** a queued handover **when** the asset page is viewed **then** custody shows the last confirmed custodian plus "Handover queued", not the new custodian. | CMD-016 |
 | CMT-017 | integration | **Given** each error in §5.2 **when** it is triggered **then** the response is problem+json with the registry `code`. | CMD-017 |
 | CMT-018 | integration | **Given** 3 queued commands and a server returning 503 twice **when** connectivity returns **then** commands upload in creation order with increasing backoff, and a 422 response is not retried. | CMD-018, CMD-025 |
@@ -1009,13 +1016,13 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 | CMT-034 | a11y | **Given** each of the four statuses **when** `StatusChip` renders on web and mobile **then** an icon and the `cmd.status.*` text are present, the accessible name equals the label, and the chip stays distinguishable in a greyscale screenshot. | CMD-034 |
 | CMT-035 | e2e-mobile | **Given** a rental last refreshed 11 minutes ago (threshold 10) **when** the device is offline and the rental opens **then** `StaleLabel` "Last updated 11 minutes ago" shows; at 9 minutes it does not; online it never shows. | CMD-035 |
 | CMT-036 | a11y | **Given** a screen reader and a queued command **when** it becomes `synced` **then** one polite announcement "…synced" is made; **when** three commands sync within 1 s **then** one merged "3 changes synced" announcement is made and focus does not move. | CMD-036 |
-| CMT-037 | e2e-mobile | **Given** 1 rejected and 4 queued commands across 3 records **when** the outbox opens **then** rejected is under "Needs attention", queued under "Waiting to sync", groups ordered by oldest item, and items inside a group in creation order. | CMD-037 |
+| CMT-037 | e2e-mobile | **Given** 1 rejected and 4 queued commands across 3 records **when** the outbox opens **then** rejected is under "Not accepted" (`cmd.outbox.needsAttention`), queued under "Waiting to sync", groups ordered by oldest item, and items inside a group in creation order. | CMD-037 |
 | CMT-038 | unit | **Given** a device clock 2 hours ahead and 2 hours behind the server `Date` header **when** ages render **then** they match server time, none is negative or in the future, and with unknown offset a future item shows "Just now". | CMD-038 |
 | CMT-039 | e2e-mobile | **Given** a rejected item whose rental the user can no longer read **when** its detail opens **then** only type, age and reason show, no record data is rendered, and "Discard" is the only action. | CMD-039 |
 | CMT-040 | e2e-mobile | **Given** 250 queued items on the reference Android device **when** the outbox opens and scrolls **then** first render ≤ 500 ms, scroll holds 60 fps, and one item changing status re-renders only its row. | CMD-040 |
 | CMT-041 | e2e-mobile | **Given** 2 queued and 1 rejected command and no network **when** the app is force-killed and cold-started **then** the outbox, statuses and the More-tab badge (3) show before any network call completes. | CMD-041, CMD-014 |
 | CMT-042 | e2e-mobile | **Given** a rejected `handover.complete` **when** the user taps "Edit and resubmit" **then** the handover form opens prefilled with the rejected payload; submitting queues a command with a new `command_id`, and only then is the rejected item removed; killing the app mid-submit leaves the rejected item intact. | CMD-042 |
-| CMT-043 | e2e-mobile | **Given** a rejected physical-fact command **when** the user taps "Discard" **then** `ConfirmDangerous` names the command and record and states the fact won't be recorded; cancelling keeps the item; confirming removes it. | CMD-043 |
+| CMT-043 | e2e-mobile | **Given** a rejected physical-fact command **when** the user taps "Remove from phone" **then** `ConfirmDangerous` names the command and record and states, per CMT-053, either the office record or that the fact won't be recorded; cancelling keeps the item; confirming removes it. | CMD-043 |
 | CMT-044 | e2e-web | **Given** the web admin **when** the network is cut, restored, a command is in flight and one is rejected **then** the top-bar indicator shows `offline`, `reconnecting`, `syncing` and `needs attention` in turn, each with icon and text, and its accessible name includes the counts. | CMD-044 |
 | CMT-045 | a11y | **Given** 3 queued and 1 rejected command **when** the More tab renders **then** the badge shows 4, its accessibility label reads "Unsynced changes, 4 waiting, 1 need attention", 120 items show "99+", and 0 hides it. | CMD-045 |
 | CMT-046 | e2e-mobile | **Given** user A's commands held on a device **when** user B (non-owner) and then an owner open the outbox **then** B sees the count and explanation only, the owner additionally sees "Discard held changes" behind `ConfirmDangerous`, and no type, record or payload of A is present in the UI tree. | CMD-046, CMD-020 |
@@ -1024,6 +1031,9 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 | CMT-049 | e2e-mobile | **Given** a command at an unsupported `schema_version` **when** the server returns 426 **then** the blocking update screen shows with the saved-changes count and "Update app", offers no discard, and the queue is intact after relaunch. | CMD-049, CMD-024 |
 | CMT-050 | e2e-mobile | **Given** 2 unsynced commands **when** the user signs out offline **then** "Sync now" is disabled with "Needs connection"; "Sign out and discard" opens a second confirmation repeating "2 changes"; confirming deletes the local DB and queue. | CMD-050, CMD-029 |
 | CMT-051 | integration | **Given** the registry in `packages/contracts` **when** the build runs **then** it fails for a command type with zero or two path kinds or a kind outside the five defined; **given** each `inbound-webhook` route **when** a request with a bad or missing signature arrives **then** `401 WEBHOOK_SIGNATURE_INVALID` returns and nothing is processed; **when** a validly signed event with the same provider event id arrives twice **then** its effect is applied once. | CMD-051, CMD-004 |
+| CMT-052 | e2e-mobile | **Given** a not-accepted command whose job is open and in scope, and CMD-042 not shipped **when** the detail opens **then** the primary is "Open the job", tapping it opens SA-S02 with no command sent and the queue item unchanged, "Remove from phone" is the only secondary, redoing the step queues a new command (new `command_id`) and only then is the old item removed (killing the app in between leaves it intact); **given** the job is closed or out of scope **then** only "Remove from phone" shows. (2026-10-30, design; founder-accepted) | CMD-052, CMD-039, CMD-015 |
+| CMT-053 | integration | **Given** an offline `return.scanIn` rejected with `INVALID_TRANSITION` (a custody discrepancy is created, CMD-022) and a rejected `handover.scanOut` that fails `FORBIDDEN` **when** each problem response is read **then** the first carries `discrepancy_id` and nothing else new, the second omits it; **when** each is discarded **then** the first dialog says "The office already has a record of {unit} to check" and the second "The physical event it describes won't be recorded"; cancelling keeps each item and confirming removes only the local item. (2026-10-30, design; founder-accepted) | CMD-053, CMD-043, CMD-022 |
+| CMT-054 | e2e-mobile | **Given** one not-accepted and three queued commands **when** the outbox is opened from More, from the sync pill and from the Today "Fix first" row **then** it is the same screen titled "Waiting to send", the section headers read "Not accepted" and "Waiting to sync" in sentence case (no capitals), chips read "Saved on this phone" and "Not accepted: {reason}", and a copy lint finds no "Rejected" or "Queued: saved on this device" in any `cmd.` string or wireframe. (2026-10-30, design; founder-accepted) | CMD-054, CMD-037, CMD-034 |
 
 ## 8. Open questions
 
@@ -1040,4 +1050,4 @@ Applies to every screen CMD-S01…S09 unless a line says otherwise. Per screen s
 
 ## 9. Traceability
 
-All 51 requirements (CMD-001…051) map to at least one test (CMT-001…051); the Wave 7 amended CMD-013 by CMT-013. Every test proves at least one requirement. No requirement is *verified by review* only. Every screen ID (CMD-S01…S09) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Screen-to-requirement mapping is in §6.1.
+All 54 requirements (CMD-001…054) map to at least one test (CMT-001…054); the Wave 7 amended CMD-013 by CMT-013. Amended 2026-10-30 (design; founder-accepted): CMD-052 by CMT-052, CMD-053 by CMT-053, CMD-054 by CMT-054; the amended CMD-015 by CMT-015 and CMT-052, CMD-037 by CMT-037 and CMT-054, CMD-043 by CMT-043 and CMT-053. Every test proves at least one requirement. No requirement is *verified by review* only. Every screen ID (CMD-S01…S09) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. Screen-to-requirement mapping is in §6.1.

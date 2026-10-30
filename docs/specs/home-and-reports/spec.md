@@ -4,6 +4,7 @@
 - **Status:** Draft
 - **Date:** 2026-10-28
 - **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendation 9): a bottom Scan button on HOM-S02 (HOM-046). Also 2026-10-29 (Wave 7 integration): the exception row X22 "Rent not posted" requested by [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) (RF-C13) and the export dataset `posted_charges` requested by [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) §5.z (HOM-047, HOM-048). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; the new ones carry the tag `v1`.
+- **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-HOM-01…04 and the mobile rows HOM-C1…C6 (founder decisions H-31, H-33 and the rulings of 2026-10-30: "Needs you" above the fleet tiles; a charge approved from Home in a side sheet; the owner approves on the phone; merged field Today with the Scan button as the ink primary on Today only). Changed requirements are marked "(amended 2026-10-30, design)"; new requirements HOM-049…057 carry the tag `v1`; new tests are HMT-060…069. Same change seen twice and applied once: DSC-13 and HOM-C6 (HOM-057). No new command, error code or permission key. Status stays Draft.
 - **PRD IDs owned:** RPT-01, RPT-02, RPT-03
 - **PRD IDs contributed:** ACT-03 (Home surfacing of overdue, blocked and unassigned actions)
 - **§5.2 scenarios tested:** #6 (replacement dispatched, faulty unit not collected: the follow-up stays visible until both chains complete). Contributed; [service-and-replacement](../service-and-replacement/spec.md) owns it (SVT-045).
@@ -87,7 +88,7 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 |---|---|---|---| --- |
 | HOM-008 | The system shall compute every "Needs you" row from current records at read time. It shall store no exception, row or dismissal, and it shall offer no read/unread state, assignment, snooze, dismiss, star, comment or note on a row. | ubiquitous | RPT-02, guardrails §2 | v1 |
 | HOM-009 | When the condition behind a row stops being true, the system shall remove the row on the next evaluation of the synced data, with no user action. While the user's own command about that subject is pending or queued, the row shall carry its status label (CMD-014) instead of disappearing early. | event | RPT-02 | v1 |
-| HOM-010 | The system shall give each row exactly one primary action, defined in [Appendix A](#appendix-a-exception-catalogue). The action shall navigate to the owning spec's screen or sheet; Home itself shall send no command. | ubiquitous | RPT-02 | v1 |
+| HOM-010 | The system shall give each row exactly one primary action, defined in [Appendix A](#appendix-a-exception-catalogue). The action shall navigate to the owning spec's screen or sheet; an approval row opens its review as a sheet over Home (HOM-052). Home itself shall send no command. (amended 2026-10-30, design) | ubiquitous | RPT-02 | v1 |
 | HOM-011 | The system shall build rows only from the catalogue types in Appendix A, with templated wording that states verified facts. AI-sourced rows shall use "Possible …, needs your review". | ubiquitous | RPT-02, §3.4 | v1 |
 | HOM-012 | The system shall order rows by severity (attention, warning, info) and then by how long the condition has held, oldest first. Home shall show at most 6 rows and a "Show all" link to the full list (HOM-S03). Neither shall show a count of rows. | ubiquitous | RPT-02 | v1 |
 | HOM-013 | The system shall list an approval row only to a user who may approve that item: the approval policy allows their role and they are not the proposer (WSP-024, SA-049). | ubiquitous | RPT-02, ACT-04 | v1 |
@@ -96,19 +97,19 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 | HOM-016 | The system shall show a "Due back this week" panel of the next rentals with units due through the 7th day counting today, computed from the due list (GP-020, GP-051), at most 5 rows, with "Open due list" (GP-S06). The panel is a plain list, not exceptions. | ubiquitous | RPT-02, RNT-08 | v1 |
 | HOM-017 | The system shall show on Home no bell, inbox, unread count, tab badge, total row count or list of events, and shall keep the sync count on More as the only badge in the tab bar (SHL-011, SHL-016). | ubiquitous | guardrails §2 | v1 |
 | HOM-018 | Where rental-messaging is enabled for the organization, the system shall show X20 as one row per rental, asset or action whose latest message is inbound with no later outbound message (MSG-006). It shall carry no message text, preview, sender or number. Where the feature is not enabled, the row type shall not exist. The same rule applies to X21 (callbacks) for the voice receptionist. | optional | RPT-02, COM-08 | later (IP-gated) |
-| HOM-019 | When no row applies, the system shall show "Nothing needs you right now" with the last-updated time. When the organization has no assets, Home shall instead show a first-run `EmptyState` with one action to add or import assets. | state | RPT-02 | v1 |
+| HOM-019 | When no row applies, the system shall collapse the Needs you section to one line, "Nothing needs you right now.", with the last-updated time, and no empty card. When the organization has no assets, Home shall instead show a first-run `EmptyState` with one action to add or import assets. (amended 2026-10-30, design) | state | RPT-02 | v1 |
 
 ### 4.3 Per-role Home
 
 | ID | Requirement | Type | PRD | Slice |
 |---|---|---|---| --- |
-| HOM-020 | While the user is `owner`, Home shall show, in order: the fleet tiles, Needs you, and Due back this week. | state | RPT-01, RPT-02 | v1 |
-| HOM-021 | While the user is `operations`, Home shall show, in order: a Today strip (Dispatches today, Returns today, from HOM-024), Needs you limited to what they may act on, Due back this week, and the fleet tiles. | state | RPT-01, RPT-02 | v1 |
-| HOM-022 | While the user is `warehouse`, Home shall show the Today tiles Dispatches today, Returns today and In inspection (a read-only queue of INSPECT actions), then a "Next" list with their own assigned work first. It shall show no money, no customer contact and no approval. On mobile it shall also show the bottom Scan button of HOM-046. (amended 2026-10-29, Wave 7) | state | RPT-02 | v1 |
-| HOM-023 | While the user is `technician`, Home shall show the tiles Inspections, Repairs and Waiting for parts, then a "Next up" list, covering only INSPECT and REPAIR actions assigned to them. On mobile it shall also show the bottom Scan button of HOM-046. (amended 2026-10-29, Wave 7) | state | RPT-02 | v1 |
-| HOM-024 | The system shall define the queue segments as: **Dispatches today** = open DELIVER due today or earlier (org timezone); **Returns today** = open COLLECT or RETURN due today or earlier; **Inspections** = open INSPECT; **Repairs** = open REPAIR; **Waiting for parts** = open actions blocked with reason `awaiting_parts`. Each tile shall link to HOM-S04 and its number shall equal the number of rows in that segment. Overdue items shall be marked, not hidden. | ubiquitous | RPT-02, ACT-03 | v1 |
+| HOM-020 | While the user is `owner`, web Home shall show, in order: the greeting line with freshness, the `PlanBanner` (HOM-049), Needs you, the fleet tiles, and Due back this week. On mobile v1 the owner has Today with Needs your approval (HOM-055). (amended 2026-10-30, design) | state | RPT-01, RPT-02 | v1 |
+| HOM-021 | While the user is `operations`, web Home shall show, in order: the greeting line with freshness, Needs you limited to what they may act on, a Today strip (Dispatches today, Returns today, from HOM-024) with the fleet shown as one ledger line (the `hom.tiles.fleetLine` text), and Due back this week. On mobile v1 operations has Today with Needs your approval (HOM-055). (amended 2026-10-30, design) | state | RPT-01, RPT-02 | v1 |
+| HOM-022 | While the user is `warehouse`, Home shall show the Today tiles Dispatches today, Returns today and In inspection (a read-only queue of INSPECT actions), then a "Next" list with their own assigned work first. It shall show no money, no customer contact and no approval. On mobile it shall show Today (HOM-053), whose primary is the Scan button of HOM-046. (amended 2026-10-29, Wave 7; amended 2026-10-30, design) | state | RPT-02 | v1 |
+| HOM-023 | While the user is `technician`, Home shall show the tiles Inspections, Repairs and Waiting for parts, then a "Next up" list, covering only INSPECT and REPAIR actions assigned to them. On mobile it shall show Today (HOM-053), whose primary is the Scan button of HOM-046. (amended 2026-10-29, Wave 7; amended 2026-10-30, design) | state | RPT-02 | v1 |
+| HOM-024 | The system shall define the queue segments as: **Dispatches today** = open DELIVER due today or earlier (org timezone); **Returns today** = open COLLECT or RETURN due today or earlier; **Inspections** = open INSPECT; **Repairs** = open REPAIR; **Waiting for parts** = open actions blocked with reason `awaiting_parts`. On web each tile shall link to HOM-S04; on mobile each is a count chip that filters the Today list in place (HOM-054). In both, its number shall equal the number of rows in that segment. Overdue items shall be marked, not hidden. (amended 2026-10-30, design) | ubiquitous | RPT-02, ACT-03 | v1 |
 | HOM-025 | While the user's sync scope is narrower than the organization, the system shall say so explicitly next to the counts. A technician sees "Counts cover only the work assigned to you." Counts shall never be extended with data the device does not hold. | state | §9.2 | v1 |
-| HOM-026 | The system shall mount its content in the Home slot of the shell (SHL-021) from the user's permissions, at `/` (web) and the Home tab (mobile), plus `/needs-you`, `/queue` and `/reports` (web) and `Home/NeedsYou` and `Home/Queue` (mobile). The shell shall hold no role-specific Home markup. | ubiquitous | SHL-021 | v1 |
+| HOM-026 | The system shall mount its content in the Home slot of the shell (SHL-021) from the user's permissions, at `/` (web) and the Home tab (mobile), plus `/needs-you`, `/queue` and `/reports` (web) and `Home/NeedsYou` and `Home/Queue` (mobile). The shell shall hold no role-specific Home markup. On mobile v1 the first tab is labelled Today, and `Home/Queue` and `Home/NeedsYou` are not used until v1.x (HOM-054, HOM-055). (amended 2026-10-30, design) | ubiquitous | SHL-021 | v1 |
 
 ### 4.4 Freshness, time and language
 
@@ -117,7 +118,7 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 | HOM-027 | The system shall compute tiles, rows and queue counts as parameterized SQL on the local replica on both platforms, not in JavaScript, and render Home within 300 ms at the 95th percentile with 5,000 units and 500 open actions on the reference mid-range Android device. | ubiquitous | RPT-01, FND-05 | v1 |
 | HOM-028 | While sync is behind or the device is offline, the system shall keep showing the last synced numbers with a `StaleLabel` ("Updated {time}") and the `OfflineBanner`. It shall never replace numbers with zero or hide them. | state | §3.4 | v1 |
 | HOM-029 | While the first sync of this device has not reached its first full checkpoint, the system shall show `LoadingSkeleton` instead of numbers. It shall not show partial totals as if they were final. | state | §9.2 | v1 |
-| HOM-030 | While the device is offline, the system shall omit rows whose source is online-only (X07, X19, X22, and the web notice rows X12, X13; see Appendix A) and show one line "Some items need a connection: {list}". (amended 2026-10-29, Wave 7: X22) | state | §3.4 | v1 |
+| HOM-030 | While the device is offline, the system shall omit rows whose source is online-only (X07, X19, X22, X23, and the web notice rows X12, X13; see Appendix A) and show one line "Some items need a connection: {list}". (amended 2026-10-29, Wave 7: X22; amended 2026-10-30, design: X23) | state | §3.4 | v1 |
 | HOM-031 | The system shall evaluate "today" in the organization timezone. It shall re-evaluate overdue, due-today and due-this-week at the next midnight in that timezone while the app is open, when the app returns to the foreground, and on each sync. A unit whose rental line ends today shall become overdue at 00:00 org time the next day. | ubiquitous | CFG-01, §5.1 #8 | v1 |
 | HOM-032 | When the organization timezone changes (WSP-021), the system shall re-evaluate every derived number and row, and shall change no stored date. The device's own timezone shall have no effect on any Home number. | event | CFG-01 | v1 |
 | HOM-033 | The system shall render every `hom.` label in the 7 locales (H-24) with ICU plurals, show counts and serials in Latin digits, group money in `en-IN` style, and survive 40% text expansion. | ubiquitous | H-24 | v1.x |
@@ -143,7 +144,7 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 |---|---|---|---| --- |
 | HOM-044 | The system shall scope every Home read, export job and file to the session's active organization (forced row-level security and org-prefixed storage), and shall add no sync stream of its own. A request that names another organization's record shall respond `404 NOT_FOUND`. | ubiquitous | §9.2 | v1 |
 | HOM-045 | When a user's role or membership changes (WSP-014, WSP-015), the system shall drop the tiles and rows that role may not read as soon as the new sync scope arrives, and shall reject their export commands from their next request. | event | §9.2, FND-02 | v1 |
-| HOM-046 | While the user is `warehouse` or `technician`, mobile Home (HOM-S02) shall mount the shell's `ScanDock` (SHL-004): a full-width Scan button of at least 56dp with icon and text, at the bottom of the screen in the thumb zone, directly above the tab bar and below the "Start" action. It shall open the `ScanSheet` in lookup mode (`single`, CAT-028) with the manual serial alternative, and shall work offline. It supplements the header Scan control and does not replace it; it uses the secondary appearance so Home keeps one primary action; it hides while the on-screen keyboard is open; and it is shown on no other Home screen, on `owner` and `operations` Home, or on web. `v1`. | state | RPT-02, §3.4 | v1 |
+| HOM-046 | While the user is `warehouse` or `technician`, mobile Today (HOM-S02) shall show the full-width Scan button ("Scan a laptop", at least 56dp, icon and text) at the bottom of the screen in the thumb zone, directly above the tab bar, as the **primary** action of the screen (the ink appearance). The separate "Start" bar is removed: Start and Continue live in the Next job card (HOM-053) as secondary actions. The button shall open the `ScanSheet` in lookup mode (`single`, CAT-028) with the manual serial alternative, and shall work offline. The header Scan control of Today is removed (it stays on the Due tab); the button hides while the on-screen keyboard is open; and it is the ink primary on Today only, appearing as the secondary Scan dock (SHL-004) nowhere else. On `owner` and `operations` Today and on web it is not shown. `v1`. (amended 2026-10-29, Wave 7; amended 2026-10-30, design) | state | RPT-02, §3.4 | v1 |
 
 ### 4.7 Wave 7 additions (added 2026-10-29)
 
@@ -151,6 +152,22 @@ Each exception row also needs the **source** permission in [Appendix A](#appendi
 |---|---|---|---|---|
 | HOM-047 | Where the viewer holds `finance.read` at full scope (the owner), the system shall show exception X22 "Rent not posted" as one row per rental that has at least one billing period flagged by RBS-017 (start date at least one full day in the past, no live charge, line not `released`), from the online read `billing.periodsNotPosted` (RF-057). The row shall name the rental and the oldest flagged period's start date, show no amount, and open the rental's billing schedule (RBS-S01 in RF-S09). It is omitted offline (HOM-030) and disappears when the period is posted or superseded. No other role sees it. | state | RPT-02, RNT-13 | v1 |
 | HOM-048 | When a user with `export.request` and `finance.read` at full scope requests the dataset `posted_charges` for a required range of `posted_on` dates (org calendar dates, at most 5 years), the system shall build it with the same job, file format, limits, storage, audit and download rules as HOM-034 and HOM-037..042, with the columns of [Appendix B.2](#b2-dataset-posted_charges): one row per posted charge and one per reversal, reversals as negative amounts carrying the original entry id. Where the filter "not exported before" is on (the default), it shall leave out entries already in an earlier `posted_charges` export of the organization, using an append-only export log (entry id, export id, time) written when the file is ready; turning the filter off exports everything in the range. The log shall never change the ledger. A user without `finance.read` at full scope shall get `FORBIDDEN`. The screen for this dataset is PTI-S09 (payments-and-tax-invoices, PTI-030..033). | event | RPT-03, FIN-11 | v1 |
+
+### 4.8 Design changes (2026-10-30)
+
+From [spec-change-list](../../design/spec-change-list.md) SC-HOM-01…04 and HOM-C1…C6. They change order, layout and entry points only: every row is still derived and not dismissible (HOM-008), Home sends no command (HOM-010), and the server decides every approval.
+
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---|---|
+| HOM-049 | While the user is `owner` or `operations` on web, Home shall put Needs you above the fleet. The order is: greeting line with freshness (`StaleLabel`); the `PlanBanner` for the owner (plans-and-subscription SUB-051); Needs you; the fleet tiles (owner) or the Today strip (operations, whose fleet is one ledger line); Due back this week. An empty Needs you shall collapse to the line of HOM-019 and leave no empty card. | state | RPT-01, RPT-02 | v1 |
+| HOM-050 | While the organization is not yet activated (ONB-004), Home shall show the grouped setup checklist card (ONB-064) in the Needs you slot for `owner` and `operations`. When the organization has no assets, the first-run `EmptyState` of HOM-019 supplies the screen's primary action and the card shows its next step as a link. After activation the slot returns to Needs you. | state | RPT-02, FND-03 | v1 |
+| HOM-051 | The system shall show the row type "Extension requested" (X03, from EXTEND actions in `requested`; Appendix A) with the action "Review", which opens the extension dialog over Home preset with the request (EXN-S01 from EXN-S03; extensions SC-EXN-02). The row shall be derived and removed as before (HOM-008, HOM-009). | event | RPT-02, ACT-03 | v1 |
+| HOM-052 | When the user opens an approval row (X02), the system shall show its review as a sheet over Home: the charge review RF-S08 for a pending charge (web) and the approval review SA-S04 for an action, without leaving Home; closing the sheet returns to Home with the position kept. Home shall send no command: the review sends it, the proposer cannot approve (HOM-013), and the server decides. | event | RPT-02, ACT-04, §5.1 #5 | v1 |
+| HOM-053 | On mobile, Today (HOM-S02) shall be the job runner for every role. It shall show, in order: a header with the date, the sync pill (SHL-C4) and the "?" help control; "Fix first" (commands the server did not accept, linking to Waiting to send, CMD-S02); "Needs your approval" for users who may approve (HOM-013, HOM-055); the Next job card, whose Start or Continue is a secondary action that sends `action.start` when needed and opens the job's step directly (SA-056, smart-actions SA-C3); My jobs grouped Overdue, Today, Later (this replaces the Actions tab list, SA-047); Team today, read-only; and the scope line (HOM-025). The primary action is Scan a laptop (HOM-046). A job in a technician's list is only INSPECT or REPAIR assigned to them. | state | RPT-02, ACT-03 | v1 |
+| HOM-054 | On mobile, the Today tiles (Dispatches today, Returns today, In inspection, and the technician tiles) shall be count chips that filter the Today list in place; each count shall still equal the rows it filters (HOM-024). The queue screen HOM-S04 shall stay on web; mobile v1 does not need it. | state | RPT-02 | v1 |
+| HOM-055 | While the user is `owner` or `operations` on mobile, Today shall add the "Needs your approval" section, built from the approval rows of HOM-013 whose review exists on the phone (action approvals, SA-S04, and deposit deductions, GP-S13). It shall omit rows reviewed only on web (pending charges, RF-054; vendor costs) and shall be shown only online-capable: opening a review needs a connection (CMD-005). Fleet tiles, Due back this week and the full Needs you list stay on web in v1. | state | RPT-02, ACT-04 | v1 |
+| HOM-056 | Where the viewer may mark ready (`inspection.markReady`), the system shall show the row type X23 "{n} laptops passed inspection · Mark ready" (Appendix A) on web Needs you and on mobile Today, with the action "Mark ready". The source is online-only, so HOM-030 shall omit the row offline and list it in "Some items need a connection". The row is derived and removed once the units are ready or no longer passed (HOM-009). | state | RPT-02, ACT-03 | v1 |
+| HOM-057 | Rows and list items for normal states (on time, synced, assigned, passed) shall use the `quiet` stamp. Only exceptions shall carry a state colour: overdue, not accepted, blocked and approvals needing the viewer. Every stamp keeps its icon and text (no colour-only meaning). | ubiquitous | RPT-02, §3.4 | v1 |
 
 ## 5. Commands
 
@@ -217,10 +234,10 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| HOM-S01 | Home (owner, operations) | M, W | Home tab / `/` | owner, operations | The top row's action | App launch, tab, sidebar, "Go to Home" | HOM-001..007, HOM-008..019, HOM-020, HOM-021, HOM-026..033 |
-| HOM-S02 | Home (warehouse, technician) | M, W | Home tab / `/` | warehouse, technician | Start the next item | App launch, tab, sidebar | HOM-022..025, HOM-026..029, HOM-033, HOM-046 |
-| HOM-S03 | Needs you (all rows) | M, W | M: `Home/NeedsYou`. W: `/needs-you` | owner, operations | The top row's action | S01 "Show all" | HOM-008..015, HOM-017, HOM-018, HOM-030 |
-| HOM-S04 | Today's queue | M, W | M: `Home/Queue`. W: `/queue?segment=` | owner (read), operations, warehouse, technician (scoped) | Open the first item | S01 and S02 tiles | HOM-021..025 |
+| HOM-S01 | Home (owner, operations) | W (M: the Needs your approval section of Today, HOM-055) | `/` (web) | owner, operations | The top row's action | App launch, sidebar, "Go to Home" | HOM-001..007, HOM-008..019, HOM-020, HOM-021, HOM-026..033, HOM-049..052, HOM-056 |
+| HOM-S02 | Home (warehouse, technician); on mobile, **Today** for every role | M, W | Today tab (mobile) / `/` (web) | warehouse, technician (web and mobile); owner, operations (mobile Today) | Mobile: Scan a laptop (HOM-046). Web: Start the next item | App launch, tab, sidebar | HOM-022..025, HOM-026..029, HOM-033, HOM-046, HOM-053..057 |
+| HOM-S03 | Needs you (all rows) | W (mobile v1.x, HOM-055) | W: `/needs-you`. M (v1.x): `Home/NeedsYou` | owner, operations | The top row's action | S01 "Show all" | HOM-008..015, HOM-017, HOM-018, HOM-030, HOM-052 |
+| HOM-S04 | Today's queue | W (mobile v1.x, HOM-054) | W: `/queue?segment=`. M (v1.x): `Home/Queue` | owner (read), operations, warehouse, technician (scoped) | Open the first item | S01 and S02 tiles (web); count chips filter in place on mobile (HOM-054) | HOM-021..025, HOM-054 |
 | HOM-S05 | Reports and exports | W | `/reports` | owner, operations | New export | Sidebar → Reports | HOM-034, HOM-040..043 |
 | HOM-S06 | Export dialog | W | Over S05 | owner, operations | Prepare export | S05 | HOM-034..039, HOM-043 |
 
@@ -229,20 +246,32 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 #### HOM-S01 Home (owner, operations)
 
 - **Purpose:** *what we own* and *what's next*, at a glance (fleet tiles; Needs you).
-- **Content priority (owner):**
-  1. Date line "Tuesday 28 Oct · Asia/Kolkata" and `StaleLabel`
-  2. Five fleet `CountTile`s and the "412 units" reconciliation line
-  3. Needs you: up to 6 rows, then "Show all"
-  4. Due back this week
-- **Content priority (operations):** Today strip (2 tiles), Needs you, Due back this week, fleet tiles.
-- **Layout:** web xl: tiles in one row, Needs you and Due back side by side. Mobile: tiles in a 2-column grid, then Needs you as a `RecordList`, then Due back.
+- **Content priority (owner):** (amended 2026-10-30, design: Needs you above the fleet, HOM-049)
+  1. Greeting and date line "Tuesday 28 Oct · Asia/Kolkata" with `StaleLabel`
+  2. `PlanBanner` (owner; one line, `secondary` action)
+  3. Needs you: up to 6 rows, then "Show all"; empty collapses to "Nothing needs you right now." Before activation the grouped checklist card takes this slot (HOM-050)
+  4. Five fleet `CountTile`s and the "412 units" reconciliation line
+  5. Due back this week
+- **Content priority (operations):** greeting and freshness, Needs you (limited to what they may act on), Today strip (2 tiles) with the fleet as one ledger line, Due back this week.
+- **Layout:** web xl: Needs you full width, then the fleet tiles in one row, then Due back. Mobile: Today (HOM-S02) with the Needs your approval section (HOM-055); no fleet tiles on mobile in v1.
+- **Sheets:** an approval row opens its review as a sheet over Home (RF-S08 for a charge, SA-S04 for an action; HOM-052); the extension row opens the extension dialog over Home (HOM-051).
 - **Actions:** one primary: the top row's action. Tiles and rows are navigation only. No dangerous actions.
 - **Data:** `useHomeTiles()`, `useNeedsYou()`, `useDueSoon()`, `useWorkQueueCounts()`. No commands.
 
 ```
 Web S01 (owner, xl)
 ┌ Home ─────────────────────────────────────────────────────── Updated 2 min ago ┐
-│ Tuesday 28 Oct · Asia/Kolkata                                                  │
+│ Good morning, Priya · Tuesday 28 Oct · Asia/Kolkata                            │
+│ ⓘ Trial: 12 days left                                      [ See plans ]       │
+│ ┌ Needs you ───────────────────────────────────────────────────────────────┐   │
+│ │ ⚠ 7 units overdue                                                         │   │
+│ │   Northwind · R-1031 · 3 days late                      [Create COLLECT]  │   │
+│ │ ◆ 2 approvals waiting for you                                             │   │
+│ │   Deposit deduction · Replacement                      [Review → sheet]   │   │
+│ │ ✦ 1 AI proposal to review                                      [Review]   │   │
+│ │ ✉ Notice not delivered: return reminder                    [Open notice]  │   │
+│ │ Show all                                                                  │   │
+│ └───────────────────────────────────────────────────────────────────────────┘   │
 │ ┌──────────┐ ┌──────────┐ ┌────────────────┐ ┌──────────┐ ┌─────────────────┐ │
 │ │Available │ │Out       │ │Reserved, 7 days│ │Overdue ⚠ │ │Inspection/repair│ │
 │ │   212    │ │   168    │ │      24        │ │    7     │ │       19        │ │
@@ -251,25 +280,16 @@ Web S01 (owner, xl)
 │ │          │ │          │ │                │ │          │ │(5 with a vendor)│ │
 │ └──────────┘ └──────────┘ └────────────────┘ └──────────┘ └─────────────────┘ │
 │ 412 units = 212 + 168 + 19 + 13 not in fleet (retired 9, lost 4)               │
-│ ┌ Needs you ───────────────────────────────┐ ┌ Due back this week ──────────┐ │
-│ │ A worked out from records; a row goes    │ │ Northwind Tech R-1031        │ │
-│ │ away when resolved.                      │ │   4 units · 3 Nov            │ │
-│ │ ⚠ 7 units overdue                        │ │ Zephyr Labs R-1037           │ │
-│ │   Northwind · R-1031 · 3 days late       │ │   2 units · 4 Nov            │ │
-│ │                          [Create COLLECT]│ │ Helio Edu R-1040             │ │
-│ │ ◆ 2 approvals waiting for you            │ │   10 units · 6 Nov           │ │
-│ │   Deposit deduction · Replacement        │ │                              │ │
-│ │                                  [Review]│ │ Open due list                │ │
-│ │ ✦ 1 AI proposal to review                │ └──────────────────────────────┘ │
-│ │                                  [Review]│                                  │
-│ │ ✉ Notice not delivered: return reminder  │                                  │
-│ │                             [Open notice]│                                  │
-│ │ Show all                                 │                                  │
-│ └──────────────────────────────────────────┘                                  │
+│ ┌ Due back this week ──────────────────────────────────────────────────────┐   │
+│ │ Northwind Tech R-1031 · 4 units · 3 Nov     Zephyr Labs R-1037 · 2 · 4 Nov│   │
+│ │ Helio Edu R-1040 · 10 units · 6 Nov                     Open due list     │   │
+│ └───────────────────────────────────────────────────────────────────────────┘   │
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-#### HOM-S02 Home (warehouse, technician)
+#### HOM-S02 Home (warehouse, technician) and, on mobile, Today
+
+On mobile this screen is **Today**, the job runner for every role (HOM-053). The web version for warehouse and technician is unchanged. (amended 2026-10-30, design)
 
 - **Purpose:** *what's next* for the person doing the physical work.
 - **Content priority (warehouse):**
@@ -280,37 +300,40 @@ Web S01 (owner, xl)
   1. Scope line "Counts cover only the work assigned to you."
   2. Tiles: Inspections, Repairs, Waiting for parts
   3. "Next up": the first assigned INSPECT or REPAIR
-- **Actions:** one primary: "Start" on the first item you may act on (opens the action; the owning spec runs the work). Items you cannot act on (assigned to someone else) open read-only with a `DisabledReason`.
-- **Scan:** the header has the Scan control (SHL-004) with manual serial entry. On mobile the bottom of the screen also has a full-width Scan button (the Scan dock, HOM-046), directly above the tab bar and below "Start", so a one-handed user can scan inside the thumb zone. (amended 2026-10-29, Wave 7)
+- **Today (mobile, all roles; HOM-053, amended 2026-10-30, design):**
+  1. Header: date, sync pill, "?" help
+  2. Fix first: commands not accepted, opening Waiting to send (CMD-S02)
+  3. Needs your approval (owner, operations; HOM-055), approval rows only
+  4. Next job card: type, subject, due; Start or Continue as a secondary action
+  5. Count chips (HOM-054) filtering the list in place
+  6. My jobs: Overdue, Today, Later (quiet stamps for normal rows, HOM-057)
+  7. Team today, read-only
+  8. Scope line
+  9. Scan a laptop, the ink primary (HOM-046)
+- **Actions:** mobile: one primary, Scan a laptop; Start and Continue are secondary inside the Next job card. Web: one primary, "Start" on the first item you may act on. Items you cannot act on (assigned to someone else) open read-only with a `DisabledReason`.
+- **Scan:** on mobile the full-width Scan button (HOM-046) is the primary at the bottom of Today; the header Scan control is removed from Today. On web the header has the Scan control (SHL-004) with manual serial entry.
 - **Data:** `useWorkQueueCounts()`, `useWorkQueue(segment)`. No commands.
 
 ```
-Mobile S02 (warehouse)
+Mobile S02 = Today (warehouse)
 ┌──────────────────────────────┐
-│ Today              [Scan] ▢  │
-│ Updated 2 min ago            │
-│ Counts include all work in   │
-│ your workspace.              │
-│ ┌────────┐┌────────┐┌──────┐ │
-│ │Dispatch││Returns ││In    │ │
-│ │   6    ││   3    ││insp. │ │
-│ │ today  ││ today  ││  5   │ │
-│ └────────┘└────────┘└──────┘ │
-│ Next                         │
+│ Tue 28 Oct  ● All synced   ? │
+│ ⚠ Fix first: 1 not accepted  │
+│ Next job                     │
 │ ┌──────────────────────────┐ │
-│ │ DELIVER · Assigned to you│ │
+│ │ Delivery · Assigned to you│ │
 │ │ R-1042 Northwind Tech    │ │
 │ │ 20 laptops · due 15:00   │ │
+│ │              [ Start ]   │ │
 │ └──────────────────────────┘ │
-│ ┌──────────────────────────┐ │
-│ │ COLLECT · ⚠ Overdue      │ │
-│ │ R-1031 Northwind · 4 lap.│ │
-│ │ Assigned to Meera        │ │
-│ └──────────────────────────┘ │
-│ [   Start DELIVER R-1042  ]  │
-│ [ ▢  Scan                 ]  │
-│ Home Assets Rentals Actions  │
-│ More(3)                      │
+│ [Dispatches 6][Returns 3][In inspection 5] │
+│ My jobs                      │
+│ Overdue · 1   Today · 2   Later · 4 │
+│ Team today (read-only)       │
+│ Counts include all work in   │
+│ your workspace.              │
+│ [ ▢  Scan a laptop        ]  │
+│ Today   Due   More(3)        │
 └──────────────────────────────┘
 ```
 
@@ -364,7 +387,11 @@ After submit:  Preparing… ▓▓▓▓▓▓░░░░ 61%     →    [ Down
 |---|---|---|---|---|
 | Fleet tiles, Today tiles (S01, S02) | `Card` as link | `Card` pressable | `CountTile` (+ `.Caption`, `derived` variant, §5.y) | Whole tile is one link; icon + text; zero shown |
 | Needs you rows (S01, S03) | `Card` list | — | `RecordList` web `inline` (§5.y), `StateBadge` `homeSeverity` | One primary action per row |
-| Needs you rows (mobile) | — | FlashList | `RecordList`, `StateBadge` | Rows are one accessible element each |
+| Needs you rows (mobile) | — | FlashList | `RecordList`, `StateBadge` | Rows are one accessible element each; mobile shows approvals only in v1 (HOM-055) |
+| Approval and extension sheets over Home | `Sheet`, `Dialog` | — | `ApprovalBanner` | RF-S08, SA-S04, EXN-S01 open over Home (HOM-051, HOM-052) |
+| Checklist card in the Needs you slot | `Card` | — | `StateBadge` (`quiet`), `PrimaryActionBar` | Before activation (HOM-050) |
+| Fix first, Next job card, My jobs (Today) | — | `Card`, FlashList | `RecordList`, `StatusChip`, `StateBadge` (`quiet` for normal rows) | HOM-053, HOM-057 |
+| Count chips (Today) | — | `ToggleGroup` chips | `CountTile` (compact) | Filter in place; each count equals its rows (HOM-054) |
 | Due back this week (S01) | `Card` list | `Card` list | `RecordList`, `OrgDate` | At most 5 rows |
 | Work queue rows (S02, S04) | `Table` / `Card` list | FlashList | `RecordList`, `StatusChip`, `StateBadge`, `OrgDate` | Segment `Tabs` on web, segmented control on mobile |
 | Freshness and offline | `Badge` text | — | `StaleLabel`, `OfflineBanner` | Numbers stay visible (HOM-028) |
@@ -375,7 +402,7 @@ After submit:  Preparing… ▓▓▓▓▓▓░░░░ 61%     →    [ Down
 | Export dialog (S06) | `Dialog`, `Form`, `Calendar` in `Popover`, `Command` combobox, `Checkbox`, `RadioGroup`, `Progress` | — | `DateRangeField`, `ScanField`, `DisabledReason`, `PrimaryActionBar` | Money checkbox hidden without `finance.read` |
 | Download button | `Button` | — | — | Presigned URL, opens file |
 | Header | — | Scan control (SHL-004) | — | Home header only |
-| Scan dock (S02, mobile) | n/a | RNR `Button` (icon + text), full width, 56dp, above the tab bar | `ScanSheet` | HOM-046; secondary appearance; hidden with the keyboard |
+| Scan button (Today, mobile) | n/a | RNR `Button` (icon + text), full width, 56dp, above the tab bar | `ScanSheet` | HOM-046; ink primary on Today only; hidden with the keyboard (amended 2026-10-30, design) |
 
 Screen coverage: HOM-S01 ✓ HOM-S02 ✓ HOM-S03 ✓ HOM-S04 ✓ HOM-S05 ✓ HOM-S06 ✓ (all use the rows above).
 
@@ -385,8 +412,8 @@ Screen coverage: HOM-S01 ✓ HOM-S02 ✓ HOM-S03 ✓ HOM-S04 ✓ HOM-S05 ✓ HOM
 
 | Screen | Loading | Empty (first run) | Empty (filtered) | Populated | Stale | Offline | Pending | Queued | Synced | Rejected (code → copy key) | Conflict | Permission hidden | Disabled with reason | Error |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| HOM-S01 | `LoadingSkeleton` tiles and rows; `hom.fresh.syncing` before first checkpoint | `hom.home.firstRun` | n/a | tiles, rows, due back | `StaleLabel` `common.stale.lastUpdated`; warning past threshold | `OfflineBanner`; numbers kept; `hom.needs.moreOffline` | A row's own command shows "Saving…" | A row's own command shows `common.state.command.queued` | rows leave on next sync | n/a (no commands) | n/a | fleet tiles hidden without `report.read`; rows absent per type | n/a | `ErrorState` `hom.error.generic` |
-| HOM-S02 | skeleton tiles | `hom.queue.empty` per segment | n/a | tiles and Next list | `StaleLabel` | `OfflineBanner`; works from replica | n/a | n/a | n/a | n/a | n/a | tiles absent for segments the role does not own | Start disabled on others' items: `hom.queue.notYours`; Scan (header and dock) disabled while the camera is denied: `shl.scan.denied` | `ErrorState` |
+| HOM-S01 | `LoadingSkeleton` tiles and rows; `hom.fresh.syncing` before first checkpoint | `hom.home.firstRun`; before activation the checklist card holds the Needs you slot (HOM-050); an empty Needs you is the single line `hom.needs.empty` | n/a | tiles, rows, due back | `StaleLabel` `common.stale.lastUpdated`; warning past threshold | `OfflineBanner`; numbers kept; `hom.needs.moreOffline` | A row's own command shows "Saving…" | A row's own command shows `common.state.command.queued` | rows leave on next sync | n/a (no commands) | n/a | fleet tiles hidden without `report.read`; rows absent per type | n/a | `ErrorState` `hom.error.generic` |
+| HOM-S02 | skeleton tiles or chips | `hom.queue.empty` per segment; Today with no jobs shows `hom.today.noJobs` above the Scan button | n/a | tiles and Next list | `StaleLabel` | `OfflineBanner`; works from replica | n/a | n/a | n/a | n/a | n/a | tiles absent for segments the role does not own | Start disabled on others' items: `hom.queue.notYours`; Scan (header and dock) disabled while the camera is denied: `shl.scan.denied` | `ErrorState` |
 | HOM-S03 | skeleton rows | `hom.needs.empty` | `hom.needs.noType` | rows by severity | `StaleLabel` | `hom.needs.moreOffline` | as S01 | as S01 | as S01 | n/a | n/a | hidden for warehouse, technician | n/a | `ErrorState` |
 | HOM-S04 | skeleton rows | `hom.queue.empty` | `hom.queue.empty` | segment rows | `StaleLabel` | works from replica | n/a | n/a | n/a | n/a | n/a | segment tabs per role | Start disabled on others' items | `ErrorState` |
 | HOM-S05 | table skeleton | `hom.reports.noExports` | n/a | recent exports | `StaleLabel` | read last list; "New export" disabled `common.offline.needsConnection` | status `queued`/`running` | n/a (online-only) | `ready` + Download | `EXPORT_EXPIRED` → `hom.error.exportExpired` | n/a | Reports hidden for warehouse, technician | New export disabled offline | `ErrorState` |
@@ -465,7 +492,7 @@ All sources on Home are reads, so Queued applies only to a user's own command on
 | `hom.due.title` | Due back this week | Panel title | 24 | — |
 | `hom.due.units` | {count, plural, one {# unit} other {# units}} · {date} | Row meta | 30 | `count` plural, `date` |
 | `hom.due.openList` | Open due list | Link | 20 | — |
-| `hom.today.dispatches` | Dispatches today | Tile | 22 | — |
+| `hom.today.dispatches` | Dispatches today | Tile (web) or count chip (mobile, HOM-054) | 22 | — |
 | `hom.today.returns` | Returns today | Tile | 20 | — |
 | `hom.today.inspection` | In inspection | Warehouse tile; read-only queue | 18 | — |
 | `hom.today.inspections` | Inspections | Technician tile | 16 | — |
@@ -480,7 +507,20 @@ All sources on Home are reads, so Queued applies only to a user's own command on
 | `hom.queue.overdueTag` | Overdue | Row tag | 12 | — |
 | `hom.queue.notYours` | This is assigned to someone else. You can look but not start it. | `DisabledReason` | 70 | — |
 | `hom.queue.empty` | Nothing in this list. | Empty | 30 | — |
-| `hom.queue.start` | Start {type} {subject} | S02 primary | 36 | `type`, `subject` |
+| `hom.queue.start` | Start {type} {subject} | S02 primary on web; secondary in the Next job card on mobile (amended 2026-10-30, design) | 36 | `type`, `subject` |
+| `hom.today.title` | Today | Mobile tab and screen title (HOM-053) | 8 | — |
+| `hom.today.scan` | Scan a laptop | Primary on Today (HOM-046) | 20 | — |
+| `hom.today.fixFirst` | Fix first | Section; links to Waiting to send | 14 | — |
+| `hom.today.approvals` | Needs your approval | Section (HOM-055) | 22 | — |
+| `hom.today.nextJob` | Next job | Card title | 12 | — |
+| `hom.today.myJobs` | My jobs | Section | 12 | — |
+| `hom.today.group` | {group, select, overdue {Overdue} today {Today} other {Later}} · {count} | Group heading | 20 | `group`, `count` |
+| `hom.today.team` | Team today | Read-only section | 14 | — |
+| `hom.today.noJobs` | No jobs for you today. | Empty | 30 | — |
+| `hom.row.markReady` | {count, plural, one {# laptop passed inspection} other {# laptops passed inspection}} · Mark ready | X23 (HOM-056) | 50 | `count` |
+| `hom.action.markReady` | Mark ready | X23 action | 12 | — |
+| `hom.home.greeting` | Good morning, {name} | S01 greeting line (HOM-049) | 30 | `name` |
+| `hom.setup.slot` | Finish setting up | Heading of the checklist card in the Needs you slot (HOM-050) | 24 | — |
 | `hom.reports.title` | Reports | S05 title; sidebar uses `shl.nav.reports` | 12 | — |
 | `hom.reports.noExports` | No exports yet. Prepare your first one. | First run | 50 | — |
 | `hom.reports.retention` | Files are kept for 7 days. | Note (HOM-040) | 36 | — |
@@ -515,7 +555,7 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 
 | Check | HOM-S01 | HOM-S02 | HOM-S03 | HOM-S04 | HOM-S05 | HOM-S06 |
 |---|---|---|---|---|---|---|
-| Focus order defined | ✓ (title → tiles → Needs you → Due back) | ✓ (header → scope line → tiles → Next) | ✓ (title → rows) | ✓ (segment tabs → rows) | ✓ (heading → New export → table) | ✓ (trapped in dialog; first field = date range) |
+| Focus order defined | ✓ (title → plan banner → Needs you → tiles → Due back) | ✓ (header → Fix first → Next job → chips → My jobs → Scan button) | ✓ (title → rows) | ✓ (segment tabs → rows) | ✓ (heading → New export → table) | ✓ (trapped in dialog; first field = date range) |
 | Keyboard path (web): all actions without a mouse | ✓ (tile and row are links; Enter) | ✓ | ✓ | ✓ (arrow keys between tabs) | ✓ (row → Download) | ✓ (Esc closes) |
 | Accessible names / labels | ✓ (tile: "{label}: {count}", `common.count.label`; row: severity + title + action) | ✓ | ✓ | ✓ | ✓ | ✓ (estimate announced) |
 | Polite live region for status and errors | ✓ (stale and offline changes; no chatter on tick) | ✓ | ✓ | ✓ | ✓ (export status change) | ✓ (progress, errors, "ready") |
@@ -524,14 +564,14 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | Reduced motion | ✓ (no count-up animation) | ✓ | ✓ | ✓ | ✓ (static progress) | ✓ |
 | 200% text without clipping | ✓ (tiles wrap to 2 columns; row text wraps) | ✓ | ✓ | ✓ | ✓ (table scrolls horizontally) | ✓ |
 | Errors associated with fields | n/a | n/a | n/a | n/a | n/a | ✓ (range, customer, asset) |
-| Scan / signature alternatives | n/a | ✓ (header Scan and the bottom Scan dock both open the sheet with manual serial entry, SHL-004, HOM-046) | n/a | n/a | n/a | ✓ (asset by search as well as scan) |
+| Scan / signature alternatives | n/a | ✓ (the Scan button opens the sheet with manual serial entry, SHL-004, HOM-046; on web the header Scan does) | n/a | n/a | n/a | ✓ (asset by search as well as scan) |
 
 ### 6.7 Responsive behaviour
 
 | Screen | Web xl ≥1280 | Web lg 1024 | Web md 768 | Web < md | Link 360–480 | Mobile compact < 380dp | Mobile regular |
 |---|---|---|---|---|---|---|---|
-| HOM-S01 | 5 tiles in a row; Needs you and Due back side by side | same; Due back below | tiles 3 + 2; one column | tiles 2 per row; stacked | n/a | tiles 2 per row; rows stacked | tiles 2 per row (3 + 2 on wide phones) |
-| HOM-S02 | 3 tiles; Next list beside | same | one column | one column | n/a | 3 tiles shrink to 1 column of tiles with 48dp rows; Scan dock 56dp full width above the tab bar | 3 tiles in a row; Scan dock full width |
+| HOM-S01 | Needs you full width, then 5 tiles in a row, then Due back | same | tiles 3 + 2; one column | tiles 2 per row; stacked | n/a | tiles 2 per row; rows stacked | tiles 2 per row (3 + 2 on wide phones) |
+| HOM-S02 | 3 tiles; Next list beside (mobile Today: one column) | same | one column | one column | n/a | 3 tiles shrink to 1 column of tiles with 48dp rows; Scan dock 56dp full width above the tab bar | 3 tiles in a row; Scan dock full width |
 | HOM-S03 | One column, 880px max | same | same | full width | n/a | full width rows | full width rows |
 | HOM-S04 | Segment tabs; table | same | cards | cards | n/a | cards; tabs scroll | cards |
 | HOM-S05 | Card + table, 960px max | same | table hides "Rows" | stacked list | n/a | n/a (web only) | n/a |
@@ -542,7 +582,7 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | Screen | Works offline? | "Needs connection" actions | owner | operations | warehouse | technician |
 |---|---|---|---|---|---|---|
 | HOM-S01 | Yes (replica); online-only rows omitted with a note | none (navigation only) | full | full (rows they may act on) | hidden (sees S02) | hidden (sees S02) |
-| HOM-S02 | Yes (replica); the Scan dock works offline | none | hidden (sees S01) | hidden (sees S01) | full (work queue) | full (own INSPECT and REPAIR) |
+| HOM-S02 | Yes (replica); the Scan button works offline; mark ready and approvals need a connection | none | hidden (sees S01) | hidden (sees S01) | full (work queue) | full (own INSPECT and REPAIR) |
 | HOM-S03 | Yes (replica); online-only rows omitted with a note | none | full | full | hidden | hidden |
 | HOM-S04 | Yes (replica) | none | read-only | read-only | full (start own items) | full (start own items) |
 | HOM-S05 | Last list only | New export, Download | full | full | hidden | hidden |
@@ -576,11 +616,11 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | HMT-018 | e2e-web | **Given** six rentals with units due in days 0..8 **when** S01 loads **then** Due back this week shows at most 5 rows ordered by date, excludes day 7+, and "Open due list" opens GP-S06. | HOM-016 |
 | HMT-019 | integration | **Given** the Home DOM and tab tree on web and mobile **when** scanned **then** there is no bell, inbox, unread count, badge on Home, total row count or event list, and More carries only the sync count. | HOM-017 |
 | HMT-020 | integration | **Given** messaging disabled **then** X20 does not exist. **Given** it enabled and a customer reply with no later outbound message **then** one row exists for that rental with no text, sender or number; **when** staff reply **then** the row disappears. Same gate for X21. | HOM-018 |
-| HMT-021 | e2e-web | **Given** an organization with zero assets **then** Home shows the first-run `EmptyState` with one action. **Given** assets and nothing to resolve **then** it shows "Nothing needs you right now" with the last-updated time. | HOM-019 |
-| HMT-022 | e2e-web | **Given** the owner **when** Home loads **then** order is tiles, Needs you, Due back this week. | HOM-020 |
-| HMT-023 | e2e-web | **Given** an operations user **when** Home loads **then** order is Today strip, Needs you (only rows they may act on), Due back, fleet tiles; owner-only rows (X19) are absent. | HOM-021 |
-| HMT-024 | e2e-mobile | **Given** a warehouse user, offline **when** Home opens **then** it shows Dispatches today, Returns today and In inspection from the replica, a Next list with their own items first, no money and no customer contact, and Scan in the header. | HOM-022, HOM-028 |
-| HMT-025 | e2e-mobile | **Given** a technician **when** Home opens **then** there are 4 tabs, three tiles (Inspections, Repairs, Waiting for parts), a Next up list of only their assigned INSPECT and REPAIR actions, and the scope line "Counts cover only the work assigned to you." | HOM-023, HOM-025 |
+| HMT-021 | e2e-web | **Given** an organization with zero assets **then** Home shows the first-run `EmptyState` with one action. **Given** assets and nothing to resolve **then** it shows "Nothing needs you right now" with the last-updated time. **Amended 2026-10-30, design:** as one collapsed line with no empty card. | HOM-019 |
+| HMT-022 | e2e-web | **Given** the owner **when** Home loads **then** order is tiles, Needs you, Due back this week. **Amended 2026-10-30, design:** the order is greeting and freshness, plan banner, Needs you, tiles, Due back this week. | HOM-020, HOM-049 |
+| HMT-023 | e2e-web | **Given** an operations user **when** Home loads **then** order is Today strip, Needs you (only rows they may act on), Due back, fleet tiles; owner-only rows (X19) are absent. **Amended 2026-10-30, design:** the order is greeting, Needs you, Today strip with the fleet as one ledger line, Due back. | HOM-021, HOM-049 |
+| HMT-024 | e2e-mobile | **Given** a warehouse user, offline **when** Home opens **then** it shows Dispatches today, Returns today and In inspection from the replica, a Next list with their own items first, no money and no customer contact, and Scan in the header. **Amended 2026-10-30, design:** mobile shows Today (HOM-053): chips, the Next job card and the Scan button, with no header Scan. | HOM-022, HOM-028, HOM-053 |
+| HMT-025 | e2e-mobile | **Given** a technician **when** Home opens **then** there are 4 tabs, three tiles (Inspections, Repairs, Waiting for parts), a Next up list of only their assigned INSPECT and REPAIR actions, and the scope line "Counts cover only the work assigned to you." **Amended 2026-10-30, design:** on mobile the tabs are Today and More and the tiles are count chips. | HOM-023, HOM-025, HOM-054 |
 | HMT-026 | integration | **Given** a mix of DELIVER, COLLECT, RETURN, INSPECT, REPAIR and blocked actions **when** each role opens the segments **then** each tile number equals the number of rows in its HOM-S04 segment, overdue items are tagged not hidden, and a technician's segments hold only their own items. | HOM-024 |
 | HMT-027 | integration | **Given** a technician whose sync scope holds 3 of 40 org actions **when** counts are computed **then** they equal 3, no other action leaks into any count or row, and the scope line is shown. | HOM-025, HOM-044 |
 | HMT-028 | integration | **Given** each role **when** the shell mounts Home **then** the `home-and-reports` slot is used, the shell contains no role-specific Home markup, and the routes of §4.3 resolve for the roles that may open them. | HOM-026 |
@@ -610,11 +650,21 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | HMT-052 | a11y | **Given** S01..S06 on web and mobile **when** axe runs and text is scaled to 200% **then** there are no violations and no clipping; tiles are spoken "{label}: {count}", and a stale change is announced once. | HOM-007, HOM-019, HOM-028 |
 | HMT-053 | visual | **Given** the tiles and rows in light and dark, in `en-IN` and `hi-IN` **when** compared **then** severity and derived labels show icon and text, never colour alone, and layout holds at 40% expansion. | HOM-003, HOM-033 |
 | HMT-054 | e2e-mobile | **Given** warehouse and technician **when** mobile Home opens **then** a full-width Scan button of at least 56dp sits directly above the tab bar and below "Start", the header Scan control is still present, both open the `ScanSheet` in lookup `single` mode with manual serial entry, the dock works offline, hides while the keyboard is open, and Home still has exactly one primary action. **Given** owner and operations Home, Needs you, Today's queue and web **then** no Scan dock is shown. | HOM-046, HOM-022, HOM-023 |
-| HMT-055 | a11y | **Given** HOM-S02 with a screen reader and at 200% text **when** it is walked **then** the dock is reached after the Next list, is labelled "Scan", stays at least 56dp, covers no list row, and the camera-denied state disables it with `shl.scan.denied` as visible text. | HOM-046 |
-| HMT-056 | visual | **Given** HOM-S02 for warehouse and technician at 360dp and 412dp, light and dark, `en-IN` and `ta-IN` **when** snapshots are taken **then** the dock, the Start action and the tab bar do not overlap or clip and match the baselines. | HOM-046 |
+| HMT-055 | a11y | **Given** HOM-S02 with a screen reader and at 200% text **when** it is walked **then** the dock is reached after the Next list, is labelled "Scan", stays at least 56dp, covers no list row, and the camera-denied state disables it with `shl.scan.denied` as visible text. **Amended 2026-10-30, design:** the Scan button is the primary (ink) and follows the Next job card and My jobs. | HOM-046 |
+| HMT-056 | visual | **Given** HOM-S02 for warehouse and technician at 360dp and 412dp, light and dark, `en-IN` and `ta-IN` **when** snapshots are taken **then** the dock, the Start action and the tab bar do not overlap or clip and match the baselines. **Amended 2026-10-30, design:** the Scan button, the Next job card and the tab bar do not overlap or clip. | HOM-046 |
 | HMT-057 | integration | **Given** a rental with one billing period whose start date was 2 days ago and no charge, and another whose period started today **when** the owner, operations, warehouse and technician load Needs you online **then** only the owner gets one X22 row naming the first rental and the period start, with no amount; **when** the job posts the period **then** the row disappears at the next evaluation; **offline** it is omitted (HOM-030). (Wave 7) | HOM-047, HOM-030 |
 | HMT-058 | integration | **Given** posted rent, period, `tax` and late-fee charges, a reversal, a deposit and an estimated amount **when** the owner exports `posted_charges` for a `posted_on` range **then** the file has one row per charge and per reversal with the Appendix B.2 columns, the reversal negative with `reverses_entry_id`, period dates on period charges, and no deposit, estimate or scheduled row; operations and a user without `finance.read` full get `FORBIDDEN`; the BOM, quoting, injection neutralisation, 200,000-row cap, 5-minute URL and 7-day expiry of HOM-037..042 hold. (Wave 7) | HOM-048 |
 | HMT-059 | integration | **Given** a first `posted_charges` export with "not exported before" on **when** a second export of an overlapping range runs **then** it contains only entries not in the first; with the filter off it contains all; the export log is append-only and the ledger row count is unchanged; a failed export writes no log rows. (Wave 7) | HOM-048 |
+| HMT-060 | e2e-web | **Given** the owner and an operations user with and without any Needs you rows **when** Home loads **then** the owner sees greeting and freshness, the plan banner, Needs you, the fleet tiles and Due back in that order, operations sees greeting, Needs you, the Today strip with a one-line fleet and Due back, and an empty Needs you is one line, not a card; rows stay derived with no dismiss control. (2026-10-30, design) | HOM-049, HOM-008 |
+| HMT-061 | e2e-web | **Given** a not-yet-activated organization with assets, and another with none **when** the owner opens Home **then** the grouped checklist card sits in the Needs you slot and the slot returns to Needs you after activation; with no assets the first-run `EmptyState` supplies the primary and the card shows its next step as a link. (2026-10-30, design) | HOM-050, HOM-019 |
+| HMT-062 | e2e-web | **Given** an EXTEND action in `requested` **when** the owner opens its X03 row **then** the extension dialog opens over Home preset with the request, Home stays underneath, and the row leaves on the next sync once the request is proposed, declined or cancelled. (2026-10-30, design) | HOM-051, HOM-009 |
+| HMT-063 | e2e-web | **Given** a pending charge and an action approval, one proposed by the viewer **when** the owner opens each approval row **then** the review (RF-S08, SA-S04) opens as a sheet over Home, closing returns to the same scroll position, the proposer's own item shows no Approve, Home itself sends no command (HMT-009), and one approval posts exactly one `charge_posted` or one approval event. (2026-10-30, design) | HOM-052, HOM-013, HOM-010 |
+| HMT-064 | e2e-mobile | **Given** each role on a phone, online and offline **when** Today opens **then** it shows header, Fix first (when a command was not accepted), Needs your approval (owner, operations), the Next job card with Start or Continue as secondary, My jobs grouped Overdue, Today, Later, Team today read-only and the scope line, all from the replica; Start sends `action.start` only when needed and opens the job's step; there is no Actions tab and the first tab is labelled Today. (2026-10-30, design) | HOM-053, HOM-022, HOM-023, HOM-026 |
+| HMT-065 | e2e-mobile | **Given** Today with jobs in several segments **when** a count chip is tapped **then** the list filters in place, each chip's count equals its rows (the HMT-026 invariant), a second tap clears the filter, and a screen reader hears "{label}: {count}". (2026-10-30, design) | HOM-054, HOM-024 |
+| HMT-066 | e2e-mobile | **Given** an owner and an operations user with approvals of several kinds **when** Today opens **then** Needs your approval lists action approvals and deposit deductions, omits pending charges and vendor costs, shows no fleet tiles, Due back or full Needs you, opens each review online only ("Needs connection" offline), and a proposer sees no Approve on their own item. (2026-10-30, design) | HOM-055, HOM-013 |
+| HMT-067 | integration | **Given** a technician, an operations user and a warehouse user, with 3 passed inspections **when** Home and Today are read online and offline **then** X23 "3 laptops passed inspection · Mark ready" shows for the users who hold `inspection.markReady` (technician only for their own INSPECT), not for warehouse, is omitted offline and listed in "Some items need a connection", and leaves once the units are marked ready. (2026-10-30, design) | HOM-056, HOM-030 |
+| HMT-068 | visual | **Given** Today and Home rows with on-time, synced, assigned and passed items and with overdue, not-accepted and blocked items **when** snapshots are taken in light and dark **then** normal rows carry the `quiet` stamp with icon and text and no tint, and only the exceptions carry state colour. (2026-10-30, design) | HOM-057 |
+| HMT-069 | e2e-mobile | **Given** Today and every other mobile screen **when** each renders **then** Scan a laptop is the ink primary only on Today, no other primary competes with it, Start is secondary in the Next job card, the header has no Scan control on Today, and the Scan button hides while the keyboard is open and works offline. (2026-10-30, design) | HOM-046, HOM-053 |
 
 Tests cover the happy path and every failure path (HMT-038..047), offline (HMT-024, 030, 032, 048), a revoked permission (HMT-047, 050), tenant isolation (HMT-027, 039, 047, 049), §5.2 scenario #6 (HMT-051) and the UI states of §6.4 (HMT-021, 029..032, 052).
 
@@ -638,7 +688,7 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 9. Traceability
 
-All 48 requirements (HOM-001…048) are proven by at least one test (HMT-001…059); the amended HOM-022 and HOM-023 and the new HOM-046 are proven by HMT-054, HMT-055 and HMT-056; the Wave 7 integration additions HOM-047 and HOM-048 (and the amended HOM-030) by HMT-032 and HMT-057…059. Every test proves at least one requirement. Every screen (HOM-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
+All 57 requirements (HOM-001…057) are proven by at least one test (HMT-001…069); design changes 2026-10-30: HOM-049 by HMT-060; HOM-050 by HMT-061; HOM-051 by HMT-062; HOM-052 by HMT-063; HOM-053 by HMT-064; HOM-054 by HMT-065; HOM-055 by HMT-066; HOM-056 by HMT-067; HOM-057 by HMT-068; the amended HOM-046 by HMT-055, HMT-056 and HMT-069; the amended HOM-019, HOM-020, HOM-021, HOM-022, HOM-023, HOM-024 by HMT-021, HMT-022, HMT-023, HMT-024, HMT-025 and HMT-026; the amended HOM-010 by HMT-063; the amended HOM-026 by HMT-064; the amended HOM-022 and HOM-023 and the new HOM-046 are proven by HMT-054, HMT-055 and HMT-056; the Wave 7 integration additions HOM-047 and HOM-048 (and the amended HOM-030) by HMT-032 and HMT-057…059. Every test proves at least one requirement. Every screen (HOM-S01…S06) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8.
 
 ## Appendix A: Exception catalogue
 
@@ -648,7 +698,7 @@ The **single source** of "Needs you" row types (HOM-011). Each row is derived (H
 |---|---|---|---|---|---|---|---|---|---|
 | X01 | Units overdue | rental-golden-path (GP-020, GP-051) | `out` unit whose line end date is before today (org timezone), not returned | Per rental | "Create COLLECT" → GP-S06 prefilled; "Open COLLECT" → SA-S02 if one is open | owner, operations (`rental.read`, `action.propose`) | replica | attention | All lines returned, or the end date moves (GP-051) |
 | X02 | Approvals waiting | smart-actions (SA-049), rental-finance (charges), vendors (VEN-046 cost) | `proposed` action or amendment, pending charge, or vendor cost over estimate that this user may approve and did not propose | Aggregate | "Review" → SA-S04 / RF-S08 / VEN-S10 (oldest first) | owner; operations where policy allows (`action.approve` scoped) | replica; charges online | warning | Decided, withdrawn, or no longer approvable by this user |
-| X03 | Request awaiting review | extensions (EXN-040), service-and-replacement | `requested` EXTEND (date request) or `requested` REPAIR/REPLACE (fault report) | Per request | "Review" → EXN-S03 / SVC-S03 | owner, operations (`action.read`) | replica | warning | Proposed, declined or cancelled |
+| X03 | Request awaiting review | extensions (EXN-040), service-and-replacement | `requested` EXTEND (date request) or `requested` REPAIR/REPLACE (fault report) | Per request | "Review" → the extension dialog over Home preset with the request (EXN-S01 from EXN-S03, HOM-051; amended 2026-10-30, design) / SVC-S03 | owner, operations (`action.read`) | replica | warning | Proposed, declined or cancelled |
 | X04 | Action overdue | smart-actions (SA-038) | Open action with due time before now; excludes COLLECT/RETURN already covered by X01 | Per action | "Open" → SA-S02 | owner, operations (`action.read`) | replica | warning | Completed, cancelled, or due time moved |
 | X05 | Action blocked | smart-actions (SA-049) | Action `blocked`, with `action.blocked_reason` | Per action | "Open" → SA-S02 | owner, operations (`action.read`) | replica | warning | Unblocked, completed or cancelled |
 | X06 | No assignee in team | workspace-and-team (WSP-018), smart-actions (SA-037) | Open action whose assignee's membership is not active | Per action | "Reassign" → SA-S06 | owner, operations (`action.assign`) | replica | warning | Reassigned, completed or cancelled |
@@ -668,8 +718,9 @@ The **single source** of "Needs you" row types (HOM-011). Each row is derived (H
 | X20 | Customer wrote back | rental-messaging (MSG-006), IP-gated | Open subject whose latest message is inbound with no later outbound | Per rental, asset or action | "Open conversation" → MSG-S01 | owner, operations (`conversation.read`) | per MSG-006 | info | Staff reply, or subject closed |
 | X21 | Callbacks to make | ai-voice-receptionist (AVR-032, AVR-047), IP-gated | Calls with callback flag `needed` or `scheduled` | Aggregate | "Open calls" → AVR-S01 | owner, operations (`call.review`) | online | info | Callback `done` or `cancelled` |
 | X22 | Rent not posted (Wave 7) | rental-finance (RF-057), recurring-billing-and-swaps (RBS-017) | A live billing period whose start date is at least one full day in the past, with no live charge, on a line that is not `released` | Per rental | "Open schedule" → RBS-S01 in RF-S09 | owner (`finance.read` full) | online (RF-043) | warning | The period is posted, superseded or reposted |
+| X23 | Laptops passed inspection (2026-10-30, design) | rental-golden-path (GP-S09, `inspection.markReady`) | Units whose last inspection passed and that are not yet marked ready, for a viewer who may mark ready | Aggregate (per user's scope) | "Mark ready" → the Mark-ready step of GP-S09 (online-only) | owner, operations (`inspection.markReady`); technician for their own INSPECT | online (`inspection.markReady` is online-only) | info | Units marked ready, or the inspection no longer counts |
 
-Granularity for aggregate rows (X02, X08, X19, X21) shows a count inside its own sentence only. X22 shows no amount. No row type shows a count of other rows.
+Granularity for aggregate rows (X02, X08, X19, X21, X23) shows a count inside its own sentence only. X22 shows no amount. No row type shows a count of other rows.
 
 ## Appendix B: Export columns
 

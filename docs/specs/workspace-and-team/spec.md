@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Approved (founder, 2026-10-30). Its ADRs are Accepted (0006, 0010, 0015, 0016); its §8 proposed defaults are accepted. The Appendix A.21 platform-operator rows take effect with platform-admin-and-support and the provisional ADR-0019, not with this approval. Open integration-queue items that touch this spec (#57, #65, #84, #94, #103, #108) are resolved before the requirements they affect are built.
 - **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7: org lifecycle, legal acceptance, account deletion, solo-owner approval, onboarding merge)
+- **Amended (design):** Amended after approval 2026-10-30 (design changes, founder-accepted); status stays Approved. Applied: WSP-C3 of [spec-change-list](../../design/spec-change-list.md) §9 (English and Hindi at launch on the field app, H-33 #3), marked "(amended 2026-10-30, design; founder-accepted)". The other rows addressed to this spec (SC-WSP-01, WSP-C1, WSP-C2) are not applied until the founder accepts them. Test WST-073 is new. No new command, error code or permission key.
 - **PRD IDs owned:** FND-01, FND-02, CFG-01
 - **PRD IDs contributed:** ACT-04 (approval points and thresholds), FND-06 (audit events for membership, roles, settings), §9.2 identity and tenant isolation, BIZ-09 and BIZ-10 (trial at creation and lifecycle hooks; billing rules are SUB's), BIZ-16 (hooks only; owned by privacy-terms-and-data-lifecycle)
 - **§5.2 scenarios tested:** none directly. WST-016 supports CMD-021 (permission revoked while commands are queued).
@@ -124,7 +125,7 @@ Today this means shared spreadsheet logins and WhatsApp groups nobody can remove
 
 | ID | Requirement | Type | Tag | PRD |
 |---|---|---| --- |---|
-| WSP-026 | The system shall let every user edit their display name and preferred language from the 7 supported locales (`en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`; H-24). | ubiquitous | v1.x | §2.2 |
+| WSP-026 | The system shall let every user edit their display name and preferred language from the 7 supported locales (`en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`; H-24) as each locale ships. At launch the field app (mobile) offers English and हिन्दी (`en-IN`, `hi-IN`; H-33 #3) and the office web app ships English; the picker lists only the locales that have shipped for that app, and the other five are added as each ships. (amended 2026-10-30, design; founder-accepted) | ubiquitous | v1 | §2.2 |
 | WSP-027 | The system shall list a user's own active sessions with device name, platform, sign-in time and last activity (no location), and let them revoke any session other than the current one. | ubiquitous | v1.x | §9.4 |
 | WSP-028 | When an owner revokes all sessions of a member, the system shall end those sessions immediately, without removing the membership. | event | v1 | §9.4 |
 | WSP-029 | If a session expires from inactivity (WSP-OQ-03), then the system shall require sign-in again, and the device's queued commands follow CMD-019. | unwanted | v1 | §9.2 |
@@ -473,7 +474,7 @@ Web S10
 
 - **Content:**
   1. Display name
-  2. Language: a picker with the 7 locales, each shown in its own script (English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ, मराठी, বাংলা). Changing it re-renders immediately; stored data is unchanged
+  2. Language: a picker with the locales shipped for this app, each shown in its own script. At launch the field app offers English and हिन्दी; the full list of 7 (English, हिन्दी, తెలుగు, தமிழ், ಕನ್ನಡ, मराठी, বাংলা) applies as each locale ships (WSP-026; amended 2026-10-30, design; founder-accepted). Changing it re-renders immediately; stored data is unchanged
   3. Sessions list: this device first, labelled "This device"; each other session has "Sign out"
   4. Sign out (CMD-029 dialog)
   5. Legal: the user's accepted versions (read-only list; LGL-004) and, in a danger zone, "Delete account" opening LGL-S03 (WSP-050; amended 2026-10-29, Wave 7)
@@ -706,7 +707,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WST-024 | integration | **Given** the approval policy **when** an attempt is made to turn off deposit adjustment **then** it is rejected `VALIDATION_FAILED`. Other points toggle, and thresholds are saved in paise. | WSP-023 |
 | WST-025 | integration | **Given** any approval point **when** the proposer tries to approve their own proposal **then** `FORBIDDEN`, under every policy configuration. **Amended 2026-10-29, Wave 7 (default, pending D-1):** "under every policy configuration" holds except the solo-owner exception tested in WST-056..060; with two eligible approvers or a non-owner proposer the answer is still `FORBIDDEN` with no `solo_eligible`. | WSP-024, WSP-053 |
 | WST-026 | integration | **Given** policy v2 and a pending proposal evaluated under v2 **when** v3 is saved **then** the proposal still records v2, and approved decisions are unchanged. | WSP-025 |
-| WST-027 | e2e-mobile | **Given** a user **when** they change their display name **then** it shows across the app. **When** they pick తెలుగు **then** the whole UI switches to Telugu and serials and amounts stay in Latin digits. | WSP-026 |
+| WST-027 | e2e-mobile | **Given** a user **when** they change their display name **then** it shows across the app. **When** they pick తెలుగు (once Telugu ships) **then** the whole UI switches to Telugu and serials and amounts stay in Latin digits. **Amended 2026-10-30, design; founder-accepted:** the launch picker is checked in WST-073. | WSP-026 |
 | WST-028 | e2e-web | **Given** a user signed in on 3 devices **when** they open Sessions **then** 3 rows show, without location, the current one labelled "This device" and not revocable. Revoking another ends it on the next request. | WSP-027 |
 | WST-029 | integration | **Given** a member with 2 sessions **when** an owner uses "Sign out of all devices" **then** both sessions end and the membership remains. | WSP-028 |
 | WST-030 | e2e-mobile | **Given** an idle session past the inactivity limit **when** the app opens **then** sign-in is required, and queued commands are kept (CMD-019). | WSP-029 |
@@ -752,6 +753,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | WST-070 | integration | **Given** an operations, a warehouse and a technician user **when** each sends `org.close.request`, `org.reopen`, or reads security notices **then** `FORBIDDEN`; `legal.accept` and `account.delete.request` succeed for all roles. | WSP-032, WSP-047, WSP-050 |
 | WST-071 | review | **Given** the §5.x integrator list **then** every new key, error and matrix wording change is present in the registry or Appendix A after the integrator merge. *Verified by review* (integrator checklist). | WSP-019, WSP-040, WSP-053 |
 | WST-072 | integration | **Given** invites accepted, revoked and expired 89 and 91 days ago, sign-in codes expired 2 days and 2 hours ago, and sessions revoked 29 and 31 days ago with a device and push registration **when** `retention.run` runs **then** only the 91-day invites have a pseudonymised email (role, inviter, times and outcome kept), the 2-day code is deleted, the 31-day session and its device and push registration are deleted, the log holds counts only, and a second run changes nothing. (Wave 7) | WSP-060 |
+| WST-073 | e2e-mobile | **Given** the field app at launch **when** a user opens Profile & sessions **then** the picker offers English and हिन्दी, each in its own script, and no other locale; **when** they pick हिन्दी **then** the whole field UI switches to Hindi at once, serials and amounts stay in Latin digits, stored data is unchanged, and the choice persists across restart; **given** the office web app at launch **then** it shows English only. (2026-10-30, design; founder-accepted) | WSP-026 |
 
 ## 8. Open questions
 
@@ -774,7 +776,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 
 ## 9. Traceability
 
-All 60 requirements (WSP-001…060) are proven by at least one test (WST-001…072; WSP-060 by WST-072) or marked *verified by review* (WST-071 for the registry and matrix merge). Every test proves at least one requirement. Every screen (WSP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8; WSP-S03 is retired and merged into WSP-S04 (amended 2026-10-29, Wave 7).
+All 60 requirements (WSP-001…060) are proven by at least one test (WST-001…073; WSP-060 by WST-072; the amended WSP-026 by WST-027 and WST-073) or marked *verified by review* (WST-071 for the registry and matrix merge). Every test proves at least one requirement. Every screen (WSP-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8; WSP-S03 is retired and merged into WSP-S04 (amended 2026-10-29, Wave 7).
 
 ## Appendix A: Default role × permission matrix
 

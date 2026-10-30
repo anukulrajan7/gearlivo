@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7 integration: the "Powered by" badge with referral code BIZ-31 from [marketing-site-and-free-tools](../marketing-site-and-free-tools/spec.md) §5.z; link-token and link-OTP retention from [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A rows R22 and R23, conflict C14). New requirements LNK-051 and LNK-053 (tag `v1`) and LNK-052 (tag `v1.x`); new tests LNT-054…LNT-056.
+- **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-LNK-01, SC-LNK-02 and LNK-C1 (H-33 #3 and #4: English and Hindi on link pages, one-way sharing through the OS share sheet). SC-LNK-01 and LNK-C1 are the same change and are applied once. Changed requirements are marked "(amended 2026-10-30, design)"; new requirements LNK-054 and LNK-055 carry the tag `v1`; new tests are LNT-057…061. No new command, error code or permission key. Status stays Draft.
 - **PRD IDs owned:** CUS-04, BIZ-31 ("Powered by" badge; proposed ID, owned here once the founder adopts D-13)
 - **PRD IDs contributed:** HND-03 / GP-017, GP-018 (acknowledgement links), EVD-014 (vendor upload links), SRV-01 (issue report page), VND-03 (vendor link), §5.1 #10 (external links are scoped, expire, can be revoked), §9.2 identity and tenant isolation
 - **§5.2 scenarios tested:** #11 Vendor link forwarded to third party (the generic mechanism; [vendors](../vendors/spec.md) and [rental-golden-path](../rental-golden-path/spec.md) test their own uses)
@@ -153,10 +154,10 @@ Server-side checks are listed in §4. A hidden button is not a permission check;
 |---|---|---|---| --- |
 | LNK-045 | The link pages shall use `LinkPageShell` and `OtpStep` and render exactly the shell's four states (valid, OTP, invalid, done); the code for this spec in the link bundle shall keep it at or under 150 KB gzipped (SHL-035) and shall import nothing from the SDK sync or admin code. | ubiquitous | SHL-035, SHL-038 | v1 |
 | LNK-046 | The web Links panel shall list a record's links with purpose, state `StateBadge`, recipient name, whether a code is required, expiry in organization time, uses, last opened and issuer, never any part of a token, and shall let a user with `link.revoke` revoke an `active` link after a `ConfirmDangerous` that states the consequence. "Last opened" is informational and does not prove a person opened the link. | ubiquitous | CUS-04 | v1 |
-| LNK-047 | The issue dialog shall let the user choose only purposes valid for the record, a verified contact, expiry (preset or date) and, where allowed, uses and OTP; shall tell them when it will replace an active link (LNK-008); and shall show the URL once with Copy and, optionally, "Email it", with a warning that it cannot be shown again. | ubiquitous | CUS-04 | v1 |
-| LNK-048 | The link pages shall be designed at 360 to 480 px first, with 44 px targets, one `h1` per state, focus moved to the `h1` on state change, a polite live region for status and errors, OTP autofill (`autocomplete="one-time-code"`), no horizontal scroll at 200% text, and state never shown by colour alone. | ubiquitous | §9.4 | v1 |
+| LNK-047 | The issue dialog shall let the user choose only purposes valid for the record, a verified contact, expiry (preset or date) and, where allowed, uses and OTP; shall tell them when it will replace an active link (LNK-008); and shall show the URL once with Share link, Copy link and, optionally, "Email it" (LNK-054), with a warning that it cannot be shown again. (amended 2026-10-30, design) | ubiquitous | CUS-04 | v1 |
+| LNK-048 | The link pages shall be designed at 360 to 480 px first, with 44 px targets, one `h1` per state, focus moved to the `h1` on state change, a polite live region for status and errors, OTP autofill (`autocomplete="one-time-code"`), no horizontal scroll at 200% text, and state never shown by colour alone. Layouts shall also hold at Devanagari length and a 1.6 line height (LNK-055). (amended 2026-10-30, design) | ubiquitous | §9.4 | v1 |
 | LNK-049 | While the link page has no connection, it shall show "No connection" with a retry control and shall disable actions with the reason; it shall not queue or silently retry any submit (SHL-040). | state | SHL-040 | v1 |
-| LNK-050 | The link bundle shall load only these copy namespaces: `lnk.`, `exn.link.` (extensions link strings), `shl.link.` and `common.`, plus the link-page strings of any purpose spec that lists its namespace here. It shall not load the staff `exn.` strings or any other namespace, and the 150 KB budget (LNK-045) includes the `exn.link.` strings. | ubiquitous | SHL-035, SHL-038 | v1 |
+| LNK-050 | The link bundle shall load only these copy namespaces: `lnk.`, `exn.link.` (extensions link strings), `shl.link.` and `common.`, plus the link-page strings of any purpose spec that lists its namespace here. It shall not load the staff `exn.` strings or any other namespace, and the 150 KB budget (LNK-045) includes the `exn.link.` strings and the locale switcher of LNK-055. It shall load the strings of one locale at a time. (amended 2026-10-30, design) | ubiquitous | SHL-035, SHL-038 | v1 |
 ### 4.9 Badge and retention (added 2026-10-29, Wave 7)
 
 | ID | Requirement | Type | PRD | Slice |
@@ -164,6 +165,15 @@ Server-side checks are listed in §4. A hidden button is not a permission check;
 | LNK-051 | The link page footer (SHL-036) shall show the badge "Powered by Gearlivo" as a plain text link, with no script, image beacon or tracking parameter, to `https://<site>/`, or to `https://<site>/?ref=<code>` where the organization has a referral code (SUB-045; the code is opaque and names no organization), opened with `rel="noreferrer noopener"` (LNK-034). The badge shall carry no token, link id, organization id, contact data or other visitor data. It shall always show on the vendor purposes (`vendor_assignment`, `vendor_upload`). On the customer-facing purposes it shall show unless LNK-052 removes it. | ubiquitous | BIZ-31, §9.3 | v1 |
 | LNK-052 | Where the organization holds the plan feature `badge_removal` (the L2 add-on on Growth, or included in Advanced; default rule, pending D-6), read at render time from the plan catalogue of plans-and-subscription, the system shall hide the badge on customer-facing purposes only (`handover_ack`, `recipient_device_page`, `issue_report`, `extension_request`, `preference_opt_out`, and any later customer purpose). Vendor-purpose links shall always keep it, whatever the plan. | optional | BIZ-31 | v1.x |
 | LNK-053 | The retention job (`retention.run`, LGL-021) shall delete a link's token hash 30 days after the link expired or was revoked, keeping the link row's metadata (purpose, scope ids, state, times, uses count), which holds no personal data (LGL Appendix A row R22), and shall delete link OTP codes one day after their expiry (row R23). A token whose hash was deleted shall get the neutral invalid page (LNK-031), the same as any unknown token. | state | §5.1 #10, §9.4 | v1 |
+
+### 4.10 Design changes (2026-10-30)
+
+From [spec-change-list](../../design/spec-change-list.md) SC-LNK-01, SC-LNK-02 and LNK-C1 (H-33 #3, #4). They add a share action and a second language. The link stays scoped to one purpose and resource, expiring and revocable, with the purpose's OTP rule; nothing about scope, `max_uses`, OTP or revocation changes.
+
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---|---|
+| LNK-054 | Where a link is issued (the issue dialog LNK-S06 on web, and the staff flow of a purpose spec that issues one, for example the field handover for `handover_ack`), the result step shall offer "Share link" and "Copy link" beside "Email it", with the line "Works once, until {date}. Share it only with {name}." ("Until {date}. Share it only with {name}." when `max_uses` is not 1). "Share link" shall open the operating system or browser share sheet with the URL and no message field. Sharing is one-way: the system shall send nothing through WhatsApp or any messenger, read no replies, create no thread, read no contact list and store no share target; the share action itself shall write nothing. The issue rules are unchanged: the contact must still be verified for email (LNK-005), the OTP rule of the purpose still applies (LNK-007), the URL is shown once (LNK-010), and a forwarded link is covered by LNK-015 and LNK-016. Issuing stays online-only; offline, issue is disabled with "Needs connection", and an issued link can still be shared. | optional | CUS-04, §5.1 #10 | v1 |
+| LNK-055 | The link pages (LNK-S01…S04 under `/l/`) shall ship in English and Hindi (`en-IN`, `hi-IN`) at launch (H-33 #3). The page language shall be the recipient's preferred language if set, otherwise the organization default, and the page header shall carry a `LocaleSwitcher` (English, हिन्दी, each in its own script) that changes the language without a reload of the token flow and without exposing anything before `link.resolve`. The neutral invalid page (LNK-012) shall be available in both languages and shall name no organization. Layouts shall be tested at Devanagari length and a 1.6 line height with no clipping, and the email code (OTP) email shall use the same language. | ubiquitous | CUS-04, H-33 | v1 |
 
 ## 5. Commands
 
@@ -221,6 +231,7 @@ Each follows the envelope in LNK-022..027. This spec owns the envelope, checks o
 - **vendors:** own the vendor page; one assignment per link; `vendor_assignment` has `requires_otp` minimum true; scenario #11 tests there only the vendor-specific effects.
 - **evidence-video-ai:** declare `createUpload` non-consuming and `completeUpload` consuming (LNK-027).
 - **notifications:** add `notice.type = link_issued` (**vocabulary ask**); implement the encrypted-then-redacted outbox payload (LNK-009); send the confirmation notices of LNK-029; own `preference_opt_out`.
+- **purpose specs and app-shell (2026-10-30, design):** every purpose spec that lists link-page strings (rental-golden-path, extensions, vendors, service-and-replacement) supplies them in English and Hindi at launch (LNK-055); app-shell SHC-09 provides the `LocaleSwitcher` and the language rule; design-system provides the share-link pattern (`common.share.share`, `common.share.copy`, `common.share.forWhom`; DSC-32).
 - **vocabulary:** add `link.revoke_reason` = `manual` · `reissued` · `resource_closed`, and the audit actor types `link` and `system`.
 
 ## 6. UI/UX
@@ -231,12 +242,12 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| LNK-S01 | Recipient device page (valid state) | L | `/l/:token`, then `/l` after load | recipient | Per device: Report a problem | Emailed or shared link | LNK-011, LNK-014, LNK-039..044, LNK-048 |
-| LNK-S02 | Code step (OTP state) | L | same URL, state change | recipient, vendor | Continue | Link with `requires_otp` | LNK-014, LNK-017..021, LNK-048 |
-| LNK-S03 | Link not valid (invalid state) | L | same URL, state change | anyone | none (no data, no navigation) | Expired, revoked, used, unknown, wrong scope | LNK-012, LNK-020, LNK-031, LNK-037 |
-| LNK-S04 | Done (done state) | L | same URL, state change | recipient, vendor | none | After a consuming action | LNK-024, LNK-028 |
+| LNK-S01 | Recipient device page (valid state) | L | `/l/:token`, then `/l` after load | recipient | Per device: Report a problem | Emailed or shared link | LNK-011, LNK-014, LNK-039..044, LNK-048, LNK-055 |
+| LNK-S02 | Code step (OTP state) | L | same URL, state change | recipient, vendor | Continue | Link with `requires_otp` | LNK-014, LNK-017..021, LNK-048, LNK-055 |
+| LNK-S03 | Link not valid (invalid state) | L | same URL, state change | anyone | none (no data, no navigation) | Expired, revoked, used, unknown, wrong scope | LNK-012, LNK-020, LNK-031, LNK-037, LNK-055 |
+| LNK-S04 | Done (done state) | L | same URL, state change | recipient, vendor | none | After a consuming action | LNK-024, LNK-028, LNK-055 |
 | LNK-S05 | Links panel | W | Section on rental, recipient and action detail | owner, operations | Issue link | Record detail | LNK-046 |
-| LNK-S06 | Issue link (dialog) | W | Over LNK-S05 | owner, operations | Create link | LNK-S05; owning specs' "Send link" buttons | LNK-001..010, LNK-047 |
+| LNK-S06 | Issue link (dialog) | W (the same result step is reused by the field handover for `handover_ack`, LNK-054) | Over LNK-S05 | owner, operations | Create link | LNK-S05; owning specs' "Send link" buttons | LNK-001..010, LNK-047, LNK-054 |
 | LNK-S07 | Revoke link (confirmation) | W | Over LNK-S05 | owner, operations | Revoke link | LNK-S05 row | LNK-030, LNK-046 |
 
 ### 6.2 Per-screen spec
@@ -245,6 +256,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 - **Purpose:** answers "what do I have, and when is it due?" for the recipient (who has it, what's next).
 - **Content priority:**
+  0. Header: `LocaleSwitcher` (English · हिन्दी), the same on every link state (LNK-055)
   1. Org name (banner) and title "Your devices"
   2. Device cards: model, "Serial ending 4821", due date (with "Overdue" `StateBadge` if past), accessories issued
   3. Per-device fixed actions; "Acknowledge receipt" first when pending, otherwise "Report a problem"
@@ -256,7 +268,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 ```
 Link 360–480
 ┌──────────────────────────────┐
-│ Acme Rentals                 │
+│ Acme Rentals   English · हिन्दी│
 │ Your devices                 │
 ├──────────────────────────────┤
 │ Dell Latitude 5440           │
@@ -319,7 +331,7 @@ Web (lg+)
 - **Purpose:** create a link for the right person, scope and lifetime.
 - **Fields:** 1) Purpose (only valid for this record) 2) Send to (verified contacts only; others shown disabled with "No verified email") 3) Expires (24 hours · 72 hours · 7 days · pick a date; org timezone) 4) Uses (where allowed) 5) Ask for a code (locked on when the purpose requires it).
 - **Notes:** an inline note appears when an active link of the same purpose exists ("This replaces the active link").
-- **Primary:** "Create link". **Result step:** the URL in a read-only field, "Copy link" (primary), "Email it to {name}", and "You can't view this link again."
+- **Primary:** "Create link". **Result step:** the URL in a read-only field, "Share link" (primary; opens the share sheet, LNK-054), "Copy link", "Email it to {name}", the line "Works once, until {date}. Share it only with {name}.", and "You can't view this link again." (amended 2026-10-30, design)
 - **Data:** command `link.issue`.
 
 #### LNK-S07 Revoke link
@@ -349,6 +361,8 @@ Web (lg+)
 | LNK-S06 dialog | `Dialog`, `Form`, `Select`, `RadioGroup`, `Switch`, `Calendar` in `Popover` | n/a | `DateRangeField` (single-date), `PrimaryActionBar` | Calendar in org timezone |
 | LNK-S06 locked OTP switch | `Switch` disabled | n/a | `DisabledReason` | |
 | LNK-S06 URL result | `Input` readOnly + `Button` | n/a | — | Copy once |
+| LNK-S06 share | `Button` (Web Share API where available, else Copy link) | Android share sheet (field flow) | — | Share link, one-way; no message field; shows the scope line (LNK-054) |
+| LNK-S01..S04 language | `Select` or toggle | n/a | `LocaleSwitcher` | English, हिन्दी in their own scripts (LNK-055); counts toward the 150 KB budget |
 | LNK-S07 confirmation | `AlertDialog` | n/a | `ConfirmDangerous` | Consequence text |
 
 Screen coverage: LNK-S01 ✓ LNK-S02 ✓ LNK-S03 ✓ LNK-S04 ✓ LNK-S05 ✓ LNK-S06 ✓ LNK-S07 ✓ (all use the rows above).
@@ -364,7 +378,7 @@ Screen coverage: LNK-S01 ✓ LNK-S02 ✓ LNK-S03 ✓ LNK-S04 ✓ LNK-S05 ✓ LNK
 | LNK-S03 | n/a | the page itself | n/a | n/a | n/a | `shl.link.offline` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a (it is the error) |
 | LNK-S04 | n/a | n/a | n/a | `shl.link.done.title` + purpose body | n/a | page already loaded stays | n/a | n/a | the state itself | n/a | n/a | n/a | n/a | n/a |
 | LNK-S05 | table skeleton | `lnk.panel.empty` | n/a | rows | `StaleLabel` | read-only + banner | n/a | n/a | n/a | n/a | n/a | hidden for warehouse, technician | Issue disabled offline `common.needsConnection`; Revoke hidden unless `active` | `ErrorState` |
-| LNK-S06 | n/a | form | n/a | form | n/a | Create disabled `common.needsConnection` | "Creating…" | n/a | result step `lnk.issue.result.title` | `CONTACT_UNVERIFIED` → `lnk.error.contactUnverified`; `VALIDATION_FAILED` per field; `NOT_FOUND` → `common.notAvailable`; `FORBIDDEN` → `cmd.error.forbidden` | n/a | hidden without `link.issue` | Create until valid; OTP locked `lnk.issue.otpLocked`; unverified contacts `lnk.issue.noVerifiedContact` | `ErrorState` |
+| LNK-S06 | n/a | form | n/a | form | n/a | Create disabled `common.needsConnection`; Share and Copy of an already issued link still work | "Creating…" | n/a | result step `lnk.issue.result.title` with Share link | `CONTACT_UNVERIFIED` → `lnk.error.contactUnverified`; `VALIDATION_FAILED` per field; `NOT_FOUND` → `common.notAvailable`; `FORBIDDEN` → `cmd.error.forbidden` | n/a | hidden without `link.issue` | Create until valid; OTP locked `lnk.issue.otpLocked`; unverified contacts `lnk.issue.noVerifiedContact` | `ErrorState` |
 | LNK-S07 | n/a | n/a | n/a | dialog | n/a | Revoke disabled `common.needsConnection` | "Revoking…" | n/a | toast `lnk.revoke.done` | `NOT_FOUND` → `common.notAvailable`; `FORBIDDEN` → `cmd.error.forbidden` | n/a | hidden without `link.revoke` | n/a | `ErrorState` |
 
 ### 6.5 Copy
@@ -436,7 +450,11 @@ Shared link strings (`shl.link.loading`, `shl.link.offline`, `shl.link.retry`, `
 | `lnk.issue.result.once` | Copy it now. You can't view it again. | Warning | 50 | none |
 | `lnk.issue.copy` | Copy link | Button | 15 | none |
 | `lnk.issue.copied` | Link copied | Toast | 15 | none |
+| `lnk.issue.share` | Share link | Button; opens the OS or browser share sheet (LNK-054) | 15 | none |
+| `lnk.issue.shareScope` | Works once, until {date}. Share it only with {name}. | Line under the result buttons when `max_uses` is 1 (from `common.share.forWhom`, DSC-32) | 70 | `date`, `name` |
+| `lnk.issue.shareScopeMany` | Until {date}. Share it only with {name}. | Same line when `max_uses` is not 1 | 60 | `date`, `name` |
 | `lnk.issue.email` | Email it to {name} | Button; fixed system email | 30 | `name` |
+| `lnk.locale.switch` | Language | Accessible name of the `LocaleSwitcher` (LNK-055); the options are shown as English and हिन्दी | 12 | none |
 | `lnk.issue.emailed` | Link emailed to {name} | Toast | 40 | `name` |
 | `lnk.error.contactUnverified` | {name} has no verified email yet. Verify the contact first. | `CONTACT_UNVERIFIED` | 70 | `name` |
 | `lnk.revoke.confirm` | Revoke this link? Anyone holding it will see "This link isn't working" straight away. Anything already submitted stays. | `ConfirmDangerous` | 130 | none |
@@ -544,7 +562,7 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 | LNT-045 | integration | **Given** a page open for a recipient **when** a device is returned and another issued as a replacement **then** the next resolve drops the first and shows the second; **given** no devices **then** the empty state shows `lnk.device.empty.title` and the organization name. | LNK-044 |
 | LNT-046 | integration | **Given** the link bundle build **when** CI measures it **then** the JavaScript is at most 150 KB gzipped, imports no sync, database or admin module, and renders exactly the four states (valid, OTP, invalid, done). | LNK-045 |
 | LNT-047 | e2e-web | **Given** a rental with three links **when** operations opens the Links panel **then** purpose, `StateBadge`, recipient, code required, expiry in org time, uses, last opened and issuer show with no token fragment; Revoke appears only on `active` rows, opens `ConfirmDangerous` with the §6.5 text, and warehouse and technician do not see the panel. | LNK-046 |
-| LNT-048 | e2e-web | **Given** the Issue dialog **when** the user issues a link **then** only valid purposes and verified contacts are offered, OTP is locked on where required, the replace note shows when an active link exists, the URL appears once with Copy and Email it, and closing the dialog warns; reopening the panel shows no URL. | LNK-047, LNK-008 |
+| LNT-048 | e2e-web | **Given** the Issue dialog **when** the user issues a link **then** only valid purposes and verified contacts are offered, OTP is locked on where required, the replace note shows when an active link exists, the URL appears once with Share link, Copy link and Email it, and closing the dialog warns; reopening the panel shows no URL. **Amended 2026-10-30, design:** the Share link button and the scope line are present (LNT-057). | LNK-047, LNK-008 |
 | LNT-049 | a11y | **Given** LNK-S01..S04 at 360, 414 and 480 px and at 200% text **when** axe runs and a keyboard walks every action **then** there are no violations, no horizontal scroll, targets are at least 44 px for primary actions, focus lands on the `h1` at each state change, OTP autofill is offered, and state is never shown by colour alone. | LNK-048 |
 | LNT-050 | e2e-web | **Given** a link page **when** the connection drops and an action is tapped **then** "No connection" with retry shows, the action is disabled with the reason, nothing is queued, and no automatic retry fires on reconnect. | LNK-049 |
 | LNT-051 | e2e-web | **Given** a first-time recipient with an OTP link and a valid contact **when** they open the link, enter the emailed code, open the page and request an extension **then** the flow completes in 3 screens (code, page, done) and the staff panel then shows 1 use. | LNK-014, LNK-019, LNK-024, LNK-045 |
@@ -553,6 +571,11 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 | LNT-054 | e2e-web | **Given** a `vendor_assignment` link and a `recipient_device_page` link of an org with referral code `K7Q2` **when** each page renders **then** the footer badge is a plain `<a>` to `https://<site>/?ref=K7Q2` with `rel="noreferrer noopener"`, no script, image or other parameter is added, and the DOM and request log hold no token, link id or org id in the badge; **given** an org with no referral code **then** the target is `https://<site>/`. (Wave 7) | LNK-051, LNK-034 |
 | LNT-055 | integration | **Given** an org with `badge_removal` (v1.x) **when** a `recipient_device_page`, an `issue_report` and a `vendor_upload` page render **then** the badge is hidden on the first two and shown on the vendor page; **when** the feature ends **then** the next render shows it again on all three. *(v1.x)* | LNK-052 |
 | LNT-056 | integration | **Given** links revoked 29 and 31 days ago, a link expired 31 days ago, and link OTP codes expired 2 days and 2 hours ago **when** `retention.run` runs **then** the token hashes of the 31-day links are deleted with their metadata kept, the 29-day hash stays, the 2-day OTP code is deleted and the 2-hour one stays; opening a deleted-hash token shows the same neutral invalid page as an unknown token. (Wave 7) | LNK-053, LNK-031 |
+| LNT-057 | e2e-web | **Given** an issued `handover_ack` link and a recipient with a verified email **when** the staff user taps Share link **then** the share sheet opens with the URL and no message field, the line "Works once, until {date}. Share it only with {name}." shows, Copy link and Email it still work, no outbound message to any messenger or contact list read is made, no reply endpoint exists, nothing is stored about the share target, and the audit log has no share event; **given** a recipient with no verified email **then** issue is still refused with `CONTACT_UNVERIFIED`; **given** `max_uses` above 1 **then** the line reads "Until {date}. Share it only with {name}.". (2026-10-30, design) | LNK-054, LNK-005, LNK-047 |
+| LNT-058 | integration | **Given** a shared `handover_ack` link opened by a third person and a link without OTP that has more than one use, opened from three networks **when** each is resolved and submitted **then** LNK-015 and LNK-016 apply unchanged (only that scope; an OTP is required for the next consuming action), a second use is refused with `LINK_INVALID`, and a revoked link is invalid whoever holds it. (2026-10-30, design) | LNK-054, LNK-015, LNK-016, LNK-024 |
+| LNT-059 | e2e-mobile | **Given** the field handover **when** staff issue the link while online and then go offline **then** the share sheet is the Android sheet with the same scope line, issuing offline is disabled with "Needs connection", and an already issued link can still be shared or copied. (2026-10-30, design) | LNK-054 |
+| LNT-060 | e2e-web | **Given** a recipient with a preferred language of Hindi, one with none in an organization whose default is English, and the `LocaleSwitcher` **when** each opens a link **then** the first page shows Hindi, the second English, switching language keeps the token flow and shows nothing before `link.resolve`, the invalid page is neutral in both languages and names no organization, and the OTP email uses the page language. (2026-10-30, design) | LNK-055, LNK-012, LNK-017 |
+| LNT-061 | visual | **Given** LNK-S01…S04 in `en-IN` and `hi-IN` at 360, 414 and 480 px with a 1.6 line height and 200% text **when** snapshots are taken **then** nothing clips or overlaps, the switcher stays in the header, and the link bundle with one locale loaded stays within 150 KB gzipped (LNT-053). (2026-10-30, design) | LNK-055, LNK-048, LNK-045, LNK-050 |
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
@@ -571,7 +594,7 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 
 ## 9. Traceability
 
-All 53 requirements (LNK-001…053) are proven by at least one test (LNT-001…056; the Wave 7 LNK-051…053 by LNT-054…056); LNK-043 is now also proven by LNT-052 and LNK-050 by LNT-053. Every test proves at least one requirement. Every screen (LNK-S01…S07) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. §5.2 scenario #11 (link forwarded to a third party) is proven by LNT-015, LNT-016, LNT-017 and LNT-021, with vendor- and golden-path-specific effects tested in their own specs.
+All 55 requirements (LNK-001…055) are proven by at least one test (LNT-001…061; the Wave 7 LNK-051…053 by LNT-054…056; design changes 2026-10-30: LNK-054 by LNT-057, LNT-058 and LNT-059, LNK-055 by LNT-060 and LNT-061, the amended LNK-047, LNK-048 and LNK-050 by LNT-048, LNT-049, LNT-061); LNK-043 is now also proven by LNT-052 and LNK-050 by LNT-053. Every test proves at least one requirement. Every screen (LNK-S01…S07) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. §5.2 scenario #11 (link forwarded to a third party) is proven by LNT-015, LNT-016, LNT-017 and LNT-021, with vendor- and golden-path-specific effects tested in their own specs.
 
 ## Appendix A: Link permission defaults and purpose catalog
 

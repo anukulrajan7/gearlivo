@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-28 · amended 2026-10-29 (Wave 7: monthly billing periods from [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) §5.z.1, the `tax` charge and credit-note reversals from [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) §5.z, solo-owner approval from [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055)
+- **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-RF-01…05 (H-31, H-33). Changed requirements are marked "(amended 2026-10-30, design)"; new requirements RF-060…064 carry the tag `v1`; new tests are RFT-075…079. No new command, error code or permission key. Status stays Draft.
 - **PRD IDs owned:** RNT-03, FIN-01, FIN-02, FIN-04, FIN-05
 - **PRD IDs contributed:** FIN-03 (deposits are owned by [rental-golden-path](../rental-golden-path/spec.md) GP-029..033; this spec keeps them out of the balance and checks their payment references), RNT-01 (the price preview that GP-001 and GP-040 show), RNT-06 (the extension price delta that [extensions](../extensions/spec.md) consumes), ACT-04 (the "charges and fees" approval point, WSP-023, through the shared SA-032 function)
 - **§5.2 scenarios tested:** #10, payment-retry variant only (a repeated payment record or callback never double-posts). The deposit-refund variant is owned by rental-golden-path (GPT-031). RFT-037..039 and RFT-067 cover it.
@@ -169,10 +170,10 @@ Notes:
 
 | ID | Requirement | Type | PRD | Slice |
 |---|---|---|---| --- |
-| RF-052 | When the record-payment form opens, the UI shall create one `command_id` and keep it across retries of that same form, disable "Record" while the request is pending, and create a new id only after the user edits an amount, method or reference. It shall show the duplicate and overpayment prompts inline, and the balance after the payment. | event | FIN-05, §5.1 #7 | v1 |
+| RF-052 | When the record-payment form opens, the UI shall create one `command_id` and keep it across retries of that same form, disable "Record" while the request is pending, and create a new id only after the user edits an amount, method or reference. It shall show the duplicate and overpayment prompts inline, and the balance after the payment. The amount defaults and the primary label follow RF-062. (amended 2026-10-30, design) | event | FIN-05, §5.1 #7 | v1 |
 | RF-053 | Before `payment.reverse` or `charge.reverse`, the UI shall use `ConfirmDangerous` with the consequence text (balance after, and credit removed where it applies) and require a reason code. | event | FIN-01 | v1 |
 | RF-054 | While offline, the UI shall disable every money command with `common.offline.needsConnection`, show reads as unavailable (RF-043), and on mobile show only read-only views for owners. Mobile shall have no control that invokes a money command. | state | §3.4, H-10 | v1 |
-| RF-055 | The UI shall show estimated amounts, and scheduled amounts (RF-020), each in its own group ("Estimated", "Scheduled") apart from billed and collected, never inside a total or the amount due (amended 2026-10-29, Wave 7: RF-C8), and every invoice screen and PDF preview shall show the persistent marker "DRAFT, not a tax invoice" using icon and text. | ubiquitous | FIN-02, FIN-04 | v1 |
+| RF-055 | The UI shall show estimated amounts, and scheduled amounts (RF-020), each in its own group ("Estimated", "Scheduled") apart from billed and collected, never inside a total or the amount due (amended 2026-10-29, Wave 7: RF-C8), and every invoice screen and PDF preview shall show the persistent marker "DRAFT, not a tax invoice" using icon and text. The groups appear in the one "ledger sum" layout of RF-060, and every total carries its GST status (RF-064). (amended 2026-10-30, design) | ubiquitous | FIN-02, FIN-04 | v1 |
 | RF-056 | While a line's rental is `reserved`, `active`, `partially_returned` or `completed`, the system shall run the scheduled job `billing.postDuePeriods` (RBS-010, ADR-0010) as the start-date job. For a `monthly` line that is not `released`, it calls `postRentCharges(period)` for every live billing period with no live charge whose start date has been reached in the org timezone, idempotent per period (natural key: period id and attempt, at most one live charge per period, RBS-011); for a returned line it posts only periods whose start date is on or before the return date and supersedes the rest (RBS-021). For a `daily` or `weekly` line it calls `postRentCharges(line)` once the line's start date is reached and the line has no rent entry, idempotent per line (natural key: line and kind `rent`). A handover before or after the start date, offline or online, shall neither post rent nor move it, and the job shall retry until it succeeds. `postRentCharges` is a domain function, not `charge.propose`, so RF-029 still holds. (amended 2026-10-29, Wave 7: RF-C6) | state | RNT-03, FIN-01, H-25, RNT-13 | v1 |
 | RF-057 | The system shall expose three online reads for the Home exception rows, with no side effects (RF-043): `charges.pendingApproval`, which returns the proposed charges (and nothing else) that the viewer may approve under `charge.approve` and did not propose, as `{charge_id, kind, rental_id, since}` for exception X02, with amounts only where the viewer holds the matching `finance.read` scope (SA-054); and `finance.receivables.summary`, which returns the customer count and the total of billed amounts due, excluding estimated amounts (RF-055), for exception X19 and for `finance.read` full only; and `billing.periodsNotPosted`, which returns the live billing periods flagged by RBS-017 (start date at least one full day in the past, no live charge, line not `released`) as `{rental_id, line_id, period_seq, period_start, since}` with no amount, for exception X22 ("Rent not posted") and for `finance.read` full only. (amended 2026-10-29, Wave 7: RF-C13) | ubiquitous | FIN-05, RPT-01, RNT-13 | v1 |
 
@@ -184,6 +185,18 @@ From [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) §5.z. A 
 |---|---|---|---|---|
 | RF-058 | If `rental.cancel` would make `reverseRentCharges` reverse a live `rent` or `extension` charge that is on a tax invoice (PTI-019), then the system shall reverse nothing, supersede nothing, leave the rental state unchanged, and answer `CHARGE_ALREADY_INVOICED` naming the invoice, with the copy "Issue a credit note first". A charge that a credit note has fully reversed (RF-059) is already `reversed` and is skipped, so the cancel can then succeed. | unwanted | FIN-01, FIN-11, §5.1 #9 | v1 |
 | RF-059 | The system shall provide the domain function `postCreditNote(creditNoteId)`, called only inside the human command `creditNote.approve` (PTI-022, PTI-024). In that transaction it shall post one `reversal` per credited line against the original charge and one for the credited tax against the `tax` charge, each referencing the entry it reverses and the credit note, with any amount above zero. A database check shall keep the sum of reversals of one entry at or below its amount. A charge shall become `reversed` only when its reversals reach its full amount. The one-reversal-per-charge rule of RF-028 applies to `charge.reverse` only; credit-note reversals are unique per credit-note line and entry. The function shall not be reachable from AI, vendor, link or `system` paths (RF-029). | event | FIN-01, FIN-11, §5.1 #9 | v1 |
+
+### 4.11 Design changes (2026-10-30)
+
+From [spec-change-list](../../design/spec-change-list.md) SC-RF-01…05. They change layout, entry points and copy only. The ledger stays append-only, deposits stay out of the balance, estimated amounts never enter the due (H-18), and no command, error code or permission key is added.
+
+| ID | Requirement | Type | PRD | Slice |
+|---|---|---|---|---|
+| RF-060 | The rental money panel (RF-S09) and the customer statement (RF-S04) shall use one "ledger sum" layout: first the line "Due now ₹X = Billed − Collected", then grouped lines in this order: Billed, Collected, Estimated ("not in due"), Scheduled ("not in due"), and Deposit ("not part of the balance"). On the rental money panel "Record payment" is a secondary action; on the statement it is the primary action. The grouping, qualifiers and balance formula are those of RF-020, RF-038 and RF-055. | ubiquitous | FIN-01, FIN-05 | v1 |
+| RF-061 | When a user opens a charge for review from a Home approval row (HOM-S01) or from the rental money panel, the system shall show the charge review (RF-S08) as a side sheet over that page. The route `/finance/charges/:chargeId` shall stay and open the same review as a full page for links. The rules of RF-026 (proposer cannot approve; the solo-owner exception with its reason) and RF-027 apply unchanged, and the server decides. Closing the sheet returns the user to the page underneath with the position kept. | event | ACT-04, WSP-024, §5.1 #5 | v1 |
+| RF-062 | When the record-payment form (RF-S05) opens, the amount shall default to a chip "Full due ₹X" (the due in the form's scope, RF-035) with an "Other amount" option; the method shall be a segmented control (UPI, NEFT, cash, cheque); and the primary action shall repeat the amount ("Record ₹1,20,000.00"). The form shall still show the duplicate-reference and overpayment prompts (RF-031, RF-032, RF-035) and keep one `command_id` per form (RF-052). | event | FIN-05 | v1 |
+| RF-063 | The system shall show price policies (RF-S01, RF-S02) under Settings → Rates and deposits at `/settings/rates`, not under Finance. The Finance sidebar item shall list money that moves (receivables, statements, invoices); the rules live in Settings. The gate is unchanged: `pricePolicy.manage` (owner), with the 403 variant of SHL-018 for others, and policies are still superseded, never edited or deleted (RF-003). | ubiquitous | RNT-03, FIN-01 | v1 |
+| RF-064 | The UI shall show the GST status beside every total it prints: the previewed total (`rf.preview.total`), the rental due, the statement tiles Billed and Due, the receivables total and the draft invoice total. A total that contains no `tax` charge reads "excl. GST"; a total that includes a posted `tax` charge (RF-038) reads "incl. GST". The UI shall never show a bare total that could be either. The draft invoice total stays "Total (no tax)" (RF-048). | ubiquitous | FIN-01, FIN-04 | v1 |
 
 ## 5. Commands
 
@@ -267,21 +280,23 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| RF-S01 | Price policies | W | Finance → Pricing: `/finance/pricing` | owner | Add rate | Sidebar Finance; asset model page | RF-001..006, RF-050 |
+| RF-S01 | Price policies | W | Settings → Rates and deposits: `/settings/rates` (moved from Finance → Pricing, RF-063) | owner | Add rate | Sidebar Settings; asset model page; checklist `set_rates` (ONB-005) | RF-001..006, RF-050, RF-063 |
 | RF-S02 | Policy dialog (create / supersede) | W | Over RF-S01 | owner | Save rate | RF-S01 row or "Add rate" | RF-002..006 |
 | RF-S03 | Finance home: receivables | W | `/finance` | owner | Open statement | Sidebar Finance; Home | RF-041, RF-043, RF-055 |
-| RF-S04 | Customer statement | M, W | W: `/finance/customers/:customerId`. M: `Customers/:customerId/statement` | owner | Record payment (W); none (M) | RF-S03; customer detail (CUR-027) | RF-020, RF-038..043, RF-052..055 |
-| RF-S05 | Record payment (dialog) | W | Over RF-S04 or RF-S09 | owner, operations (rental required) | Record payment | RF-S04, RF-S09 | RF-030..035, RF-052 |
+| RF-S04 | Customer statement | M, W | W: `/finance/customers/:customerId`. M: `Customers/:customerId/statement` | owner | Record payment (W); none (M) | RF-S03; customer detail (CUR-027) | RF-020, RF-038..043, RF-052..055, RF-060, RF-064 |
+| RF-S05 | Record payment (dialog) | W | Over RF-S04 or RF-S09 | owner, operations (rental required) | Record ₹X (the amount, RF-062) | RF-S04, RF-S09 | RF-030..035, RF-052, RF-062 |
 | RF-S06 | Reverse entry (dialog) | W | Over RF-S04 or RF-S09 | owner | Reverse | RF-S04 row action | RF-028, RF-036, RF-037, RF-053 |
 | RF-S07 | Propose charge (dialog) | W | Over rental detail, discrepancy, finding | owner, operations | Propose charge | RF-S09 "Propose charge"; discrepancy and finding rows | RF-013, RF-014, RF-021..025 |
-| RF-S08 | Charge review | W | `/finance/charges/:chargeId` | owner (not proposer, or solo owner) | Approve and bill | `ApprovalBanner` in RF-S09; Home pending approvals | RF-023, RF-026, RF-027, RF-055 |
-| RF-S09 | Rental money panel | M, W | Section in rental detail (hosted by GP) | owner, operations (rental scope) | Record payment (W) | Rental detail; Home X22 | RF-018, RF-020, RF-051, RF-054, RF-055 |
+| RF-S08 | Charge review | W | Side sheet over Home or the rental (RF-061); `/finance/charges/:chargeId` stays for links | owner (not proposer, or solo owner) | Approve and bill | `ApprovalBanner` in RF-S09; Home pending approvals (side sheet) | RF-023, RF-026, RF-027, RF-055, RF-061 |
+| RF-S09 | Rental money panel | M, W | Section in rental detail (hosted by GP) | owner, operations (rental scope) | none; "Record payment" is secondary (W, RF-060) | Rental detail; Home X22 | RF-018, RF-020, RF-051, RF-054, RF-055, RF-060, RF-064 |
 | RF-S10 | Draft invoice (select, preview, PDF) | W | `/finance/invoices/:invoiceId`; "New draft" dialog first | owner; operations (one rental) | Create PDF | RF-S04, RF-S09, RBS-S01 (one period pre-selected) | RF-044..048, RF-055 |
 | RF-S11 | Invoice template | W | `/finance/invoice-template` | owner | Save template | RF-S10 "Edit template"; Finance sub-nav | RF-045, RF-049 |
 
 ### 6.2 Per-screen spec
 
 #### RF-S01 Price policies
+
+Lives at Settings → Rates and deposits, `/settings/rates` (RF-063). Finance keeps money that moves; Settings keeps rules. (amended 2026-10-30, design)
 
 - **Purpose:** *What we own* in money terms: what each model earns.
 - **Content priority:**
@@ -293,7 +308,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites, and the [a
 
 ```
 Web RF-S01 (lg+)
-┌ Finance / Pricing ───────────────────────────────────────────────────────┐
+┌ Settings / Rates and deposits ───────────────────────────────────────────┐
 │ Price policies                                           [ Add rate ]     │
 │ Model              Basis    Rate        Deposit    Late fee   From        │
 │ ▸ Dell Latitude    Monthly  ₹2,500.00   ₹5,000.00  100%       1 Oct  ●Active│
@@ -321,11 +336,11 @@ Web RF-S01 (lg+)
 
 - **Purpose:** *What to collect* and *what changed* for one customer.
 - **Content priority:**
-  1. Header tiles: Billed, Collected, Due (or Credit), and apart: Estimated (not in due). Deposits held shown as a note, not a tile.
+  1. The "ledger sum" (RF-060): the line "Due now ₹X = Billed − Collected" with its GST status (RF-064), then the grouped tiles Billed, Collected, Due (or Credit), and apart: Estimated (not in due). Deposits held shown as a note, not a tile ("not part of the balance"). (amended 2026-10-30, design)
   2. Date-range filter (org timezone), opening net for the range
   3. Entry table: date, qualifier + type, reference and rental link, amount, running net; reversed entries show "Reversed" and their reversal row. Rent and extension rows of a billing period show the period ("Rent, 1–30 Nov") (RF-039; Wave 7)
   4. "Scheduled" group (Wave 7): billing periods not posted yet, qualifier `scheduled`, outside the running net and every tile (RF-020, RBS-030)
-  5. Primary "Record payment" (W). Secondary: "Propose charge" (via rental), "New draft invoice", "Download statement" with language choice
+  5. Primary "Record payment" (W, RF-060). Secondary: "Propose charge" (via rental), "New draft invoice", "Download statement" with language choice
 - **Mobile:** read-only: tiles and entry list, no actions.
 - **Data:** `useCustomerBalance(id)`, `useStatement(id, range)`; commands `payment.record`, `payment.reverse`, `charge.reverse` through dialogs.
 
@@ -349,24 +364,24 @@ Web RF-S04 (lg+)
 
 #### RF-S05 Record payment
 
-- **Content priority:** (1) customer and, if opened from a rental, the rental with its due; (2) amount (rupees, two decimals); (3) method (`RadioGroup`: UPI, NEFT, cash, cheque); (4) reference (label changes with method; soft format hint); (5) received on (date, default today, not in future); (6) optional note, 200 characters; (7) live line "Balance after this payment: ₹X" or "Credit ₹Y".
+- **Content priority:** (1) customer and, if opened from a rental, the rental with its due; (2) amount: the chip "Full due ₹X" selected by default, or "Other amount" (rupees, two decimals) (RF-062); (3) method (segmented control: UPI, NEFT, cash, cheque); (4) reference (label changes with method; soft format hint); (5) received on (date, default today, not in future); (6) optional note, 200 characters; (7) live line "Balance after this payment: ₹X" or "Credit ₹Y".
 - **Inline prompts:** duplicate reference (shows the earlier entry, checkbox "This is a different payment"); overpayment ("₹X more than is due. The extra is kept as credit." with "Record anyway").
-- **Primary:** "Record payment", disabled while pending (RF-052).
+- **Primary:** repeats the amount ("Record ₹1,20,000.00"), disabled while pending (RF-052, RF-062). (amended 2026-10-30, design)
 - **Data:** `payment.record`.
 
 ```
 Web RF-S05 (dialog 480px)
 ┌ Record payment ─────────────────────────────┐
 │ Northwind Tech · R-1031 · due ₹1,20,000.00   │
-│ Amount        [ ₹ 60,000.00 ]                │
-│ Method        (●) UPI ( ) NEFT ( ) Cash ( ) Cheque │
+│ Amount  [Full due ₹1,20,000.00] [Other amount]│
+│ Method  [ UPI | NEFT | Cash | Cheque ]       │
 │ UPI reference [ 447112345678 ]  12 digits    │
 │ Received on   [ 28 Oct 2026 ]                │
 │ Note (optional, 200)  [                    ] │
 │ Balance after this payment: ₹60,000.00 due   │
 │ ⚠ This reference was recorded on 12 Oct.     │
 │   [x] This is a different payment            │
-│              [ Cancel ]  [ Record payment ]  │
+│              [ Cancel ]  [ Record ₹60,000.00 ]│
 └─────────────────────────────────────────────┘
 ```
 
@@ -383,6 +398,8 @@ Web RF-S05 (dialog 480px)
 
 #### RF-S08 Charge review
 
+Opens as a side sheet over Home (from an approval row) and over the rental money panel; the route `/finance/charges/:chargeId` stays for links and opens the same review as a page (RF-061). Closing the sheet returns to the page underneath. (amended 2026-10-30, design)
+
 - **Purpose:** *What changed*, who decides.
 - **Content priority:** (1) what, for which rental and line, proposed by whom; (2) `PriceBreakdown`: estimate, proposed amount, reason code; (3) the linked discrepancy or finding and its evidence; (4) policy reason and version; (5) primary "Approve and bill", secondary "Reject" (reason code).
 - If the viewer proposed it: Approve is replaced by `DisabledReason` `sa.approval.proposerReason`; Reject stays as "Withdraw". **Solo owner (Wave 7, WSP-053..055; default, pending D-1):** when the server marks the viewer as the only eligible approver (`solo_eligible`), Approve stays available and opens `ConfirmDangerous` with `wsp.approvals.soloConfirm`, a required reason (`wsp.approvals.soloReason`, 10 to 200 characters, with a counter), and sends `soloApproval`; the decided charge shows `wsp.approvals.selfApproved` with icon and text.
@@ -391,7 +408,7 @@ Web RF-S05 (dialog 480px)
 #### RF-S09 Rental money panel
 
 - **Purpose:** *What to collect* on one rental.
-- **Content priority:** (1) rental due; (2) groups: Billed (rent per line once the start date is reached, or per billing period for a `monthly` line grouped by period, extension, approved charges), Collected (payments tagged to this rental), Estimated (late fee estimates and charges awaiting approval, each with qualifier and `ApprovalBanner` where it applies), Scheduled (periods not posted yet, qualifier `scheduled`, outside the due); (3) the billing schedule section RBS-S01, hosted here for rentals with a `monthly` line (RF-C9; Wave 7); (4) actions: Record payment, Propose charge, New draft invoice (W only; operations sees only these three and no customer total).
+- **Content priority:** (1) rental due, in the "ledger sum" line "Due now ₹X = Billed − Collected" with its GST status (RF-060, RF-064); (2) groups: Billed (rent per line once the start date is reached, or per billing period for a `monthly` line grouped by period, extension, approved charges), Collected (payments tagged to this rental), Estimated (late fee estimates and charges awaiting approval, each with qualifier and `ApprovalBanner` where it applies), Scheduled (periods not posted yet, qualifier `scheduled`, outside the due); (3) the billing schedule section RBS-S01, hosted here for rentals with a `monthly` line (RF-C9; Wave 7); (4) actions: Record payment (secondary here, RF-060), Propose charge, New draft invoice (W only; operations sees only these three and no customer total).
 - **Mobile (owner, read-only):** the same groups without actions.
 - **Data:** `useRentalMoney(rentalId)`.
 
@@ -437,7 +454,11 @@ Web RF-S10 (lg+)
 | Mobile entry list | — | `FlashList` rows in `Card` | `RecordList` | Read-only |
 | Header tiles | `Card` | `Card` | `CountTile` | Billed, collected, due, estimated |
 | Dialogs and sheets | `Dialog` | bottom sheet substitute (DS table) | — | RF-S02, S05, S06, S07 |
-| Method choice | `RadioGroup` | `RadioGroup` | — | UPI, NEFT, cash, cheque |
+| Charge review sheet | `Sheet` (side) | n/a | `ApprovalBanner` | RF-S08 over Home or the rental (RF-061) |
+| Ledger sum | `Card` | `Card` | `MoneyAmount`, `CountTile` | "Due now ₹X = Billed − Collected" with grouped lines (RF-060) |
+| GST status | text beside the total | text | `MoneyAmount` | "excl. GST" / "incl. GST" (RF-064) |
+| Method choice | `ToggleGroup` (segmented) | `RadioGroup` | — | UPI, NEFT, cash, cheque (RF-062) |
+| Amount choice | `ToggleGroup`, `Input` | n/a | `MoneyAmount` | "Full due ₹X" chip and "Other amount" (RF-062) |
 | Amount, reference, note | `Input`, `Textarea` | `Input`, `Textarea` | — | Counter for note; field-linked errors |
 | Dates | `Calendar` in `Popover` | native pickers | `DateRangeField`, `OrgDate` | Org timezone |
 | Reasons | `Select` | `Select` | — | Typed codes |
@@ -465,7 +486,7 @@ Copy keys are in §6.5. `n/a` = not applicable. All commands are online-only (CM
 | RF-S05 | skeleton | form with defaults | n/a | form | n/a | Record disabled `common.offline.needsConnection` | "Recording…" | n/a | toast `rf.payment.saved` | `DUPLICATE_PAYMENT_REFERENCE` → `rf.error.duplicateReference`; `OVERPAYMENT_NEEDS_CONFIRMATION` → `rf.error.overpayment`; `VALIDATION_FAILED` per field; `FORBIDDEN` → `cmd.error.forbidden` | n/a (same command_id returns the stored result) | hidden for warehouse, technician | Record until amount, method, reference (when required) and date valid | `rf.error.generic` |
 | RF-S06 | skeleton | n/a | n/a | consequence + reason | n/a | Reverse disabled `common.offline.needsConnection` | "Reversing…" | n/a | toast `rf.reverse.saved` | `ALREADY_REVERSED` → `rf.error.alreadyReversed`; `CHARGE_ALREADY_INVOICED` → `pti.error.alreadyInvoiced` (Wave 7); `VALIDATION_FAILED` | `STALE_STATE` | hidden for non-owner | Reverse until reason chosen | `rf.error.generic` |
 | RF-S07 | skeleton | form, preset rental | n/a | form + preview | n/a | Propose disabled `common.offline.needsConnection` | "Saving…" | n/a | toast `rf.charge.proposed` or `rf.charge.billed` | `CHARGE_LINK_REQUIRED` → `rf.error.chargeLinkRequired`; `CHARGE_DUPLICATE_LINK` → `rf.error.chargeDuplicateLink` (link to earlier); `INVALID_TRANSITION` → `cmd.error.invalidTransition`; `VALIDATION_FAILED` | `NO_PRICE_POLICY` → `rf.error.noPolicy` | hidden for warehouse, technician | Propose until link, amount and (if changed) reason valid | `rf.error.generic` |
-| RF-S08 | skeleton | n/a | n/a | breakdown + decision | `StaleLabel` | Approve and Reject disabled | "Approving…" | n/a | → rental money panel, toast `rf.charge.approved` | `FORBIDDEN` → `sa.error.selfApproval`; `FORBIDDEN` with `solo_eligible` → `wsp.error.soloEligible` (Wave 7); `VALIDATION_FAILED` (solo reason) per field; `INVALID_TRANSITION` → `cmd.error.invalidTransition` | `STALE_STATE` → `cmd.error.staleState` | hidden without `charge.approve` | proposer: `sa.approval.proposerReason`; solo owner: Approve until the reason is 10 to 200 characters | `ErrorState` |
+| RF-S08 | skeleton | n/a | n/a | breakdown + decision (side sheet; page on the direct route) | `StaleLabel` | Approve and Reject disabled | "Approving…" | n/a | → rental money panel, toast `rf.charge.approved` | `FORBIDDEN` → `sa.error.selfApproval`; `FORBIDDEN` with `solo_eligible` → `wsp.error.soloEligible` (Wave 7); `VALIDATION_FAILED` (solo reason) per field; `INVALID_TRANSITION` → `cmd.error.invalidTransition` | `STALE_STATE` → `cmd.error.staleState` | hidden without `charge.approve` | proposer: `sa.approval.proposerReason`; solo owner: Approve until the reason is 10 to 200 characters | `ErrorState` |
 | RF-S09 | skeleton groups | `rf.rental.empty` | n/a | three groups | `StaleLabel` | `rf.offline.unavailable` | n/a | n/a | n/a | n/a | n/a | hidden for warehouse, technician; operations sees this rental only | actions disabled offline | `ErrorState` |
 | RF-S10 | skeleton | step 1 with no postable charge: `rf.invoice.empty` | n/a | preview | n/a | Create disabled `common.offline.needsConnection` | "Creating…" | n/a | toast `rf.invoice.created` / `rf.invoice.rendered` | `INVOICE_EMPTY` → `rf.error.invoiceEmpty` | n/a | hidden for warehouse, technician; customer-level hidden for operations | Create PDF until a charge is selected | `rf.error.generic` |
 | RF-S11 | skeleton | defaults | n/a | form + preview | n/a | Save disabled `common.offline.needsConnection` | "Saving…" | n/a | toast `rf.template.saved` | `VALIDATION_FAILED` per field (prefix, terms length) | `STALE_STATE` | hidden for non-owner | Save until valid | `rf.error.generic` |
@@ -523,7 +544,15 @@ Amounts are never concatenated into strings; each uses `MoneyAmount`. Dates use 
 | `rf.payment.over` | This is {excess} more than is due. The extra is kept as credit. | Overpayment prompt | 80 | `excess` |
 | `rf.payment.dup` | This reference was already recorded on {date} for {customer}. | Duplicate prompt | 70 | `date`, `customer` |
 | `rf.payment.dupConfirm` | This is a different payment | Checkbox | 30 | — |
-| `rf.payment.submit` | Record payment | Primary | 16 | — |
+| `rf.payment.submit` | Record {amount} | Primary, repeats the amount (RF-062; amended 2026-10-30, design) | 24 | `amount` |
+| `rf.payment.fullDue` | Full due {amount} | Amount chip (RF-062) | 24 | `amount` |
+| `rf.payment.otherAmount` | Other amount | Amount chip | 16 | — |
+| `rf.gst.excl` | excl. GST | Beside every total with no tax charge (RF-064) | 10 | — |
+| `rf.gst.incl` | incl. GST | Beside a total that includes a posted tax charge (RF-064) | 10 | — |
+| `rf.ledgerSum.dueNow` | Due now {due} = Billed {billed} − Collected {collected} | Ledger sum line (RF-060) | 70 | `due`, `billed`, `collected` |
+| `rf.ledgerSum.notInDue` | not in due | Suffix of the Estimated and Scheduled groups | 14 | — |
+| `rf.ledgerSum.depositApart` | not part of the balance | Suffix of the Deposit line | 28 | — |
+| `rf.charge.sheetTitle` | Review charge | Side sheet title (RF-061) | 20 | — |
 | `rf.payment.saved` | Payment recorded | Toast | 18 | — |
 | `rf.reverse.title` | {type, select, payment {Reverse payment} other {Reverse charge}} | S06 | 20 | `type` |
 | `rf.reverse.paymentConsequence` | This adds {amount} back to the balance. The payment stays in the history. | ConfirmDangerous text | 80 | `amount` |
@@ -713,6 +742,11 @@ Funnel events with no personal data and no amounts: `policy_created`, `policy_su
 | RFT-072 | integration | **Given** a ₹2,500.00 rent charge and a ₹450.00 `tax` charge on one tax invoice **when** a credit note for ₹500.00 + ₹90.00 is approved **then** `postCreditNote` posts two partial reversals referencing those entries and the credit note, the charge is not `reversed` and the due falls by ₹590.00; a second credit note for the remaining ₹2,000.00 + ₹360.00 makes both `reversed`. A credit that would take the sum of reversals of an entry above its amount fails the database check. A static check shows no AI, vendor, link or `system` path to `postCreditNote`. (Wave 7) | RF-059 |
 | RFT-073 | integration | **Given** an org with one owner and one warehouse user and a charge proposed by the owner **when** the owner approves without `soloApproval` **then** `FORBIDDEN` with `separation_of_duties` and `solo_eligible: true`; **with** a 9-character reason **then** `VALIDATION_FAILED`; **with** a valid reason and `confirmed` **then** one `charge_posted` exists and the approval is flagged `self_approved` with the reason and eligible count 1. **Given** a second active owner **then** `FORBIDDEN` without `solo_eligible`. (Wave 7; default, pending D-1) | RF-026 |
 | RFT-074 | integration | **Walk-through.** **Given** a `monthly` line 1 Nov 2026–31 Jan 2027 at ₹2,500 (3 periods) reserved on 28 Oct, extended on 15 Dec to 28 Feb (period 4, 1 Feb–28 Feb, kind `extension`, still scheduled) and returned on 10 Jan **when** the job has run every day to 1 Mar **then** the ledger holds exactly three `rent` entries (1 Nov, 1 Dec, 1 Jan, each 2,50,000 paise, linked to periods 1–3), no `extension` entry, no reversal and no late estimate; period 4 is superseded `returned_early`; the due before payments is 7,50,000 paise. (Wave 7) | RF-018, RF-056 |
+| RFT-075 | e2e-web | **Given** a customer with billed ₹3,60,000, collected ₹2,40,000, an estimated late fee, a scheduled period and a deposit **when** RF-S04 and RF-S09 render **then** both show "Due now ₹1,20,000 = Billed − Collected" followed by the groups Billed, Collected, Estimated ("not in due"), Scheduled ("not in due") and Deposit ("not part of the balance"); the estimate, schedule and deposit are not in the due; "Record payment" is the primary on the statement and a secondary action on the rental panel. (2026-10-30, design) | RF-060, RF-055 |
+| RFT-076 | e2e-web | **Given** a proposed charge by operations and the owner on Home **when** the owner opens its approval row **then** RF-S08 opens as a side sheet over Home and the same over the rental money panel, closing returns to the same page position, `/finance/charges/:chargeId` opens the same review as a page, a proposer sees `sa.approval.proposerReason` instead of Approve, a solo owner still needs the reason (RFT-073), and the ledger holds exactly one `charge_posted` after Approve. (2026-10-30, design) | RF-061, RF-026 |
+| RFT-077 | e2e-web | **Given** ₹1,20,000 due **when** RF-S05 opens **then** the chip "Full due ₹1,20,000.00" is selected, "Other amount" opens the field, the method is a segmented control, the primary reads "Record ₹1,20,000.00" and follows an edited amount, and the duplicate and overpayment prompts and the single `command_id` per form still hold (RFT-041, RFT-060). (2026-10-30, design) | RF-062, RF-052 |
+| RFT-078 | e2e-web | **Given** the owner and an operations user **when** `/settings/rates` opens **then** the owner sees RF-S01 and the rates move from Finance with no `/finance/pricing` entry in the sidebar; the operations user gets the 403 variant; superseding still ends the old window and edits or deletes remain unavailable (RFT-018, RFT-019). (2026-10-30, design) | RF-063, RF-001 |
+| RFT-079 | e2e-web | **Given** the preview, the rental due, the statement tiles, the receivables total and the draft invoice **when** each renders with and without a posted `tax` charge **then** each total shows "excl. GST" or "incl. GST" beside it, no total is bare, and the draft invoice still reads "Total (no tax)". (2026-10-30, design) | RF-064 |
 
 Coverage of the required areas:
 - Happy paths and failure paths: RFT-002..006, RFT-014, RFT-027..031, RFT-034..044, RFT-051.
@@ -743,7 +777,7 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 9. Traceability
 
-All 59 requirements (RF-001…059) are proven by at least one test (RFT-001…074). The Wave 7 amended requirements are proven by their amended tests and by RFT-070…074; RFT-074 is the worked example of a 3-month rental extended by one month and returned early in month 3. Every test proves at least one requirement. Every screen (RF-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8. Registry additions are in §5.x; cross-spec asks are in §5.z.
+All 64 requirements (RF-001…064) are proven by at least one test (RFT-001…079). Design changes 2026-10-30: RF-060 by RFT-075; RF-061 by RFT-076; RF-062 by RFT-077 (and the amended RF-052 by RFT-060); RF-063 by RFT-078; RF-064 by RFT-079; the amended RF-055 by RFT-063. The Wave 7 amended requirements are proven by their amended tests and by RFT-070…074; RFT-074 is the worked example of a 3-month rental extended by one month and returned early in month 3. Every test proves at least one requirement. Every screen (RF-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8. Registry additions are in §5.x; cross-spec asks are in §5.z.
 
 ## Appendix A: Finance permission defaults
 
