@@ -2,7 +2,7 @@
 
 - **Kind:** Full
 - **Status:** Draft
-- **Date:** 2026-10-28 · amended 2026-10-29 (Wave 7: monthly billing periods from [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) §5.z.2; solo-owner approval from [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new tests are EXT-053 and EXT-054. No new requirement ID.
+- **Date:** 2026-10-28 · amended 2026-10-29 (Wave 7: monthly billing periods from [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) §5.z.2; solo-owner approval from [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new tests are EXT-053 and EXT-054. No new requirement ID. · amended 2026-10-30 (design, [spec-change-list](../../design/spec-change-list.md) SC-EXN-01, SC-EXN-02): quick date choices, a primary that names the outcome, the conflict inline per line, and the sheet opened over Home from the "Extension requested" row. Changed requirements (EXN-012, EXN-036, EXN-037) are marked "(amended 2026-10-30, design)"; new tests are EXT-055 and EXT-056; no new requirement ID. The approval preview stays a preview; the server decides (EXN-008); separation of duties, conflicts and the deposit are unchanged.
 - **PRD IDs owned:** RNT-06
 - **PRD IDs contributed:** ACT-01 (the EXTEND type: eligibility, input and effect), RNT-08 (the "Extend" entry point on the due list; the list is owned by rental-golden-path), FIN-02 (consumes the price preview owned by rental-finance), CUS-04 (the customer's extension request on the link page; the page is owned by secure-links)
 - **§5.2 scenarios tested:** #9 (rent extended while unit reserved for next renter). EXT-020 to EXT-024 and EXT-049.
@@ -94,7 +94,7 @@ Notes:
 | ID | Requirement | Type | PRD | Slice |
 |---|---|---|---| --- |
 | EXN-011 | When the user changes lines or the new end date, the system shall call `pricing.preview` (read) and show, per line and in total, the **delta** = price for the new period minus price for the current period, each computed in **whole billable periods** (H-17) under the price policy pinned at the rental start (GP-001). Amounts shall be integer paise, qualified `estimated`. A zero delta shall read "No price change". A shorten shall read as a reduction. Without `finance.read`, the amounts shall be hidden, not shown as zero (SA-054). For a `monthly` line the price panel shall also list the billing periods to be added or removed, with their dates and post dates, from `added[]` and `removed[]` of the preview (RF-012, RBS-036). (amended 2026-10-29, Wave 7) | event | RNT-06, FIN-02, H-17 | v1 |
-| EXN-012 | While the preview is out of date for the current inputs, the system shall mark the figures as stale and keep "Propose" or "Apply" disabled until the preview matches (same rule as GP-040). | state | RNT-06, FIN-02 | v1 |
+| EXN-012 | While the preview is out of date for the current inputs, the system shall mark the figures as stale and keep "Propose" or "Apply" disabled until the preview matches (same rule as GP-040). (amended 2026-10-30, design) The rule applies to the primary whatever its label (EXN-037), and a quick date choice counts as an input change. | state | RNT-06, FIN-02 | v1 |
 | EXN-013 | When a line is already overdue (its end date is before today), the system shall show the preview in two parts: the rental periods added, and the change to **estimated** late charges (H-18). The extension turns the days between the old end date and the new end date into ordinary rental periods and shall remove the estimated late charge for those days; late days after the new end date still accrue as estimated. A late charge already posted shall stay untouched and shall be shown as a note; its reversal belongs to `rental-finance` (EXN-OQ-03). For a `monthly` line, an added billing period whose start date has already passed is posted in the same approval transaction as the date change (the catch-up post of RBS-018), so the overdue days are billed as rent at once and not left as an estimate. (amended 2026-10-29, Wave 7) | event | RNT-06, H-18 | v1 |
 | EXN-014 | The system shall keep the pinned terms version unchanged when dates change (GP-036), shall not ask the customer to accept again, shall post no ledger entry other than the postings of EXN-042 (amended 2026-10-29, Wave 7: for a `monthly` line these are the added period charges, RBS-018), and shall not change the deposit. It shall show a line "Deposit is not changed here" with a link to the rental's deposit. Deposit effects of a shorten are owned by rental-golden-path and `rental-finance`. | ubiquitous | RNT-06, RNT-09, FIN-02 | v1 |
 
@@ -143,8 +143,8 @@ Notes:
 
 | ID | Requirement | Type | PRD | Slice |
 |---|---|---|---| --- |
-| EXN-036 | Where the extensions route is registered, the due list rows (GP-050), the rental detail page and the open-requests panel shall open the extend sheet (EXN-S01) with the rental and line preselected, for users with `rental.amendDates.propose`. | optional | RNT-08, RNT-06 | v1 |
-| EXN-037 | The extend sheet shall show the selectable `out` lines, one new end date, the price delta (EXN-011), the approval preview ("Will be applied now" or "Needs approval (policy version N)"), and the overdue split when it applies. It shall have one primary action. A shorten shall use `ConfirmDangerous` with the consequence text before it is submitted. On `RESERVATION_CONFLICT` it shall keep all inputs, state that no dates were changed and show `ConflictAlternatives` per line. | ubiquitous | RNT-06, §3.4 | v1 |
+| EXN-036 | Where the extensions route is registered, the due list rows (GP-050), the rental detail page and the open-requests panel shall open the extend sheet (EXN-S01) with the rental and line preselected, for users with `rental.amendDates.propose`. (amended 2026-10-30, design) The Home "Needs you" row "Extension requested" (a `requested` EXTEND, HOM) shall open EXN-S01 **over Home**, preset with the request's lines and date; closing or finishing it returns to Home with its place kept. | optional | RNT-08, RNT-06 | v1 |
+| EXN-037 | The extend sheet shall show the selectable `out` lines, one new end date, the price delta (EXN-011), the approval preview ("Will be applied now" or "Needs approval (policy version N)"), and the overdue split when it applies. It shall have one primary action. A shorten shall use `ConfirmDangerous` with the consequence text before it is submitted. On `RESERVATION_CONFLICT` it shall keep all inputs, state that no dates were changed and show `ConflictAlternatives` per line. (amended 2026-10-30, design) The primary shall name the outcome from the approval preview: "Extend to {date}" or "Ask approval to extend"; for a shorten "Shorten to {date}" or "Ask approval to shorten", each behind `ConfirmDangerous`. The label is a preview: the server decides (EXN-008) and the result states what happened ("Dates changed" or "Sent for approval"). The date field shall offer quick choices: "+1 week" and "+1 month" counted from the latest current end of the selected lines in the org timezone (a month later is the same day number in the next month, or that month's last day when it is shorter), the customer's requested date when the sheet came from a request, and "Pick a date…"; a choice outside EXN-002's range is not shown. The conflict is shown inline under each conflicting line ("{unit} is reserved from {date} ({rental}).") with its alternatives (EXN-018). | ubiquitous | RNT-06, §3.4 | v1 |
 | EXN-038 | While offline, the system shall disable propose, approve, decline and apply with `common.offline.needsConnection`; the mobile app still shows the rental's dates and the history. These commands are online-only (CMD-004) and are never queued. | state | §3.4, ADR-0004 | v1 |
 | EXN-039 | The approval review (SA-S04) for an EXTEND shall show, with `FieldDiff`, the previous and new end date per line, the delta, the policy reason and, when present, the "Different from the request" marker. Changed fields are marked by icon and text. | ubiquitous | RNT-06, ACT-04 | v1 |
 | EXN-040 | The open-requests panel (EXN-S03) shall list only `requested` and `proposed` EXTEND actions of that rental (on Home, one row per open request, X03), computed from action state. It shall offer "Review" and "Decline" only; it shall have no assign, snooze, priority or notes. | ubiquitous | RNT-06, RNT-08 | v1.x |
@@ -210,9 +210,9 @@ Uses [design-system](../design-system/spec.md) tokens and composites and the [ap
 
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
-| EXN-S01 | Change dates sheet (extend or shorten) | W, M | W: `/rentals/:rentalId/extend` (dialog). M: sheet over `Rentals/:rentalId` | owner, operations | "Propose" or "Apply now" | Due list "Extend" (GP-050); rental detail; EXN-S03 "Review"; SA-S03 type picker | EXN-001..003, EXN-005, EXN-007, EXN-011..019, EXN-029, EXN-036..038 |
+| EXN-S01 | Change dates sheet (extend or shorten) | W, M | W: `/rentals/:rentalId/extend` (dialog over the current page, including Home). M: sheet over `Rentals/:rentalId` | owner, operations | "Extend to {date}" or "Ask approval to extend" (shorten: "Shorten to {date}" or "Ask approval to shorten") | Due list "Extend" (GP-050); rental detail; EXN-S03 "Review"; Home "Extension requested" row; SA-S03 type picker | EXN-001..003, EXN-005, EXN-007, EXN-011..019, EXN-029, EXN-036..038 |
 | EXN-S02 | Customer extension request | L | `/l/<token>` (extension flow inside the device page or an `extension_request` link) | recipient | "Send request" | Device page "Request extension"; `extension_request` link | EXN-022..027, EXN-032, EXN-041 |
-| EXN-S03 | Open date requests (panel) | W, M | Section on rental detail; count on Home (SA-049) | owner, operations (act); warehouse (read, no actions) | "Review" | Rental detail; Home; due list badge | EXN-029, EXN-031, EXN-040 |
+| EXN-S03 | Open date requests (panel) | W, M | Section on rental detail; on Home one "Extension requested" row per request (SA-049, HOM) | owner, operations (act); warehouse (read, no actions) | "Review" | Rental detail; Home; due list badge | EXN-029, EXN-031, EXN-040 |
 | EXN-S04 | Decline request (dialog) | W, M | Over EXN-S03 or SA-S04 | owner, operations | "Decline request" | EXN-S03 "Decline"; SA-S04 reject for link-origin EXTEND | EXN-028, EXN-030, EXN-038 |
 
 The approval decision itself is [SA-S04](../smart-actions/spec.md); this spec supplies its EXTEND block (EXN-039).
@@ -225,31 +225,33 @@ The approval decision itself is [SA-S04](../smart-actions/spec.md); this spec su
 - **Content priority:**
   1. Header: rental, customer, current end date; overdue label if the line is overdue
   2. Lines (`out` only, checkboxes, current end date, unit): all selected by default; returned lines shown read-only
-  3. New end date (one field; "Different date per line" is not offered, create a second change instead)
+  3. New end date: quick choices "+1 week", "+1 month", the requested date (when from a request) and "Pick a date…" (EXN-037); one date for all selected lines ("Different date per line" is not offered, create a second change instead)
   4. Price delta (`PriceBreakdown` delta variant): periods added or removed, signed amount, `estimated`; overdue split when it applies; "Deposit is not changed here"
   5. Approval preview: "Will be applied now" or "Needs approval (policy version N)"
   6. If it came from a customer request: "Requested by the customer: {date}" and "Different from the request" when changed
-  7. Conflict panel (only after a conflict): "No dates were changed", per-line alternatives
-- **Primary:** "Apply now" when the preview says no approval is needed; "Propose" when it does. Shorten shows `ConfirmDangerous`. Secondary: "Decline request" (when it came from a request, opens EXN-S04), Cancel.
+  7. Conflict (only after a conflict): "No dates were changed", and under each conflicting line its reason and alternatives ("Extend the other laptops only", "Swap {unit} for {other}")
+- **Primary (amended 2026-10-30, design, EXN-037):** "Extend to {date}" when the preview says no approval is needed; "Ask approval to extend" when it does; for a shorten "Shorten to {date}" or "Ask approval to shorten", behind `ConfirmDangerous`. Secondary: "Decline request" (when it came from a request, opens EXN-S04), Cancel. Opened from the Home row, the dialog sits over Home and closing it returns there (EXN-036).
 - **Errors inline:** `VALIDATION_FAILED` per field; `RESERVATION_CONFLICT` with `ConflictAlternatives`; `ACTION_TARGET_INELIGIBLE` (line returned meanwhile) with the line; `DUPLICATE_OPEN_ACTION` with link to the open action; `STALE_STATE` banner.
 - **Data:** `useRental(id)`, `usePricePreview(...)` (`pricing.preview`), `evaluateApproval(...)` (preview only; the server decides). Commands: `rental.amendDates.propose`, `extension.decline`.
 
 ```
-Web EXN-S01 (dialog, lg+)
-┌ Change dates · R-1042 · Northwind Tech ───────────────────────────────┐
-│ Requested by the customer: 28 Feb                                       │
-│ Lines (out)                       Current end    New end date           │
-│ [x] GL-000233 Dell Latitude 5440   31 Jan        [ 28 Feb 2027 ▾ ]      │
-│ [x] GL-000241 Dell Latitude 5440   31 Jan        Dates are in IST       │
-│ [ ] GL-000250 returned 20 Jan (read only)                               │
-│ ┌ Price change (estimated) ────────────┐ ┌ Approval ─────────────────┐ │
-│ │ 2 units × 1 more month     + ₹3,000  │ │ ⚠ Needs approval          │ │
-│ │ Deposit is not changed here           │ │   (policy version 3)      │ │
-│ └───────────────────────────────────────┘ └───────────────────────────┘ │
-│ ⚠ No dates were changed. GL-000233 is reserved from 15 Feb (R-1051).   │
-│   [Extend the other lines only]  [Swap GL-000233 → GL-000244]           │
-│ [ Decline request ]                         [ Cancel ]  [ Propose ]     │
-└─────────────────────────────────────────────────────────────────────────┘
+Web EXN-S01 (dialog, lg+; over Home when opened from the "Extension requested" row)
+┌ Change dates · R-1042 · Northwind Tech ─────────────────────────────────────────┐
+│ Riya Sharma asked for 28 Feb 2027.                                               │
+│ New end date  (+1 week) (+1 month) (Till 28 Feb ✓) (Pick a date…)                │
+│               Dates are in India time                                            │
+│ Laptops (out)                     Current end                                    │
+│ [x] GL-000233 Dell Latitude 5440   31 Jan                                        │
+│     ⚠ No dates were changed. GL-000233 is reserved from 15 Feb (R-1051).         │
+│       [ Extend the other laptops only ]  [ Swap GL-000233 for GL-000244 ]        │
+│ [x] GL-000241 Dell Latitude 5440   31 Jan                                        │
+│ [ ] GL-000250 returned 20 Jan (read only)                                        │
+│ ┌ Price change (estimated) ─────────────┐ ┌ Approval ───────────────────────────┐ │
+│ │ 2 laptops × 1 more month   + ₹3,000.00│ │ ⚠ Needs approval (policy version 3) │ │
+│ │ Deposit is not changed here           │ └─────────────────────────────────────┘ │
+│ └───────────────────────────────────────┘                                          │
+│ [ Decline request ]                    [ Cancel ]  [ ■ Ask approval to extend ]   │
+└──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 #### EXN-S02 Customer extension request
@@ -307,11 +309,11 @@ Link EXN-S02 (360–480px)
 | S01 container | `Dialog` | bottom sheet substitute (DS table) | `DetailLayout` | Sheet on mobile |
 | S01 header, rental links | `Card` | `Card` | `RecordHeader` | Overdue label via `StateBadge` |
 | S01 line list | `Checkbox` | `Checkbox` | `AssetCard` (compact), `RecordList` | Only `out` lines enabled |
-| S01 new end date | `Calendar` in `Popover` | native picker | `DateRangeField` (single-date, min/max), `OrgDate` | Org timezone note |
+| S01 new end date | `ToggleGroup` chips + `Calendar` in `Popover` | chips + native picker | `DateRangeField` (single-date, min/max), `OrgDate` | Quick choices (+1 week, +1 month, requested date, Pick a date…; EXN-037); org timezone note |
 | S01 price delta | `Table` | `Card` rows | `PriceBreakdown` (delta), `MoneyAmount` | `estimated` qualifier; hidden without `finance.read` |
 | S01 approval preview | `Alert` | `Alert` | `ApprovalBanner` | Preview only |
-| S01 conflict alternatives | — | — | `ConflictAlternatives` (per line) | DS request §5.y |
-| S01 primary and secondary | `Button` | `Button` | `PrimaryActionBar`, `DisabledReason` | One primary (DS-027) |
+| S01 conflict alternatives | — | — | `ConflictAlternatives` (per line, inline under the line) | DS request §5.y |
+| S01 primary and secondary | `Button` | `Button` | `PrimaryActionBar`, `DisabledReason` | One primary named for the outcome (EXN-037, DS-027) |
 | S01 shorten confirm | `AlertDialog` | `AlertDialog` | `ConfirmDangerous` | Consequence text |
 | S02 page | — (link app) | — | `LinkPageShell` | 7 locales |
 | S02 device list and dates | `Checkbox`, `Input` date | native date | `AssetCard` (compact), `DateRangeField` (single-date), `OrgDate` | |
@@ -366,8 +368,15 @@ All keys sentence case. Hindi text may need 40% more room. Dates are `OrgDate` v
 | `exn.sheet.disabled.lines` | Choose at least one device | Disabled reason | 30 | — |
 | `exn.sheet.disabled.date` | Choose a new end date | Disabled reason | 30 | — |
 | `exn.sheet.disabled.preview` | Waiting for the price | Disabled reason | 30 | — |
-| `exn.sheet.apply` | Apply now | Primary | 14 | — |
-| `exn.sheet.propose` | Propose | Primary | 14 | — |
+| `exn.sheet.extendTo` | Extend to {date} | Primary, no approval needed (EXN-037) | 30 | `date` |
+| `exn.sheet.askApprovalExtend` | Ask approval to extend | Primary, approval needed | 30 | — |
+| `exn.sheet.shortenTo` | Shorten to {date} | Primary for a shorten, no approval needed | 30 | `date` |
+| `exn.sheet.askApprovalShorten` | Ask approval to shorten | Primary for a shorten, approval needed | 30 | — |
+| `exn.sheet.chip.week` | +1 week | Quick date choice | 12 | — |
+| `exn.sheet.chip.month` | +1 month | Quick date choice | 12 | — |
+| `exn.sheet.chip.requested` | Till {date} | Requested date choice (from a request) | 20 | `date` |
+| `exn.sheet.chip.pick` | Pick a date… | Opens the calendar | 16 | — |
+| `exn.sheet.askedFor` | {name} asked for {date}. | Request context line | 50 | `name`, `date` |
 | `exn.sheet.applied` | Dates changed | Toast | 20 | — |
 | `exn.sheet.proposed` | Sent for approval | Toast | 24 | — |
 | `exn.sheet.shortenConfirm.title` | Shorten to {date}? | `ConfirmDangerous` | 30 | `date` |
@@ -377,7 +386,7 @@ All keys sentence case. Hindi text may need 40% more room. Dates are `OrgDate` v
 | `exn.error.dateInvalid` | Choose a date after the current end, not in the past, within one year. | Field error | 70 | — |
 | `exn.error.notOut` | {unit} is no longer out. Nothing was changed. | Ineligible | 50 | `unit` |
 | `exn.error.generic` | Something went wrong. Nothing was changed. | Fallback | 45 | — |
-| `exn.alt.others` | Extend the other lines only | Alternative button | 30 | — |
+| `exn.alt.others` | Extend the other laptops only | Alternative button | 30 | — |
 | `exn.alt.swap` | Swap {unit} for {other} | Alternative button | 40 | `unit`, `other` |
 | `exn.alt.swapHint` | Opens a replacement for approval. | Hint | 40 | — |
 | `exn.panel.title` | Date requests | S03 heading | 20 | — |
@@ -444,7 +453,7 @@ Applies to each of EXN-S01, EXN-S02, EXN-S03 and EXN-S04.
 
 | Screen | Works offline? | Actions showing "Needs connection" | owner | operations | warehouse | technician |
 |---|---|---|---|---|---|---|
-| EXN-S01 | No (read-only view of dates) | Apply now, Propose, Decline request | full | full (approval by someone else) | hidden | hidden |
+| EXN-S01 | No (read-only view of dates) | The primary (Extend to / Ask approval to extend / Shorten to / Ask approval to shorten), Decline request | full | full (approval by someone else) | hidden | hidden |
 | EXN-S02 | No (link page needs a connection; nothing is queued) | Send request (page shows `shl.link.offline`) | n/a (recipient) | n/a (recipient) | n/a (recipient) | n/a (recipient) |
 | EXN-S03 | Read from the replica | Review, Decline | full | full | read-only | hidden |
 | EXN-S04 | No | Decline request | full | full | hidden | hidden |
@@ -470,7 +479,7 @@ Tools: Vitest, Testcontainers (Postgres with `btree_gist`), Playwright (web), Ma
 | EXT-009 | integration | **Given** a proposal with delta +₹3,000 **when** the price policy or line set changes before approval so the delta becomes +₹3,500 **then** approval returns `STALE_STATE` with the new delta and no dates change. | EXN-009 |
 | EXT-010 | integration | **Given** Ravi proposed (or converted the customer request) **when** Ravi approves **then** `FORBIDDEN` with reason `separation_of_duties`. **When** Priya approves **then** it succeeds. **Given** the origin is `link_request` and no operator converted it, **then** no user is blocked as proposer. **Amended 2026-10-29, Wave 7:** (default, pending D-1) with two eligible approvers Ravi's `FORBIDDEN` carries no `solo_eligible`; the solo-owner exception is EXT-054. | EXN-010 |
 | EXT-011 | unit | **Given** a weekly policy of ₹1,000 per unit per week, a rental of 2 units ending 31 Jan **when** extended to 4 Feb and then to 10 Feb **then** the deltas use whole periods as `pricing.preview` returns, in paise, qualified `estimated`; a zero delta shows `exn.sheet.delta.none`. **Given** a user without `finance.read` **then** amounts are hidden, not 0. **Amended 2026-10-29, Wave 7:** for a `monthly` line 1 Nov–31 Jan extended to 28 Feb, the panel lists the added period 1 Feb–28 Feb with its post date; a shorten to 20 Dec lists the removed period 1 Jan–31 Jan. | EXN-011 |
-| EXT-012 | e2e-web | **Given** the sheet is open **when** the user changes the date **then** the old figures are marked stale and "Propose" is disabled until the new preview returns. | EXN-012 |
+| EXT-012 | e2e-web | **Given** the sheet is open **when** the user changes the date **then** the old figures are marked stale and "Propose" is disabled until the new preview returns. **Amended 2026-10-30, design:** the same holds for the outcome-named primary ("Ask approval to extend") and when the date comes from a quick choice. | EXN-012 |
 | EXT-013 | integration | **Given** a line overdue by 3 days with an estimated late charge **when** extended to a date after today **then** the preview shows rental periods added and the estimated late charge reduced for the 3 days; **and** an already posted late charge is untouched and no reversal of it is written; the only new ledger entry is the extension delta (EXN-042). | EXN-013, EXN-014 |
 | EXT-014 | integration | **Given** a rental pinned to terms v3 while v4 is active **when** dates change **then** the pinned terms version is still v3, no acceptance is requested, no ledger entry other than the extension delta (EXN-042) and no deposit change occur. | EXN-014 |
 | EXT-015 | integration | **Given** 3 selected lines where the third overlaps another reservation **when** the effect runs **then** no line changes (all or none) and the response is `RESERVATION_CONFLICT`. **Amended 2026-10-29, Wave 7:** when the lines are `monthly`, no new schedule version exists for any of them after the conflict. | EXN-015 |
@@ -499,7 +508,7 @@ Tools: Vitest, Testcontainers (Postgres with `btree_gist`), Playwright (web), Ma
 | EXT-038 | integration | **Given** org A and org B **when** org A's user requests org B's action, rental or line by id, **then** `404 NOT_FOUND`; **and** a link issued in org A can only create actions on its own lines. | EXN-034 |
 | EXT-039 | unit | **Given** the API surface and the schema **when** scanned **then** there are no endpoints or columns for extension notes, comments, counter-offers, auto-extend rules, priority or SLA timers. | EXN-035 |
 | EXT-040 | e2e-web | **Given** the due list with an overdue line **when** operations click "Extend" **then** EXN-S01 opens with the rental and line preselected; warehouse sees no Extend; with the route unregistered the control is absent. | EXN-036 |
-| EXT-041 | e2e-web | **Given** the sheet **when** the primary is used for a no-approval change, an approval-needed change and a shorten **then** the labels are "Apply now", "Propose" and (with confirm) "Apply now"; on conflict all inputs are kept and alternatives per line appear. | EXN-037 |
+| EXT-041 | e2e-web | **Given** the sheet **when** the primary is used for a no-approval change, an approval-needed change and a shorten **then** the labels are "Apply now", "Propose" and (with confirm) "Apply now"; on conflict all inputs are kept and alternatives per line appear. **Amended 2026-10-30, design:** the labels are "Extend to 28 Feb", "Ask approval to extend" and (with `ConfirmDangerous`) "Shorten to 10 Feb"; when the server requires approval although the preview said none, the action is `proposed` and the toast reads "Sent for approval"; on conflict the reason and both alternatives sit inline under GL-000233 and the other line is unchanged. | EXN-037 |
 | EXT-042 | e2e-mobile | **Given** the phone is offline on rental detail **when** the user opens Change dates **then** dates and history are readable, Propose and Apply are disabled with `common.offline.needsConnection`, and nothing is queued. | EXN-038 |
 | EXT-043 | e2e-web | **Given** a pending EXTEND proposed by Ravi **when** Ravi opens the review **then** the decision is replaced by `sa.approval.proposerReason`; **when** Priya opens it **then** she sees the per-line before and after dates, the delta, the policy reason and a "Different from the request" marker if applicable. | EXN-039, EXN-010 |
 | EXT-044 | e2e-web | **Given** a rental with one `requested` and one `proposed` EXTEND **when** the rental page loads **then** the panel lists both with the right states and offers only Review and Decline; no assign, snooze or notes controls exist. | EXN-040 |
@@ -513,6 +522,8 @@ Tools: Vitest, Testcontainers (Postgres with `btree_gist`), Playwright (web), Ma
 | EXT-052 | integration | **Given** a `daily` line shortened from 28 Feb to 10 Feb that is approved **when** it commits **then** a partial `reversal` of the rent entry is posted for the removed periods, the original entry is unchanged, and replaying the same `command_id` posts nothing new. **Given** a `monthly` line 1 Nov–31 Jan shortened on 5 Dec to 20 Dec **then** period 3 is superseded `shortened`, no reversal or other ledger entry is written, and periods 1 and 2 are unchanged. (Amended 2026-10-29, Wave 7.) | EXN-042, EXN-019 |
 | EXT-053 | integration | **Given** a `monthly` line 1 Nov–31 Jan still `out` on 10 Feb with an estimated late charge **when** an extension to 28 Feb is approved on 10 Feb **then**, in the approval transaction, period 4 (1 Feb–28 Feb, kind `extension`) is added and posted with `effective_from` 1 Feb and `posted_on` 10 Feb, the estimated late charge for 1–10 Feb is gone, a late fee already posted is untouched, and a failure injected into that posting rolls back the dates and the approval. (Wave 7) | EXN-013, EXN-042 |
 | EXT-054 | integration | **Given** an org with one owner and one warehouse user, and an EXTEND proposed by the owner with approval required **when** the owner approves without `soloApproval` **then** `FORBIDDEN` with `separation_of_duties` and `solo_eligible: true`; **with** a valid reason and `confirmed` **then** the dates change and the approval is flagged `self_approved` with the reason. **Given** a second active owner, or a proposer in `operations` **then** `FORBIDDEN` without `solo_eligible`. (Wave 7; default, pending D-1) | EXN-010 |
+| EXT-055 | unit | **Given** org timezone `Asia/Kolkata` and selected lines ending 31 Jan and 24 Jan **when** the quick choices are computed **then** "+1 week" is 7 Feb and "+1 month" is 28 Feb (from the latest end, 31 Jan, clamped to the month's last day; 29 Feb in a leap year); **given** a customer request for 28 Feb **then** "Till 28 Feb" is offered; **given** an overdue line ending 1 Jan with org today 20 Jan **then** "+1 week" (8 Jan, before today, EXN-002) is not shown and "+1 month" (1 Feb) is. **When** a choice is taken **then** the preview is marked stale and the primary is disabled until it refreshes (EXN-012). | EXN-037, EXN-012 |
+| EXT-056 | e2e-web | **Given** a `requested` EXTEND from Riya Sharma to 28 Feb **when** the owner presses "Review" on the Home "Extension requested" row **then** EXN-S01 opens over Home preset with the request's lines and "Till 28 Feb" selected, the primary reads "Extend to 28 Feb" (or "Ask approval to extend" when the preview needs approval), and after it succeeds or is cancelled the owner is back on Home with the row gone or kept accordingly; warehouse has no such row; the operator who converts the request still cannot approve it (EXN-010). | EXN-036, EXN-037 |
 
 Coverage of the required areas: the happy path (EXT-004, EXT-007, EXT-025), every failure path (EXT-002, EXT-009, EXT-010, EXT-016, EXT-021, EXT-027, EXT-028, EXT-029), offline (EXT-042), a revoked permission (EXT-037), tenant isolation (EXT-038), scenario #9 (EXT-016, EXT-020, EXT-023, EXT-024, EXT-049) and the UI states (EXT-047).
 
@@ -533,7 +544,7 @@ Coverage of the required areas: the happy path (EXT-004, EXT-007, EXT-025), ever
 
 ## 9. Traceability
 
-Every requirement below has at least one test (§7). Every test cites an existing requirement. Every screen ID EXN-S01..S04 appears in §6.3, §6.4, §6.6, §6.7 and §6.8.
+Every requirement below has at least one test (§7). Design 2026-10-30: the amended EXN-012, EXN-036 and EXN-037 are proven by the adjusted EXT-012 and EXT-041 and the new EXT-055 and EXT-056. Every test cites an existing requirement. Every screen ID EXN-S01..S04 appears in §6.3, §6.4, §6.6, §6.7 and §6.8.
 
 | Requirement | Tests |
 |---|---|
@@ -548,7 +559,7 @@ Every requirement below has at least one test (§7). Every test cites an existin
 | EXN-009 | EXT-009 |
 | EXN-010 | EXT-010, EXT-043, EXT-054 |
 | EXN-011 | EXT-011 |
-| EXN-012 | EXT-012 |
+| EXN-012 | EXT-012, EXT-055 |
 | EXN-013 | EXT-013, EXT-053 |
 | EXN-014 | EXT-013, EXT-014, EXT-051 |
 | EXN-015 | EXT-015, EXT-051 |
@@ -572,8 +583,8 @@ Every requirement below has at least one test (§7). Every test cites an existin
 | EXN-033 | EXT-006, EXT-031, EXT-037 |
 | EXN-034 | EXT-038 |
 | EXN-035 | EXT-030, EXT-039 |
-| EXN-036 | EXT-040 |
-| EXN-037 | EXT-023, EXT-041, EXT-047 |
+| EXN-036 | EXT-040, EXT-056 |
+| EXN-037 | EXT-023, EXT-041, EXT-047, EXT-055, EXT-056 |
 | EXN-038 | EXT-042, EXT-047 |
 | EXN-039 | EXT-043 |
 | EXN-040 | EXT-044, EXT-047 |
