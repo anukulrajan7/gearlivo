@@ -1,6 +1,6 @@
 # ADR-0016: Internationalisation and content
 
-- **Status:** Proposed
+- **Status:** Accepted (founder, 2026-10-30). The Hermes `Intl` risks are handled by the polyfills named below; the spike's secondary checks confirm them and do not block acceptance. Launch locale timing follows H-31 (English app at launch; the seven-language goal of H-24 stays).
 - **Date:** 2026-10-27
 - **PRD drivers:** §3.4 UX rules (Hindi/multilingual output must not change stored contract meaning), §9.4 accessibility, RNT-09 contract terms; plan decision H-8. Spec: [design-system](../../specs/design-system/spec.md) (Appendix G)
 
@@ -99,3 +99,9 @@ The founder decided on **English + Hindi, Telugu, Tamil, Kannada, Marathi and Be
 - **Locale fallback chain:** user preference → org default → `en-IN`.
 
 AI understanding, speech and translation are covered in [ADR-0018](0018-multilingual-ai-speech-and-text.md).
+
+## Amendment 2026-10-30: script-aware typography and shaped PDFs
+
+- **Line height:** a per-script token chosen from the text node's script, not the UI locale: `lh-latin` 1.5, `lh-devanagari` 1.6, `lh-bengali` 1.6, `lh-tamil` 1.6, `lh-telugu` 1.7, `lh-kannada` 1.7, rounded up to 4 px. Fixed-height controls use min-height plus padding (design-system DS-040). This replaces "line height ≥ 1.5".
+- **Spacing and case:** no letter-spacing or case transforms on Indic text (DS-059). Real `ta-IN` and `te-IN` snapshot tests.
+- **PDFs:** every product PDF is rendered by an engine with complex-script (OpenType) shaping, with subset Noto fonts embedded, text kept extractable, and no network fetch while rendering. A PDF library without shaping is not used for any string that can hold Indic script. Proved by the DST-080 fixtures (DS-060, PTI-028, MKT-018). The engine is chosen in a small ADR after a spike (PTI-OQ-24).

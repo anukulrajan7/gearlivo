@@ -1,9 +1,9 @@
 # ADR-0015: UI stack and design tokens
 
-- **Status:** Proposed
+- **Status:** Accepted (founder, 2026-10-30). Web half final. Mobile half accepted as "RNR + NativeWind on RN CLI, or the written fallback (NativeWind + thin wrappers over `@rn-primitives`)"; the spike below picks which of the two, and both keep the same composites and tokens.
 - **Date:** 2026-10-27
 - **PRD drivers:** §3.4 UX rules, §9.4 accessibility (keyboard-friendly admin, readable touch targets, status text independent of colour), AST-04 scanning, HND-02 evidence; plan decisions H-2, H-3, H-4, H-5, H-7. Spec: [design-system](../../specs/design-system/spec.md)
-- **Blocked on:** the spike [`spikes/rn-reusables-cli/`](../../../spikes/rn-reusables-cli/README.md). The mobile half of this decision (RNR on RN CLI) is **pending the spike** and is not Accepted until `RESULT.md` is recorded.
+- **Spike:** [`spikes/rn-reusables-cli/`](../../../spikes/rn-reusables-cli/README.md) chooses RNR or the fallback for mobile; its `RESULT.md` records the choice. It no longer blocks acceptance (founder, 2026-10-30).
 
 ## Context
 
@@ -113,3 +113,14 @@ New: `packages/ui-web`, `packages/ui-native` (presentational composites; may imp
   - NativeWind v5 or RNR changes materially; or Base UI gains an `@rn-primitives` counterpart.
   - Tamagui or another universal library reaches a clearly better accessibility and bare-CLI story.
   - We add a third client (for example a desktop app).
+
+## Amendment 2026-10-30: default palette Ink + Indigo on Radix Colors v3 (D-10, H-31)
+
+- The primitive tier of `packages/tokens` uses Radix Colors v3 scales (replaces H-5's placeholder ramp). Neutrals are `sand`; `primary` is ink (sand step 12).
+- `indigo` is only for the focus ring, links, the selected-navigation marker, charts and the marketing hero band, never for state.
+- Status colours: `grass` success, `amber` warning, `tomato` danger, `blue` info, `violet` AI.
+- A solid fill that carries white text uses **step 11**; step 9 never carries text on grass or tomato. Amber uses step 9 with amber step 12 text in both themes.
+- A disabled primary uses `muted` / `muted-foreground` and always shows `DisabledReason` text.
+- The declared contrast pairs (design-system DS-058, Appendix A.6) are gated in CI, including a failing negative fixture.
+- Directions B (Sand + Jade) and C (Graphite + Iris) stay documented alternatives (DS-057).
+- Fonts: add the per-script Noto families from the ADR-0016 amendment of the same date.

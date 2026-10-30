@@ -1,7 +1,7 @@
 # Workspace & team — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-10-30). Its ADRs are Accepted (0006, 0010, 0015, 0016); its §8 proposed defaults are accepted. The Appendix A.21 platform-operator rows take effect with platform-admin-and-support and the provisional ADR-0019, not with this approval. Open integration-queue items that touch this spec (#57, #65, #84, #94, #103, #108) are resolved before the requirements they affect are built.
 - **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7: org lifecycle, legal acceptance, account deletion, solo-owner approval, onboarding merge)
 - **PRD IDs owned:** FND-01, FND-02, CFG-01
 - **PRD IDs contributed:** ACT-04 (approval points and thresholds), FND-06 (audit events for membership, roles, settings), §9.2 identity and tenant isolation, BIZ-09 and BIZ-10 (trial at creation and lifecycle hooks; billing rules are SUB's), BIZ-16 (hooks only; owned by privacy-terms-and-data-lifecycle)

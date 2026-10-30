@@ -1,7 +1,7 @@
 # Commands & sync — spec
 
 - **Kind:** Full (mechanism spec)
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-10-30). Its ADRs are Accepted (0004, 0005, 0006, 0008; 0012 is Deferred and changes nothing); its §8 proposed defaults are accepted.
 - **Date:** 2026-10-27
 - **Amended:** Wave 7 integration 2026-10-29: payload-free `command_log` stub for 12 months (LGL-025, conflict C5): CMD-013 amended. §5.1 and §5.2 are not edited here.
 - **PRD IDs owned:** none (mechanism spec)
@@ -205,7 +205,6 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 |---|---|---|---|---|---|---|
 | `rental.createDraft` | online-only | rental-golden-path | no | `state` | growth | Draft plus price preview |
 | `rental.reserve` | online-only | rental-golden-path | no | `state` | growth | Only draft to reserved transition; carries `preview_hash`, may return `PRICE_CHANGED` (queue #11) |
-| `rental.amendDates` | online-only | extensions | no | none | admin | Umbrella name from the initial registry, kept for continuity. Implemented as `rental.amendDates.propose` and `.approve`; do not call it directly (Resolutions) |
 | `rental.cancel` | online-only | rental-golden-path | no | none | admin |  |
 | `deposit.record` | online-only | rental-golden-path | no | none | money |  |
 | `deposit.release` | online-only | rental-golden-path | no | none | money |  |
@@ -488,7 +487,7 @@ Feature specs own each command's payload, permission and rules. A new command ty
 - `message.sendFromLink` is the link variant of `message.send`. One command type has one path (CMD-004), so the staff and customer sends are separate entries.
 - `ai.proposal.accept` takes optional `edits` (edit and accept). There is no `ai.proposal.edit`. `call.proposal.accept` and `.reject` are thin wrappers over `ai.proposal.accept` and `.reject`.
 - `rental.confirm` does not exist. `rental.reserve` is the only `draft` to `reserved` transition (GP-042).
-- `rental.amendDates.approve` is a thin alias of `action.approve` for EXTEND. The bare name `rental.amendDates` from the initial registry is an umbrella kept only for continuity; no handler is registered under it. **Proposed:** remove the umbrella row once no spec text cites it.
+- `rental.amendDates.approve` is a thin alias of `action.approve` for EXTEND. The bare umbrella name `rental.amendDates` from the initial registry was removed at approval (2026-10-30, queue #52); only `.propose` and `.approve` exist.
 - Completion commands are `repair.recordResult`, `repair.verify` and `replacement.complete`. They replace the names smart-actions proposed: `service.repair.complete`, `service.repair.verify` and `service.replacement.complete`.
 - **Overlap to confirm:** `repair.verify` (service-and-replacement) and `vendorAssignment.verify` (vendors) both move a vendor-route REPAIR from `executing` to `verified`. **Proposed:** `vendorAssignment.verify` is the single handler (it also records assignment status, spend and link revocation); `repair.verify` stays registered as a thin alias, like `rental.amendDates.approve`, so smart-actions keeps one name per action type.
 - `handover.acknowledge` is the link-api path (purpose `handover_ack`). `handover.acknowledgeOnDevice` is the on-device signature path and is **offline-capable**; it reuses the `handover.complete` permission.

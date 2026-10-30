@@ -1,7 +1,7 @@
 # Asset catalog — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-10-30). Its ADRs are Accepted (0002, 0004, 0006, 0009, 0015, 0016); its §8 proposed defaults are accepted. Open integration-queue items that touch this spec (#40, #102, #104) are resolved before the requirements they affect are built.
 - **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7: the claimable QR pool BIZ-29 and the optional `asset_tag` from [marketing-site-and-free-tools](../marketing-site-and-free-tools/spec.md) §5.z). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new requirements CAT-050 and CAT-051 carry the tag `v1`; new tests are CTT-054…CTT-056. H-12 is unchanged: the QR payload stays the opaque `https://<domain>/q/<public_code>`.
 - **PRD IDs owned:** AST-01, AST-02, AST-03, AST-04, AST-07, BIZ-29 (claimable QR pool; proposed ID, owned here once the founder adopts D-13)
 - **PRD IDs contributed:** AST-05 (model-level required accessories, consumed by rental-golden-path), AST-06 (custody display only; movements are owned by rental-golden-path), SRV-03 (the stored states and transition table that keep a faulty unit out of the rentable pool), §3.4 (detail page answers), §5.1 #2 and #3
