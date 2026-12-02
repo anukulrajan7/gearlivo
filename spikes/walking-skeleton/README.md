@@ -1,6 +1,6 @@
 # Spike: Walking skeleton (offline command to synced row, with a two-org leak test)
 
-- **Status:** Brief only. No code has been written and nothing is installed.
+- **Status:** Started 2026-12-02, not finished. Desktop, web and part of the emulator run pass; no verdict yet (see [RESULT.md](RESULT.md)).
 - **Date written:** 2026-10-30
 - **Time box:** 3 working days. Stop at the end of day 3 and record whatever was learned.
 - **Blocks:** the S0 slice in [cto-review §5](../../docs/strategy/cto-review.md) (gates + walking skeleton), the 2026-11-20 checkpoint in §8.6, and the "Accepted" status that [ADR-0004](../../docs/architecture/adr/0004-sync-powersync-and-write-paths.md) and [ADR-0006](../../docs/architecture/adr/0006-identity-authorization-tenancy.md) rely on in practice. No feature work (S1 and later) starts before this has a verdict.
