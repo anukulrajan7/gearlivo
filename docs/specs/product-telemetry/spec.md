@@ -3,11 +3,12 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-29
-- **PRD IDs owned:** proposed `BIZ-17` (privacy-safe product telemetry), `BIZ-18` (metrics on a founder-only dashboard) ([prd-addendum-proposal §1.3](../../strategy/prd-addendum-proposal.md#13-telemetry-founder-admin-and-support)). These IDs are a **proposal** until the founder adopts the addendum (D-13); [COVERAGE.md](../COVERAGE.md) does not list them yet.
+- **Amended (integration):** 2026-12-01, the metric status is a `StateBadge` (`metricStatus`), not a "status chip" (DS-083, DS-016), and ADR-0019 is cited by number; queue #84, #88, #91, #110: fleet-size and start-choice values follow workspace-and-team (WSP-057, WSP-058; `tool_data` dropped, the `tool` property covers it); `src` uses MKT's one source list (MKT-050) with `unknown` for unregistered values (TEL-019); `read_only` replaced by `custody_safe` (M03, M06; D-3); PRD IDs adopted. Changed text is marked "(amended 2026-12-01, integration)". Status stays Draft.
+- **PRD IDs owned:** `BIZ-17` (privacy-safe product telemetry), `BIZ-18` (metrics on a founder-only dashboard) ([prd-addendum-proposal §1.3](../../strategy/prd-addendum-proposal.md#13-telemetry-founder-admin-and-support)), adopted 2026-10-30 (D-13, H-31) and listed in [COVERAGE.md](../COVERAGE.md) §3 (amended 2026-12-01, integration).
 - **PRD IDs contributed:** PRD §7.2 (measurement without calls), PRD §8.1 (north star and supporting measures), `BIZ-02`…`BIZ-05` (free-tool events), `BIZ-09` (signup source), `BIZ-14` (cancellation reason), `BIZ-16`/`R12` (consent and notice versions), `FND-03` (activation event, ONB-004), §9.2 tenant isolation
 - **§5.2 scenarios tested:** none directly. TLT-005 and TLT-006 are the tenant-isolation tests for events.
 - **Research:** [`docs/research/product-telemetry.md`](../../research/product-telemetry.md), non-overlap verdict **CLEAR**
-- **ADRs:** [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) (no role gets `BYPASSRLS`) · [0010 jobs, outbox, email](../../architecture/adr/0010-jobs-outbox-email.md) · [0011 hosting and operations](../../architecture/adr/0011-hosting-and-operations.md) (+ Amendment 1: one VPS) · the **new platform-access ADR** sketched in [platform-admin-and-support §8.1](../platform-admin-and-support/spec.md#81-proposed-adr-sketch) (provisional ADR-0019), which must also name the `analytics` tables and the `platform_ops` role. A hosted analytics tool would need its own ADR; this spec uses none.
+- **ADRs:** [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) (no role gets `BYPASSRLS`) · [0010 jobs, outbox, email](../../architecture/adr/0010-jobs-outbox-email.md) · [0011 hosting and operations](../../architecture/adr/0011-hosting-and-operations.md) (+ Amendment 1: one VPS) · the **new platform-access ADR** sketched in [platform-admin-and-support §8.1](../platform-admin-and-support/spec.md#81-adr-0019-filed) ([ADR-0019](../../architecture/adr/0019-platform-operator-access.md), Accepted, founder, 2026-12-01), which must also name the `analytics` tables and the `platform_ops` role. A hosted analytics tool would need its own ADR; this spec uses none.
 - **Depends on specs:** [commands-and-sync](../commands-and-sync/spec.md), [workspace-and-team](../workspace-and-team/spec.md), [onboarding-and-import](../onboarding-and-import/spec.md), [platform-admin-and-support](../platform-admin-and-support/spec.md) (ADM, hosts the console), [plans-and-subscription](../plans-and-subscription/spec.md) (SUB, plan events and money), [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) (LGL, retention and notices), [marketing-site-and-free-tools](../marketing-site-and-free-tools/spec.md) (MKT, site and tools), [insights-and-analytics](../insights-and-analytics/spec.md) (kept separate), [design-system](../design-system/spec.md)
 - **Platforms:** Web (operator dashboard, founder only) · Public site (the usage-data page and the event sender) · server (collection) · mobile (event sender only)
 - **Prefixes:** requirements `TEL-` · tests `TLT-` · screens `TEL-S` · open questions `TEL-OQ-` · copy namespace `tel.`
@@ -100,7 +101,7 @@ Vocabulary: [_vocabulary.md](../_vocabulary.md). New values are proposed in [§5
 | TEL-016 | If a request carries `Sec-GPC: 1` or `DNT: 1`, then the public route shall store no event and count a rejection `opted_out`. | unwanted | v1 | BIZ-17 |
 | TEL-017 | While the site uses no persistent identifier, no third-party service and no join across visits (consent mode `none_needed`), the site shall show no consent banner. It shall show a footer link "How we count visits" to the usage-data page, and the privacy notice shall describe the events (owned by LGL). | state | v1 | BIZ-17, R12 |
 | TEL-018 | Where a persistent identifier, a third-party script or a join across visits is ever proposed, the site shall show a consent banner first with equal "Accept" and "Reject" buttons, fire nothing before the choice, and record the notice version and time (R12). No v1 feature uses this path; the requirement is a gate on any change. | optional | v1 | BIZ-17, R12 |
-| TEL-019 | When a visitor arrives with a `src` value, the system shall accept it only if it is in the registered source list (owned by MKT) and otherwise record `other`. When the visitor signs up, the source and free-tool name shall move into the account as signup data (BIZ-09, event `workspace_created`). No identifier shall follow a person from page to page. | event | v1 | BIZ-17, BIZ-09 |
+| TEL-019 | When a visitor arrives with a `src` value, the system shall accept it only if it is in the registered source list (`signup.src`, owned by MKT, MKT-050; the same list SUB stores as `signup_source`) and otherwise record `unknown` (amended 2026-12-01, integration). When the visitor signs up, the source and free-tool name shall move into the account as signup data (BIZ-09, event `workspace_created`). No identifier shall follow a person from page to page. | event | v1 | BIZ-17, BIZ-09 |
 | TEL-020 | The system shall fire free-tool events as follows. `tool_started` once per tab per tool, on the first valid input. `tool_result_downloaded` only after the file has been produced. `tool_handoff_clicked` on "Continue in Gearlivo". The events carry the tool id and a size bucket, never the entered data, and a failure to send shall never block the download. Tools shall run in the browser; nothing reaches the server except these events, unless the user continues or submits the optional form. | event | v1 | BIZ-02…05, landing §3 |
 
 ### 4.4 Metrics
@@ -170,10 +171,10 @@ Every metric excludes demo orgs (ONB-012) and orgs marked `exclude_from_metrics`
 |---|---|---|---|---|---|---|---|
 | M01 | **North star:** verified lifecycle events per active org | Count of `custody_event_recorded` with `eligible` and `verified` true, plus `inspection_recorded`, plus `action_completed` with `verified` true, plus `swap_closed` (v1.x), that happened in the month and have **no** `custody_event_corrected` with the same `ref` within 30 days | Orgs with at least one `real_activity` event in the month (M03 set) | Calendar month; final 30 days after month end, `provisional` before | Opening handovers (`method` `opening_balance`) are not eligible. Money reversals are reported on the diagnostic line, not subtracted (TEL-OQ-04) | Events | v1 |
 | M02 | **Activation** | Orgs that, within 14 days of `workspace_created`, have at least one `import_committed` or `assets_added` **and** a `custody_event_recorded` with `direction` `dispatch` and `method` not `opening_balance` | New real orgs with `workspace_created` in the cohort month | 14 days from creation; `maturing` until every org in the cohort is 14 days old | Reported with "setup complete" (`workspace_activated`, ONB-004) and the median time to first handover. The two definitions differ (TEL-OQ-03) | Events | v1 |
-| M03 | **Weekly active orgs** | Orgs with at least one `real_activity` event in the 7 days ending on the week's last day. `real_activity` = `rental_reserved`, `custody_event_recorded` (not `opening_balance`), `inspection_recorded`, `action_completed`, `extension_applied`, `payment_recorded`, `swap_closed` | Orgs in plan state `trial`, `active` or `past_due` on that day | Rolling 7 days; monthly view shows the last week and the average of the weeks | Shown as a count and a rate. Suspended and `read_only` orgs are out of the denominator | Events + SUB state | v1 |
+| M03 | **Weekly active orgs** | Orgs with at least one `real_activity` event in the 7 days ending on the week's last day. `real_activity` = `rental_reserved`, `custody_event_recorded` (not `opening_balance`), `inspection_recorded`, `action_completed`, `extension_applied`, `payment_recorded`, `swap_closed` | Orgs in plan state `trial`, `active` or `past_due` on that day | Rolling 7 days; monthly view shows the last week and the average of the weeks | Shown as a count and a rate. Suspended and `custody_safe` orgs are out of the denominator (amended 2026-12-01, integration: was `read_only`, D-3) | Events + SUB state | v1 |
 | M04 | **Verified handover rate** | `custody_event_recorded` with `eligible` and `verified` true | `custody_event_recorded` with `eligible` true | Calendar month | `verified` and `eligible` are set by rental-golden-path and evidence-video-ai; this spec does not redefine them. Per org and platform | Events | v1 |
 | M05 | **Trial to paid** | Orgs from the cohort whose first `plan_changed` to a paid plan (not complimentary) is within the trial length plus any extension days after `trial_started` | Real orgs with `trial_started` in the cohort month | Trial length + extension; `maturing` until the longest window is over | Complimentary plans do not count as paid. With the 30-day trial of D-2 this is "within 30 days" (vision §8.3) | Events + SUB records | v1 |
-| M06 | **Churn (logo)** | Paying orgs at the start of the month that are not paying at the end (cancelled, or lapsed to `read_only` or `closed`) | Paying orgs at the start of the month | Calendar month | Complimentary and demo orgs are excluded. Month-2 logo retention = 1 − churn over the first two months of a cohort | SUB records | v1 |
+| M06 | **Churn (logo)** | Paying orgs at the start of the month that are not paying at the end (cancelled, or lapsed to `custody_safe` or `closed`; amended 2026-12-01, integration: was `read_only`, D-3) | Paying orgs at the start of the month | Calendar month | Complimentary and demo orgs are excluded. Month-2 logo retention = 1 − churn over the first two months of a cohort | SUB records | v1 |
 | M07 | **MRR** | Sum of monthly-equivalent recurring plan fees of paying orgs at month end, ex-GST (annual ÷ 12) | none (a sum) | Month end | Excludes one-offs (Setup Pack, kits), usage packs billed once, complimentary plans, GST and gateway fees (vision §8.1) | SUB records | v1 |
 | M08 | Net MRR retention | MRR at end from orgs that were paying at the start | MRR at the start | Calendar month | Needs two months of data | SUB records | v1.x |
 | M09 | Action completion rate | `action_completed` with `verified` true for approved actions | `action_approved` | Calendar month | Excludes cancelled actions (vision §8.3 #4) | Events | v1.x |
@@ -224,9 +225,9 @@ All follow the [Commands & sync spec](../commands-and-sync/spec.md) (`CMD-`); th
 Existing composites used first: `DataTable`, `CountTile`, `StatusChip`, `StateBadge`, `RecordHeader` + `DetailLayout`, `EmptyState`, `ErrorState`, `LoadingSkeleton`, `StaleLabel`, `OrgDate`.
 
 New:
-- **`MetricTile`**: a `CountTile` variant showing value, numerator over denominator, a status chip (`final`, `maturing`, `provisional`), the definition version and an optional target. Needed because a bare number is not allowed (TEL-021, TEL-029).
+- **`MetricTile`**: a `CountTile` variant showing value, numerator over denominator, a `StateBadge` of group `metricStatus` (`final`, `maturing`, `provisional`; design-system DS-083), the definition version and an optional target. Needed because a bare number is not allowed (TEL-021, TEL-029).
 - **`FunnelBar`**: horizontal stages with count, conversion to the next stage and the assumed rate; accessible as a table.
-- `StateBadge` mapping for `metric.status`.
+- `StateBadge` mapping for `metric.status`: the group `metricStatus` (design-system DS-083, Appendix B). `StatusChip` is for command status only (DS-016). (amended 2026-12-01, integration)
 
 ### 5.z Cross-spec asks
 
@@ -255,9 +256,9 @@ New:
 | `tel.consent_mode` | `none_needed` · `opt_in` |
 | `tool.id` | `t1_labels` · `t2_roi` · `t3_quote` · `t4_sheet` · `t5_checklist` |
 | `signup.current_tool` | `excel` · `paper` · `tally` · `other_software` · `nothing` |
-| `fleet_size_band` | `under_50` · `50_99` · `100_299` · `300_1000` · `over_1000` |
-| `signup.start_choice` | `my_file` · `sample` · `one_by_hand` · `tool_data` |
-| `signup.src` | Registered list owned by MKT (for example `direct`, `search`, `community`, `outreach`, `referral`, `tool_t1`…`tool_t5`, `other`) |
+| `fleet_size_band` | WSP-057's `org.fleet_size_band`: `up_to_50` · `51_150` · `151_250` · `251_500` · `over_500` (amended 2026-12-01, integration) |
+| `signup.start_choice` | WSP-058's values: `my_file` · `sample_data` · `one_laptop` (amended 2026-12-01, integration; `tool_data` dropped, the `tool` property says which tool's data was staged) |
+| `signup.src` | MKT-050's list: `direct` · `search` · `community` · `outreach` · `referral` · `partner` · `tool:<tool.id>` · `campaign:<slug>` · `unknown` (amended 2026-12-01, integration) |
 | Buckets | Defined in [Appendix B](#appendix-b-bucket-and-enum-definitions) |
 
 ## 6. UI/UX
@@ -411,7 +412,7 @@ Coverage: TEL-S01…S05 are all mapped above.
 | `tel.s01.noRows` | Nothing to download for this month. | S01 | 50 | none |
 | `tel.s01.ratio` | {num} of {den} | Tile detail | 30 | `num`, `den` |
 | `tel.s01.tooFew` | Too few orgs to read as a rate | Denominator under 10 (TEL-029) | 50 | none |
-| `tel.s01.provisional` | Provisional until {date} | Status chip | 40 | `date` |
+| `tel.s01.provisional` | Provisional until {date} | `StateBadge` `metricStatus` | 40 | `date` |
 | `tel.s01.maturing` | Maturing: not every org has finished its window | Status chip | 60 | none |
 | `tel.s01.version` | Definition v{version} | Header | 30 | `version` |
 | `tel.s02.empty` | No funnel data for this month. | S02 | 40 | none |
@@ -439,7 +440,7 @@ For each screen TEL-S01…S05:
 - [ ] Status changes (month changed, data refreshed) are announced in a polite live region.
 - [ ] Touch targets: not applicable (no mobile); ≥ 24px on web, 44px for primary actions.
 - [ ] Colours come from tokens only; contrast passes.
-- [ ] State is never shown by colour alone (status chips have icon + text; target met or not shown as "met" / "not yet" words).
+- [ ] State is never shown by colour alone (`StateBadge` `metricStatus` has icon + text; target met or not shown as "met" / "not yet" words).
 - [ ] Reduced motion is respected.
 - [ ] Text scales to 200% without clipping.
 - [ ] Errors are associated with their fields.
@@ -497,7 +498,7 @@ Tools: Vitest, Testcontainers (Postgres with roles `app_user`, `platform_ops`, `
 | TLT-017 | integration | **Given** a request with `Sec-GPC: 1`, and another with `DNT: 1`, **when** the site route receives events **then** nothing is stored and `opted_out` is counted. | TEL-016 |
 | TLT-018 | e2e-web | **Given** consent mode `none_needed` **when** the site loads **then** no banner shows and the footer shows "How we count visits" linking to S05. **Given** the usage-data page **then** it lists the site events from the registry. | TEL-017, TEL-037 |
 | TLT-019 | review | **Given** any change that adds a persistent identifier, a third-party script or a cross-visit join **when** it is proposed **then** the PR must include the opt-in banner with equal Accept and Reject, a test that nothing fires before the choice, and a recorded notice version. Verified by the PR checklist. (No v1 feature triggers it.) | TEL-018 |
-| TLT-020 | integration | **Given** `?src=newsletter-x` (not registered) **when** the page loads **then** the event has `src` `other`. **Given** `src=community` and tool `t4_sheet` through signup **then** `workspace_created` carries both, and no site event shares an identifier with it. | TEL-019 |
+| TLT-020 | integration | **Given** `?src=newsletter-x` (not registered) **when** the page loads **then** the event has `src` `unknown` (amended 2026-12-01, integration). **Given** `src=community` and tool `t4_sheet` through signup **then** `workspace_created` carries both, its `src` equals the org's stored `signup_source`, its `fleet_size` and `start_choice` are WSP-057 and WSP-058 values, and no site event shares an identifier with it. | TEL-019 |
 | TLT-021 | e2e-web | **Given** tool T1 **when** the user enters 240 units, downloads the PDF, and clicks Continue **then** exactly one `tool_started`, one `tool_result_downloaded` (size bucket `100_299`, format `pdf`) and one `tool_handoff_clicked` are sent; none contains a unit, tag or serial. **Given** the event route is down **then** the download still works. | TEL-020 |
 | TLT-022 | unit | **Given** the metric definitions in §4.9 **when** the dashboard model is built **then** each value has numerator, denominator, window, exclusions and definition version. **Given** a code change to a definition without a version bump **then** the check fails. | TEL-021 |
 | TLT-023 | unit | **Given** an event at 23:50 IST on 31 Oct (18:20 UTC) **when** monthly buckets are computed **then** it falls in October. **Given** an activation cohort with an org 5 days old **then** the metric is `maturing`. **Given** a north-star month 10 days after its end **then** it is `provisional`. | TEL-022 |
@@ -627,8 +628,8 @@ Counts: 40 requirements (all `v1`; 6 of the 51 events and 3 of the 10 metrics ar
 | `age` bucket (days) | `0_1` · `2_7` · `8_30` |
 | `months` bucket (`tenure`) | `0_1` · `2_3` · `4_6` · `7_12` · `13_plus` |
 | `duration` / `since_signup` seconds bucket | `lt_1h` · `lt_1d` · `lt_3d` · `lt_7d` · `lt_14d` · `gte_14d` |
-| `fleet_size` | `under_50` · `50_99` · `100_299` · `300_1000` · `over_1000` |
-| `src` | Registered list owned by MKT; unknown becomes `other` |
+| `fleet_size` | `up_to_50` · `51_150` · `151_250` · `251_500` · `over_500` (WSP-057; amended 2026-12-01, integration) |
+| `src` | MKT-050's registered list; unknown becomes `unknown` (amended 2026-12-01, integration) |
 | `tool` | `t1_labels` · `t2_roi` · `t3_quote` · `t4_sheet` · `t5_checklist` · `none` |
 | `locale` | `en-IN` · `hi-IN` · `te-IN` · `ta-IN` · `kn-IN` · `mr-IN` · `bn-IN` (vocabulary §14) |
 | `ref` | A UUID of a record in the same org. Allowed only on E27, E28, E29 and E30. Never shown in the dashboard or any export |

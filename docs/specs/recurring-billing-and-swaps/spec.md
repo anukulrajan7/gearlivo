@@ -3,6 +3,7 @@
 - **Kind:** Full for the v1 slice (RNT-13). Everything marked **not in v1 slice** stays outline content (v1.x / P1) inside this file and is not buildable until promoted.
 - **Status:** Draft
 - **Date:** 2026-10-29
+- **Amended (integration):** 2026-12-01: RBS-036 says the schedule preview sits in the new-rental price summary (GP-082), not a "review step". No behaviour change. Status stays Draft.
 - **PRD IDs owned:** RNT-13 (P0, v1 slice, per [prd-addendum-proposal](../../strategy/prd-addendum-proposal.md)) · RNT-10 (P1, narrowed to proration and mid-term changes: not in v1 slice) · RNT-11 (P1: not in v1 slice) · FIN-06 (P1: not in v1 slice)
 - **PRD IDs contributed:** RNT-03 (the period maths of RF-009 are reused, not changed), FIN-01 (period charges are ordinary ledger entries), FIN-04 (a period charge is invoiceable on its own), RNT-06 (how an extension or shortening changes future periods)
 - **§5.2 scenarios tested:** #9, schedule side only (an extension that conflicts with the next renter changes no period): RBT-021
@@ -179,7 +180,7 @@ Rules used below: a period is **owed** when its start date is on or before the l
 | ID | Requirement | Type | PRD | Slice |
 |---|---|---|---|---|
 | RBS-035 | The schedule section on the rental (RBS-S01) shall list, per line, every period with dates, amount, status badge (icon and text) and, for billed periods, the invoice link; show the next posting date; and show superseded and reversed periods in a collapsed "History" group, never hidden. It shall show totals "Billed so far" and "Still to come" with the qualifier labels. | ubiquitous | RNT-13 | v1 |
-| RBS-036 | The schedule preview (RBS-S06) shall appear in the new-rental review step and in the extension preview before commit, listing the periods the customer will be billed with their post dates, and for an extension the periods added or removed. | event | RNT-13, RNT-01 | v1 |
+| RBS-036 | The schedule preview (RBS-S06) shall appear in the new-rental price summary (GP-082) (amended 2026-12-01, integration) and in the extension preview before commit, listing the periods the customer will be billed with their post dates, and for an extension the periods added or removed. | event | RNT-13, RNT-01 | v1 |
 | RBS-037 | Before `billing.period.repost`, the UI shall use `ConfirmDangerous` with the consequence text and require a reason code, keep one `command_id` across retries of the same dialog, and disable the button while pending. | event | RNT-13 | v1 |
 
 ### 4.7 Not in v1 slice (kept from the outline; v1.x / P1)

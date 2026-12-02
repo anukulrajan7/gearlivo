@@ -1,6 +1,7 @@
 # Shared vocabulary
 
 - **Status:** Accepted (Wave 0), 2026-10-27
+- **Amended (integration):** 2026-12-01, queue #88, #92, #93: composites list closed (59 + 2 IP-gated, §12), `home.row_type` X23 and X24, one value set for the Wave 7 enum overlaps (§34 closed), platform notice scope and recipient kinds (§11), command labels per DS-016 (§6). Changed text is marked "amended 2026-12-01, integration".
 - **Writer:** integrator only. Specs propose changes in their own §5.z.
 - **Rule:** every spec uses these exact names (enum values, composite names, command names). The design system maps **every enum value** to a `StateBadge` role, icon and label.
 
@@ -89,7 +90,7 @@ A vendor-held unit is `repair` with custodian `vendor`. The transitions `availab
 | Command registry columns (Wave 7) | `plan_gate` (`none` · `state` · `limit:<key>` · `feature:<key>` · `ceiling:<key>`) · gate class (§28) |
 | Error codes | Registry in [commands-and-sync §5.2](commands-and-sync/spec.md#52-error-code-registry) |
 
-User-facing labels: `pending` → "Reserving…" / "Saving…" (verb per command) · `queued` → "Queued: saved on this device" · `synced` → "Synced" · `rejected` → "Rejected: \<reason\>".
+User-facing labels: `pending` → "Reserving…" / "Saving…" (verb per command) · `queued` → "Saved on this phone" · `synced` → "Synced" · `rejected` → "Not accepted: {reason}" (DS-016; the phone app is the only place work queues, the web never does) (amended 2026-12-01, integration).
 
 ## 7. Evidence and AI
 
@@ -119,7 +120,7 @@ The ai-intake enums are display and audit values, not states of any entity.
 | `link.purpose` | `handover_ack` · `recipient_device_page` · `issue_report` · `extension_request` · `vendor_assignment` · `vendor_upload` · `preference_opt_out` · `conversation` (IP-gated, H-23) |
 | `link.state` | `active` · `used` · `expired` · `revoked` |
 | `link.revoke_reason` | `manual` · `reissued` · `resource_closed` |
-| Audit actor type | `user` · `link` · `system` · `support` (an operator inside a support grant, ADM) · `operator` (an operator console action, shown as "Gearlivo"). SUB proposed `platform` for the same idea; `operator` is used (§34) |
+| Audit actor type | `user` · `link` · `system` · `support` (an operator inside a support grant, ADM) · `operator` (an operator console action, shown as "Gearlivo"). The actor is `operator`, never `platform` (SUB uses `operator`, plans-and-subscription SUB-050) (amended 2026-12-01, integration) |
 
 ## 9. Discrepancies
 
@@ -156,7 +157,10 @@ Discrepancies are typed and linked to an asset or rental line. They have no comm
 | `delivery_attempt.status` | `queued` · `sent` · `delivered` · `bounced` · `failed` · `suppressed` (not sent, with a reason) |
 | `delivery_attempt.suppression_reason` | `no_verified_contact` · `recipient_inactive` · `opted_out` · `email_disabled` · `fact_changed` · `address_undeliverable` |
 | `delivery_attempt.failure_reason` | `provider_unavailable` · `expired_unsent` · `invalid_recipient` · `provider_rejected` · `bounced` · `provider_suppressed` |
-| `notice.type` additions, Wave 7 (platform notices to the owner; fixed text, no promotion) | **SUB:** `trial_ending` · `trial_ended` · `plan_invoice_issued` · `payment_received` · `payment_failed` · `plan_limit_near` · `plan_limit_reached` · `plan_changed`. **LGL:** `legal_update` · `privacy_request_received` · `privacy_request_new` · `privacy_request_outcome` · `account_deletion_scheduled` · `account_deleted` · `org_closed` · `org_deletion_warning` · `org_deleted` · `breach_notice`. **ADM:** `support_session_opened` · `support_session_summary` · `org_suspended` · `org_unsuspended` · `maintenance_planned` (alias of `platform_maintenance`, see §31). **OPS:** `platform_incident` · `platform_maintenance`. **REL:** `platform_app_update`. Not named yet: the label-kit order status notices (MKT-032). Candidates for v1.x, not adopted: `tax_invoice_issued`, `payment_link_issued`, `billing_period_upcoming` |
+| `notice.type` additions, Wave 7 (platform notices to the owner; fixed text, no promotion) | **SUB:** `trial_ending` · `trial_ended` · `plan_invoice_issued` · `payment_received` · `payment_failed` · `plan_limit_near` · `plan_limit_reached` · `plan_changed`. **LGL:** `legal_update` · `privacy_request_received` · `privacy_request_new` · `privacy_request_outcome` · `account_deletion_scheduled` · `account_deleted` · `org_closed` · `org_deletion_warning` · `org_deleted` · `breach_notice`. **ADM:** `support_session_opened` · `support_session_summary` · `org_suspended` · `org_unsuspended`. **OPS:** `platform_incident` · `platform_maintenance`. **REL:** `platform_app_update`. **MKT:** `kit_order_status` (one type, field `status`, MKT-032; recipient `kit_buyer`, no account). (amended 2026-12-01, integration). Candidates for v1.x, not adopted: `tax_invoice_issued`, `payment_link_issued`, `billing_period_upcoming` |
+| `notice.scope` (NTF-051) | `org` (default; stored under the org's `org_id`) · `platform` (exactly the types of [notifications Appendix A.2](notifications/spec.md); sent from "Gearlivo", no opt-out, no quiet hours) (amended 2026-12-01, integration) |
+| `notice.recipient_kind` (NTF-052) | `org_owners` · `settings_managers` · `affected_users` · `self` · `owner_snapshot` · `requester` · `request_handler` · `kit_buyer` (amended 2026-12-01, integration) |
+| `kit_order_status` (notice type, scope `platform`) | See the `notice.type` Wave 7 row above; its `status` field uses `kit_order.status` (§32) (amended 2026-12-01, integration) |
 | Channel | `email` (system email via Resend, outbound only) · `whatsapp` (approved templates; consent + DLT; P1) · `voice` (AI receptionist; IP-gated) |
 
 ## 12. Design-system composites
@@ -169,7 +173,9 @@ Defined only in `design-system`. Names and slots are identical on web and mobile
 
 **Added by Wave 7 (DS-051, [design-system E.8](design-system/spec.md#e8-wave-7-composites-and-extensions-2026-10-29)):** `PlanBanner`, `UpgradeSheet`, `PlanCard`, `PlanCompare`, `BillingSummary`, `GstinField`, `ConsentNotice`, `MarketingShell`, `PublicToolShell`, `HandoffCard`, `LocaleSwitcher`. Extensions to `UsageMeter`, `WizardSteps`, `FileDropzone`, `PriceBreakdown` (variant `gst`) and `OfflineBanner` (variant `compact`) are in DS-053..056.
 
-**Requested by Wave 7 specs, no design-system row yet (queue):** `PosterVideo` (marketing-site-and-free-tools), `SupportSessionBar` and `HelpLink` (platform-admin-and-support), `MetricTile` and `FunnelBar` (product-telemetry). Conditional: `LegalDocViewer` and `CountdownLabel` (privacy-terms-and-data-lifecycle, only if DS disagrees that existing primitives suffice) and an `UpdateSheet` variant of the re-auth sheet (mobile-release-and-versioning).
+**Integration additions, 2026-12-01 (DS-080…DS-085, [design-system E.9](design-system/spec.md#appendix-e-composite-specs)):** `PosterVideo`, `SupportSessionBar`, `HelpLink`, `MetricTile`, `FunnelBar`. `StateBadge` gains the groups `metricStatus` (`final` · `maturing` · `provisional`, §30 `metric.status`) and `approvalFlag` (`selfApproved`, §28 `approval.self_approved`). **Count: 35 (list above) + 8 (Wave 5) + 11 (Wave 7) + 5 (integration) = 59 composites, plus the two IP-gated `MessageList` and `MessageDraft` (DS-048).** `LegalDocViewer`, `CountdownLabel` and the `UpdateSheet` variant need **no composite**: they are page patterns over existing parts ([design-system §5.y](design-system/spec.md#5y-design-system-requests)) (amended 2026-12-01, integration).
+
+~~Requested by Wave 7 specs, no design-system row yet (queue)~~ (closed 2026-12-01, kept for history): `PosterVideo` (marketing-site-and-free-tools), `SupportSessionBar` and `HelpLink` (platform-admin-and-support), `MetricTile` and `FunnelBar` (product-telemetry). Conditional: `LegalDocViewer` and `CountdownLabel` (privacy-terms-and-data-lifecycle, only if DS disagrees that existing primitives suffice) and an `UpdateSheet` variant of the re-auth sheet (mobile-release-and-versioning).
 
 ## 13. Reserved cross-spec command names
 
@@ -285,8 +291,8 @@ Extension decisions use the existing `notice.type` `action_status_changed`. The 
 | Entity | Values |
 |---|---|
 | `export.status` | `queued` · `running` · `ready` · `failed` · `expired` |
-| `export.dataset` | `rental_lines` · `posted_charges` (PTI-030, accounting CSV). Requested by SUB-037 and not yet agreed with home-and-reports: `assets` · `customers` · `ledger_entries` · `owner_bundle` (§34) |
-| `home.row_type` | `X01` … `X21` (catalogue in [home-and-reports Appendix A](home-and-reports/spec.md)) |
+| `export.dataset` | `rental_lines` · `posted_charges` (PTI-030, accounting CSV). Requested by SUB-037: `assets` · `customers` · `ledger_entries` and the one workspace export bundle, named `workspace_bundle` in home-and-reports (HOM-OQ-13; built by the DXI-K01..K04 job). `owner_bundle` is withdrawn (amended 2026-12-01, integration) |
+| `home.row_type` | `X01` … `X24` (X22 rent not posted; X23 laptops passed inspection, HOM-056; X24 privacy request due, HOM-058) (catalogue in [home-and-reports Appendix A](home-and-reports/spec.md)) |
 | `home.severity` | `attention` · `warning` · `info` |
 
 ## 24. Onboarding and import
@@ -365,7 +371,7 @@ All values are proposals from [plans-and-subscription](plans-and-subscription/sp
 | `plan_change.kind` | `upgraded` · `downgraded` · `cancel_scheduled` · `cancel_withdrawn` · `limited_mode_entered` · `reactivated` · `trial_extended` · `complimentary_set` |
 | `payment_failed.reason` | `overdue` · `declined` (v1.x) |
 | `checkout_session.state` (v1.x) | `open` · `paid` · `failed` · `expired` · `needs_review` |
-| `signup_source` | `direct` · free-tool codes · `campaign:<slug>` · `referral` · `partner` · `unknown` (overlaps `signup.src`, §30) |
+| `signup_source` | The same list as `signup.src` (§30, MKT-050): `direct` · `search` · `community` · `outreach` · `referral` · `partner` · `tool:<tool.id>` · `campaign:<slug>` · `unknown` (amended 2026-12-01, integration) |
 | `commission_entry.kind` (v1.x) | `accrual` · `reversal` · `payout` |
 | `subscription_event.kind` | `trial_started` · `trial_extended` · `state_changed` · `plan_applied` · `order_placed` · `payment_recorded` · `payment_reversed` · `cancel_scheduled` · `cancel_withdrawn` · `override_set` · `limit_crossed` |
 
@@ -384,7 +390,7 @@ All values are proposals from [plans-and-subscription](plans-and-subscription/sp
 | `privacy_request.relation` | `customer_contact` · `recipient` · `vendor_contact` · `reporter` · `staff_user` · `lead` |
 | `privacy_request.status` | `awaiting_verification` · `open` · `completed` · `declined` · `expired` |
 | `privacy_request.decline_reason` | `no_match` · `open_obligation` · `retention_required` · `out_of_scope` · `duplicate` |
-| `consent.purpose` | `send_requested_file` · `product_updates` (overlaps `lead.purpose`, §32; §34) |
+| `consent.purpose` | `send_requested_file` · `product_updates` · `waitlist` (the one purpose list; MKT forms use it directly, LGL-039) (amended 2026-12-01, integration) |
 | `breach.kind` | `unauthorised_access` · `loss` · `unauthorised_disclosure` · `other` |
 | `account.deletion_status` | `scheduled` · `cancelled` · `completed` |
 | `history.class` `admin` events | `legal_accepted` · `org_closed` · `org_reopened` · `org_purged` · `privacy_request_resolved` |
@@ -410,7 +416,6 @@ All values are proposals from [plans-and-subscription](plans-and-subscription/sp
 | `service_order.delivery_mode` | `async` (default) · `screen_share` |
 | `deliverable.id` | `inputs_received` · `assets_imported` · `customers_imported` · `opening_handovers_recorded` · `labels_bound` · `completion_summary` |
 | `deliverable.state` | `pending` · `done` · `not_applicable` |
-| `maintenance.area` | `app` · `sync` · `links` (conflicts with `platform_notice.area`, §31) |
 | `help.context` | Ids from the help registry (ADM-037) |
 
 ## 30. Product telemetry (TEL; Wave 7)
@@ -427,9 +432,9 @@ All values are proposals from [plans-and-subscription](plans-and-subscription/sp
 | `tel.consent_mode` | `none_needed` · `opt_in` |
 | `tool.id` | `t1_labels` · `t2_roi` · `t3_quote` · `t4_sheet` · `t5_checklist` |
 | `signup.current_tool` | `excel` · `paper` · `tally` · `other_software` · `nothing` |
-| `fleet_size_band` (TEL) | `under_50` · `50_99` · `100_299` · `300_1000` · `over_1000`. **Conflicts with `org.fleet_size_band` (§24); WSP's stored values are the source** (§34) |
-| `signup.start_choice` (TEL) | `my_file` · `sample` · `one_by_hand` · `tool_data`. **Conflicts with `org.start_choice` (§24)** |
-| `signup.src` | Registered list owned by MKT, for example `direct`, `search`, `community`, `outreach`, `referral`, `tool_t1` … `tool_t5`, `other` (overlaps `signup_source`, §27) |
+| `fleet_size_band` (TEL) | Same as `org.fleet_size_band` (§24, WSP-057): `up_to_50` · `51_150` · `151_250` · `251_500` · `over_500` (amended 2026-12-01, integration) |
+| `signup.start_choice` (TEL) | Same as `org.start_choice` (§24, WSP-058): `my_file` · `sample_data` · `one_laptop` (amended 2026-12-01, integration) |
+| `signup.src` | MKT-050's list, owned by MKT and stored by SUB as `signup_source` (§27): `direct` · `search` · `community` · `outreach` · `referral` · `partner` · `tool:<tool.id>` · `campaign:<slug>` · `unknown` (amended 2026-12-01, integration) |
 
 ## 31. Platform operations and releases (OPS, REL; Wave 7)
 
@@ -446,7 +451,6 @@ All values are proposals from [plans-and-subscription](plans-and-subscription/sp
 | Entity | Values |
 |---|---|
 | `kit_order.status` | `requested` · `awaiting_payment` · `paid` · `printing` · `dispatched` · `delivered` · `cancelled` |
-| `lead.purpose` | `tool_link` · `updates` · `waitlist` |
 | `site.mode` | `waitlist` · `trial` (founder-controlled config; B1 gate) |
 | `handoff.kind` | `assets_csv` · `quote` · `fleet_profile` |
 | Command path | `public-api` (§6) |
@@ -477,19 +481,19 @@ All values are proposals from [plans-and-subscription](plans-and-subscription/sp
 
 ## 34. Wave 7 conflicts and aliases (settled or queued by the integrator)
 
-No Wave 7 value reuses an existing value in the same enum. These overlaps between enums or specs need a decision (details in [INTEGRATION-QUEUE](INTEGRATION-QUEUE.md)):
+No Wave 7 value reuses an existing value in the same enum. The enum overlaps below are **closed** by the 2026-12-01 integration pass (queue #84, #87, #88); the table records the single spelling each spec now uses (amended 2026-12-01, integration). Details in [INTEGRATION-QUEUE](INTEGRATION-QUEUE.md).
 
-| Topic | Spellings | Used here |
+| Topic | Spellings | Used here (closed) |
 |---|---|---|
 | Plan limit error | `PLAN_LIMIT` (WSP, LGL) vs `PLAN_LIMIT_REACHED` (SUB) | `PLAN_LIMIT_REACHED`; WSP limit key `users` = SUB `staff_users` |
 | Lifecycle vs plan state | `org.lifecycle_state` (WSP, LGL) vs `plan_state` (SUB) | Same four values; WSP/LGL add `closed`; SUB owns transitions |
-| Suspension | `custody_safe` + reason `suspended` (WSP-039) vs `org.abuse_state = suspended` (ADM) | Both recorded; precedence in [commands-and-sync §5.1 resolutions](commands-and-sync/spec.md#51-path-registry) |
-| Maintenance notice | `maintenance_planned` (ADM) vs `platform_maintenance` (OPS); `maintenance.area` vs `platform_notice.area` | `platform_maintenance` and OPS areas proposed |
-| Platform actor | `platform` (SUB) vs `operator` (ADM) | `operator` |
-| Fleet size band | WSP-057 vs TEL Appendix B | WSP |
-| Start choice | WSP-058 vs TEL `signup.start_choice` | WSP |
-| Signup source | `signup_source` (SUB) vs `signup.src` (TEL, list owned by MKT) | One list owned by MKT; SUB maps to it |
-| Consent purpose | `consent.purpose` (LGL: `send_requested_file`, `product_updates`) vs `lead.purpose` (MKT: `tool_link`, `updates`, `waitlist`) | Mapping `tool_link` to `send_requested_file`, `updates` to `product_updates`; `waitlist` has no LGL purpose yet |
-| Export bundle | `owner_bundle` (SUB-037) vs the workspace export bundle (LGL, DXI-K01..K04) | One bundle; home-and-reports to confirm |
+| Suspension | `custody_safe` + reason `suspended` (WSP-039) vs `org.abuse_state = suspended` (ADM) | Both recorded; precedence in [commands-and-sync §5.1 resolutions](commands-and-sync/spec.md#51-path-registry). The WSP-039 text and reason `suspended` leave with queue row #116 (Approved-spec part pending founder) |
+| Maintenance notice | `maintenance_planned` (ADM) vs `platform_maintenance` (OPS); `maintenance.area` vs `platform_notice.area` | `platform_maintenance` and `platform_notice.area` only; `maintenance_planned` and `maintenance.area` are deleted |
+| Platform actor | `platform` (SUB) vs `operator` (ADM) | `operator` (closed) |
+| Fleet size band | WSP-057 vs TEL Appendix B | WSP (closed; TEL now uses WSP-057 values) |
+| Start choice | WSP-058 vs TEL `signup.start_choice` | WSP (closed) |
+| Signup source | `signup_source` (SUB) vs `signup.src` (TEL, list owned by MKT) | One list, MKT-050, owned by MKT; SUB stores it as `signup_source` (closed) |
+| Consent purpose | `consent.purpose` (LGL: `send_requested_file`, `product_updates`) vs `lead.purpose` (MKT: `tool_link`, `updates`, `waitlist`) | `lead.purpose` is withdrawn; `consent.purpose` has `send_requested_file`, `product_updates`, `waitlist` (closed) |
+| Export bundle | `owner_bundle` (SUB-037) vs the workspace export bundle (LGL, DXI-K01..K04) | One bundle, dataset `workspace_bundle`; `owner_bundle` withdrawn (closed, HOM-OQ-13 confirms the name) |
 | Public telemetry endpoint | `telemetry.record` (MKT) vs `telemetry.site` (TEL) | `telemetry.site` |
 | `payment_received` | SUB notice (v1) vs a PTI v1.x candidate | SUB's; PTI to rename if built |

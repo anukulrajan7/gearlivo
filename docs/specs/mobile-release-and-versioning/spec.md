@@ -3,6 +3,7 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-29
+- **Amended (integration):** 2026-12-01, queue #105: `platform_app_update` is registered as a platform notice in notifications Appendix A.2 (no opt-out, no quiet hours, recipients as OPS-027). Changed text is marked "(amended 2026-12-01, integration)". No requirement changes. Status stays Draft.
 - **PRD IDs owned:** none assigned yet. [COVERAGE.md](../COVERAGE.md) has no row for this spec; the integrator assigns it in Wave 7 synthesis.
 - **PRD IDs contributed:** §9.2 (mobile builds through CI, store release), §9.4 (offline behaviour must survive an app update), SHL-029 and CMD-024 / CMD-049 (version policy behind the update-required screen)
 - **§5.2 scenarios tested:** none directly. RLT-016 and RLT-027 reuse #2 (duplicate offline handover) across an app update.
@@ -160,7 +161,7 @@ This spec adds **no** `can()`-guarded product command. The release flow uses CI 
 | CMD §5.1 | `client-config` gains fields `recommended_app_version`, `store_url`, `updated_at`, keyed by platform. No new command. |
 | CMD §5.2 errors | None new. REL-019 reuses `426 UNSUPPORTED_VERSION` and `503 MAINTENANCE_MODE` (added by platform-operations-and-trust). |
 | Permission keys | None. |
-| Notice types (notifications Appendix A) | `platform_app_update` (org-bound, recipients as OPS-027, fields: `current_min`, `new_min`, `effective_date`, `store_url`). |
+| Notice types (notifications Appendix A.2, platform notices) | `platform_app_update` (org-scoped platform notice, recipients as OPS-027, fields: `current_min`, `new_min`, `effective_date`, `store_url`) (amended 2026-12-01, integration). |
 | Request headers | `X-App-Platform`, `X-App-Version`, `X-App-Build` on every mobile request (all endpoints). |
 
 ### 5.y Design-system requests
@@ -169,13 +170,13 @@ This spec adds **no** `can()`-guarded product command. The release flow uses CI 
 
 ### 5.z Cross-spec asks
 
-- **app-shell:** (1) use the REL-018 rules and the copy `rel.update.required.body` in SHL-S07 / CMD-S07; (2) add "About this app" under More → Settings and show REL-S01 outside any flow; (3) send the version headers from the SDK.
+- **app-shell:** (1) use the REL-018 rules and the copy `rel.update.required.body` in SHL-S07 / CMD-S07; (2) add "About this app" at the end of More → This phone (SHL-071) and show REL-S01 outside any flow; (3) send the version headers from the SDK.
 - **commands-and-sync:** (1) amend CMD-024 with the rule "at most one `schema_version` bump per command type in 8 weeks" (REL-023) or, if the founder prefers, accept all versions in the window (REL-OQ-05); (2) add the version headers to the pipeline docs; (3) extend `client-config`.
 - **workspace-and-team:** the reviewer login of REL-008 (an allowlisted email with a fixed code during a review window, demo workspace only) needs a rule in the sign-in section; the in-app "Delete account" path must be listed in the Profile screen.
 - **privacy-terms-and-data-lifecycle:** provide the public deletion URL and the privacy policy URL by closed-test day 0; the Data safety answers in Appendix B must match its data inventory.
 - **onboarding-and-import:** the demo workspace (ONB-007..012) must be usable by the reviewer account with synthetic data and no real contact details.
 - **platform-operations-and-trust:** `503 MAINTENANCE_MODE` is not an unsupported version; `platform_app_update` follows OPS-027; alerts for crash-free sessions follow OPS-020.
-- **notifications:** add `platform_app_update`.
+- **notifications:** add `platform_app_update`. Done in Appendix A.2 (amended 2026-12-01, integration).
 - **plans-and-subscription / product-telemetry:** none, but telemetry must not duplicate Sentry crash data.
 - **launch-scope / WAVE-7-DECISIONS (founder docs):** the Play calendar in Appendix A should replace the single "closed test 14 days" line in G1.
 
@@ -188,7 +189,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites and the [ap
 | Screen ID | Name | Platform (M/W/L) | Nav location / route | Roles | Primary action | Entry points | Reqs |
 |---|---|---|---|---|---|---|---|
 | REL-S01 | Update recommended (sheet) | M | Over any screen except a handover, return or inspection flow | all | Update | Launch or foreground, when below `recommended_app_version` | REL-020 |
-| REL-S02 | About this app | M | More → Settings → About this app | all | Copy app details | More tab | REL-033 |
+| REL-S02 | About this app | M | More → This phone → About this app (last row; SHL-071, amended 2026-12-01) | all | Copy app details | More tab | REL-033 |
 
 The blocking screen is SHL-S07 / CMD-S07 (REL-018, REL-019).
 

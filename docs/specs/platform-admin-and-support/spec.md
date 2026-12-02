@@ -3,11 +3,13 @@
 - **Kind:** Full
 - **Status:** Draft
 - **Date:** 2026-10-29
-- **PRD IDs owned:** proposed `BIZ-19`, `BIZ-20`, `BIZ-21`, `BIZ-22`, `BIZ-27`, `BIZ-35` ([prd-addendum-proposal §1.3](../../strategy/prd-addendum-proposal.md#13-telemetry-founder-admin-and-support), [business-model §4.1](../../strategy/business-model.md)). These IDs are a **proposal** until the founder adopts the addendum (D-13); [COVERAGE.md](../COVERAGE.md) does not list them yet.
-- **PRD IDs contributed:** `BIZ-10` (trial extension: rule owned by `plans-and-subscription`), `BIZ-11` (a limit never blocks custody), `BIZ-24` (usage numbers must reconcile with the owner's usage view), `BIZ-25` (a Setup Pack is bought as a one-off there), `BIZ-18` (the metrics dashboard is hosted in this console; content owned by `product-telemetry`), `FND-06` (audit), §9.2 tenant isolation and identity
+- **Amended (integration):** 2026-12-01, ADR-0019 cited by number, not "provisional"; ADM-OQ-16 on the legal-request archive grant (decided 2026-12-01, option (c): not built in v1); queue #84, #86, #87, #90, #91, #110: one blocked-code precedence (ADM-014, ADM-044); the plan, trial and complimentary commands are SUB's and the console hosts SUB's plan panel (ADM-008, ADM-S04); the maintenance notice is OPS's `platform_maintenance` (ADM-043); operator keys `platform.billing.manage`, `platform.kitOrder.manage`, `platform.breach.notify` and a label-kit orders screen (ADM-045, ADM-S13); BIZ-22 moved to contributed; stale D-n wording. Changed text is marked "(amended 2026-12-01, integration)".
+- **Amended (integration):** 2026-12-01 (queue #64, founder-accepted): ADM-OQ-05 is Decided with its default; the `import_assist` scope can never create or change a price policy (new ADM-046, test ADT-051, ADT-020 extended). Rates are not a deliverable and not part of a Setup Pack; the owner sets them through the `set_rates` checklist item. No change to ADM-031 or `deliverable.id` (they never listed rates).
+- **PRD IDs owned:** `BIZ-19`, `BIZ-20`, `BIZ-21`, `BIZ-27`, `BIZ-35` ([prd-addendum-proposal §1.3](../../strategy/prd-addendum-proposal.md#13-telemetry-founder-admin-and-support), [business-model §4.1](../../strategy/business-model.md)), adopted 2026-10-30 (D-13, H-31) and listed in [COVERAGE.md](../COVERAGE.md) §3. `BIZ-22` is owned by platform-operations-and-trust (COVERAGE §3) (amended 2026-12-01, integration).
+- **PRD IDs contributed:** `BIZ-22` (status-page link ADM-042 and the v1.x console entry point for OPS's maintenance notice ADM-043; owner platform-operations-and-trust) (amended 2026-12-01, integration), `BIZ-10` (trial extension: rule owned by `plans-and-subscription`), `BIZ-11` (a limit never blocks custody), `BIZ-24` (usage numbers must reconcile with the owner's usage view), `BIZ-25` (a Setup Pack is bought as a one-off there), `BIZ-18` (the metrics dashboard is hosted in this console; content owned by `product-telemetry`), `FND-06` (audit), §9.2 tenant isolation and identity
 - **§5.2 scenarios tested:** none directly. ADT-019 and ADT-044 are the tenant-isolation tests for the support path.
 - **Research:** [`docs/research/platform-admin-and-support.md`](../../research/platform-admin-and-support.md), non-overlap verdict **RESHAPE** (helpdesk shapes removed by name)
-- **ADRs:** [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) (Accepted; this spec changes its enforcement layers) · [0010 jobs, outbox, email](../../architecture/adr/0010-jobs-outbox-email.md) · [0011 hosting and operations](../../architecture/adr/0011-hosting-and-operations.md) (+ Amendment 1) · [0015](../../architecture/adr/0015-ui-stack-and-tokens.md) · [0016](../../architecture/adr/0016-i18n-and-content.md) · **a new ADR is required** ("Platform operator access and cross-tenant platform data", number provisional ADR-0019). A sketch is in [§8.1](#81-proposed-adr-sketch). This spec cannot be Approved until that ADR is Accepted.
+- **ADRs:** [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) (Accepted; this spec changes its enforcement layers) · [0010 jobs, outbox, email](../../architecture/adr/0010-jobs-outbox-email.md) · [0011 hosting and operations](../../architecture/adr/0011-hosting-and-operations.md) (+ Amendment 1) · [0015](../../architecture/adr/0015-ui-stack-and-tokens.md) · [0016](../../architecture/adr/0016-i18n-and-content.md) · **a new ADR is required** ("Platform operator access and cross-tenant platform data", [ADR-0019](../../architecture/adr/0019-platform-operator-access.md), Accepted 2026-12-01). The sketch in [§8.1](#81-proposed-adr-sketch) is the earlier draft; the ADR file is the source. This spec cannot be Approved until that ADR is Accepted (amended 2026-12-01, integration).
 - **Depends on specs:** [workspace-and-team](../workspace-and-team/spec.md), [commands-and-sync](../commands-and-sync/spec.md), [onboarding-and-import](../onboarding-and-import/spec.md), [notifications](../notifications/spec.md), [search-and-history](../search-and-history/spec.md), [app-shell](../app-shell/spec.md), [design-system](../design-system/spec.md), [plans-and-subscription](../plans-and-subscription/spec.md) (SUB, written in parallel), [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) (LGL, written in parallel), [product-telemetry](../product-telemetry/spec.md) (TEL), [marketing-site-and-free-tools](../marketing-site-and-free-tools/spec.md) (MKT, label kit)
 - **Platforms:**
   - Web (operator console): full. Operators never use mobile.
@@ -31,14 +33,14 @@ Vocabulary: [_vocabulary.md](../_vocabulary.md). New enum values are proposed in
 
 | In | Out (and where it goes) |
 |---|---|
-| **Founder console:** org lookup, org detail with usage counts, plan state set, trial extension, complimentary plan, abuse flag and suspend (BIZ-19) | Plan catalogue, limits, billing, invoices, the trial rules, `PLAN_LIMIT` and read-only behaviour → [plans-and-subscription](../plans-and-subscription/spec.md). This spec only **calls** SUB's domain functions with a reason and an audit |
+| **Founder console:** org lookup, org detail with usage counts, the host for SUB's plan panel (trial extension, plan set, complimentary plan, SUB-S11), abuse flag and suspend (BIZ-19), label-kit orders screen (ADM-045) | Plan catalogue, limits, billing, invoices, the trial rules, the plan and trial commands, `PLAN_LIMIT_REACHED`, `PLAN_RESTRICTED` and custody-safe behaviour (D-3: there is no read-only state) → [plans-and-subscription](../plans-and-subscription/spec.md). This spec hosts SUB's panel and adds no plan command (amended 2026-12-01, integration) |
 | **Consented, audited support access:** owner grant, scope, time-box, access log visible to the owner, banner, notices (BIZ-21 switch) | Terms, privacy notice wording, retention periods, deletion, DPDP mapping → [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md). This spec states the log's minimum retention and asks LGL to own the number |
 | **Break-glass runbook** for opening a support session in v1 | Backup and restore, incident process, status-page operation, secrets → platform-operations-and-trust (OPS) |
 | **Concierge onboarding as a typed service order** (Setup Pack and import-only), async by default (BIZ-27) | The import tool itself, dry run and revert → [onboarding-and-import](../onboarding-and-import/spec.md). Label-kit order form and print fulfilment → [marketing-site-and-free-tools](../marketing-site-and-free-tools/spec.md) (BIZ-28); binding a code to a unit → asset-catalog (BIZ-29). Taking payment for the pack → SUB (BIZ-25) |
 | **Help centre articles** and in-context help links (BIZ-20) | The marketing site, pricing and trust pages → MKT. Free tools → MKT |
 | **Support contact outside the product:** phone and WhatsApp numbers, hours, "Copy diagnostics" (BIZ-21) | Answering messages. That happens on WhatsApp or the phone. It is how the founder works, not a feature |
 | **Priority support as a plan flag** (BIZ-35 flag only) | The 4-business-hour response itself (outside the product). The monthly data-health report in BIZ-35 is not specified here: see [ADM-OQ-07](#8-open-questions) |
-| **Status page link** and planned-maintenance notices to owners (BIZ-22) | Status page content and uptime targets → OPS. The page is a hosted service and holds no product data |
+| **Status page link** (contributes to BIZ-22) and, in v1.x, the console screen that sends OPS's `platform_maintenance` notice | BIZ-22 itself, status page content, uptime targets, the notice types `platform_incident` and `platform_maintenance` and their fields → OPS (amended 2026-12-01, integration). The page is a hosted service and holds no product data |
 | The metrics **dashboard entry** in the console nav | Metric definitions, events, pipeline, dashboard content → [product-telemetry](../product-telemetry/spec.md) |
 | **Ticket object, in-product inbox, chat, comment threads, "contact us" form, file attachments to support** | **Never built.** Support conversations happen outside Gearlivo ([guardrails §2](../../product/scope-and-guardrails.md#2-employer-non-overlap-hard-rule)) |
 | Multiple operators, delegated support staff, role-based operator permissions | v1.x. The model allows it ([ADM-001](#4-requirements-ears)); v1 has one operator |
@@ -71,7 +73,7 @@ There are two kinds of actor here. **Tenant users** use the four org roles. **Pl
 | `owner` | `supportAccess.manage` (create and revoke a grant, ADM-015, ADM-017), `supportAccess.read` (view grants and the access log, ADM-024), `serviceOrder.read`, `serviceOrder.confirm` (confirm or request changes, ADM-035) | Extend an active grant (ADM-016). See another org's anything |
 | `operations` | `serviceOrder.read` | Create a grant, read the access log, confirm an order |
 | `warehouse`, `technician` | none | Anything here (the help links and contact screen need no permission) |
-| Platform operator (`platform_owner`, v1) | `platform.org.read`, `platform.org.manage` (plan, trial, complimentary, flag, suspend), `platform.support.open`, `platform.serviceOrder.manage`, `platform.metrics.read` (TEL), `platform.maintenance.announce` (v1.x) | Read tenant business data without a grant (ADM-006). Use any key outside the grant's scope (ADM-020). Be an org member (ADM-001) |
+| Platform operator (`platform_owner`, v1) | `platform.org.read`, `platform.org.manage` (flag, suspend), `platform.billing.manage` (SUB: plan, trial, complimentary, invoices and payments, SUB-047), `platform.support.open`, `platform.serviceOrder.manage`, `platform.metrics.read` (TEL), `platform.kitOrder.manage` (MKT label-kit orders, ADM-045), `platform.breach.notify` (LGL `breach.notify`), `platform.maintenance.announce` (v1.x) (amended 2026-12-01, integration) | Read tenant business data without a grant (ADM-006). Use any key outside the grant's scope (ADM-020). Be an org member (ADM-001) |
 | Support actor (an operator inside a grant) | Only the keys in the scope allowlist (ADM-020) | Everything not on the allowlist, including every money, custody, approval, member, settings, link, notice and export key |
 | `platform_support` (v1.x) | `platform.org.read`, `platform.support.open`, `platform.serviceOrder.manage` | Plan changes, suspension |
 | Any user (even signed out) | Read help articles. See the support contact and the status page link | — |
@@ -101,8 +103,8 @@ The `platform.*` keys exist **only** for operator actors. They are not in the ro
 
 | ID | Requirement | Type | Tag | PRD |
 |---|---|---|---|---|
-| ADM-008 | When an operator sets a plan state, extends a trial or grants or clears a complimentary plan, the system shall require a typed reason (`admin.reason`) and allow one optional note of at most 140 characters, then call the matching domain function owned by plans-and-subscription. This spec shall hold no price, limit, grace or transition rule. If SUB rejects the change, then the system shall return SUB's error code and write nothing, including no ADM audit row. | event | v1 | BIZ-19, BIZ-10 |
-| ADM-009 | When an operator changes a plan, trial, flag or suspension, the system shall in one transaction write (a) a platform audit entry with operator, org, reason, note, and the before and after values, and (b) a tenant history entry (`history.class` `admin`, actor kind `operator`, shown as "Gearlivo") that the org's owner can read. | event | v1 | BIZ-19, FND-06 |
+| ADM-008 | When an operator opens the plan and trial action on an org (ADM-S04), the system shall show SUB's plan panel (SUB-S11) inside the console and send SUB's own commands (`platformTrial.extend`, `platformSubscription.setPlan`, `platformEntitlement.override`) under `platform.billing.manage`, with SUB's reason code and optional 140-character note. This spec shall define no plan, trial or complimentary command and hold no price, limit, grace or transition rule. If SUB rejects the change, then the console shall show SUB's error code and nothing is written. (amended 2026-12-01, integration: replaces the `admin.org.setPlanState`, `extendTrial`, `grantComplimentary` and `clearComplimentary` wrappers) | event | v1 | BIZ-19, BIZ-10 |
+| ADM-009 | When an operator changes a flag or suspension (and, through SUB-047, a plan or trial, with the same actor kind `operator`) (amended 2026-12-01, integration), the system shall in one transaction write (a) a platform audit entry with operator, org, reason, note, and the before and after values, and (b) a tenant history entry (`history.class` `admin`, actor kind `operator`, shown as "Gearlivo") that the org's owner can read. | event | v1 | BIZ-19, FND-06 |
 | ADM-010 | The system shall not let any operator action delete tenant data or block returns, collections, inspections, payment recording, deposit release or export on existing rentals. | ubiquitous | v1 | BIZ-11, launch-scope §5.1 |
 
 ### 4.4 Abuse flag and suspension
@@ -112,7 +114,8 @@ The `platform.*` keys exist **only** for operator actors. They are not in the ro
 | ADM-011 | When an operator flags an org with a reason (`abuse.reason`), the system shall record the flag as an internal marker visible only to operators. A flag shall change no behaviour of the org. | event | v1 | BIZ-19 |
 | ADM-012 | While an org is `suspended`, the system shall block new rentals and reservations, new assets, imports, invites, new secure links, and every outbound notice except sign-in codes and account notices, with error `ORG_SUSPENDED`. Returns, collections, inspections, payment recording, deposit release, viewing and export shall keep working. Suspending and lifting shall each need `ConfirmDangerous` in which the operator types the org ref. | state | v1 | BIZ-19, BIZ-11 |
 | ADM-013 | When an org is suspended or the suspension is lifted, the system shall send the owner a fixed notice (`org_suspended` or `org_unsuspended`) containing the reason category and the support contact. It shall not contain free text. | event | v1 | BIZ-19, BIZ-23 |
-| ADM-014 | The system shall keep abuse state (`none`, `flagged`, `suspended`) separate from the billing lifecycle state owned by SUB. The effective restriction of an org shall be the union of both: an action is allowed only if neither state blocks it. | ubiquitous | v1 | BIZ-19, BIZ-11 |
+| ADM-014 | The system shall keep abuse state (`none`, `flagged`, `suspended`) separate from the org lifecycle state (WSP-038) and SUB's plan state; a suspension shall never be stored as a lifecycle state or a `custody_safe_reason`, so a payment or plan change never lifts it and lifting it never changes the plan state. The effective restriction of an org shall be the union of both: an action is allowed only if neither state blocks it. (amended 2026-12-01, integration) | ubiquitous | v1 | BIZ-19, BIZ-11 |
+| ADM-044 | When a command is rejected by more than one org-level block, the system shall return exactly one code in this order: `ORG_SUSPENDED` while the abuse state is `suspended`; else `PLAN_RESTRICTED` for a command on SUB's plan-gate list (SUB §5.2) while the org is `custody_safe`; else `ORG_LIFECYCLE_BLOCKED` for any other gate-class block (WSP-040, including `closed`). Custody, money and admin commands shall stay unblocked by all three (WSP-041, ADM-012). (amended 2026-12-01, integration) | event | v1 | BIZ-19, BIZ-11 |
 
 ### 4.5 Consented, audited support access
 
@@ -161,7 +164,9 @@ The `platform.*` keys exist **only** for operator actors. They are not in the ro
 |---|---|---|---|---|
 | ADM-041 | Where an org's plan includes `priority_support` (an entitlement owned by SUB), the system shall show the priority response target on the support contact screen and a "Priority" badge and filter in the operator org list. The flag shall have no other effect. | optional | v1.x | BIZ-35 |
 | ADM-042 | The system shall show a link to the hosted status page on the support contact screen and in the help centre. The status page is read-only, holds no tenant data and has no subscriber comments. | ubiquitous | v1 | BIZ-22 |
-| ADM-043 | When an operator announces planned maintenance with a start time, end time and affected area (`app`, `sync`, `links`), the system shall send the fixed notice `maintenance_planned` to the owners of all active orgs, at least 48 hours ahead unless the operator marks it urgent. It shall have no free text. | event | v1.x | BIZ-22 |
+| ADM-043 | When an operator announces planned maintenance from the console with a start time, end time and one or more `platform_notice.area` values (OPS), the system shall queue OPS's fixed notice `platform_maintenance` to OPS-027's recipients in all active orgs, at least 48 hours ahead (OPS-028) unless the operator marks it urgent. It shall have no free text. It is the console entry point for the same notice that `scripts/ops/notice-broadcast` sends in v1; there is no `maintenance_planned` type. (amended 2026-12-01, integration) | event | v1.x | BIZ-22 |
+| ADM-045 | When an operator with `platform.kitOrder.manage` opens Label-kit orders (ADM-S13), the system shall list MKT's label-kit orders (reference, business name, kit size, status, created, last change) newest first, and from one order shall send `labelKitOrder.setStatus` along MKT-032's path and, in `printing`, `labelKitOrder.allocate` and the print-file download (MKT-033). It shall show no free-text field and no assignee. A request without the key shall be rejected with `FORBIDDEN` and audited. (amended 2026-12-01, integration) | event | v1 | BIZ-28 |
+| ADM-046 | The `import_assist` scope shall never include `pricePolicy.create`, `pricePolicy.supersede` or any other price-policy key, and a support actor that sends one shall get `SUPPORT_SCOPE_DENIED`, whatever the organization setting of workspace-and-team WSP-064. No order kind, deliverable or completion summary shall name rates: the owner sets rates through the `set_rates` checklist item (onboarding-and-import). (amended 2026-12-01, founder-accepted) | unwanted | v1 | BIZ-27, BIZ-21 |
 
 ## 5. Commands
 
@@ -171,10 +176,7 @@ All commands follow the [Commands & sync spec](../commands-and-sync/spec.md) (`C
 |---|---|---|---|---|---|
 | `admin.org.lookup` | read | `platform.org.read` | Returns matches; audit entry | `VALIDATION_FAILED` | ADM-005 |
 | `admin.org.get` | read | `platform.org.read` | Returns metadata and usage; audit entry | `NOT_FOUND` | ADM-005, ADM-006 |
-| `admin.org.setPlanState` | online-only | `platform.org.manage` | SUB changes state; audit; history entry | `VALIDATION_FAILED`, `INVALID_TRANSITION` (from SUB) | ADM-008, ADM-009 |
-| `admin.org.extendTrial` | online-only | `platform.org.manage` | SUB extends trial; audit | `VALIDATION_FAILED` (cap from SUB) | ADM-008, ADM-009 |
-| `admin.org.grantComplimentary` | online-only | `platform.org.manage` | SUB records a plan with end date; audit | `VALIDATION_FAILED` | ADM-008, ADM-009 |
-| `admin.org.clearComplimentary` | online-only | `platform.org.manage` | SUB removes the override | `INVALID_TRANSITION` | ADM-008, ADM-009 |
+| *(retired)* `admin.org.setPlanState`, `admin.org.extendTrial`, `admin.org.grantComplimentary`, `admin.org.clearComplimentary` | — | — | Not registered. The console sends SUB's `platformTrial.extend`, `platformSubscription.setPlan` and `platformEntitlement.override` (SUB §5.1, key `platform.billing.manage`) (amended 2026-12-01, integration) | — | ADM-008 |
 | `admin.org.flag` / `admin.org.clearFlag` | online-only | `platform.org.manage` | Sets or clears the internal flag; audit | `VALIDATION_FAILED` | ADM-011 |
 | `admin.org.suspend` / `admin.org.unsuspend` | online-only | `platform.org.manage` | Changes abuse state; notice to owner; history entry | `VALIDATION_FAILED`, `INVALID_TRANSITION` | ADM-012, ADM-013 |
 | `supportGrant.create` | online-only | `supportAccess.manage` | Creates the grant; confirmation notice not sent (the owner just did it) | `VALIDATION_FAILED`, `GRANT_ALREADY_ACTIVE` | ADM-015, ADM-016 |
@@ -191,11 +193,14 @@ All commands follow the [Commands & sync spec](../commands-and-sync/spec.md) (`C
 | `serviceOrder.get` | read | `serviceOrder.read` | The org's orders with deliverables and summary | `NOT_FOUND` | ADM-029 |
 | `serviceOrder.confirm` | online-only | `serviceOrder.confirm` | `review` → `completed` | `INVALID_TRANSITION` | ADM-035 |
 | `serviceOrder.requestChanges` | online-only | `serviceOrder.confirm` | `review` → `in_progress` with a reason | `INVALID_TRANSITION`, `VALIDATION_FAILED` | ADM-035 |
-| `admin.maintenance.announce` | online-only | `platform.maintenance.announce` | Queues `maintenance_planned` to owners | `VALIDATION_FAILED` | ADM-043 |
+| `admin.maintenance.announce` | online-only | `platform.maintenance.announce` | Queues OPS's `platform_maintenance` to OPS-027 recipients (amended 2026-12-01, integration) | `VALIDATION_FAILED` | ADM-043 |
+| `labelKitOrder.list` | read | `platform.kitOrder.manage` | Orders for the console list; audit entry (amended 2026-12-01, integration) | `VALIDATION_FAILED` | ADM-045 |
 | `support.contact.get` | read | none (signed-in or public) | Phone, WhatsApp, hours, targets from config | — | ADM-038 |
 | `help.diagnostics.compose` | local operation | none | Builds and copies the text block; no server effect | — | ADM-039 |
 
 Support actors run the existing tenant commands inside the scope allowlist (ADM-020). They add no commands of their own.
+
+The label-kit order writes `labelKitOrder.setStatus` and `labelKitOrder.allocate` are MKT's commands (MKT §5); ADM-S13 only sends them. The read `labelKitOrder.list` is new here (amended 2026-12-01, integration).
 
 ### 5.x Registry additions (for the integrator)
 
@@ -211,7 +216,7 @@ Support actors run the existing tenant commands inside the scope allowlist (ADM-
 | 409 | `GRANT_ALREADY_ACTIVE` | The org already has an active grant | `rejected` | `adm.error.grantActive` |
 | 403 | `ORG_SUSPENDED` | The action is blocked while the org is suspended (ADM-012) | `rejected`, with the reason and support contact | `adm.error.orgSuspended` |
 
-**Permission keys** (for the workspace-and-team Appendix A): `supportAccess.manage` (owner: yes; others: no) · `supportAccess.read` (owner: yes; others: no) · `serviceOrder.read` (owner: yes; operations: yes; others: no) · `serviceOrder.confirm` (owner: yes; others: no). `platform.org.read`, `platform.org.manage`, `platform.support.open`, `platform.serviceOrder.manage`, `platform.metrics.read`, `platform.maintenance.announce` are **operator-only** and are kept in a separate table in `packages/domain`, not in the role matrix.
+**Permission keys** (for the workspace-and-team Appendix A): `supportAccess.manage` (owner: yes; others: no) · `supportAccess.read` (owner: yes; others: no) · `serviceOrder.read` (owner: yes; operations: yes; others: no) · `serviceOrder.confirm` (owner: yes; others: no). `platform.org.read`, `platform.org.manage` (flag and suspend only), `platform.billing.manage` (SUB), `platform.support.open`, `platform.serviceOrder.manage`, `platform.metrics.read`, `platform.kitOrder.manage` (MKT), `platform.breach.notify` (LGL), `platform.maintenance.announce` are **operator-only** (amended 2026-12-01, integration) and are kept in a separate table in `packages/domain`, not in the role matrix.
 
 **Vocabulary** (proposed, [§5.z](#5z-cross-spec-asks)).
 
@@ -226,10 +231,10 @@ New:
 
 ### 5.z Cross-spec asks
 
-- **plans-and-subscription:** expose operator-callable domain functions `plan.setState`, `trial.extend`, `plan.grantComplimentary`, `plan.clearComplimentary` (each taking `reason`, `note`, `actor`), return a SUB error code on refusal, and expose the entitlement `priority_support`. Provide the purchase reference for one-offs (BIZ-25) that `admin.serviceOrder.create` needs. Say whether `ORG_READ_ONLY` and `ORG_SUSPENDED` share the same enforcement hook.
+- **plans-and-subscription:** ~~expose operator-callable domain functions~~ the console hosts SUB-S11 and sends SUB's `platformTrial.extend`, `platformSubscription.setPlan` and `platformEntitlement.override` (with reason, optional note, actor kind `operator`); expose the entitlement `priority_support`. Provide the purchase reference for one-offs (BIZ-25) that `admin.serviceOrder.create` needs. `ORG_READ_ONLY` is not a code (D-3); the three blocked codes share one precedence (ADM-044, SUB-011) (amended 2026-12-01, integration).
 - **privacy-terms-and-data-lifecycle:** set retention for `platform.support_access_log` and `platform.admin_audit` (this spec proposes at least the org's audit retention; deletion of an org keeps the access log summary for 12 months if the law allows). List the support access log, the operator audit and the metadata rollups as processing activities. Own the wording that tells owners what operator metadata views show.
 - **workspace-and-team:** add the four owner/operations keys to Appendix A; add a Settings entry "Support access" (ADM-S08); the org ref shown in Settings and in "Copy diagnostics"; `history.actor_kind` values `support` and `operator`.
-- **notifications:** register the notice types in the vocabulary list below; all are outbound, fixed text, `owner` recipient; none can be turned off except `maintenance_planned` frequency (no preference UI in v1).
+- **notifications:** register the notice types in the vocabulary list below as platform notices (NTF Appendix A.2); all are outbound, fixed text, `owner` recipient, no opt-out. The maintenance notice is OPS's `platform_maintenance` (amended 2026-12-01, integration).
 - **onboarding-and-import:** import commands must accept a support actor under `import_assist` and record `via: support` in the import record; the setup checklist and empty states take `HelpLink` ids from the registry (ADM-037); the Home help menu gets "Help and support" (ADM-S10).
 - **app-shell:** a slot for `SupportSessionBar` above the top bar on web and mobile; More tab / Home help menu entry "Help and support"; offline behaviour of the Help link.
 - **product-telemetry:** events `support_grant_changed`, `service_order_state_changed`, `help_article_opened`, `support_contact_used` (TEL Appendix A); the console nav hosts the TEL dashboard.
@@ -246,7 +251,7 @@ New:
 | Audit actor type (addition) and `history.actor_kind` (addition) | `support` (an operator inside a grant) · `operator` (an operator console action, shown as "Gearlivo") |
 | `org.abuse_state` | `none` · `flagged` · `suspended` |
 | `abuse.reason` | `spam_notices` · `signup_abuse` · `storage_abuse` · `payment_dispute` · `security_concern` · `legal_request` · `other` |
-| `admin.reason` (plan, trial, complimentary) | `founding_offer` · `pilot` · `goodwill` · `billing_fix` · `payment_pending` · `other` |
+| `admin.reason` (plan set and override, used by SUB's `platformSubscription.setPlan` and `platformEntitlement.override`; trial extensions use SUB's `trial.extend_reason`) (amended 2026-12-01, integration) | `founding_offer` · `pilot` · `goodwill` · `billing_fix` · `payment_pending` · `other` |
 | `service_order.kind` | `import_only` · `setup_pack` |
 | `service_order.size_band` | `up_to_300` · `up_to_1000` |
 | `service_order.state` | `ordered` · `awaiting_owner` · `in_progress` · `review` · `completed` · `cancelled` |
@@ -255,8 +260,7 @@ New:
 | `service_order.change_reason` | `missing_assets` · `wrong_models` · `wrong_customers` · `other` |
 | `service_order.delivery_mode` | `async` (default) · `screen_share` |
 | `deliverable.id` / `deliverable.state` | `inputs_received` · `assets_imported` · `customers_imported` · `opening_handovers_recorded` · `labels_bound` · `completion_summary` / `pending` · `done` · `not_applicable` |
-| `notice.type` (additions) | `support_session_opened` · `support_session_summary` · `org_suspended` · `org_unsuspended` · `maintenance_planned` |
-| `maintenance.area` | `app` · `sync` · `links` |
+| `notice.type` (additions) | `support_session_opened` · `support_session_summary` · `org_suspended` · `org_unsuspended`. ~~`maintenance_planned`~~ and ~~`maintenance.area`~~ are withdrawn: OPS's `platform_maintenance` with `platform_notice.area` (amended 2026-12-01, integration) |
 | `operator.role` | `platform_owner` (v1) · `platform_support` (v1.x) |
 | `help.context` | Ids from the help registry (ADM-037) |
 
@@ -271,7 +275,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites and the [ap
 | ADM-S01 | Operator sign-in | W | `ops.<domain>/sign-in` | operator | Verify | Console address | ADM-002 |
 | ADM-S02 | Orgs | W | Console → Orgs | operator | Open org | Console home; S06 link | ADM-005, ADM-041 |
 | ADM-S03 | Org detail | W | Console → Orgs → `<org ref>` | operator | Change plan or trial | S02; S06 | ADM-005..010, ADM-014 |
-| ADM-S04 | Change plan or trial (sheet) | W | Dialog over S03 | operator | Apply change | S03 | ADM-008, ADM-009 |
+| ADM-S04 | Plan and trial (hosts SUB-S11) | W | Console → Orgs → `<org ref>` → Plan (`/platform/orgs/:orgId/plan`) | operator | SUB's actions | S03 | ADM-008 (amended 2026-12-01, integration) |
 | ADM-S05 | Flag or suspend (sheet) | W | Dialog over S03 | operator | Suspend org | S03 | ADM-011..013 |
 | ADM-S06 | Service orders | W | Console → Service orders | operator | Open order | Console nav | ADM-029, ADM-034 |
 | ADM-S07 | Service order (operator) | W | Console → Service orders → `<id>` | operator | Request review | S06; S03 | ADM-029..035 |
@@ -280,6 +284,7 @@ Uses [design-system](../design-system/spec.md) tokens and composites and the [ap
 | ADM-S10 | Help and support | W, M | Home help menu (web); More → Help and support (mobile) | all roles | Open WhatsApp | Help menu; error screens; S08 | ADM-037..039, ADM-041, ADM-042 |
 | ADM-S11 | Help centre | P | `<domain>/help`, `/hi/help` | anyone | Read an article | `HelpLink`; S10; site footer | ADM-036 |
 | ADM-S12 | Announce maintenance | W | Console → Maintenance | operator | Send notice | Console nav | ADM-043 |
+| ADM-S13 | Label-kit orders | W | Console → Label kits | operator | Open order / set status | Console nav | ADM-045 (amended 2026-12-01, integration) |
 
 ### 6.2 Per-screen spec
 
@@ -349,11 +354,11 @@ Web S03
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-#### ADM-S04 Change plan or trial (sheet)
-- **Purpose:** one change at a time, with a reason.
-- **Content:** 1 what to do (radio: set plan state, extend trial, grant complimentary plan, clear complimentary plan), 2 inputs for that choice (target state; extra days as a number; plan and end date), 3 reason (list), 4 optional note (140 characters, counter), 5 the effect in plain words (from SUB), 6 owner will see: "Gearlivo changed your trial end to 09 Nov".
-- **Actions:** primary "Apply". Disabled with reason if SUB would refuse (SUB preview).
-- **Data:** `admin.org.setPlanState`, `admin.org.extendTrial`, `admin.org.grantComplimentary`, `admin.org.clearComplimentary`.
+#### ADM-S04 Plan and trial (hosts SUB-S11) (amended 2026-12-01, integration)
+- **Purpose:** one change at a time, with a reason. The content, actions and states are SUB-S11's; ADM provides only the console frame, the org header and the route.
+- **Content:** SUB-S11 (extend trial, set plan or override a limit with end date, end a complimentary plan early by setting its end date to today, invoices and payments). Each action takes SUB's reason code and an optional note (140 characters, counter), shows the effect in plain words from SUB and what the owner will see: "Gearlivo changed your trial end to 09 Nov".
+- **Actions:** SUB-S11's. Disabled with reason if SUB would refuse (SUB preview).
+- **Data:** `platform.billing.list`, `platformTrial.extend`, `platformSubscription.setPlan`, `platformEntitlement.override` (SUB §5.1).
 
 ```
 Web S04 (dialog)
@@ -526,7 +531,7 @@ Public S11
 
 #### ADM-S12 Announce maintenance (v1.x)
 - **Purpose:** warn owners before planned downtime.
-- **Content:** start, end, area (`app`, `sync`, `links`), urgent toggle, preview of the fixed notice text, recipient count.
+- **Content:** start, end, area (`platform_notice.area`: web admin, mobile sync, link pages, email notices, sign-in), urgent toggle, preview of OPS's fixed `platform_maintenance` text, recipient count (amended 2026-12-01, integration).
 - **Actions:** primary "Send to N owners" with `ConfirmDangerous`. A saved send cannot be edited; a correction is a new notice.
 - **Data:** `admin.maintenance.announce`.
 
@@ -534,18 +539,37 @@ Public S11
 Web S12
 ┌ Announce maintenance ─────────────────────────────────┐
 │ Start [ 02 Nov 23:00 ]  End [ 03 Nov 00:30 ]          │
-│ Area  [x] App  [ ] Sync  [ ] Links    [ ] Urgent      │
+│ Area [x] Web admin [ ] Mobile sync [ ] Link pages     │
+│      [ ] Email notices [ ] Sign-in      [ ] Urgent    │
 │ Preview: "Gearlivo will be unavailable ..."           │
 │ Sends to 31 owners (at least 48 hours ahead)          │
 │                         [ Send to 31 owners ]         │
 └───────────────────────────────────────────────────────┘
 ```
 
+#### ADM-S13 Label-kit orders (amended 2026-12-01, integration)
+- **Purpose:** move each paid label kit to the buyer without a spreadsheet.
+- **Content priority:** 1 table (reference, business name, kit size, status `StateBadge`, created, last change), newest first, filter by status; 2 on open: the order, the allowed next status (MKT-032 path), the dispatch fields (courier name and tracking number only), 3 in `printing`: "Allocate codes" and "Download print file" (MKT-033), 4 status history (read-only `ActionTimeline`).
+- **Actions:** primary "Set status" (next allowed status only). Secondary "Allocate codes", "Download print file". No free-text field, no assignee, no board view.
+- **Data:** `labelKitOrder.list`, `labelKitOrder.setStatus`, `labelKitOrder.allocate` (MKT §5).
+
+```
+Web S13
+┌ Label kits ──────────────────────────────────────────────────┐
+│ Status [All v]                                               │
+│ Ref      Business       Kit   Status            Created      │
+│ LK-0007  Acme Rentals   300   ● Printing        28 Nov       │
+│ LK-0006  Zen Laptops    100   ● Dispatched      21 Nov       │
+│ LK-0007 · Printing  [ Allocate codes ]  [ Print file ]       │
+│ Next: [ Dispatched ]  Courier [      ] Tracking no. [      ] │
+└──────────────────────────────────────────────────────────────┘
+```
+
 ### 6.3 Component mapping
 
 | Region / element | Web (shadcn/ui) | Mobile (RN Reusables) | DS composite | Notes |
 |---|---|---|---|---|
-| Orgs and orders tables (S02, S06) | Table via TanStack Table (manual) | n/a | `DataTable` | Server paging; no bulk actions |
+| Orgs, orders and label-kit tables (S02, S06, S13) | Table via TanStack Table (manual) | n/a | `DataTable` | Server paging; no bulk actions |
 | Org and order headers (S03, S07) | Card + header | n/a | `RecordHeader` + `DetailLayout` | |
 | Plan state, grant state, order state, abuse state | Badge | Badge | `StateBadge` (new mappings §5.y) | Icon + text, never colour alone |
 | Usage tiles (S03) | Card | n/a | `CountTile` | Limit shown next to count |
@@ -558,7 +582,7 @@ Web S12
 | Help centre (S11) | Static page | n/a | `MarketingShell` (MKT) | |
 | Empty / error / loading / offline | `EmptyState`, `ErrorState`, `LoadingSkeleton` | same + `OfflineBanner` | as listed | |
 
-Coverage: ADM-S01…S12 are all mapped above. S01 uses the operator shell's form pattern with `OtpStep`-style cells.
+Coverage: ADM-S01…S13 are all mapped above (S04 uses SUB-S11's mapping; amended 2026-12-01, integration). S01 uses the operator shell's form pattern with `OtpStep`-style cells.
 
 ### 6.4 States matrix
 
@@ -567,7 +591,7 @@ Coverage: ADM-S01…S12 are all mapped above. S01 uses the operator shell's form
 | ADM-S01 | button spinner | n/a | n/a | n/a | n/a | "Needs connection" | "Verifying…" | n/a | n/a | wrong code → `wsp.error.codeInvalid`; locked → `adm.s01.locked` | n/a | n/a | Verify disabled until both codes complete | `adm.error.generic` |
 | ADM-S02 | `LoadingSkeleton` rows | `adm.s02.empty` | `adm.s02.noMatch` | table | `StaleLabel` "as of" time | n/a (web only, needs connection) | n/a | n/a | n/a | `VALIDATION_FAILED` → `cmd.error.validationFailed` | n/a | whole console hidden from non-operators | n/a | `ErrorState` + retry |
 | ADM-S03 | skeleton tiles | n/a | n/a | tiles + cards | "as of" time on usage | n/a | n/a | n/a | n/a | `NOT_FOUND` → `adm.s03.notFound` | n/a | n/a | Change disabled if SUB refuses: `DisabledReason` | `ErrorState` |
-| ADM-S04 | n/a | n/a | n/a | form | n/a | n/a | "Applying…" | n/a | closes on success | SUB codes → their copy keys; `VALIDATION_FAILED` | n/a | n/a | Apply disabled until reason chosen | inline error |
+| ADM-S04 | as SUB-S11 | as SUB-S11 | as SUB-S11 | as SUB-S11 | as SUB-S11 | as SUB-S11 | as SUB-S11 | n/a | as SUB-S11 | SUB codes → their copy keys (SUB §6.4) | n/a | n/a | as SUB-S11 | as SUB-S11 |
 | ADM-S05 | n/a | n/a | n/a | form | n/a | n/a | "Applying…" | n/a | closes on success | `INVALID_TRANSITION` → `cmd.error.invalidTransition` | n/a | n/a | Suspend disabled until org ref typed | inline error |
 | ADM-S06 | skeleton rows | `adm.s06.empty` | `adm.s06.noMatch` | table | "as of" | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | `ErrorState` |
 | ADM-S07 | skeleton | n/a | n/a | header + list | n/a | n/a | "Saving…" | n/a | updates in place | `INVALID_TRANSITION`, `VALIDATION_FAILED` | `STALE_STATE` → reload | n/a | "Request review" disabled with the missing deliverables listed | `ErrorState` |
@@ -576,6 +600,7 @@ Coverage: ADM-S01…S12 are all mapped above. S01 uses the operator shell's form
 | ADM-S10 | n/a | n/a | n/a | list | n/a | Call and Copy diagnostics still work; web links disabled "Needs connection" | n/a | n/a | n/a | n/a | n/a | n/a | n/a | `ErrorState` for config read |
 | ADM-S11 | static | n/a | `adm.s11.noArticle` (404 page) | article | "Last reviewed" | browser behaviour | n/a | n/a | n/a | n/a | n/a | n/a | n/a | 404 / 500 static pages |
 | ADM-S12 | n/a | n/a | n/a | form | n/a | n/a | "Sending…" | n/a | done page | `VALIDATION_FAILED` (less than 48 h) | n/a | n/a | Send disabled until valid | inline error |
+| ADM-S13 | `LoadingSkeleton` rows | `adm.s13.empty` | `adm.s13.noMatch` | table + order panel | "as of" | n/a | "Saving…" | n/a | updates in place | `INVALID_TRANSITION` → `cmd.error.invalidTransition`; `POOL_EXHAUSTED` → `adm.s13.poolExhausted`; `FORBIDDEN` | `STALE_STATE` → reload | whole console hidden from non-operators | "Allocate codes" disabled outside `printing` | `ErrorState` |
 
 ### 6.5 Copy
 
@@ -615,12 +640,15 @@ Coverage: ADM-S01…S12 are all mapped above. S01 uses the operator shell's form
 | `adm.notice.sessionOpened` | Gearlivo support opened a session on your workspace. You can revoke it any time. | notice `support_session_opened` | 100 | none |
 | `adm.notice.sessionSummary` | Support access ended. {reads, plural, one {# view} other {# views}} and {writes, plural, one {# change} other {# changes}} are in your log. | notice `support_session_summary` | 120 | `reads`, `writes` |
 | `adm.notice.suspended` | Your workspace was suspended ({reason}). Returns and payments still work. Contact support. | notice `org_suspended` | 120 | `reason` |
+| `adm.s13.empty` | No label-kit orders yet. | S13 first run (amended 2026-12-01, integration) | 40 | none |
+| `adm.s13.noMatch` | No order has this status. | S13 filtered | 40 | none |
+| `adm.s13.poolExhausted` | Not enough unused codes in the pool. Add codes, then allocate again. | S13 allocate | 80 | none |
 
 Rules: sentence case; state only verified facts; no string concatenation; plan for 40% text expansion (Hindi). Error copy reuses the CMD error-code copy keys where the code is shared. Notice wording is code-defined and fixed (ADM-013, ADM-026).
 
 ### 6.6 Accessibility checklist
 
-For each screen ADM-S01…S12:
+For each screen ADM-S01…S13 (amended 2026-12-01, integration):
 - [ ] Focus order is defined (form fields, then primary action; dialogs trap focus and return it).
 - [ ] Every action is reachable by keyboard (web).
 - [ ] Accessible names: `aria-*` (web) / `accessibilityLabel` (mobile), including "Help: <title>" on `HelpLink`.
@@ -650,6 +678,7 @@ For each screen ADM-S01…S12:
 | ADM-S10 | popover panel | popover | full panel | full screen | n/a | full screen | full screen |
 | ADM-S11 | 720px article | same | same | full width | n/a | n/a | n/a |
 | ADM-S12 | form, 560px | form | form | full width | n/a | n/a | n/a |
+| ADM-S13 | table + side panel | table + side panel | table, panel below | stacked rows | n/a | n/a | n/a |
 
 ### 6.8 Offline and permission variants
 
@@ -660,7 +689,7 @@ Operator screens have no org role. Their cells below say what each tenant role s
 | ADM-S01 | no | Verify | hidden | hidden | hidden | hidden |
 | ADM-S02 | no | all | hidden | hidden | hidden | hidden |
 | ADM-S03 | no | all | hidden | hidden | hidden | hidden |
-| ADM-S04 | no | Apply | hidden | hidden | hidden | hidden |
+| ADM-S04 | no | all SUB-S11 actions | hidden | hidden | hidden | hidden |
 | ADM-S05 | no | Suspend, Lift | hidden | hidden | hidden | hidden |
 | ADM-S06 | no | all | hidden | hidden | hidden | hidden |
 | ADM-S07 | no | all state changes | hidden | hidden | hidden | hidden |
@@ -669,6 +698,7 @@ Operator screens have no org role. Their cells below say what each tenant role s
 | ADM-S10 | Partly: Call and Copy diagnostics work | Links to help and WhatsApp web | full | full | full | full |
 | ADM-S11 | no (public site) | n/a | full | full | full | full |
 | ADM-S12 | no | Send | hidden | hidden | hidden | hidden |
+| ADM-S13 | no | all | hidden | hidden | hidden | hidden |
 
 ### 6.9 Instrumentation
 
@@ -687,19 +717,19 @@ Tools: Vitest, Testcontainers (Postgres with the three roles `app_user`, `platfo
 | ADT-005 | integration | **Given** 3 orgs **when** an operator searches by org ref, name and owner email **then** each query returns exactly the listed fields, demo orgs are labelled, and one audit row per search or view exists. | ADM-005 |
 | ADT-006 | integration | **Given** an org with 240 assets, 3 customers, 5 rentals and 2 serials **when** `admin.org.get` is called **then** the response has the usage counts and an "as of" time and contains none of: customer names, contacts, serials, asset tags, rental terms, amounts, evidence. **Given** a demo org **then** it is excluded from totals. **Then** the asset, user and storage numbers equal the SUB usage view. | ADM-006 |
 | ADT-007 | integration | **Given** 2 orgs and a spy on SQL **when** the rollup worker runs **then** each org's rows are written inside its own transaction with `SET LOCAL app.org_id`, and no statement reads a tenant table without a bound org. **Given** the worker fails halfway **then** the org rows already written are correct and the others show the old "as of" time. | ADM-007 |
-| ADT-008 | integration | **Given** an operator **when** `admin.org.extendTrial` is sent without a reason **then** `VALIDATION_FAILED`. **Given** a valid reason **then** SUB's `trial.extend` is called once and its result returned. **Given** SUB refuses (cap reached) **then** its error code is returned and neither the platform audit nor the tenant history has a row. **Then** this spec's code contains no price, limit or day-count rule (grep of the module). | ADM-008 |
-| ADT-009 | integration | **Given** an operator changes a plan state **when** the transaction commits **then** one platform audit row has before and after values, and the owner's history (`class admin`, actor kind `operator`) shows "Gearlivo" with the reason. **Given** the history write fails **then** the plan change is rolled back. | ADM-009 |
-| ADT-010 | integration | **Given** an org in `read_only` and separately `suspended`, with a rental out **when** the staff records a return, a payment, a deposit release and an export **then** all succeed. **When** staff creates a rental, an asset, an invite or an import **then** each fails with the plan or `ORG_SUSPENDED` error. **Given** any operator command **then** no tenant row is deleted. | ADM-010, ADM-012 |
+| ADT-008 | integration | **Given** an operator on ADM-S04 **when** "Extend trial" is applied without a reason **then** `VALIDATION_FAILED`. **Given** a valid reason **then** exactly one `platformTrial.extend` command (key `platform.billing.manage`) is sent and SUB's result shown. **Given** SUB refuses (`TRIAL_EXTENSION_LIMIT`) **then** that code is shown and neither the platform audit nor the tenant history has a row. **Then** the command registry has no `admin.org.setPlanState`, `extendTrial`, `grantComplimentary` or `clearComplimentary`, and this spec's module contains no price, limit or day-count rule (grep). (amended 2026-12-01, integration) | ADM-008 |
+| ADT-009 | integration | **Given** an operator suspends an org, and separately sets a plan through SUB-S11 (amended 2026-12-01, integration) **when** the transaction commits **then** one platform audit row has before and after values, and the owner's history (`class admin`, actor kind `operator`) shows "Gearlivo" with the reason. **Given** the history write fails **then** the plan change is rolled back. | ADM-009 |
+| ADT-010 | integration | **Given** an org in `custody_safe` and separately `suspended` (amended 2026-12-01, integration: was `read_only`, D-3), with a rental out **when** the staff records a return, a payment, a deposit release and an export **then** all succeed. **When** staff creates a rental, an asset, an invite or an import **then** each fails with the plan or `ORG_SUSPENDED` error. **Given** any operator command **then** no tenant row is deleted. | ADM-010, ADM-012 |
 | ADT-011 | integration | **Given** an operator flags an org **when** staff use the org **then** nothing changes. **Given** a non-operator **when** the flag is read through any tenant route or sync **then** it is not returned. | ADM-011 |
 | ADT-012 | integration | **Given** a suspended org **when** each blocked and each allowed action in ADM-012 is tried **then** the blocked ones return `ORG_SUSPENDED` and the allowed ones succeed. **Given** an outbound notice job for that org **then** it is suppressed, but a sign-in code is sent. | ADM-012 |
 | ADT-013 | integration | **Given** a suspend or lift **when** it commits **then** exactly one notice (`org_suspended` or `org_unsuspended`) is queued to the owner, with the reason category, the support contact and no free text. **Given** a rollback **then** no notice is queued. | ADM-013 |
-| ADT-014 | unit | **Given** a table of (lifecycle state, abuse state) × action **when** the effective rule is computed **then** an action is allowed only when both allow it, and a lifted suspension on a `read_only` org leaves it `read_only`. | ADM-014 |
+| ADT-014 | unit | **Given** a table of (lifecycle state, abuse state) × action **when** the effective rule is computed **then** an action is allowed only when both allow it, and a lifted suspension on a `custody_safe` org leaves it `custody_safe` (amended 2026-12-01, integration). **Given** a suspended org **when** `subscriptionPayment.record` is applied **then** the abuse state stays `suspended`, and no row stores `suspended` as a lifecycle state or `custody_safe_reason`. | ADM-014 |
 | ADT-015 | integration | **Given** an owner **when** a grant is created with an unverified sign-in (older than 10 minutes) **then** it is refused. **Given** durations 1h, 4h, 24h and 72h **then** each is accepted; 96h returns `VALIDATION_FAILED`. **Given** an operations user **then** `FORBIDDEN`. The row stores granter, time, scope, purpose. | ADM-015 |
 | ADT-016 | integration | **Given** an active grant **when** a second is created **then** `GRANT_ALREADY_ACTIVE`. **When** an update or extend is attempted by SQL as `app_user` **then** it fails. **Given** org B's session **when** it reads org A's grants **then** zero rows and `NOT_FOUND` by id. | ADM-016 |
 | ADT-017 | integration | **Given** an open support session **when** the owner revokes **then** the session's next request fails with `SUPPORT_GRANT_EXPIRED` within 5 seconds, and the end is logged. | ADM-017 |
 | ADT-018 | integration | **Given** no grant **when** `admin.supportSession.open` is called **then** `SUPPORT_GRANT_REQUIRED`. **Given** an expired grant **then** `SUPPORT_GRANT_EXPIRED`. **Given** a session open at 23:59:58 of a grant ending at midnight **when** it makes a request at 00:00:03 **then** it fails. | ADM-018 |
 | ADT-019 | integration | **Given** a support session in org A **when** a request runs **then** the DB session user is `app_user`, `app.org_id` equals A, and the SQL log shows no other role. **When** the request asks for org B's asset by id **then** zero rows (RLS). **Given** a code search for a `platform_ops` connection used by the tenant request path **then** none exists. | ADM-019, ADM-004 |
-| ADT-020 | unit | **Given** the full permission registry in `packages/domain` **when** `can(support, key, scope)` is evaluated for every key and both scopes **then** only the allowlist keys return true, and no key whose name matches money, custody, approval, member, settings, policy, grant, session, link, notice, export or delete is allowed. **Given** a new key is added without an allowlist decision **then** it is denied and the test still passes. | ADM-020 |
+| ADT-020 | unit | **Given** the full permission registry in `packages/domain` **when** `can(support, key, scope)` is evaluated for every key and both scopes **then** only the allowlist keys return true, and no key whose name matches money, custody, approval, member, settings, policy, grant, session, link, notice, export or delete is allowed. **Given** a new key is added without an allowlist decision **then** it is denied and the test still passes. **Given** `import_assist` **then** no `pricePolicy.*` key is allowed (ADM-046; amended 2026-12-01, founder-accepted). | ADM-020, ADM-046 |
 | ADT-021 | integration | **Given** a support session reading a customer list, a recipient and a contract **when** responses are inspected **then** email, phone and address are masked and evidence and contract documents return `SUPPORT_SCOPE_DENIED`. | ADM-021 |
 | ADT-022 | integration | **Given** a support actor **when** it requests a sync token, or connects from a mobile client **then** it is refused. **Given** a 6-hour grant **when** a session is opened **then** it ends after 4 hours; **given** 30 idle minutes **then** it ends. | ADM-022 |
 | ADT-023 | integration | **Given** a support session **when** it reads a list, reads one record and commits an import **then** three `support_access_log` rows exist with selector and count, record id, and command and record. **Given** the log insert is forced to fail **then** the read or write returns an error and the import did not commit. | ADM-023 |
@@ -722,21 +752,25 @@ Tools: Vitest, Testcontainers (Postgres with the three roles `app_user`, `platfo
 | ADT-040 | unit | **Given** the command registry, routes, table names, permission keys and copy keys **when** the scan runs **then** none matches the banned words except the reviewed allowlist, and adding `support.ticket.create` fails CI. | ADM-040 |
 | ADT-041 | integration | **Given** an org with `priority_support` **when** S10 and S02 render **then** the target and the badge show; **given** no flag **then** neither shows. **Then** no other behaviour differs (the same command paths and limits). | ADM-041 |
 | ADT-042 | e2e-web | **Given** S10 and the help centre **then** both link to the configured status page URL, and the app embeds no script from it. | ADM-042 |
-| ADT-043 | integration | **Given** 31 active orgs **when** maintenance is announced for less than 48 hours ahead without the urgent flag **then** `VALIDATION_FAILED`. **Given** a valid one **then** 31 owner notices are queued with fixed text and no free text. | ADM-043 |
+| ADT-043 | integration | **Given** 31 active orgs **when** maintenance is announced for less than 48 hours ahead without the urgent flag **then** `VALIDATION_FAILED`. **Given** a valid one with area `mobile_sync` **then** `platform_maintenance` notices are queued to OPS-027's recipients in the 31 orgs, with fixed text and no free text, and no notice of type `maintenance_planned` exists in the catalogue (amended 2026-12-01, integration). | ADM-043 |
 | ADT-044 | integration | **Given** org A and org B **when** org A's owner calls `supportAccessLog.list`, `serviceOrder.get` and `supportGrant.list` with B's ids **then** `404 NOT_FOUND` and no B data. **Given** a support session for A **when** it reads B's records by id or through search **then** zero rows. | ADM-016, ADM-019, ADM-024, ADM-029 |
 | ADT-045 | integration | **Given** a revoked permission (the owner is demoted to operations) with a queued `supportGrant.create` **when** it is sent **then** `FORBIDDEN` and an audit row. | ADM-015 |
-| ADT-046 | a11y | **Given** S01…S12 and the `SupportSessionBar` **when** axe runs and text is scaled to 200% **then** no violations and no clipped text; the bar announces at 10 and 1 minutes; state is shown by icon and text. | ADM-026, ADM-036 |
-| ADT-047 | e2e-web | **Given** the UI states in §6.4 **when** each is forced (loading, empty, filtered, error, disabled with reason, offline) **then** the copy key or behaviour in the matrix appears for S02, S03, S06, S07, S08, S09 and S10. | ADM-005, ADM-015, ADM-029, ADM-038 |
+| ADT-046 | a11y | **Given** S01…S13 (amended 2026-12-01, integration) and the `SupportSessionBar` **when** axe runs and text is scaled to 200% **then** no violations and no clipped text; the bar announces at 10 and 1 minutes; state is shown by icon and text. | ADM-026, ADM-036 |
+| ADT-047 | e2e-web | **Given** the UI states in §6.4 **when** each is forced (loading, empty, filtered, error, disabled with reason, offline) **then** the copy key or behaviour in the matrix appears for S02, S03, S06, S07, S08, S09, S10 and S13. | ADM-005, ADM-015, ADM-029, ADM-038, ADM-045 |
+| ADT-048 | integration | (amended 2026-12-01, integration) **Given** one org that is `custody_safe` and `suspended` **when** `rental.reserve` is sent **then** `ORG_SUSPENDED`. **Given** the suspension is lifted **then** `rental.reserve` returns `PLAN_RESTRICTED` and `demo.create` (not on SUB's list) returns `ORG_LIFECYCLE_BLOCKED`. **Given** a `closed` org **then** `rental.reserve` returns `ORG_LIFECYCLE_BLOCKED`. **Given** each of the three states **when** a return, a payment and a deposit release are recorded **then** each succeeds. Every rejection carries exactly one code. | ADM-044 |
+| ADT-049 | e2e-web | (amended 2026-12-01, integration) **Given** an operator with `platform.kitOrder.manage` and an order in `paid` **when** S13 sets `printing`, allocates codes and downloads the print file, then sets `dispatched` with courier and tracking number **then** each MKT command is sent once, the next-status control offers only MKT-032's next status, and no free-text or assignee field exists. **Given** an operator session without the key **when** `labelKitOrder.list` is called **then** `FORBIDDEN` and one audit row. | ADM-045 |
+| ADT-050 | unit | (amended 2026-12-01, integration) **Given** the operator key table in `packages/domain` **when** it is read **then** it contains `platform.billing.manage`, `platform.kitOrder.manage` and `platform.breach.notify`, `platform.org.manage` guards only flag and suspend commands, and no org role can hold any of them. | ADM-001, ADM-045 |
+| ADT-051 | integration | **Given** an active `import_assist` grant and an org whose setting "Operations can set rates" is on **when** the support actor sends `pricePolicy.create` or `pricePolicy.supersede` **then** `SUPPORT_SCOPE_DENIED` and no policy changes; **given** the same grant **then** `import.commit` still succeeds. **Given** `can(support, "pricePolicy.create", import_assist)` **then** false. **Given** the deliverable ids and the order summary **then** none contains rates. (amended 2026-12-01, founder-accepted) | ADM-046 |
 
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|
-| ADM-OQ-01 | Concierge onboarding format (D-7): async only, or screen-share on request | **Async by default**; screen-share only if the owner asks, recorded on the order (ADM-033). PRD §7.2 says no calls. Pending the founder | |
+| ADM-OQ-01 | Concierge onboarding format (D-7): async only, or screen-share on request | **Async by default**; screen-share only if the owner asks, recorded on the order (ADM-033). PRD §7.2 says no calls | Decided (D-7, H-31) (amended 2026-12-01, integration) |
 | ADM-OQ-02 | Operator second factor: TOTP, or email code only like tenants | TOTP on top of the email code (ADM-002). The operator can see every org's metadata and can open support sessions, so email alone is too weak. Better Auth's two-factor plugin supports TOTP | |
 | ADM-OQ-03 | Grant durations: 1h, 4h, 24h (default), 72h (max) | As written. A Setup Pack may need two grants over a week; the owner makes each one | |
 | ADM-OQ-04 | Does `read_only` include money amounts (rental balances, ledger)? | **No** in v1: the scope excludes finance reads. Add a `finance_read` scope if debugging needs it. Contact values and evidence stay hidden | |
-| ADM-OQ-05 | Should `import_assist` also allow price policy creation, so "models and rates" in the Setup Pack can be done by support? | **No** in v1. Rates are the owner's job (setup checklist `set_rates`, with a help article). Revisit after the first 3 packs | |
+| ADM-OQ-05 | Should `import_assist` also allow price policy creation, so "models and rates" in the Setup Pack can be done by support? | **No** in v1. Rates are the owner's job (setup checklist `set_rates`, with a help article). Revisit after the first 3 packs | Decided (founder, 2026-12-01): no; `import_assist` never sets rates (ADM-046, queue #64) |
 | ADM-OQ-06 | Should an abuse flag be visible to the owner? | **No**, flags are internal. A suspension is visible and explained (ADM-013). Legal check with LGL | |
 | ADM-OQ-07 | BIZ-35 includes a monthly automated data-health report (duplicate serials, overdue with no action, stale repairs). Build it? | **Not in this spec** (priority support is a flag only, by instruction). If built, it is a read-only view in home-and-reports or insights-and-analytics, never an email thread, after 10 orgs | |
 | ADM-OQ-08 | Does an order auto-complete if the owner never confirms? | **Yes**, 7 days after `review`, with the summary emailed once. Otherwise orders stay open forever | |
@@ -746,26 +780,15 @@ Tools: Vitest, Testcontainers (Postgres with the three roles `app_user`, `platfo
 | ADM-OQ-12 | Which hosted status-page service | Decided in OPS; this spec only needs a URL in configuration | |
 | ADM-OQ-13 | Refund path when a service order is cancelled after work started | SUB owns refunds. The order records `cancel_reason` `refunded` or `owner_request`; no money logic here | |
 | ADM-OQ-14 | Org ref format and visibility | `ORG-` plus 4 characters from an alphabet without look-alikes, shown in Settings and in diagnostics. Not secret; knowing it gives no access | |
+| ADM-OQ-16 | (amended 2026-12-01, integration) Who is in the loop when the operator opens the legal-request archive grant (ADM legal-request procedure, LGL-038)? ADR-0019 §5 leaves this as its review question for the founder | **Option (c):** no operator archive access in v1. Legal requests are answered only from the org's own export; revisit when a second operator joins (ADR-0019, accepted 2026-12-01). A legal request about a live org always goes to its owner. No archive grant, `legal_request` grant kind or `archive_read` scope is built in v1, and no ADM requirement builds one | Decided (founder, 2026-12-01): option (c) |
+| ADM-OQ-15 | (amended 2026-12-01, integration) One operator key for plan, trial and complimentary changes (`platform.billing.manage`), with `platform.org.manage` for flag and suspend only? | **Yes**, as SUB-OQ-24; the console hosts SUB-S11 (ADM-008). Founder to confirm (queue #86) | Decided (founder, 2026-12-01): proposed default (as SUB-OQ-24, queue #86) |
 
-### 8.1 Proposed ADR sketch
+### 8.1 ADR-0019 (filed)
 
-**ADR-0019 (number provisional): Platform operator access and cross-tenant platform data**
-- **Status:** Proposed. **Needed because** it changes the enforcement layers in ADR-0006 and answers cto-review risk #15: where platform data lives and which role reads it, without giving any role `BYPASSRLS`.
-- **Context:** Billing state, plan overrides, usage, support grants, the operator audit and telemetry are cross-tenant platform data. ADR-0006 enforces every query through org RLS with `app_user` (no `BYPASSRLS`). The founder needs to see org metadata and, with consent, act inside a tenant. A shell on the database would bypass every control and leave no trail (launch-scope §7.1 forbids it).
-- **Options:**
-  - **A. A `BYPASSRLS` support role.** Simple. A single credential reads all tenants silently; one leak or bug is a cross-tenant breach. *Rejected.*
-  - **B. Security-definer functions** (owned by a privileged role) that return other tenants' rows. Postgres runs them with the owner's privileges, so they are a bypass hidden in function bodies. Hard to review as tables grow. *Rejected.*
-  - **C. Keep support inside the tenant path; keep platform data in small `platform` tables.**
-    - *Platform data:* tables such as `platform.operator`, `platform.org_directory`, `platform.org_usage_daily` and `platform.admin_audit` have an RLS policy for `app_user` (insert or update own `org_id` only) and a separate policy `TO platform_ops` (read, and update on named columns). `platform_ops` has no `BYPASSRLS` and no grant on tenant tables. A worker fills the rollups org by org.
-    - *Support:* a grant row (org RLS) names the scope; an operator opens a session token bound to grant, org and operator; each request runs as `app_user` with `SET LOCAL app.org_id` = the grant's org, under `can()` with a scope allowlist. Each request writes `platform.support_access_log` (org RLS, readable by the owner) in the same transaction, failing closed. No sync token is issued.
-    - *Pros:* RLS never relaxed; the owner can see and stop it; one code path. *Cons:* a new actor kind and an extra check in the pipeline; the console cannot read tenant business data (by design).
-  - **D. Separate database for platform data.** Strong separation, but a second database to run and back up on one VPS. *Rejected for now.*
-- **Decision (proposed):** C. Reason: it keeps ADR-0006's rule that no role bypasses RLS and gives the owner the evidence.
-- **Consequences:** the enforcement layer list gains "grant check and scope allowlist" for support actors. Migration standards need an exception for platform tables that carry `org_id` but a second role policy, and for the anonymous site-event table without `org_id` (see TEL-OQ-06). Tests: a role-attribute test, a two-org support isolation test, a fail-closed audit test, and the permission-registry allowlist test (ADT-004, ADT-019, ADT-020, ADT-023).
-- **Revisit when:** a second operator is added, the console needs to read tenant data directly, or a customer's security review requires a separate database.
+The sketch that stood here is now filed as [ADR-0019: Platform operator access and cross-tenant platform data](../../architecture/adr/0019-platform-operator-access.md) (Accepted, founder, 2026-12-01). The ADR is the only source; read its options, decision and founder review question there. ADM-OQ-16 tracks the legal-request archive grant. (amended 2026-12-01, review: sketch collapsed to a link so the two cannot diverge)
 
 ## 9. Traceability
 
-All 43 requirements (ADM-001…043) are proven by at least one test (ADT-001…047); ADM-028 is *verified by review* of the runbook (ADT-028). Every test proves at least one requirement. Every screen (ADM-S01…S12) appears in §6.3 (coverage line and rows), §6.4, §6.6 (as "each screen ADM-S01…S12"), §6.7 and §6.8.
+All 46 requirements (ADM-001…046) are proven by at least one test (ADT-001…051; ADM-046 by ADT-051 and ADT-020); ADM-028 is *verified by review* of the runbook (ADT-028). ADM-044 is proven by ADT-048, ADM-045 by ADT-049 and ADT-050. Every test proves at least one requirement. Every screen (ADM-S01…S13) appears in §6.3 (coverage line and rows), §6.4, §6.6 (as "each screen ADM-S01…S13"), §6.7 and §6.8.
 
-Counts: 43 requirements (41 `v1`, 2 `v1.x`: ADM-041 and ADM-043; screen S12 and the console "Open support session" button of ADM-027 are also v1.x), 47 tests, 12 screens, 14 open questions, 27 commands and reads (25 table rows), 5 error codes, 10 permission keys (4 for owners, 6 operator-only), 5 notice types.
+Counts (amended 2026-12-01, integration): 45 requirements (43 `v1`, 2 `v1.x`: ADM-041 and ADM-043; screen S12 and the console "Open support session" button of ADM-027 are also v1.x), 50 tests, 13 screens, 15 open questions, 24 commands and reads (four plan wrappers retired, `labelKitOrder.list` added), 5 error codes, 13 permission keys (4 for owners, 9 operator-only, of which `platform.billing.manage`, `platform.kitOrder.manage` and `platform.breach.notify` belong to SUB, MKT and LGL commands), 4 notice types (`maintenance_planned` withdrawn).

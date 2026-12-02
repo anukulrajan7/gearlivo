@@ -4,6 +4,7 @@
 - **Date:** 2026-10-27
 - **PRD drivers:** HND-02, HND-04, VND-03, VND-05, AST-07, §9.2 connectivity + cost discipline
 - **Spec:** [Evidence, video upload & AI condition comparison](../../specs/evidence-video-ai/spec.md)
+- **Note (2026-12-01, integration):** v1 photos use a single presigned PUT (evidence-video-ai EVD-005); the multipart path of this ADR starts at v1.x, with video. The ADR text and its status are unchanged.
 
 ## Context
 

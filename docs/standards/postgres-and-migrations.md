@@ -26,7 +26,7 @@ Every new tenant table does all of this **in one migration**:
 | ID | Level | Rule | Why | Enforced by |
 |---|---|---|---|---|
 | STD-DB-01 | MUST | Tables use `snake_case`, plural names, one Postgres schema per module (`rental`, `finance`, ...), and `org_id` as the first column. | ARCHITECTURE §4; X-1. | review, migration lint |
-| STD-DB-02 | MUST | Every tenant table has `org_id`, `ENABLE` and `FORCE ROW LEVEL SECURITY`, and a `CREATE POLICY`, all in the same migration. | Without a policy RLS is default-deny; without FORCE the owner bypasses it. | migration lint script, catalog test on `pg_class`/`pg_policies` |
+| STD-DB-02 | MUST | Every tenant table has `org_id`, `ENABLE` and `FORCE ROW LEVEL SECURITY`, and a `CREATE POLICY`, all in the same migration. **Exception (ADR-0019, accepted 2026-12-01):** a table on the closed P2 list of platform tables in ADR-0019 §3 may have no `org_id`; it still has `ENABLE` + `FORCE ROW LEVEL SECURITY` and explicit policies (a missing policy denies), is read only by `platform_ops`, is audited, and is in the registry `packages/db/platform-tables.ts`. | Without a policy RLS is default-deny; without FORCE the owner bypasses it. | migration lint script, catalog test on `pg_class`/`pg_policies` |
 | STD-DB-03 | MUST | Write `USING` and `WITH CHECK` explicitly, even when equal. Policies avoid subqueries on other tables and non-leakproof functions. | A USING-only policy silently reuses it; subqueries can race in READ COMMITTED. | review, RLS test |
 | STD-DB-04 | MUST | Unique keys that a tenant can probe include `org_id`. | FK and unique checks bypass RLS and can reveal that another tenant's row exists. | review, migration lint |
 | STD-DB-05 | MUST | Tenant context is set with `SET LOCAL app.org_id` and `app.user_id` (or `set_config(..., true)` **[unverified]**) inside a transaction, via `withOrgTx`. Plain `SET` is banned. | `SET LOCAL` ends with the transaction, so it is safe with PgBouncer transaction mode. | lint, test (setting empty after commit on a reused connection) |
@@ -43,7 +43,7 @@ Every new tenant table does all of this **in one migration**:
 
 | ID | Level | Rule | Why | Enforced by |
 |---|---|---|---|---|
-| STD-DB-10 | MUST | The app connects as `app_user` only. No superuser or `BYPASSRLS` role in app config. | Superusers and BYPASSRLS always skip RLS. | catalog test, CI config check |
+| STD-DB-10 | MUST | The app connects as `app_user` only, and the admin API instance (`API_MODE=admin`) connects as `platform_ops` (ADR-0019, accepted 2026-12-01). No superuser or `BYPASSRLS` role in app config; `platform_ops` has no `BYPASSRLS`, owns nothing and has no grant on any tenant schema. | Superusers and BYPASSRLS always skip RLS. | catalog test, CI config check |
 | STD-DB-11 | MUST | `apps/api` connects through PgBouncer (transaction mode). `apps/worker` and pg-boss use a direct connection. | pg-boss needs `LISTEN/NOTIFY` and session locks. | config test, review |
 | STD-DB-12 | SHOULD | Raw SQL files hold constraints, RLS, grants and publications; Drizzle holds the table shapes (ADR-0002). | Make security-critical DDL explicit and reviewable. | review |
 
