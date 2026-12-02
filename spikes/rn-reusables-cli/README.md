@@ -1,6 +1,6 @@
 # Spike: React Native Reusables on bare RN CLI
 
-- **Status:** Brief only. No code has been written and nothing is installed.
+- **Status:** Started 2026-10-30, not finished. Android debug evidence only; no verdict yet (see [RESULT.md](RESULT.md)).
 - **Date written:** 2026-10-27
 - **Time box:** 2 working days. Stop at the end of day 2 and record whatever was learned.
 - **Blocks:** [ADR-0015](../../docs/architecture/adr/0015-ui-stack-and-tokens.md) (mobile half) and the Approval of the [design-system spec](../../docs/specs/design-system/spec.md) (DS-OQ-03, DS-047).
