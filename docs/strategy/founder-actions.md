@@ -5,7 +5,7 @@
 
 | # | Action | When | Blocks |
 |---|---|---|---|
-| 1 | Plug in an Android phone and run the spike's real-phone checklist (`spikes/rn-reusables-cli/RESULT.md`) | As soon as the spike lands | The 2026-11-20 checkpoint |
+| 1 | Plug in an Android phone and run the spike's real-phone checklist (`spikes/rn-reusables-cli/RESULT.md`) | As soon as the spike lands | The 2026-11-20 checkpoint (missed; re-planned 2026-12-03, founder: real phone deferred) |
 | 2 | Recruit 12+ Android testers for the Play closed test | This week | Play production access (14 consecutive days) |
 | 3 | One CA meeting | Within 2 weeks | GST invoices (PTI), Gearlivo's own invoices (SUB), label-kit sales |
 | 4 | 3 quotes for tamper-evident QR label kits | Within 2 weeks | Setup Pack and label-kit revenue |

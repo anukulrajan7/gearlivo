@@ -14,19 +14,19 @@
 | H-28 | Architecture unchanged otherwise: PowerSync + RN CLI app stay in v1 |
 | H-29 | Ship mode: Claude writes the code, the founder reviews; `gearlivo-reviewer` and `gearlivo-debugger` agents |
 | H-30 | Every feature ships a human explainer ([human-docs](../standards/human-docs.md)) |
-| Targets | M1 launch ≈ 2026-12-29 · M2 ₹20k/month net by ≈ 2027-02-28 · M3 ₹1L/month later |
+| Targets | M1 launch mid-January 2027 (re-planned 2026-12-03, founder) (was ≈ 2026-12-29) · M2 ₹20k/month net about 2 months after launch (to re-date; was ≈ 2027-02-28) · M3 ₹1L/month later |
 
 ## 2. Reality check (all experts agree)
 
 | Question | Answer |
 |---|---|
-| Realistic launch with H-28 + H-29 | **Mid-January 2027 at 20 h/week**; mid-Feb to early March at 12 h/week. 2026-12-29 only on the optimistic end ([cto-review §8.6](cto-review.md)) |
+| Realistic launch with H-28 + H-29 | **Mid-January 2027 at 20 h/week**; mid-Feb to early March at 12 h/week. 2026-12-29 only on the optimistic end ([cto-review §8.6](cto-review.md)). *(2026-12-03, founder: mid-January 2027 accepted as the launch target.)* |
 | What sets the date | Founder review time, device testing, the Play closed test (12 testers × 14 days), B1 |
 | ₹20k net in 60 days on subscriptions alone | **Low (~5–10%)**: needs 14–18 paying orgs ([market-and-gtm §10](market-and-gtm.md)) |
 | ₹20k net with services | **Plausible**: 6 orgs + 3 Setup Packs + 2 label kits ≈ ₹23.8k net, but about two thirds one-off ([business-model §2](business-model.md)) |
 | Cold email alone | Cannot close it; it is one of four channels with free tools, communities and referrals ([outreach-playbook](outreach-playbook.md)) |
 
-**Checkpoints:** 2026-11-20 (walking skeleton on a real phone + RN UI spike verdict) · 2026-12-08 go/no-go (closed-track build, no-double-booking + duplicate offline handover tests on a device, B1 outcome known).
+**Checkpoints:** 2026-11-20 (walking skeleton on a real phone + RN UI spike verdict; missed, see H-37 in [PLAN](../specs/PLAN.md)) · go/no-go about 3 weeks before launch (to re-date; was 2026-12-08) (closed-track build, no-double-booking + duplicate offline handover tests on a device, B1 outcome known).
 
 ## 3. Agreed: goes straight into Wave 7 spec work
 

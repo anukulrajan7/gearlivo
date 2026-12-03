@@ -11,7 +11,7 @@
 
 | # | Milestone | Target date | Scope |
 |---|---|---|---|
-| M1 | **Launch the 8-week cut** | about 2026-12-29 | [§7](#7-first-milestone-v1-in-8-weeks) |
+| M1 | **Launch the 8-week cut** | mid-January 2027 (re-planned 2026-12-03, founder) | [§7](#7-first-milestone-v1-in-8-weeks) |
 | M2 | **₹20,000 a month NET** (MRR after running costs). This is the **first** business milestone | about 2027-02-28 | [§7.4](#74-paying-orgs-needed-for-20000-net) |
 | M3 | ₹1,00,000 MRR (later goal) | not dated | §5.4, gate G3 |
 
@@ -181,7 +181,7 @@ We respect PRD §7.2 and plan no customer calls. This makes three PRD §7.3 risk
 
 ## 7. First milestone: v1 in 8 weeks
 
-**Goal:** sell something real by about 2026-12-29, and reach ₹20,000 a month net by about 2027-02-28 (M1, M2).
+**Goal:** sell something real by mid-January 2027 (re-planned 2026-12-03, founder), and reach ₹20,000 a month net about 2 months after launch (to re-date; was about 2027-02-28) (M1, M2).
 
 **Honest timing.** B1 blocks all code, and the cut's specs must be Approved before building starts (AGENTS.md). For the date to hold, B1 has to pass and the §7.1 specs have to be Approved by about **2026-11-12**. That leaves roughly 6 part-time weeks to build. The CTO owns the effort estimate. This section defines the *thinnest product* that is still honest to sell. It does not promise that 6 weeks is enough.
 

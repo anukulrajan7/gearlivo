@@ -484,4 +484,4 @@ Close runner-up: **ledger-ordered history** (F22). Sort `ActionTimeline` by when
 | Q8 | Optional spoken confirmation after handover (v1.x)? | Founder | F20 |
 | Q9 | Is the Twilio Paste docs site retired (paste.twilio.design redirects to GitHub)? | Nobody; recheck later | S25. Paste is one of the founder's named references |
 | Q10 | Which product is "RentInvoice"? | Founder | §1. No official site found, so it is not in the teardown |
-| Q11 | Run a 5-person hallway test of the GP-S07 handover on a ₹8–10k Android phone in sunlight before the RN UI spike verdict (2026-11-20)? | Founder | Turns F12–F15 from guidance into evidence |
+| Q11 | Run a 5-person hallway test of the GP-S07 handover on a ₹8–10k Android phone in sunlight before the RN UI spike verdict (2026-11-20, missed; superseded 2026-12-03: deferred)? | Founder | Turns F12–F15 from guidance into evidence |

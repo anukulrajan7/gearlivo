@@ -4,7 +4,7 @@
 - **Author role:** CTO reviewer
 - **Date:** 2026-10-29
 - **Scope:** technical only. Vision, pricing, positioning and GTM belong to the PM and Marketing reviews.
-- **Timing update:** the founder now targets launch around 2026-12-29. See **§8** for the 8-week v0 plan. §5 stays the plan for the full architecture.
+- **Timing update:** the founder now targets launch in mid-January 2027 (re-planned 2026-12-03, founder); the original target was 2026-12-29 (superseded 2026-12-03). See **§8** for the 8-week v0 plan. §5 stays the plan for the full architecture.
 - **Status:** Input to the Wave 7 integrator synthesis. **Every recommendation here is a recommendation. The founder decides.**
 - **Read:** the programme files, architecture and all ADRs, standards README, PRD, guardrails, and §1/§2/§4/§8 of ten specs.
 
@@ -235,9 +235,9 @@ I am not answering it. **Why it matters:**
 
 ## 8. 8-week launch plan (founder target added 2026-10-29)
 
-**Target:** public launch around **2026-12-29**, and **₹20,000/month net** of running costs by around **2027-02-28**. This overrides the timing in §5. §5 is still the right plan for the full architecture. This section is a thinner "v0" that comes before it.
+**Target:** public launch in **mid-January 2027 (re-planned 2026-12-03, founder)** (originally 2026-12-29, superseded 2026-12-03), and **₹20,000/month net** of running costs by around **2027-02-28**. This overrides the timing in §5. §5 is still the right plan for the full architecture. This section is a thinner "v0" that comes before it.
 
-**Hard gate:** **B1 (the employment/IP check) must be cleared before launch.** Book the review this week. Until it clears, every line of code is at risk (§4). If B1 is not clear by about 2026-12-20, the launch moves. Run the trademark/domain check at the same time, before any QR label is printed (risk #4).
+**Hard gate:** **B1 (the employment/IP check) must be cleared before launch.** Book the review this week. Until it clears, every line of code is at risk (§4). If B1 is not clear by about 9 days before launch (to re-date), the launch moves. Run the trademark/domain check at the same time, before any QR label is printed (risk #4).
 
 ### 8.1 Is 8 weeks realistic?
 
@@ -264,7 +264,7 @@ I am not answering it. **Why it matters:**
 
 So 8 weeks needs about 25 focused hours a week next to a full-time job, with AI coding help, no illness and no scope creep. There is a second time sink after launch: concierge onboarding of 15–20 orgs at ~3 h each is ~50–60 h in Jan–Feb, on top of bug fixing.
 
-**Recommendation (the founder decides):** commit to the cut in §8.2. Set a **go/no-go check on 2026-12-08**: reserve, handover and return must work end to end on the server. If they don't, move the launch rather than cut tests on reservation or money.
+**Recommendation (the founder decides):** commit to the cut in §8.2. Set a **go/no-go check about 3 weeks before launch (to re-date; was 2026-12-08)**: reserve, handover and return must work end to end on the server. If they don't, move the launch rather than cut tests on reservation or money.
 
 ### 8.2 The thinnest slice a stranger would pay for: "v0, web-only, online-only"
 
@@ -297,7 +297,7 @@ So 8 weeks needs about 25 focused hours a week next to a full-time job, with AI 
 
 **v0 §5.2 tests that must pass:** #1 two staff reserve the same device, #3 wrong serial, #4 missing charger, #9 extension into the next renter, #10 repeated deposit refund and payment retry, plus the two-org tenancy suite. #2 and #11 are not reachable in v0.
 
-**Week plan** (starting 2026-11-02; code freeze 2026-12-22):
+**Week plan** (starting 2026-11-02; code freeze 2026-12-22 *(superseded 2026-12-03: re-date from the mid-January 2027 launch)*):
 
 | Week | Goal |
 |---|---|
@@ -403,11 +403,11 @@ This is a pricing and sales question for the PM and Marketing reviews. The techn
 | Founder hours a week | Founder work done (160–220 h) | Play gate | **Realistic public launch** |
 |---|---|---|---|
 | **12 h/week** | 13–18 weeks → early Feb to early Mar 2027 | The closed test overlaps the last 2–3 weeks | **~mid-February to early March 2027** |
-| **20 h/week** | 8–11 weeks → late Dec 2026 to mid-Jan 2027 | The closed test must start by ~2026-12-08 for a 12-29 launch | **~mid-January 2027** (2026-12-29 only at the optimistic end) |
+| **20 h/week** | 8–11 weeks → late Dec 2026 to mid-Jan 2027 | The closed test must start about 3 weeks before launch (to re-date) | **~mid-January 2027** (2026-12-29 only at the optimistic end) |
 
 The binding constraints are the founder's review queue and the Play calendar, not Claude's throughput. Even if the code were instant, the founder's hours for S0 + S7 + device testing alone would land around mid-December.
 
-**What must still be cut to get closest to 2026-12-29 (recommendation; the founder decides):**
+**What must still be cut to get closest to the original 2026-12-29 target *(superseded 2026-12-03: mid-January 2027)* (recommendation; the founder decides):**
 1. **Mobile does field work only** (H-10 already says this): scan, handover, return, inspection, due list. No asset, customer, rental, money or settings screens on mobile.
 2. **Offline only where it matters.** Offline-capable commands are handover, return, inspection, scan and photo. Everything else is online-only.
 3. **Thin outbox.** Keep the status contract (queued / synced / rejected) and Discard (CMD-014..016, 043). Cut "Edit and resubmit" (CMD-042) and held commands from another user (CMD-020/046): v1 is one user per device, and sign-out warns before wiping (CMD-029/050).
@@ -420,15 +420,16 @@ The binding constraints are the founder's review queue and the Play calendar, no
    - Import revert UI, invoice template editing, delivery-log UI
      *Superseded 2026-12-01 (founder decision H-34, docs/specs/PLAN.md): import revert UI deferral confirmed.*
 7. **Explainer docs are one page per slice,** not per commit, so the founder reads them in one sitting.
-8. **Use the closed track as the pilot channel.** The first paying pilots can install the app as closed testers. The web admin can launch publicly on 2026-12-29 even if the Play production listing comes in January. This is the most realistic way to "launch on 12-29".
+8. **Use the closed track as the pilot channel.** The first paying pilots can install the app as closed testers. The web admin can launch publicly at the launch date (mid-January 2027 (re-planned 2026-12-03, founder)) even if the Play production listing comes in January. This is the most realistic way to "launch on the target date".
 
-**Does the 2026-12-08 go/no-go still make sense?** **Yes, but with new criteria and an earlier checkpoint:**
+**Does the go/no-go (originally 2026-12-08; now about 3 weeks before launch, to re-date) still make sense?** **Yes, but with new criteria and an earlier checkpoint:**
 - **Checkpoint 2026-11-20:** walking skeleton passes on a real Android phone (offline command → sync → server state, two-org leak test). `rn-reusables-cli` has a written verdict. If either fails, 2026-12-29 is off. Re-plan for mid-January.
-- **Go/no-go 2026-12-08.** All of these must hold:
-  - (a) A signed build is on the closed track with **≥12 testers opted in**. Without this, the 14-day rule makes a 12-29 Play launch impossible.
+  - *(2026-12-03, founder)* The checkpoint was missed: the walking skeleton is PARTIAL (desktop, web and Android emulator pass; the real phone has not run) and `rn-reusables-cli` has no verdict because iOS is parked. The re-plan was accepted: launch is now mid-January 2027 (re-planned 2026-12-03, founder). Real phone and iOS are deferred. See H-37 in [PLAN](../specs/PLAN.md).
+- **Go/no-go about 3 weeks before launch (to re-date; was 2026-12-08).** All of these must hold:
+  - (a) A signed build is on the closed track with **≥12 testers opted in**. Without this, the 14-day rule makes a Play launch at the target date impossible.
   - (b) Reserve with the exclusion constraint works, and the duplicate offline handover test (§5.2 #2) passes on a real device.
   - (c) The B1 outcome is known.
-  - If (a) fails: launch the web admin on 12-29 with the app on the closed track for pilots only.
+  - If (a) fails: launch the web admin on the launch date with the app on the closed track for pilots only.
   - If (b) or (c) fails: **move the launch.** Do not cut reservation, money or tenancy tests to hold the date.
 
 **Start recruiting the 12 testers now** (friendly operators and their staff, friends with Android phones). It costs nothing and removes a hard calendar blocker.
