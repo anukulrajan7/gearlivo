@@ -1,9 +1,10 @@
 # RESULT: Walking skeleton
 
-- **Date:** 2026-12-02
-- **Time spent:** about 45 minutes of agent run time, plus review. Not a measure of human effort.
-- **Overall:** NOT YET DECIDED (device evidence incomplete). W-6, W-7 and W-8 have not run on any device, and nothing has run on a real phone. The brief allows PARTIAL only when the emulator passes, so it is not PARTIAL yet. No blocking criterion has failed and no leak was found.
-- **Done by:** Claude Code agents. The main session re-ran the suite from clean databases on 2026-12-02: **80 of 80 tests pass**, typecheck passes.
+- **Date:** 2026-12-02 to 2026-12-03
+- **Time spent:** not measured. Agent run time was under an hour for desktop, web and the first emulator run, and much longer for the second emulator run because the Mac was swapping.
+- **Overall:** PARTIAL. W-1 to W-10 pass on desktop, web and an Android emulator; the real-phone step has not run yet, and the brief needs it for PASS. No blocking criterion failed and no readable leak was found. One finding needs a fix before launch: org A's deleted data stays as dead bytes in the SQLite WAL file after sign-out on the same install (problem 7).
+- **Done by:** Claude Code agents. The main session re-ran the suite from clean databases on 2026-12-02 (**80 of 80 pass**, typecheck passes) and read the device evidence. The final agent run reports 80 passed and 1 skipped (a device-only test that needs a seeded device unit).
+- **Emulator:** the founder chose the AVD Pixel_9_Pro (Android 17, API 37) for the device run. It also holds an employer app, which was not opened or read; logs were read only from the spike app's process.
 
 How to read the evidence: **[re-run]** = the main session ran it again. **[checked]** = the main session read the evidence files. **[agent]** = reported by the agent that did it, not repeated. The code and evidence files are in `app/`, which is gitignored, so they exist only on the Mac that ran this.
 
@@ -21,7 +22,7 @@ How to read the evidence: **[re-run]** = the main session ran it again. **[check
 | SQLite adapter | op-sqlite 18.2.5 without SQLCipher (RN); better-sqlite3 13.2.0 (Node); wa-sqlite 2.0.10 (web) |
 | React / Vite | 19.3.1 web, 19.3.0 mobile / 8.4.0 |
 | Docker | server 29.9.2, about 3 GB |
-| Android build / emulator | Gradle 9.4.1, compileSdk 37 / Pixel_9_Pro_XL, Android 16 (API 36), arm64 |
+| Android build / emulator | Gradle 9.4.1, compileSdk 37 / Pixel_9_Pro_XL, Android 16 (API 36) for steps 14 to 17; Pixel_9_Pro, Android 17 (API 37) for steps 18 to 20; both arm64 |
 | Real phone | none used |
 
 ## Criteria
@@ -32,13 +33,13 @@ How to read the evidence: **[re-run]** = the main session ran it again. **[check
 | W-2 | Pass (sim ok) | n/a | n/a | RLS tests [re-run]; loosened policy made 8 tests fail [agent] |
 | W-3 | Pass (sim ok) | n/a | n/a | Failure injected after each step leaves nothing behind [re-run] |
 | W-4 | Pass (sim ok) | n/a | n/a | Replay, different payload and parallel tests [re-run]. Removing the lock failed the parallel-batch test; the single-route parallel test passed without it, so only the batch test proves the lock [agent] |
-| W-5 | Not yet | Pass | Not tested | Server unreachable from the device before the offline add; label and row counts before and after reconnect [checked] |
-| W-6 | Not yet | Not tested | Not tested | Desktop client: rejected first, synced second, batch 200 [re-run] |
-| W-7 | Not yet | Not tested | Not tested | API cross-org and desktop sync leak tests [re-run]; web leak test [re-run, checked]; removing the org filter made the leak test fail [agent] |
-| W-8 | Not yet | Not tested | Not tested | Desktop: wrong-key and expired tokens get 401 and no data [re-run] |
-| W-9 | Pass, one gap | n/a | n/a | Web list through the SDK in headless Chrome [re-run]. The row came from the Node SDK client standing in for mobile; a row made on mobile has not been shown on web |
-| W-10 | Not yet | Pass | Not tested | App shows Hermes, Fabric and Bridgeless true [checked]. `TurboModules false` is shown; the agent's reason is that Bridgeless has no `__turboModuleProxy` |
-| W-11 | Recorded | see item 8 | n/a | No swapping measurement was taken; free memory stayed around 43% [agent] |
+| W-5 | Emulator pass | Pass (two AVDs) | Not tested | Server unreachable from the device before the offline add; label and row counts before and after reconnect; survives force-stop [checked] |
+| W-6 | Emulator pass | Pass (twice) | Not tested | Offline proof, then "Not accepted: serial TAKEN-1 already exists" and "Synced"; batch 200; `command_log` holds rejected and ok; the rejection survives force-stop [agent; offline proof checked]. Desktop test [re-run] |
+| W-7 | Emulator pass | Pass | Not tested | Same install after sign-out and clean install: 0 readable rows of org A; positive controls on A and B [checked]. Dead WAL bytes remain, see problem 7. API, desktop and web leak tests [re-run]; removing the org filter made the desktop test fail [agent]. The broken-rule step was not repeated on the device |
+| W-8 | Emulator pass | Pass | Not tested | Wrong-key and expired tokens claiming org A leave the device not connected with an empty local database; a normal token then brings B's unit [agent]. Desktop tests [re-run] |
+| W-9 | Pass | n/a | n/a | Web list through the SDK in headless Chrome [re-run]; a unit made on the emulator shows as Synced on web [agent] |
+| W-10 | Emulator pass | Pass (two AVDs) | Not tested | App shows Hermes, Fabric and Bridgeless true [checked]. `TurboModules false` is shown; the agent's reason is that Bridgeless has no `__turboModuleProxy` |
+| W-11 | Fail (non-blocking) | see item 8 | n/a | The first run kept about 43% free memory; the second run swapped heavily (about 4 GB) with Docker, the emulator and Gradle together [agent] |
 | W-12 | Recorded | 2.58 s and 3.27 s | Not tested | Timing logs [checked]. Emulator, not Wi-Fi |
 
 ## "Verify in spike" answers
@@ -56,10 +57,10 @@ How to read the evidence: **[re-run]** = the main session ran it again. **[check
 
 ## Two-org leak test
 
-- **Checked:** API read and write; sync with real desktop clients (every table, the raw SQLite file and WAL); web (local tables and raw OPFS bytes); wrong-key, expired and no-claim tokens; client-supplied org parameters.
-- **Result:** no leak. Each file scan has a positive control.
-- **Broken-rule check:** yes, the test failed when the org filter was removed [agent]. A rule that also accepted `connection.parameter('org_id')` was caught only by the widening test, so both tests are needed.
-- **Not checked:** any Android device or emulator; more than one role (STD-TEST-13).
+- **Checked:** API read and write; sync with real desktop clients (every table, the raw SQLite file and WAL); web (local tables and raw OPFS bytes); Android emulator (database, WAL and SHM files pulled from the app, every table and raw bytes, same install after sign-out and a clean install while org A kept adding units); wrong-key, expired and no-claim tokens; client-supplied org parameters.
+- **Result:** no readable leak. Each file scan has a positive control. On the same install, org A's ids and serials remain as dead bytes in the WAL after sign-out (problem 7); a clean install has none.
+- **Broken-rule check:** yes on desktop, the test failed when the org filter was removed [agent]. A rule that also accepted `connection.parameter('org_id')` was caught only by the widening test, so both tests are needed. Not repeated on the device.
+- **Not checked:** a real phone; more than one role (STD-TEST-13).
 
 ## Problems found and workarounds
 
@@ -69,9 +70,13 @@ How to read the evidence: **[re-run]** = the main session ran it again. **[check
 4. `node:crypto` is not in React Native. The payload hash is now pure JS and matches in Node, Hermes and Chrome.
 5. Zod would not bundle for the phone; the hash was split out of `contracts`.
 6. The session cookie is in clear text in a second local table (`session_store`).
-7. Sign-out clears the local database without a warning (from reading the code; not tested) and never ends the session on the server, on web or mobile.
+7. **Sign-out (tested on the emulator):**
+   - With two unsent commands there is no warning and no confirmation; they are wiped and never reach the server. CMD-029 and CMD-050 require a warning, a count and a second confirmation.
+   - After sign-out, 0 readable rows remain, but org A's ids, serials and the old session cookie stay as dead bytes in the about 0.9 MB WAL file, because it is never checkpointed or deleted. Fix in the real app: encrypt the database (ADR-0007's SQLCipher) and delete the database files, WAL included, at sign-out.
+   - The session is never ended on the server, on web or mobile (from reading the code).
 8. Denied commands are not written to the audit log (CMD-021).
-9. `avdmanager` is missing and an existing emulator has an employer app, so the device half of steps 18 to 20 did not run.
+9. Android 17 has a runtime permission, `ACCESS_LOCAL_NETWORK`. When it is denied, sign-in to a LAN address hangs with no message. The spike granted it with `pm grant`. Real Android 17 users on a LAN server will see the prompt.
+10. `avdmanager` is not installed, so no clean emulator could be made. Both existing AVDs hold an employer app; the founder chose Pixel_9_Pro.
 
 ## Recommendation
 
@@ -83,18 +88,18 @@ How to read the evidence: **[re-run]** = the main session ran it again. **[check
   - CMD-008: a rule rejection is stored in `command_log` in a second transaction, so a replay is stable.
   - CMD-018: 401 retries after a token refresh instead of counting as a rejection.
   - CMD-002: where the session is kept on the device.
-- **Must build, already specified:** the sign-out warning (CMD-029, CMD-050) and the denied-command audit (CMD-021). Ending the session on the server at sign-out must be checked against the specs.
-- **Follow-up:** device half of steps 18 to 20, then the real-phone step; a mobile-made row on web; SQLCipher; PgBouncer; key rotation.
+- **Must build, already specified:** the sign-out warning (CMD-029, CMD-050) and the denied-command audit (CMD-021). Still to check against the specs: ending the session on the server at sign-out, and deleting the WAL with the database.
+- **Follow-up:** the real-phone step; SQLCipher; PgBouncer; key rotation.
 
 ## Remaining to reach a verdict
 
-1. A clean emulator (`Gearlivo_Spike`) or a personal Android phone; then steps 18 to 20 on it.
-2. The README's "Real Android phone step". Not run yet; the agent's instructions are:
+1. The README's "Real Android phone step" on a personal Android phone. Not run yet; the agent's instructions are:
    - In `app/docker-compose.yml`, change PowerSync's port to `"55080:8080"`. This opens it to the local network, so use a trusted Wi-Fi and change it back afterwards. Postgres stays on 127.0.0.1.
    - `pnpm db:up && pnpm sync:up`
    - `PORT=18788 HOST=0.0.0.0 TRUSTED_ORIGINS=http://<MAC_LAN_IP>:18788 pnpm tsx apps/api/src/server.ts`, then `pnpm tsx scripts/seed-mobile.ts` once.
    - Set `HOST` in `apps/mobile/src/config.ts` to the Mac's LAN IP, then `cd apps/mobile/android && ./gradlew installDebug`.
    - Do not use `adb reverse`: it can keep the server reachable in airplane mode and fake the offline test.
+   - Run `pnpm tsx scripts/seed-mobile.ts` again first; the last reset removed the seed data. On Android 17, allow the local network permission when asked.
 
 ## Cleanup
 
