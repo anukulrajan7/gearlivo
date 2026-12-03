@@ -176,7 +176,7 @@ Web top bar and user menu are the same for all roles (search, sync indicator, us
 | SHL-029 | If any command or sync call returns `UNSUPPORTED_VERSION`, then the mobile app shall show the update-required screen with a store link and the retained unsynced count, and the web admin shall show a reload prompt; neither shall drop the queue (CMD-024). | unwanted | CMD-024 | v1 |
 | SHL-030 | The 403 and 404 screens shall use the same layout, a neutral message, no record type, no identifier and no mention of whether a record exists elsewhere. | ubiquitous | §5.1 #10 | v1 |
 | SHL-031 | If a render error occurs, then a root and a per-route error boundary shall show an `ErrorState` with "Try again", "Go to Home" and a copyable reference ID, and shall show no stack trace, query text or personal data. | unwanted | §9.4 | v1 |
-| SHL-032 | The shell shall place "Sign out" in More (mobile) and the user menu (web); when unsynced commands exist it shall open the CMD-029 dialog, and otherwise it shall sign out after one confirmation and delete the local database and queue. | event | CMD-029 | v1 |
+| SHL-032 | The shell shall place "Sign out" in More (mobile) and the user menu (web); when unsynced commands exist it shall open the CMD-029 dialog, and otherwise it shall sign out after one confirmation and delete the whole local database (with its `-wal`, `-shm` and OPFS files) and the secure-storage session (CMD-029, CMD-055; amended 2026-12-03, founder, walking-skeleton spike). | event | CMD-029 | v1 |
 | SHL-033 | Where a record detail screen is open, the shell shall show ephemeral presence ("Ravi is viewing"; up to 2 names then "+n") only for other users who can read that record, with no text input, no reply and no history. | optional | ARCH §6.3 | v1.x |
 | SHL-034 | The presence channel shall be a WebSocket carrying no database data; entries shall expire within 30 seconds, shall never be written to PostgreSQL, and if the channel or Valkey is down, the shell shall hide presence without an error. | unwanted | ADR-0008 | v1.x |
 
@@ -632,7 +632,7 @@ Cells give a copy key or behaviour. `n/a` where not applicable.
 | SHL-S08 | n/a | n/a | n/a | `shl.held.banner` (count) | n/a | Same | n/a | n/a | Banner removed when count is 0 | n/a | n/a | Discard visible to owner only (in CMD screen) | n/a | n/a |
 | SHL-S09 | n/a | n/a | n/a | 403: `shl.notAvailable.403`; 404: `shl.notAvailable.404` | n/a | Same (decided locally) | n/a | n/a | n/a | `FORBIDDEN` / `NOT_FOUND` → `shl.notAvailable.*` | n/a | This screen is the hidden-permission fallback | n/a | n/a |
 | SHL-S10 | n/a | n/a | n/a | `shl.error.title` + reference | n/a | Same | `shl.error.retrying` | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| SHL-S11 | n/a | n/a | n/a | `shl.signOut.confirm` | n/a | Allowed offline (local delete); server revoke on next online | `shl.signOut.working` | CMD-029 dialog if queued | Signed out | n/a | n/a | n/a | n/a | `shl.error.generic` |
+| SHL-S11 | n/a | n/a | n/a | `shl.signOut.confirm` | n/a | Allowed offline (local delete); server session ends at expiry, WSP-029 (CMD-056; amended 2026-12-03, founder, walking-skeleton spike) | `shl.signOut.working` | CMD-029 dialog if queued | Signed out | n/a | n/a | n/a | n/a | `shl.error.generic` |
 | SHL-S12 | Indicator "Syncing"; first sync skeleton `shl.firstSync` (mobile: `shl.firstSync.progress`) | n/a | n/a | Indicator states | Indicator "Syncing" until fresh | `shl.offline.banner`; presence hidden | "Syncing" (mobile: "Sending N…" `shl.pill.sending`) | "N unsynced" (mobile: "N waiting" `shl.pill.waiting`) | "Synced" (mobile: "All synced" `shl.pill.synced`) | mobile: "N not accepted" `shl.pill.notAccepted` | n/a | Presence shows only readable users | n/a | First sync failed: `shl.firstSync.failed` + retry |
 | SHL-S13 | `shl.qr.resolving` | n/a | n/a | Redirect to asset | n/a | Works from local replica | n/a | n/a | n/a | n/a | n/a | Asset not in scope → `shl.qr.notFound` | n/a | `shl.qr.notFound` + "Enter serial" |
 | SHL-S14 | `shl.actionLink.resolving` | n/a | n/a | Redirect to the action or stepper | n/a | Works from the local replica | n/a | n/a | n/a | not found or not in scope → `shl.actionLink.notFound` (same text) | n/a | n/a | n/a | `shl.actionLink.notFound` + "Go to Home" |
@@ -887,7 +887,7 @@ Global rules (SHL-045…049) apply to all screens. Per screen:
 | SHL-S08 | Yes | None | full | full | full | full |
 | SHL-S09 | Yes (decided locally) | None | full | full | full | full |
 | SHL-S10 | Yes | None | full | full | full | full |
-| SHL-S11 | Yes (local delete; server revoke later) | Server session end | full | full | full | full |
+| SHL-S11 | Yes (local delete; the server session ends at expiry when offline, CMD-056) | Server session end (online only) | full | full | full | full |
 | SHL-S12 | Yes | None | full | full | full | full (presence shows only readable users) |
 | SHL-S13 | Yes (local lookup) | None | full | full | full | disabled (reason: not in your assigned scope shows `shl.qr.notFound`) |
 | SHL-S14 | Yes (local lookup); the browser page needs a connection | None | full | full | full (assigned action only; otherwise the neutral message) | full (assigned INSPECT/REPAIR only; otherwise the neutral message) |
