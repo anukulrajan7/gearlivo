@@ -17,6 +17,7 @@
 | Marketing hero, feature card, product demo or walkthrough animation (faux UI, not real screens) | `stageshow` (see note below) |
 | Write tests for a requirement ID | `gearlivo-write-tests` |
 | Review a change | `gearlivo-reviewer` agent |
+| Review and merge open PRs into `main` | `gearlivo-pr-merger` agent |
 | Bug, failing test or slow path | `gearlivo-debugger` agent |
 | Commit message / PR description | `gearlivo-commit` |
 
