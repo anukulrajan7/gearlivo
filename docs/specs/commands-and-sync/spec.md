@@ -5,6 +5,8 @@
 - **Date:** 2026-10-27
 - **Amended:** Wave 7 integration 2026-10-29: payload-free `command_log` stub for 12 months (LGL-025, conflict C5): CMD-013 amended. §5.1 and §5.2 are not edited here.
 - **Amended (design):** Amended after approval 2026-10-30 (design changes, founder-accepted); status stays Approved. Applied rows of [spec-change-list](../../design/spec-change-list.md) §9: CMD-C1 (copy only), CMD-C2 (accepted amendment: navigation action and the discrepancy reference) and CMD-C3 (entry points and copy), with DSC-22 and DS-C9 (same wording, applied once) and the founder rulings of 2026-10-30 ("Not accepted" replaces "Rejected" in user-facing copy). New requirements CMD-052…054 carry the tag `v1`; new tests are CMT-052…054. The four statuses of CMD-014, their order, the queue rules (CMD-018), idempotency, `synced` only after commit and replica rows, never dropping silently (CMD-015), and the discrepancy rule (CMD-022) are unchanged. No new command or error code.
+- **Amended (integration):** Amended after approval 2026-12-01 (founder-accepted, queue #115). Registry notes, three reads, four deleted rows, the `UPLOAD_INCOMPLETE` detail values and settled Resolutions. Status stays Approved.
+- **Amended (integration):** Amended after approval 2026-12-01 (founder-accepted, queue #51). The §5.1 row `return.request` names its owner, rental-golden-path (GP-084), a v1.x link command that creates a COLLECT/RETURN proposal; the matching Resolutions line follows. No new key, error code or behaviour for v1; status stays Approved.
 - **PRD IDs owned:** none (mechanism spec)
 - **PRD IDs contributed:** §3.4 (queued/synced/rejected visible), §5.1 #7 (retries never double-commit), §9.2 (connectivity, tenant isolation, identity), §9.4 (offline behaviour, auditability)
 - **§5.2 scenarios tested:** #2 (owner: "Offline handover submitted twice")
@@ -214,6 +216,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `deposit.release` | online-only | rental-golden-path | no | none | money |  |
 | `deposit.adjust.propose` | online-only | rental-golden-path | no | none | money | Approval flow, separation of duties |
 | `deposit.adjust.approve` | online-only | rental-golden-path | no | none | money | Not the proposer |
+| `deposits.pendingAdjustments` | read | rental-golden-path | no | none | read | Key `deposit.adjust.approve`; GP-079 (added 2026-12-01, review; amended 2026-12-01, founder-accepted) |
 | `payment.record` | online-only | rental-finance | no | none | money | Money command, `command_id` required |
 | `action.propose` | online-only | smart-actions | no | none | custody | Accepts `supersedes_action_id` (queue #20); also called in-process by `ai.proposal.accept` |
 | `action.approve` | online-only | smart-actions | no | none | custody | Not the proposer; also runs EXTEND date effect (SA-031) |
@@ -238,7 +241,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `return.recordAccessories` | offline-capable | rental-golden-path | no | none | custody |  |
 | `inspection.record` | offline-capable | rental-golden-path | no | none | custody |  |
 | `action.start` | offline-capable | smart-actions | no | none | custody | All action types |
-| `action.addObservation` | offline-capable | smart-actions | no | none | custody |  |
+| `action.addObservation` | offline-capable | smart-actions | no | none | custody | Online-only in v1 (SVC-062 / SA-073); offline-capable from v1.x (amended 2026-12-01, founder-accepted) |
 | `evidence.capture` | offline-capable | evidence-video-ai | no | none | custody | Also used with step `catalog` (asset-catalog, CAT-016) |
 | `org.create` | online-only | workspace-and-team | no | none | lifecycle |  |
 | `member.resendInvite` | online-only | workspace-and-team | no | none | growth |  |
@@ -277,7 +280,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `action.amend` | online-only | smart-actions | no | none | custody | Blocked while `executing` (SA-029) |
 | `contract.render` | online-only | rental-golden-path | no | none | custody | Immutable PDF revision; `TERMS_TEMPLATE_MISSING` |
 | `handover.acknowledgeOnDevice` | offline-capable | rental-golden-path | no | none | custody | On-device signature path of GP-016; permission reuses `handover.complete` |
-| `evidence.presignParts` | online-only | evidence-video-ai | no | none | custody | Fresh part URLs, same uploader |
+| `evidence.presignParts` | online-only | evidence-video-ai | no | none | custody | Fresh part URLs, same uploader. Multipart only, v1.x; v1 photos use one presigned PUT (EVD-005) (amended 2026-12-01, founder-accepted) |
 | `evidence.abortUpload` | online-only | evidence-video-ai | no | none | custody | Frees the multipart on retake (EVD-026) |
 | `vendor.evidence.presignParts` | link-api | evidence-video-ai | no | none | custody | Purpose `vendor_upload`; does not consume the link |
 | `ai.settings.update` | online-only | evidence-video-ai | no | `ceiling:ai_runs_month` | admin | Also turns AI intake on or off |
@@ -287,13 +290,13 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `replacement.complete` | online-only | service-and-replacement | no | none | custody | Completes REPLACE; new unit must be acknowledged |
 | `repair.recordCost` | online-only | service-and-replacement | no | none | custody | Insert-only cost line or reversal |
 | `repair.verify` | online-only | service-and-replacement | no | none | custody | Vendor-route REPAIR `executing` to `verified`; see Resolutions on overlap with `vendorAssignment.verify` |
-| `repair.recordDiagnosis` | offline-capable | service-and-replacement | no | none | custody | Insert-only |
-| `repair.recordResult` | offline-capable | service-and-replacement | no | none | custody | Completes in-house REPAIR (vendor route from `verified`) |
+| `repair.recordDiagnosis` | offline-capable | service-and-replacement | no | none | custody | Insert-only. Online-only in v1 (SVC-062 / SA-073); offline-capable from v1.x (amended 2026-12-01, founder-accepted) |
+| `repair.recordResult` | offline-capable | service-and-replacement | no | none | custody | Completes in-house REPAIR (vendor route from `verified`). Online-only in v1 (SVC-062 / SA-073); offline-capable from v1.x (amended 2026-12-01, founder-accepted) |
 | `rental.amendDates.propose` | online-only | extensions | no | none | admin | EXTEND propose; convert a `requested` action |
 | `rental.amendDates.approve` | online-only | extensions | no | none | admin | Thin alias of `action.approve` for EXTEND; dates change in the same transaction |
 | `extension.request` | link-api | extensions | no | none | admin | Purpose `extension_request` or `recipient_device_page`; consumes one use |
 | `extension.decline` | online-only | extensions | no | none | admin | `requested` to `cancelled`, reason `declined` |
-| `return.request` | link-api | unassigned (LNK-OQ-09) | no | none | custody | Reserved name only: typed COLLECT/RETURN request from the device page. Not buildable until a spec owns it |
+| `return.request` | link-api | rental-golden-path (GP-084; v1.x; LNK-OQ-09 closed, queue #51) | no | none | custody | Typed COLLECT/RETURN request from the recipient's device page: creates a `requested` COLLECT or RETURN proposal with origin `link_request` and commits nothing physical or financial (SA-021). v1.x link; buildable once rental-golden-path GP-084 and secure-links `recipient_device_page` are built |
 | `vendor.create` | online-only | vendors | no | none | growth |  |
 | `vendor.update` | online-only | vendors | no | none | admin |  |
 | `vendor.deactivate` | online-only | vendors | no | none | admin |  |
@@ -304,8 +307,8 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `vendorAssignment.cost.reject` | online-only | vendors | no | none | money | Not the proposer |
 | `vendorAssignment.verify` | online-only | vendors | no | none | custody | Action `verified`, spend recorded, link revoked |
 | `vendorAssignment.reopen` | online-only | vendors | no | none | custody | Round + 1; action stays `executing` |
-| `vendor.handoff` | offline-capable | vendors | no | none | custody | Custody to vendor; unit `repair` (H-26) |
-| `vendor.receiveBack` | offline-capable | vendors | no | none | custody | Custody to stock; unit `inspection` |
+| `vendor.handoff` | offline-capable | vendors | no | none | custody | Custody to vendor; unit `repair` (H-26). v1.x (vendors) (amended 2026-12-01, founder-accepted) |
+| `vendor.receiveBack` | offline-capable | vendors | no | none | custody | Custody to stock; unit `inspection`. v1.x (vendors) (amended 2026-12-01, founder-accepted) |
 | `vendor.accept` | link-api | vendors | no | none | custody | Purpose `vendor_assignment`, OTP grant |
 | `vendor.decline` | link-api | vendors | no | none | custody | Purpose `vendor_assignment`, OTP grant |
 | `vendor.updatePromise` | link-api | vendors | no | none | custody | Purpose `vendor_assignment`, OTP grant |
@@ -418,6 +421,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `privacyRequest.prepareSummary` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `privacyRequest.manage` |
 | `privacyRequest.executeErasure` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `privacyRequest.manage`; runs as a job; applies CUR-034 and the retention matrix |
 | `privacyRequest.resolve` | online-only | privacy-terms-and-data-lifecycle | no | none | lifecycle | Key `privacyRequest.manage`; outcome plus reason code; sends the outcome notice |
+| `privacyRequests.openForOrg` | read | privacy-terms-and-data-lifecycle | no | none | read | Key `privacyRequest.manage`; LGL-059; used by home-and-reports X24 (added 2026-12-01, review; amended 2026-12-01, founder-accepted) |
 | `breach.notify` | online-only | privacy-terms-and-data-lifecycle | no | none | exempt | Operator pipeline. LGL names the key `breach.notify`; see Resolutions for the `platform.` form |
 | `privacyRequest.submit` | public-api | privacy-terms-and-data-lifecycle | no | none | exempt | Public, unauthenticated, rate-limited; emails a code. LGL wrote `link-api (public)`; see Resolutions |
 | `privacyRequest.verify` | public-api | privacy-terms-and-data-lifecycle | no | none | exempt | Public; `OTP_INVALID`. Creates the request and routes it |
@@ -433,10 +437,6 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `support.contact.get` | read | platform-admin-and-support | no | none | exempt | No key; signed in or public; phone, WhatsApp and hours from config |
 | `admin.org.lookup` | read | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.read`. Audit entry on every lookup |
 | `admin.org.get` | read | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.read`. Metadata and usage only; audit entry |
-| `admin.org.setPlanState` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Calls the SUB plan-state change (see Resolutions) |
-| `admin.org.extendTrial` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Wrapper over `platformTrial.extend` (see Resolutions) |
-| `admin.org.grantComplimentary` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Wrapper over `platformSubscription.setPlan` (see Resolutions) |
-| `admin.org.clearComplimentary` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Removes the complimentary override |
 | `admin.org.flag` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Internal abuse flag |
 | `admin.org.clearFlag` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage` |
 | `admin.org.suspend` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.org.manage`. Abuse state `suspended`; owner notice; `ORG_SUSPENDED` follows (ADM-012) |
@@ -448,7 +448,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `admin.serviceOrder.setDeliverable` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.serviceOrder.manage` |
 | `admin.serviceOrder.requestReview` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.serviceOrder.manage`. Builds the summary; moves to `review` |
 | `admin.serviceOrder.recordDeliveryMode` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.serviceOrder.manage`. Sets `screen_share` (D-7) |
-| `admin.maintenance.announce` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.maintenance.announce`. **v1.x.** Queues the maintenance notice (see Resolutions for the notice name) |
+| `admin.maintenance.announce` | online-only | platform-admin-and-support | no | none | exempt | Operator pipeline (ADM-003). Key `platform.maintenance.announce`. **v1.x.** Queues the maintenance notice (see Resolutions for the notice name). Queues `platform_maintenance` (amended 2026-12-01, founder-accepted) |
 | `telemetry.track` | online-only | product-telemetry | no | none | exempt | **Telemetry exception** (TEL): authenticate, org check, validate; no `command_log` row, no `command_id`; idempotent on `event_id`; rejections counted, never a toast. Any signed-in member, no key |
 | `telemetry.site` | public-api | product-telemetry | no | none | exempt | Anonymous site events; always `204`; no `command_log` row; MKT calls it `telemetry.record` (see Resolutions) |
 | `metrics.get` | read | product-telemetry | no | none | exempt | Operator pipeline. Key `platform.metrics.read`. Snapshot rows for a month, with status and definition version |
@@ -463,6 +463,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `handoff.create` | public-api | marketing-site-and-free-tools | no | none | exempt | One-time token for staged data, 24 hours; only if site and app origins differ (MKT-OQ-03) |
 | `labelKitOrder.setStatus` | online-only | marketing-site-and-free-tools | no | none | exempt | Operator pipeline. Key `platform.kitOrder.manage` (not yet in ADM; queue) |
 | `labelKitOrder.allocate` | online-only | marketing-site-and-free-tools | no | none | exempt | Operator pipeline. Key `platform.kitOrder.manage`; `POOL_EXHAUSTED`; exports the print file |
+| `labelKitOrder.list` | read | platform-admin-and-support | no | none | exempt | Operator pipeline. Key `platform.kitOrder.manage`; ADM-045 (added 2026-12-01, review; amended 2026-12-01, founder-accepted) |
 | `billing.period.repost` | online-only | recurring-billing-and-swaps | no | none | money | Key `billingSchedule.manage` (owner); one new `charge_posted` for a reversed period |
 | `billing.schedule` | read | recurring-billing-and-swaps | no | none | read | Key `finance.read` (rental scope or full) |
 | `taxProfile.update` | online-only | payments-and-tax-invoices | no | none | admin | Key `taxSettings.manage`. New profile version; the e-invoice flag change is audited |
@@ -499,7 +500,7 @@ Feature specs own each command's payload, permission and rules. A new command ty
 - Webhooks are `inbound-webhook`: `POST /webhooks/whatsapp` (rental-messaging), `telephony.event.ingest` (ai-voice-receptionist) and `POST /webhooks/resend` (notifications). The AVR open question that proposed a separate `provider-webhook` label is closed by this kind.
 - Server-side reads that were described as "online-only (read)" (`message.translate.preview`, `history.fetchOlder`, `history.export`, `call.recording.requestUrl`, `export.*` reads, `finance.*`, `pricing.preview`, `notices.*`, `link.list`, import reads) are registered as `read`. `history.export`, `call.recording.requestUrl` and `export.download` still write an audit entry.
 - `ai.intake.create` and `message.appendTranscript` are also called in-process by another handler (`issue.report`, ai-voice-receptionist). The in-process call runs as `system` with the same validation; the registry holds the externally callable entry.
-- `return.request` is a reserved link-api name with no owner (LNK-OQ-09); it must be assigned before it is built.
+- `return.request` is a v1.x link-api command owned by rental-golden-path (GP-084; LNK-OQ-09 closed, queue #51, founder 2026-12-01).
 - Not registry entries: the Better Auth routes `auth.code.request`, `auth.code.verify` and `auth.magicLink.verify` (unauthenticated, rate-limited, WSP-001..005); the WebSocket messages `presence.join`, `presence.leave` and `presence.heartbeat` (no database rows); and the local operation `outbox.discard`.
 
 
@@ -524,15 +525,16 @@ Feature specs own each command's payload, permission and rules. A new command ty
 **Resolutions, Wave 7** (naming conflicts settled while merging the Wave 7 requests):
 
 - **`PLAN_LIMIT` is `PLAN_LIMIT_REACHED`.** workspace-and-team (WSP-045, `member.invite`, `member.acceptInvite`) and privacy-terms-and-data-lifecycle (`org.reopen`) wrote `402 PLAN_LIMIT` with copy `wsp.error.planLimit`. plans-and-subscription defines `402 PLAN_LIMIT_REACHED` (`sub.error.limitReached`) and owns the entitlement check. SUB's name wins; `PLAN_LIMIT` is an alias and is not registered. WSP's limit key `users` is SUB's `staff_users`. The detail fields `key`, `limit`, `used` are kept.
-- **Three "blocked" codes, one precedence.** `ORG_LIFECYCLE_BLOCKED` (workspace-and-team: gate class by state, including `closed`), `PLAN_RESTRICTED` (SUB-011: the five growth commands while `custody_safe`) and `ORG_SUSPENDED` (ADM-012: abuse suspension) can all describe a rejected growth command. **Proposed precedence:** a suspended org returns `ORG_SUSPENDED`; else a command on SUB's plan-gate list in `custody_safe` returns `PLAN_RESTRICTED`; else any other class and state block returns `ORG_LIFECYCLE_BLOCKED`. The three stay separate because they carry different detail and different owner copy. `ORG_READ_ONLY` (cto-review §6, mentioned in the ADM text) is not a code: there is no read-only state (D-3), and WSP-OQ-12 settles on `ORG_LIFECYCLE_BLOCKED`. WSP-039 records a suspension as `custody_safe` with reason `suspended`, while SUB's `custody_safe_reason` has no such value (queue).
-- **Operator plan commands.** `admin.org.extendTrial`, `admin.org.grantComplimentary` and `admin.org.setPlanState` (ADM) call the same domain functions as `platformTrial.extend` and `platformSubscription.setPlan` (SUB). **Proposed:** one handler per function; the `admin.org.*` names are the console entry points and `platform.org.manage` is the console key, `platform.billing.manage` the billing-screen key. Founder to confirm one key (queue).
+- **Three "blocked" codes, one precedence.** `ORG_LIFECYCLE_BLOCKED` (workspace-and-team: gate class by state, including `closed`), `PLAN_RESTRICTED` (SUB-011: the five growth commands while `custody_safe`) and `ORG_SUSPENDED` (ADM-012: abuse suspension) can all describe a rejected growth command. **Proposed precedence:** a suspended org returns `ORG_SUSPENDED`; else a command on SUB's plan-gate list in `custody_safe` returns `PLAN_RESTRICTED`; else any other class and state block returns `ORG_LIFECYCLE_BLOCKED`. The three stay separate because they carry different detail and different owner copy. `ORG_READ_ONLY` (cto-review §6, mentioned in the ADM text) is not a code: there is no read-only state (D-3), and WSP-OQ-12 settles on `ORG_LIFECYCLE_BLOCKED`. WSP-039 records a suspension as `custody_safe` with reason `suspended`, while SUB's `custody_safe_reason` has no such value (queue). **Settled (amended 2026-12-01, founder-accepted, queue #115):** the precedence above is final (#84); ADM-014 and SUB-011 state it too.
+- **Operator plan commands.** `admin.org.extendTrial`, `admin.org.grantComplimentary` and `admin.org.setPlanState` (ADM) call the same domain functions as `platformTrial.extend` and `platformSubscription.setPlan` (SUB). **Proposed:** one handler per function; the `admin.org.*` names are the console entry points and `platform.org.manage` is the console key, `platform.billing.manage` the billing-screen key. Founder to confirm one key (queue). **Settled (amended 2026-12-01, founder-accepted, queue #115):** the four `admin.org.*` plan rows are deleted from the registry; plans-and-subscription owns the plan commands (SUB-008, SUB-047) and `platform.billing.manage` is their key; `platform.org.manage` covers flag and suspend only (#86).
 - **`telemetry.record` is `telemetry.site`.** marketing-site-and-free-tools (MKT-046) calls the public site-event endpoint `telemetry.record` and says product-telemetry owns it. TEL names it `telemetry.site`. One command, TEL's name; `telemetry.record` is not registered.
 - **LGL public commands are `public-api`.** privacy-terms-and-data-lifecycle wrote `link-api (public)` for `privacyRequest.submit`, `privacyRequest.verify`, `consent.record` and `consent.withdraw`. `link-api` means a capability token (CMD-051), so they are registered as `public-api` (they are anonymous and token-less).
 - **System jobs are not commands.** workspace-and-team (`org.lifecycle.transition`), privacy-terms-and-data-lifecycle and product-telemetry asked to register their jobs as commands. They are listed in the system-jobs table instead; CMD-004 covers commands only.
 - **`breach.notify` is an operator key.** LGL names the operator permission `breach.notify`. In the platform operator key table it is `platform.breach.notify` (all operator keys carry the `platform.` prefix); the command name stays `breach.notify`.
-- **`platform.kitOrder.manage`** (MKT) is an operator key whose owner is ADM, but ADM's key list does not include it. Added to the platform operator key table; ADM to adopt (queue).
-- **Maintenance notice name.** ADM `admin.maintenance.announce` queues a `maintenance_planned` notice; platform-operations-and-trust defines `platform_maintenance` (and `platform_incident`) with recipients by `org.settings.manage`. **Proposed:** one notice type, `platform_maintenance`; ADM's `maintenance_planned` is an alias (queue).
-- **`export.get` is `export.status`.** payments-and-tax-invoices (PTI-S09, §5 reads) calls the export-job read `export.get` and labels it existing. The registered read is `export.status`; PTI should use that name (queue).
+- **`platform.kitOrder.manage`** (MKT) is an operator key whose owner is ADM, but ADM's key list does not include it. Added to the platform operator key table; ADM to adopt (queue). **Settled (amended 2026-12-01, founder-accepted, queue #115):** platform-admin-and-support adopted the key (ADM-045, ADM-S13) (#90).
+- **Maintenance notice name.** ADM `admin.maintenance.announce` queues a `maintenance_planned` notice; platform-operations-and-trust defines `platform_maintenance` (and `platform_incident`) with recipients by `org.settings.manage`. **Proposed:** one notice type, `platform_maintenance`; ADM's `maintenance_planned` is an alias (queue). **Settled (amended 2026-12-01, founder-accepted, queue #115):** one notice type, `platform_maintenance` (#87).
+- **`export.get` is `export.status`.** payments-and-tax-invoices (PTI-S09, §5 reads) calls the export-job read `export.get` and labels it existing. The registered read is `export.status`; PTI should use that name (queue). **Settled (amended 2026-12-01, founder-accepted, queue #115):** the registered read is `export.status`.
+- **Web route `/unsynced`.** The route `/unsynced` (app-shell §6) is the web route of the Unsynced changes screen (CMD-S02) (amended 2026-12-01, founder-accepted, queue #115).
 - **Support actors.** Support actors run existing tenant commands inside the scope allowlist (ADM-020) and add no commands of their own.
 - Reused, not new: `INVOICE_EMPTY` (PTI), `RATE_LIMITED`, `UNSUPPORTED_VERSION` (REL), `VALIDATION_FAILED`, `NOT_FOUND`, `INVALID_TRANSITION`, `STALE_STATE`, `OTP_INVALID`, `LINK_INVALID`, `FORBIDDEN` (with `separation_of_duties` and the new detail `solo_eligible: true`, WSP-053).
 - **Wave 7 merge status.** After the Wave 7 merge this table has 276 entries (174 existing, 102 added) plus 13 system jobs; the error table below has 130 codes. Not registered, because they are local: `help.diagnostics.compose` (ADM-039) and the existing `outbox.discard`.
@@ -558,7 +560,7 @@ Rows from the initial registry come first, then shared codes, then codes added b
 | 422 | `EVIDENCE_MISSING` | Mandated checklist or evidence absent | `rejected`, listing what is missing | `cmd.error.evidenceMissing` | rental-golden-path |
 | 403 | `APPROVAL_REQUIRED` | Needs approval by another authorized user | `rejected` with "Waiting for approval" | `cmd.error.approvalRequired` | smart-actions |
 | 404 | `LINK_INVALID` | Link expired, revoked, used or wrong scope | Neutral page, no data | `cmd.error.linkInvalid` | secure-links |
-| 422 | `UPLOAD_INCOMPLETE` | Parts missing, or hash mismatch at completion | Resume the upload ([evidence](../evidence-video-ai/spec.md)) | `cmd.error.uploadIncomplete` | evidence-video-ai |
+| 422 | `UPLOAD_INCOMPLETE` | Parts missing, or hash mismatch at completion. Detail values `object_missing` and `size_mismatch` (amended 2026-12-01, founder-accepted) | Resume the upload ([evidence](../evidence-video-ai/spec.md)) | `cmd.error.uploadIncomplete` | evidence-video-ai |
 | 413 | `MEDIA_LIMIT_EXCEEDED` | Declared size, duration or count over the limit | `rejected` with the limits | `cmd.error.mediaLimitExceeded` | evidence-video-ai |
 | 404 | `NOT_FOUND` | Record or route missing, or outside the actor's scope. The body never says which. Shared by every spec | `rejected`; neutral "not available" | `common.notAvailable` (route pages: `shl.notAvailable.body`) | commands-and-sync (shared) |
 | 422 | `OTP_INVALID` | Wrong, expired or exhausted one-time code (sign-in, contact verification, link, phone consent). Shared | Show remaining attempts and resend; never reveal the cause | `common.otp.invalid` | commands-and-sync (shared) |

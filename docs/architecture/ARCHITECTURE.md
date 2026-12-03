@@ -327,6 +327,10 @@ The SDK is implemented independently. No code, design or internal spec is taken 
 | Multipart upload limits and background upload on RN CLI | Spike (ADR-0013) |
 | AI comparison accuracy, cost and thresholds | Spike (ADR-0014) |
 | Employment/IP agreement review | Open, blocking before code |
+| Platform operator access, `platform_ops` role, platform-only tables (adds to §5.2 and §9.2 once Accepted) | Proposed ([ADR-0019](adr/0019-platform-operator-access.md)) |
+| Payment gateway for v1.x checkout and FIN-07 | Proposed stub ([ADR-0020](adr/0020-payment-gateway.md)) |
+| Marketing site hosting and origin | Proposed stub ([ADR-0021](adr/0021-marketing-site-hosting.md)) |
+| Backup retention 35 days + erasure-ledger replay | Proposed amendment, pending founder ([ADR-0011 Amendment 2](adr/0011-hosting-and-operations.md)) |
 
 ---
 

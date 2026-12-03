@@ -24,3 +24,7 @@ target/
 
 # Office lock files
 ~$*
+
+# Spikes (throwaway code, never committed)
+spikes/rn-reusables-cli/app/
+spikes/walking-skeleton/app/

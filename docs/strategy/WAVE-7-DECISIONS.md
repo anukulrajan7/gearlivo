@@ -46,6 +46,8 @@
 
 > **Decided 2026-10-30 (H-31): the founder accepted every recommendation below, D-1…D-13.** Spec text tagged "(default, pending D-n)" is now decided; the tag wording is cleaned up when each spec is next edited or approved.
 
+> **Label note (added 2026-12-01, integration queue #72).** A bare "D-n" in a spec, ADR or queue row means **this table**. [prd-addendum-proposal §4](prd-addendum-proposal.md#4-related-decisions-to-adopt-with-this-addendum) has its own list D-1…D-4, and only D-1 (solo-owner approvals) means the same thing in both. The others differ: here D-2 is trial length, D-3 trial-end behaviour, D-4 launch languages; there D-2 is the workspace-and-team billing pointer, D-3 the legal entity, GST and support channel, D-4 the prefix registration. When citing the addendum's list, write "addendum D-n" (for example "addendum D-3" for the legal entity). Known uses: workspace-and-team "Default, pending D-3" and WSP-OQ-09 mean trial-end behaviour (custody-safe), from this memo; [launch-scope](launch-scope.md) "Legal entity and GST registration decided (D-3)" and platform-admin-and-support ADM-OQ-10 "launch-scope D-3" mean **addendum D-3** (legal entity, GST, support channel). Those files are not edited by this note.
+
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
 | D-1 | Solo owner approving their own deposit/charge | Ban (today, WSP-024) · self-approve with mandatory reason + audit flag when only one eligible approver | **Self-approve with reason + audit flag** (PM). Without it a solo Starter org can never adjust a deposit |

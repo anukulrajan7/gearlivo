@@ -84,7 +84,7 @@ Then open the matching prototype screen.
 | Queue #51: who owns `return.request` (a recipient's "Request return")? Proposed: rental-golden-path | INTEGRATION-QUEUE | A command without an owner |
 | D-1 solo-owner approval (WSP-053…055, owner cells in Appendix A) | workspace-and-team §4.12 · [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md) | Without it a one-person org can never adjust a deposit. Default: self-approve with a reason and a visible flag. Queue #97 lists what reverts if you say no |
 | Activation definition (setup complete vs first real handover) | queue #63 · ONB-004 · TEL-OQ-03 | Drives the trial banner, the 14-day window and your north-star metric |
-| Concierge rate-setting, `pricePolicy.manage` owner only, archive hard delete | queue #64, #65, #73 | Three small decisions that change what a Setup Pack promises and what the first-rental page can do |
+| Concierge rate-setting, `pricePolicy.manage` role-based, archive hard delete (all decided 2026-12-01) | queue #64, #65, #73 | Three small decisions that change what a Setup Pack promises and what the first-rental page can do |
 | New ADRs and amendments before the sellable specs can be Approved | queue #66–#70 (ADR-0019 support access, 0015/0016 amendments, 0010 amendment, payment gateway, hosting) | Several Wave 7 specs depend on them |
 
 ## 5. Spikes (throwaway code in `spikes/<name>/`, each with a `RESULT.md`)

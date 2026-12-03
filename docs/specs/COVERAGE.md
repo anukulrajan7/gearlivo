@@ -4,6 +4,7 @@ Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other s
 
 - Generated from the PRD §4 tables on 2026-10-27. Keep in sync; the Wave 5 check fails on drift.
 - **Wave 7 (2026-10-29):** section 3 lists the proposed addendum IDs (BIZ-01…37, RNT-13, FIN-11) with one owner each, pending founder decision D-13. The 110 PRD IDs in section 1 are untouched except that the Kind of RNT-10, RNT-11, FIN-06, FIN-07 and FIN-10 now reads "Outline content in a promoted spec", because recurring-billing-and-swaps and payments-and-tax-invoices are Draft full specs for their v1 slices.
+- **Amended (integration):** 2026-12-01: BIZ-22 owner cell (OPS owns, ADM contributes), BIZ-33 header claim, state-map check accepts the `StateBadge` groups `metricStatus` and `approvalFlag`, and an open row on REL owning no PRD ID (§3.4). Founder decisions 2026-12-01: CFG-04 moves from asset-lifecycle-advanced to asset-catalog (queue #40); the REL row is decided as option (a).
 - **Kind:** Full = P0 full spec. Outline = P1/P2 outline spec. Future full = full spec for a P1/P2 ID, written ahead (H-23). AI-09 (P2) is the one P2 ID owned by a full spec, because it was pulled forward ([guardrails §4](../product/scope-and-guardrails.md#4-video-evidence-and-ai-condition-comparison)).
 
 ## 1. Owner per PRD ID
@@ -119,7 +120,7 @@ Every PRD requirement ID has **exactly one owning spec** (decision H-1). Other s
 | CFG-01 | P0 | Organization timezone, calendar, working-hour and approval settings. | [workspace-and-team](workspace-and-team/spec.md) | WSP | Full |
 | CFG-02 | P1 | Custom checklists, business policies and per-role visibility. | [policies-templates-and-custom-roles](policies-templates-and-custom-roles/spec.md) | PTR | Outline |
 | CFG-03 | P2 | Integration API/webhook and third-party connectors. | [data-export-and-integrations](data-export-and-integrations/spec.md) | DXI | Outline |
-| CFG-04 | P2 | Additional equipment categories: camera, AV and tools. | [asset-lifecycle-advanced](asset-lifecycle-advanced/spec.md) | ALA | Outline |
+| CFG-04 | P2 | Additional equipment categories: camera, AV and tools. | [asset-catalog](asset-catalog/spec.md) | CAT | Full (P2: no requirements yet; written when a non-IT category is requested) |
 
 **Totals:** 110 IDs · P0 = 68 (all owned by full specs) · P1/P2 = 42: 39 in outlines, 1 in EVD (AI-09), and 2 in future full specs (COM-08 → rental-messaging, AI-07 → ai-voice-receptionist; IP-gated per H-23).
 
@@ -171,7 +172,7 @@ Each ID has exactly one proposed owner. "Header claims it?" compares that owner 
 | BIZ-19 | P0 | Founder platform console: org list, plan, trial and usage; extend a trial; grant a comp… | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | plans-and-subscription |
 | BIZ-20 | P0 | Help centre: help articles, linked in context from the setup checklist and empty states | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | — |
 | BIZ-21 | P0 | Support contact: a published support channel outside the product, plus an owner-granted… | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | — |
-| BIZ-22 | P1 | Service status page and planned-maintenance notices to org owners | [platform-operations-and-trust](platform-operations-and-trust/spec.md) | OPS | Full (new, Wave 7) | **platform-operations-and-trust, platform-admin-and-support** | — |
+| BIZ-22 | P1 | Service status page and planned-maintenance notices to org owners | [platform-operations-and-trust](platform-operations-and-trust/spec.md) | OPS | Full (new, Wave 7) | **yes** (platform-operations-and-trust owns; platform-admin-and-support contributes, ADM-042, ADM-043) (amended 2026-12-01, integration) | platform-admin-and-support |
 | BIZ-23 | P0 | Lifecycle notices to the org owner: trial ending, payment failed, payment received, lim… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | — |
 | BIZ-24 | P0 | Usage view for the owner: assets, users, AI runs and storage against the plan | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | platform-admin-and-support |
 | BIZ-25 | P0 | Catalogue of add-ons and one-off products (extra users, Setup Pack, import, kit), sold… | [plans-and-subscription](plans-and-subscription/spec.md) | SUB | Full (new, Wave 7) | yes | platform-admin-and-support |
@@ -179,7 +180,7 @@ Each ID has exactly one proposed owner. "Header claims it?" compares that owner 
 | BIZ-27 | P0 | Concierge onboarding: written scope, owner's time-boxed audited grant, import only via… | [platform-admin-and-support](platform-admin-and-support/spec.md) | ADM | Full (new, Wave 7) | yes | plans-and-subscription |
 | BIZ-28 | P0 | Label-kit order form: size, address, GSTIN, payment link, dispatch status by a fixed no… | [marketing-site-and-free-tools](marketing-site-and-free-tools/spec.md) | MKT | Full (new, Wave 7) | yes | plans-and-subscription |
 | BIZ-29 | P0 | Pre-printed codes can be unbound. A staff scan of an unbound code from the org's batch… | [asset-catalog](asset-catalog/spec.md) | CAT | Full (existing spec) | no: header update needed | marketing-site-and-free-tools |
-| BIZ-30 | P1 | Org branding L1: logo and one accent, on external surfaces only (link pages, notice hea… | [design-system](design-system/spec.md) | DS | Full (existing spec) | no: header update needed | — |
+| BIZ-30 | P1 | Org branding L1: logo and one accent, on external surfaces only (link pages, notice hea… | [design-system](design-system/spec.md) | DS | Full (existing spec) | **yes** (notifications header; a v1.x note only, requirements come later) (amended 2026-12-01, integration) | — |
 | BIZ-31 | P1 | "Powered by" badge with org referral code; removable on customer links only with L2; al… | [secure-links](secure-links/spec.md) | LNK | Full (existing spec) | no: header update needed | marketing-site-and-free-tools, plans-and-subscription |
 | BIZ-32 | P2 | Custom domain for link pages (CNAME, managed TLS) | [secure-links](secure-links/spec.md) | LNK | Full (existing spec) | no: header update needed | — |
 | BIZ-33 | P2 | Custom sender domain for notices, operator-verified SPF/DKIM, fallback to the shared su… | [notifications](notifications/spec.md) | NTF | Full (existing spec) | no: header update needed | — |
@@ -195,7 +196,7 @@ Each ID has exactly one proposed owner. "Header claims it?" compares that owner 
 | ID | Clash | Resolution |
 |---|---|---|
 | BIZ-16 | The addendum names workspace-and-team; [WAVE-7-DECISIONS §3 #2](../strategy/WAVE-7-DECISIONS.md) and the LGL header name privacy-terms-and-data-lifecycle | **Owner: privacy-terms-and-data-lifecycle.** workspace-and-team holds only the hooks (WSP-047..049, `LEGAL_ACCEPTANCE_REQUIRED` on `org.create` and `member.acceptInvite`) and lists BIZ-16 as contributed |
-| BIZ-22 | platform-admin-and-support (ADM) and platform-operations-and-trust (OPS) both list it as owned; the addendum put it in ADM at P1 | **Owner: platform-operations-and-trust, in v1.** OPS builds the status page and incident notices (OPS-027, OPS-028). ADM drops BIZ-22 from its owned list and keeps `admin.maintenance.announce` (v1.x) as a contributor. The ADM header needs this edit (queued) |
+| BIZ-22 | platform-admin-and-support (ADM) and platform-operations-and-trust (OPS) both list it as owned; the addendum put it in ADM at P1 | **Owner: platform-operations-and-trust, in v1.** OPS builds the status page and incident notices (OPS-027, OPS-028). ADM drops BIZ-22 from its owned list and keeps `admin.maintenance.announce` (v1.x) as a contributor. The ADM header now lists BIZ-22 as contributed (amended 2026-12-01, integration) |
 
 ### 3.2 Other BIZ IDs with zero or more than one owner
 
@@ -207,7 +208,7 @@ Each ID has exactly one proposed owner. "Header claims it?" compares that owner 
 | BIZ-30 | Proposed owner design-system; no header or requirement mentions it. The design-system spec holds the palette work (DS-057, DS-058) but not the runtime accent slot | Owner assigned here. Needs a design-system requirement or a decision to defer (queued) |
 | BIZ-31 | Proposed owner secure-links; MKT contributes the badge link target. No secure-links header claim yet | Owner assigned. secure-links gains the claim in the I2 pass (queued); D-6 sets who may remove the badge |
 | BIZ-32 | Proposed owner secure-links; P2, needs a hosting ADR | Owner assigned; deferred |
-| BIZ-33 | Proposed owner notifications; P2; no header claim | Owner assigned; deferred |
+| BIZ-33 | Proposed owner notifications; P2; header claim made (amended 2026-12-01, integration) | Owner assigned; v1.x note only, deferred |
 | BIZ-37 | Proposed owner insights-and-analytics, an outline (P2) | Allowed: the P0 check only fails for P0 IDs owned by an outline |
 | BIZ-30 and COM-06 | COM-06 (RESHAPE, branding fields only, reminders-and-channels) overlaps BIZ-30 org branding L1 | Different surfaces (notice header and templates vs. external accent). Ownership stays as listed; reminders-and-channels to note the link at promotion |
 
@@ -223,3 +224,10 @@ No BIZ ID has zero owners in this table. Six (BIZ-29, 30, 31, 32, 33, 37) have a
 | COM-07, FND-07 | reminders-and-channels, data-export-and-integrations | Phase unchanged; COM-07 first in the P1 queue |
 
 The promotion of recurring-billing-and-swaps and payments-and-tax-invoices to full specs changes their **kind** in section 1 (RNT-10, RNT-11, FIN-06, FIN-07, FIN-10 stay as outline content inside a promoted file), not their owner.
+
+### 3.4 Open rows and checks (2026-12-01, integration pass)
+
+| Topic | Finding | Action |
+|---|---|---|
+| State-map check | The UI-completeness check (PLAN §6) and the domain state map (design-system Appendix B, DST-016) accept `StateBadge` groups that are not vocabulary §3 to §11 enums: `homeSeverity` (home-and-reports), `metricStatus` (vocabulary §30 `metric.status`, DS-083) and `approvalFlag` (vocabulary §28 `approval.self_approved`, DS-085) | Accepted (amended 2026-12-01, integration). A new group needs a design-system row and a vocabulary entry |
+| REL owns no PRD ID | mobile-release-and-versioning (REL) lists no owned PRD ID (header: "none assigned yet"); it only contributes to PRD §9.2, §9.4, SHL-029 and CMD-024 / CMD-049. Every other spec owns at least one ID | **Decided (founder, 2026-12-01): option (a).** Options: (a) leave it as a pure contributor, which the one-owner rule allows, (b) the founder adds a BIZ ID for store release and version policy. Proposed default: (a). Founder to confirm; raise in README open items |

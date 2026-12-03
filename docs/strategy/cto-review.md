@@ -181,6 +181,7 @@ I am not answering it. **Why it matters:**
 - REPLACE/swap
 - iOS
 - Link acknowledgement for every purpose except `handover_ack`
+  *Superseded 2026-12-01 (founder decision H-34, docs/specs/PLAN.md): secure links stay in v1 for `handover_ack` only.*
 - Demo workspace (see below)
 
 **Fake or do by hand at first (concierge):**
@@ -417,6 +418,7 @@ The binding constraints are the founder's review queue and the Play calendar, no
    - Secure links (use the typed-name acknowledgement on the device)
    - Vendors, service, demo workspace, presence, search UI
    - Import revert UI, invoice template editing, delivery-log UI
+     *Superseded 2026-12-01 (founder decision H-34, docs/specs/PLAN.md): import revert UI deferral confirmed.*
 7. **Explainer docs are one page per slice,** not per commit, so the founder reads them in one sitting.
 8. **Use the closed track as the pilot channel.** The first paying pilots can install the app as closed testers. The web admin can launch publicly on 2026-12-29 even if the Play production listing comes in January. This is the most realistic way to "launch on 12-29".
 

@@ -4,6 +4,7 @@
 - **Status:** Draft
 - **Date:** 2026-10-28
 - **Amended:** Wave 7 integration 2026-10-29: reporter delivery attempts pseudonymised with the reporter email (conflict C3): SVC-054 amended.
+- **Amended:** 2026-12-01 (integration, queue #102, #107): one neutral-page text, "Nothing to show for this label", for unknown, unbound pool, `retired` and `lost` codes (SVC-003, SVT-003); `repair.recordDiagnosis` and `repair.recordResult` are online-only in v1 and their offline path stays v1.x (new SVC-062, SVT-068). `action.addObservation` is online-only in v1 (smart-actions SA-073) (amended 2026-12-01, review). Changed requirements are marked "(amended 2026-12-01, integration)". No new command, error code or permission key. Status stays Draft.
 - **PRD IDs owned:** SRV-01, SRV-02, SRV-03, SRV-04, SRV-05, SRV-06
 - **PRD IDs contributed:** AST-03 (the service-driven asset transitions: quarantine, repair, back to inspection), ACT-01 (REPAIR and REPLACE inputs, outcomes and effects, [smart-actions Appendix C](../smart-actions/spec.md#appendix-c-per-type-definitions)), HND-06 (a repaired or collected unit stays quarantined until inspection passes), AI-01 (the report-to-proposal handoff for repair and replacement intent; the extraction itself is owned by [ai-intake](../ai-intake/spec.md))
 - **§5.2 scenarios tested:** #5 fault discovered during an active rental (SVT-044) and #6 replacement dispatched, faulty unit not collected (SVT-045, SVT-046)
@@ -12,7 +13,7 @@
 - **Depends on specs:** [commands-and-sync](../commands-and-sync/spec.md), [design-system](../design-system/spec.md), [app-shell](../app-shell/spec.md), [workspace-and-team](../workspace-and-team/spec.md), [asset-catalog](../asset-catalog/spec.md), [customers](../customers/spec.md), [secure-links](../secure-links/spec.md), [smart-actions](../smart-actions/spec.md), [rental-golden-path](../rental-golden-path/spec.md), [evidence-video-ai](../evidence-video-ai/spec.md). Planned neighbours: [ai-intake](../ai-intake/spec.md), [vendors](../vendors/spec.md), [notifications](../notifications/spec.md), [home-and-reports](../home-and-reports/spec.md), [rental-finance](../rental-finance/spec.md), [rental-messaging](../rental-messaging/spec.md) (IP-gated)
 - **Platforms:**
   - External link page (L): report a problem (QR or link), report status.
-  - Mobile (RN CLI): triage, replacement planner, repair record (diagnosis and result offline), service history.
+  - Mobile (RN CLI): triage, replacement planner, repair record, service history. Diagnosis and result are online-only in v1 (SVC-062); recording them offline is v1.x (SVC-040, SVC-055; amended 2026-12-01, integration).
   - Web admin: triage, replacement planner, repair record (including cost), service history.
 - **Prefixes:** requirements `SVC-` · tests `SVT-` · screens `SVC-S` · open questions `SVC-OQ-` · copy namespace `svc.`
 - **Design system version:** design-system Draft 0.1 (2026-10-27)
@@ -86,7 +87,7 @@ Notes:
 |---|---|---|---| --- |
 | SVC-001 | The system shall store an issue report as an immutable, typed record bound to exactly one asset and attached to exactly one open Smart Action. It shall carry no status, priority, assignee, reply or comment, and the database shall reject `UPDATE` and `DELETE` on it. | ubiquitous | SRV-01, SRV-02 | v1.x |
 | SVC-002 | When anyone opens `https://<domain>/q/<public_code>` in a browser without the staff app, the system shall serve the report page without sign-in, resolve the code to a unit only on the server, and show the organization name, the model name and the report form. It shall show no serial, business ID, customer, recipient, rental, date or state. | event | SRV-01, H-12, H-13 | v1.x |
-| SVC-003 | If the code is unknown, or the unit is `retired` or `lost`, then the system shall show the same neutral page "This code can't take reports", with the same response shape and timing class, and shall not reveal which of these applies or whether the code exists in another organization. | unwanted | SRV-01, §9.2 | v1.x |
+| SVC-003 | If the code is unknown, is a pool code not bound to a unit (unclaimed, or in a claimed batch but unbound; asset-catalog CAT-031, marketing-site MKT-019), or belongs to a unit that is `retired` or `lost`, then the system shall show **one** neutral page, titled "Nothing to show for this label" (`svc.report.invalid.title`) with the line "Check the label or ask the person who gave you the device." (`svc.report.invalid.body`), with the same body, status and timing class in all four cases, and shall not reveal which case applies, whether the code exists, or whether it exists in another organization. The page shows no organization name, no Gearlivo sign-up prompt and no form. (amended 2026-12-01, integration: one text for all four cases, queue #102) | unwanted | SRV-01, §9.2, BIZ-29 | v1.x |
 | SVC-004 | The system shall offer exactly these fault categories (`fault.category`): `wont_charge`, `wont_turn_on`, `screen`, `keyboard_trackpad`, `damage`, `slow_or_software`, `accessory_problem`, `other`. The reporter shall choose one; the category code is language-neutral. | ubiquitous | SRV-01 | v1.x |
 | SVC-005 | When `issue.report` is submitted, the system shall require a category, accept optional free text of at most 1,000 characters, up to 3 photos (SVC-012) and an optional reporter email, and shall return a report reference (10 characters, Crockford base32) without any customer or rental data. | event | SRV-01 | v1.x |
 | SVC-006 | The system shall render the report page and the report status page in all seven locales (`en-IN`, `hi-IN`, `te-IN`, `ta-IN`, `kn-IN`, `mr-IN`, `bn-IN`) with a language switch, choosing the first match of the page's saved choice, the browser's `Accept-Language`, the organization default, then `en-IN`. It shall declare the page and each passage language, use fonts that cover each script, and show serials, references and numbers in Latin digits. | ubiquitous | SRV-01, H-24 | v1.x |
@@ -180,6 +181,7 @@ Notes:
 | SVC-059 | Dismiss, cancel a swap, record `not_repairable` and mark the old unit lost shall use `ConfirmDangerous` with the consequence text in §6.5 and a reason code. | event | §3.4 | v1 |
 | SVC-060 | The service history section on asset detail shall list, newest first, the unit's reports, repairs (diagnosis, cost for permitted roles, result) and swaps as typed rows linked to their actions, with no note composer. | ubiquitous | SRV-04, SRV-06 | v1 |
 | SVC-061 | While a unit is at a repair vendor, the system shall hold it in state `repair` with custodian type `vendor`, never `out`. `out` means with a customer, a recipient or delivering staff only (H-26). A vendor hand-off moves `available`/`inspection → repair`, and receipt moves `repair → inspection`, through the vendors commands. A diagnosis or result recorded on a unit still `out` stays rejected with `REPAIR_ASSET_OUT` (SVC-041). | state | SRV-03, SRV-04, H-26 | v1 |
+| SVC-062 | In v1, the system shall send `repair.recordDiagnosis` and `repair.recordResult` online-only: while the device is offline, the diagnosis and result controls of SVC-S05 shall be disabled with `common.offline.needsConnection` and nothing shall be put in `command_queue`. The offline path (queueing, the assignee-at-device-time check, the rejection shown in the outbox) is SVC-040 and SVC-055, tagged v1.x. Reason: the v1 cut allows offline only for scan, handover, return, inspection and photo ([cto-review §8.6](../../strategy/cto-review.md) item 2; queue #107). (amended 2026-12-01, integration) | state | SRV-03, §3.4, ADR-0004 | v1 |
 
 ## 5. Commands
 
@@ -191,9 +193,9 @@ All commands follow [commands-and-sync](../commands-and-sync/spec.md) (`CMD-`): 
 | `service.quarantine` | online-only | `service.quarantine` | Unit `available → inspection`, event with reason and action id | `INVALID_TRANSITION`, `STALE_STATE`, `FORBIDDEN`, `NOT_FOUND` | SVC-023, SVC-016 |
 | `replacement.reserve` | online-only | `replacement.reserve` | Replacement line (`reserved`) and `held` reservation for the chosen unit | `RESERVATION_CONFLICT`, `NO_REPLACEMENT_AVAILABLE`, `REPLACEMENT_UNIT_INELIGIBLE`, `INVALID_TRANSITION`, `STALE_STATE`, `FORBIDDEN` | SVC-028…032 |
 | `replacement.complete` | online-only | `replacement.complete` | REPLACE `executing → completed`, outcome `replacement_delivered`; swap stays open if the old unit is not collected | `REPLACEMENT_NOT_ACKNOWLEDGED`, `INVALID_TRANSITION`, `STALE_STATE`, `FORBIDDEN` | SVC-036, SVC-034 |
-| `repair.recordDiagnosis` | offline-capable | `repair.recordDiagnosis` (technician: assigned REPAIR) | Insert-only diagnosis; first one moves the unit to `repair` | `REPAIR_ASSET_OUT`, `INVALID_TRANSITION`, `FORBIDDEN`, `VALIDATION_FAILED` | SVC-039…041, SVC-055 |
+| `repair.recordDiagnosis` | online-only in v1 (SVC-062); offline-capable in v1.x (SVC-040, SVC-055) | `repair.recordDiagnosis` (technician: assigned REPAIR) | Insert-only diagnosis; first one moves the unit to `repair` | `REPAIR_ASSET_OUT`, `INVALID_TRANSITION`, `FORBIDDEN`, `VALIDATION_FAILED` | SVC-039…041, SVC-055, SVC-062 |
 | `repair.recordCost` | online-only | `repair.recordCost` (+ `finance.read` scope to see amounts) | Insert-only cost line or reversal line | `VALIDATION_FAILED`, `INVALID_TRANSITION`, `FORBIDDEN`, `STALE_STATE` | SVC-042 |
-| `repair.recordResult` | offline-capable | `repair.recordResult` (technician: assigned REPAIR) | Result stored; in-house REPAIR `executing → completed` (vendor route from `verified`); unit `repair → inspection` for `repaired` / `no_fault_found` | `EVIDENCE_MISSING`, `REPAIR_ASSET_OUT`, `INVALID_TRANSITION`, `FORBIDDEN`, `VALIDATION_FAILED` | SVC-043, SVC-044, SVC-046, SVC-055 |
+| `repair.recordResult` | online-only in v1 (SVC-062); offline-capable in v1.x (SVC-055) | `repair.recordResult` (technician: assigned REPAIR) | Result stored; in-house REPAIR `executing → completed` (vendor route from `verified`); unit `repair → inspection` for `repaired` / `no_fault_found` | `EVIDENCE_MISSING`, `REPAIR_ASSET_OUT`, `INVALID_TRANSITION`, `FORBIDDEN`, `VALIDATION_FAILED` | SVC-043, SVC-044, SVC-046, SVC-055, SVC-062 |
 | `repair.verify` | online-only | `repair.verify` | Vendor-route REPAIR `executing → verified` | `EVIDENCE_MISSING`, `INVALID_TRANSITION`, `STALE_STATE`, `FORBIDDEN` | SVC-046 |
 
 **Confirming the names smart-actions proposed** ([smart-actions §5](../smart-actions/spec.md)):
@@ -210,7 +212,7 @@ All commands follow [commands-and-sync](../commands-and-sync/spec.md) (`CMD-`): 
 |---|---|
 | CMD §5.1, link API | `issue.report`. Credentials: a capability token (`issue_report` purpose, or `recipient_device_page` after OTP) **or** the public `public_code` path with the rate limits of SVC-013; it never returns customer data |
 | CMD §5.1, online-only | `service.quarantine`, `replacement.reserve`, `replacement.complete`, `repair.recordCost`, `repair.verify` |
-| CMD §5.1, offline-capable | `repair.recordDiagnosis`, `repair.recordResult` |
+| CMD §5.1, offline-capable | `repair.recordDiagnosis`, `repair.recordResult`. **Amended 2026-12-01 (integration, queue #107):** online-only in v1 (SVC-062); the offline-capable path is v1.x. Ask: the registry note of both rows reads "online-only in v1; offline-capable from v1.x (cto-review §8.6 item 2)" |
 | CMD §5.2 errors | `409 NO_REPLACEMENT_AVAILABLE` (`svc.error.noReplacement`) · `409 REPLACEMENT_UNIT_INELIGIBLE` (`svc.error.unitIneligible`) · `409 REPAIR_ASSET_OUT` (`svc.error.repairAssetOut`) · `409 REPLACEMENT_NOT_ACKNOWLEDGED` (`svc.error.notAcknowledged`). Used as registered: `LINK_INVALID`, `RATE_LIMITED`, `VALIDATION_FAILED`, `MEDIA_LIMIT_EXCEEDED`, `NOT_FOUND`, `FORBIDDEN`, `STALE_STATE`, `INVALID_TRANSITION`, `RESERVATION_CONFLICT`, `EVIDENCE_MISSING` |
 | Permission keys | `service.quarantine`, `replacement.reserve`, `replacement.complete`, `repair.recordDiagnosis`, `repair.recordResult`, `repair.recordCost`, `repair.verify`. Role defaults in [Appendix A](#appendix-a-permission-defaults) |
 | Copy keys (error codes) | `svc.error.noReplacement`, `svc.error.unitIneligible`, `svc.error.repairAssetOut`, `svc.error.notAcknowledged` (English in §6.5) |
@@ -476,7 +478,7 @@ Mobile S05 (executing)
 | SVC-S02 | Skeleton `svc.status.loading` | n/a | n/a | Fixed label | `StaleLabel` | `common.noConnection` | n/a | n/a | n/a | `OTP_INVALID` → `lnk.error.otpInvalid`; `LINK_INVALID` → `common.notAvailable` | n/a | n/a | Enter code step `svc.status.needCode` | `ErrorState` |
 | SVC-S03 | `LoadingSkeleton` | n/a (reached from an action) | `svc.triage.noReports` (action created by staff) | Reports and outcome picker | `StaleLabel` | Outcome controls disabled `common.offline.needsConnection`; reading works | "Proposing…" | n/a | n/a | `DUPLICATE_OPEN_ACTION` → `sa.error.duplicateOpen`; `ACTION_TARGET_INELIGIBLE` → `sa.error.targetIneligible`; `INVALID_TRANSITION` → `cmd.error.invalidTransition`; `VALIDATION_FAILED` (tick missing) → `svc.triage.needConfirm` | `STALE_STATE` → `cmd.error.staleState`, reload | Actions hidden for roles without `action.propose` | Outcomes not eligible show reason `svc.triage.outcomeDisabled.*` | `ErrorState` |
 | SVC-S04 | `LoadingSkeleton` | n/a | n/a | Two chains | `StaleLabel` | Reserve, complete, cancel disabled `common.offline.needsConnection`; chains readable | "Reserving…" `svc.swap.reserving` | n/a | n/a | `RESERVATION_CONFLICT` → `cmd.error.reservationConflict` + alternatives; `NO_REPLACEMENT_AVAILABLE` → `svc.error.noReplacement`; `REPLACEMENT_UNIT_INELIGIBLE` → `svc.error.unitIneligible`; `REPLACEMENT_NOT_ACKNOWLEDGED` → `svc.error.notAcknowledged`; `FORBIDDEN` (`separation_of_duties`) → `sa.error.selfApproval` | `ConflictAlternatives` (RESERVATION_CONFLICT) | Money impact row hidden without `finance.read` | "Waiting for the new unit to be acknowledged" `svc.swap.waitAck`; Complete disabled until then | `ErrorState` |
-| SVC-S05 | `LoadingSkeleton` | "No diagnosis yet" `svc.repair.noDiagnosis` | n/a | Diagnosis, cost, result | `StaleLabel` | Diagnosis and result work, show `queued`; cost, verify disabled `common.offline.needsConnection` | "Saving…" | "Queued: saved on this device" `common.queued` | "Synced" `common.synced` | `REPAIR_ASSET_OUT` → `svc.error.repairAssetOut`; `EVIDENCE_MISSING` → `cmd.error.evidenceMissing`; `INVALID_TRANSITION`; `FORBIDDEN` → `cmd.error.forbidden` | `STALE_STATE` → `cmd.error.staleState` | Cost block shows "Hidden" `svc.repair.costHidden` for roles without scope | "Collect the device first" `svc.repair.collectFirst` | `ErrorState` |
+| SVC-S05 | `LoadingSkeleton` | "No diagnosis yet" `svc.repair.noDiagnosis` | n/a | Diagnosis, cost, result | `StaleLabel` | v1: diagnosis, result, cost and verify disabled `common.offline.needsConnection`, nothing queued (SVC-062); v1.x: diagnosis and result work and show `queued` | "Saving…" | "Queued: saved on this device" `common.queued` | "Synced" `common.synced` | `REPAIR_ASSET_OUT` → `svc.error.repairAssetOut`; `EVIDENCE_MISSING` → `cmd.error.evidenceMissing`; `INVALID_TRANSITION`; `FORBIDDEN` → `cmd.error.forbidden` | `STALE_STATE` → `cmd.error.staleState` | Cost block shows "Hidden" `svc.repair.costHidden` for roles without scope | "Collect the device first" `svc.repair.collectFirst` | `ErrorState` |
 | SVC-S06 | `LoadingSkeleton` | "No service history for this unit" `svc.history.empty` | n/a | Typed rows | `StaleLabel` | Reads from replica; "Show older" disabled `common.offline.needsConnection` | n/a | n/a | n/a | n/a | n/a | Cost column hidden without scope | n/a | `ErrorState` |
 
 ### 6.5 Copy
@@ -510,8 +512,8 @@ Rules: sentence case; verified facts only; AI wording is "Possible …, needs yo
 | `svc.report.done.body` | Thank you. We will look at it. We can't promise a date yet. | No date, no promise | 90 | none |
 | `svc.report.done.reference` | Your reference: {ref} | Reference is Latin | 40 | `ref` |
 | `svc.report.done.emailSent` | We sent a link to check progress. It asks for a code. | Only if an email was given | 80 | none |
-| `svc.report.invalid.title` | This code can't take reports | Neutral page | 40 | none |
-| `svc.report.invalid.body` | Check the label or ask the person who gave you the device. | No organization name here | 80 | none |
+| `svc.report.invalid.title` | Nothing to show for this label | Neutral page for unknown, unbound pool, `retired` and `lost` codes (SVC-003); the only text for these cases, also used by asset-catalog and marketing-site (amended 2026-12-01, integration) | 40 | none |
+| `svc.report.invalid.body` | Check the label or ask the person who gave you the device. | No organization name here; same page as the title (SVC-003) | 80 | none |
 | `svc.report.error` | We couldn't send your report. Try again. | | 60 | none |
 | `svc.report.language` | Language | Switch label | 16 | none |
 | `svc.status.title` | Your report | h1 | 24 | none |
@@ -667,7 +669,7 @@ For SVC-S06 (history section):
 | SVC-S02 | No | Enter code, refresh | n/a (external) | n/a | n/a | n/a |
 | SVC-S03 | Read only from the replica | Propose, Quarantine, Dismiss | full | full | read-only | read-only (assigned only) |
 | SVC-S04 | Read only | Approve, Reserve, Create DELIVER and COLLECT, Complete, Cancel swap, Mark lost | full | full | read-only (own DELIVER and COLLECT through SA) | hidden |
-| SVC-S05 | Yes for diagnosis and result (`queued`) | Cost, Verify | full | full | hidden | full (assigned REPAIR; cost hidden) |
+| SVC-S05 | v1: read only (SVC-062). v1.x: yes for diagnosis and result (`queued`) | v1: Diagnosis, Result, Cost, Verify. v1.x: Cost, Verify | full | full | hidden | full (assigned REPAIR; cost hidden) |
 | SVC-S06 | Yes (replica) | Show older | full | full (cost per scope) | read-only (no cost) | read-only (assigned units, no cost) |
 
 ### 6.9 Instrumentation (optional)
@@ -682,7 +684,7 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 |---|---|---|---|
 | SVT-001 | integration | **Given** a report is stored **when** an `UPDATE` or `DELETE` is attempted, or a status, priority, assignee or comment column is looked for **then** the database rejects the write and the schema has none of those columns; a report row always has an `asset_id` and an action link. | SVC-001 |
 | SVT-002 | e2e-web | **Given** a signed-out browser with no app **when** `/q/<public_code>` of a rented unit opens **then** the form shows the org name and model name only; the response and DOM contain no serial, business ID, customer, recipient, rental, date or state. | SVC-002, SVC-053 |
-| SVT-003 | integration | **Given** an unknown code, a `retired` unit and a `lost` unit **when** each page loads **then** the response body, status and timing class are the same neutral page, and none names an organization. | SVC-003 |
+| SVT-003 | integration | **Given** an unknown code, an unclaimed pool code, a pool code in a claimed batch but not bound to a unit, a `retired` unit, a `lost` unit, and a code of another organization's `lost` unit **when** each page loads in a signed-out browser **then** the response body, status and timing class are byte-identical (apart from the request id), the page reads "Nothing to show for this label" and "Check the label or ask the person who gave you the device.", and none names an organization, shows a form or offers sign-up. **Amended 2026-12-01, integration:** the unbound pool cases and the single text. | SVC-003 |
 | SVT-004 | unit | **Given** the category list **when** validated **then** exactly the eight codes are accepted and any other value is `VALIDATION_FAILED`. | SVC-004 |
 | SVT-005 | integration | **Given** a valid category, 3 photos and an email **when** `issue.report` runs **then** a report, a 10-character reference and an emailed reporter link exist, and the response contains no customer or rental field; a missing category is `VALIDATION_FAILED`; text of 1,001 characters is rejected. | SVC-005 |
 | SVT-006 | e2e-web | **Given** the report page **when** opened with each of the seven locales (query, saved choice, browser header) **then** all strings render in that locale, `lang` is set, the fallback chain is saved choice → browser → org default → `en-IN`, serials and the reference show Latin digits, and the language switch works. | SVC-006 |
@@ -747,12 +749,13 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | SVT-065 | e2e-web | **Given** a customer-visible page and notice for a REPLACE **when** read in all seven locales **then** every customer-facing key under `svc.report.*`, `svc.status.*` and `svc.notice.*` exists in all seven files, none contains a date before SVC-031, and the original reporter text is never shown translated in place of the original. | SVC-006, SVC-007, SVC-031 |
 | SVT-066 | e2e-web | **Given** the report form with the clarifier group (at most 2 fields) **when** the reporter skips both, or answers one, or answers "Not sure" **then** submit succeeds in each case, answers are stored as structured facts on the report, no free-text answer is accepted, and no question or message is sent after submit. | SVC-050 |
 | SVT-067 | integration | **Given** a vendor-route REPAIR **when** the unit is handed to the vendor **then** the asset state is `repair` and the custodian type is `vendor`, never `out`; on receipt it becomes `inspection`. A diagnosis on a unit that is `out` returns `REPAIR_ASSET_OUT`. | SVC-061, SVC-041 |
+| SVT-068 | e2e-mobile | **Given** a v1 build and a technician with an assigned `executing` REPAIR **when** the phone goes offline and SVC-S05 opens **then** the diagnosis and result controls are disabled with "Needs connection", no `repair.recordDiagnosis` or `repair.recordResult` row is written to `command_queue` (queue inspected), and the outbox stays empty; **when** back online **then** a diagnosis commits once with one `command_id`. **Given** the v1 command registry snapshot **then** both commands are classified online-only for v1. (amended 2026-12-01, integration) | SVC-062 |
 
 ## 8. Open questions
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|
-| SVC-OQ-01 | Should a lost unit's QR code offer "I found this device" and a finder contact path? | No in P0. The page says "This code can't take reports" for `lost` units (SVC-003). Revisit with a typed finder action after launch | |
+| SVC-OQ-01 | Should a lost unit's QR code offer "I found this device" and a finder contact path? | No in P0. The page says "Nothing to show for this label" for `lost` units, as for every other neutral case (SVC-003, amended 2026-12-01). Revisit with a typed finder action after launch | |
 | SVC-OQ-02 | May technicians enter parts and labour cost (write-only, without seeing totals)? | No. Operations or owner enters cost lines (SVC-042); technicians list parts through the single note | |
 | SVC-OQ-03 | The replacement reservation end date when the old line is already overdue or ends today | `[today, tomorrow)` and prompt for an EXTEND (extensions) if the swap will run longer (SVC-029) | |
 | SVC-OQ-04 | Should a repaired original unit go back to the same customer ("loaner" model)? | No in P0. The replacement is permanent for the rental; the repaired unit returns to stock after inspection (SVC-043, SVC-047) | |
@@ -765,7 +768,7 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 9. Traceability
 
-Every requirement has a test, or is marked *verified by review* / *verified by design review*. Every test proves at least one requirement. Every screen ID appears in §6.3, §6.4, §6.6, §6.7 and §6.8.
+Every requirement has a test, or is marked *verified by review* / *verified by design review*. Integration 2026-12-01: SVC-062 by SVT-068; the amended SVC-003 by SVT-003. Every test proves at least one requirement. Every screen ID appears in §6.3, §6.4, §6.6, §6.7 and §6.8.
 
 Requirements verified by design review (no separate automated test): none beyond those covered by SVT-059 to SVT-063; the visual and a11y suites are the review evidence for SVC-056 to SVC-060.
 
@@ -780,8 +783,8 @@ The workspace-and-team [Appendix A](../workspace-and-team/spec.md#appendix-a-def
 | `service.quarantine` | yes | yes | yes | scoped: assets on actions assigned to them | Safe direction: only removes stock from the pool |
 | `replacement.reserve` | yes | yes | no | no | An allocation; needs an approved REPLACE |
 | `replacement.complete` | yes | yes | no | no | Needs the new unit acknowledged |
-| `repair.recordDiagnosis` | yes | yes | no | scoped: REPAIR assigned to them | Offline-capable |
-| `repair.recordResult` | yes | yes | no | scoped: REPAIR assigned to them | Offline-capable |
+| `repair.recordDiagnosis` | yes | yes | no | scoped: REPAIR assigned to them | Online-only in v1; offline-capable in v1.x (SVC-062) |
+| `repair.recordResult` | yes | yes | no | scoped: REPAIR assigned to them | Online-only in v1; offline-capable in v1.x (SVC-062) |
 | `repair.recordCost` | yes | yes | no | no | Amounts follow `finance.read` (SVC-OQ-02) |
 | `repair.verify` | yes | yes | no | no | Vendor route only; an internal user |
 

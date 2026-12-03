@@ -4,7 +4,7 @@
 - **Status:** Outline
 - **Date:** 2026-10-29
 - **Research:** [notes](../../research/asset-lifecycle-advanced.md)
-- **PRD IDs owned:** AST-09 (P1), AST-10 (P1), AST-12 (P2), CFG-04 (P2)
+- **PRD IDs owned:** AST-09 (P1), AST-10 (P1), AST-12 (P2). CFG-04 (P2) moved to [asset-catalog](../asset-catalog/spec.md) on 2026-12-01 (founder-accepted, queue #40); its rules ALA-K09 and the scope line below are kept here only as research notes.
 - **Reserved prefix:** `ALA-` (requirements, when promoted) · key rules `ALA-K01…ALA-K10`
 - **Non-overlap verdict:** CLEAR
 
@@ -28,7 +28,7 @@ An outline records intent, rules and risks so nothing is forgotten. It is **not*
 | Batch asset creation with partial-error reporting, and label sheets (print layout, re-print, export) (AST-09) | First CSV import of assets and customers with dry run (P0) → `onboarding-and-import` (FND-04). Single QR label and scan (P0) → [asset-catalog](../asset-catalog/spec.md) (AST-04) |
 | Warranty expiry and preventive-maintenance reminders as typed, per-asset or per-model schedules (AST-10) | Sending the reminder messages through channels → `reminders-and-channels` (COM-05); the preventive maintenance work itself runs as a typed INSPECT or REPAIR Smart Action → [smart-actions](../smart-actions/spec.md) |
 | Depreciation (simple methods) and disposal (sold, scrapped, donated) workflows with finance approval (AST-12) | Statutory depreciation under the Income-tax Act or Companies Act, fixed-asset register filings → never (external accounting stays statutory truth) |
-| Additional equipment categories: cameras, AV, tools, with category-specific specs and checklists (CFG-04) | Per-role checklists and policy rules → `policies-templates-and-custom-roles` (CFG-02) |
+| Additional equipment categories: cameras, AV, tools, with category-specific specs and checklists (CFG-04; now owned by asset-catalog, 2026-12-01) | Per-role checklists and policy rules → `policies-templates-and-custom-roles` (CFG-02) |
 
 ## 3. Key rules and invariants
 

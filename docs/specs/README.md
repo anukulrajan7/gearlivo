@@ -6,13 +6,15 @@
 
 The full loop is in [`.claude/skills/spec-driven/SKILL.md`](../../.claude/skills/spec-driven/SKILL.md).
 
+**Integration pass, 2026-12-01.** Five expert writers amended the Draft specs ("(amended 2026-12-01, integration)"). The integrator then applied their cross-file asks: [_vocabulary.md](_vocabulary.md) (59 composites plus 2 IP-gated, enum overlaps closed, platform notice scope), [COVERAGE.md](COVERAGE.md) §3.4, [PLAN.md](PLAN.md) §3 and the queue bookkeeping. Asks aimed at the Approved specs (commands-and-sync, workspace-and-team, asset-catalog) are rows 115 to 117 of [INTEGRATION-QUEUE.md](INTEGRATION-QUEUE.md), pending the founder, except the tag rewording in workspace-and-team. design-system now has one approval blocker left: the spike.
+
 ## Programme files
 
 | File | Purpose |
 |---|---|
 | **[REVIEW-GUIDE.md](REVIEW-GUIDE.md)** | **Start here:** reading order, blockers, high-impact items, spikes, how to approve. For Wave 7, read [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md) first |
 | [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) | All 484 undecided open questions with proposed defaults (generated; rebuilt by script in Wave 7) |
-| [INTEGRATION-QUEUE.md](INTEGRATION-QUEUE.md) | Cross-spec changes: Wave 5 (rows 1–62) and Wave 7 (rows 63–100; 8 are in progress with the content integrator) |
+| [INTEGRATION-QUEUE.md](INTEGRATION-QUEUE.md) | Cross-spec changes: Wave 5 (rows 1–62), Wave 7 (rows 63–114) and the 2026-12-01 integration pass (rows 115–117, changes for Approved specs, each pending founder acceptance) |
 | [PLAN.md](PLAN.md) | Accepted programme plan: waves, decisions H-1…H-30, verification |
 | [COVERAGE.md](COVERAGE.md) | Owner spec for each of the 110 PRD IDs; §5.2 scenario owners; §3 proposed addendum IDs (BIZ-01…37, RNT-13, FIN-11), pending D-13 |
 | [_vocabulary.md](_vocabulary.md) | Canonical states, roles, ID formats, composites, reserved command names |
@@ -28,7 +30,7 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | # | Spec | Req / test prefix | Wave | Status |
 |---|---|---|---|---|
 | 1 | [commands-and-sync](commands-and-sync/spec.md) | `CMD` / `CMT` | 1 ✓ | **Approved** (2026-10-30) |
-| 2 | [design-system](design-system/spec.md) | `DS` / `DST` | 1 ✓ | Draft (blocked: ADR-0015/0016, spike) |
+| 2 | [design-system](design-system/spec.md) | `DS` / `DST` | 1 ✓ | Draft (blocked only by the spike `spikes/rn-reusables-cli/`; ADR-0015 and ADR-0016 are Accepted, 2026-12-01) |
 | 3 | [app-shell](app-shell/spec.md) | `SHL` / `SHT` | 1 ✓ | Draft |
 | 4 | [workspace-and-team](workspace-and-team/spec.md) | `WSP` / `WST` | 2 ✓ | **Approved** (2026-10-30) |
 | 5 | [asset-catalog](asset-catalog/spec.md) | `CAT` / `CTT` | 2 ✓ | **Approved** (2026-10-30) |
@@ -73,7 +75,7 @@ Read [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md) first. Each spec tags r
 |---|---|---|---|---|
 | 20 | [plans-and-subscription](plans-and-subscription/spec.md) | `SUB` / `SBT` | 7 | Draft |
 | 21 | [privacy-terms-and-data-lifecycle](privacy-terms-and-data-lifecycle/spec.md) | `LGL` / `LGT` | 7 | Draft (lawyer review before Approved) |
-| 22 | [platform-admin-and-support](platform-admin-and-support/spec.md) | `ADM` / `ADT` | 7 | Draft (needs ADR-0019, support access) |
+| 22 | [platform-admin-and-support](platform-admin-and-support/spec.md) | `ADM` / `ADT` | 7 | Draft (ADR-0019 Accepted 2026-12-01) (amended 2026-12-01, review) |
 | 23 | [product-telemetry](product-telemetry/spec.md) | `TEL` / `TLT` | 7 | Draft |
 | 24 | [platform-operations-and-trust](platform-operations-and-trust/spec.md) | `OPS` / `OPT` | 7 | Draft |
 | 25 | [mobile-release-and-versioning](mobile-release-and-versioning/spec.md) | `REL` / `RLT` | 7 | Draft |
