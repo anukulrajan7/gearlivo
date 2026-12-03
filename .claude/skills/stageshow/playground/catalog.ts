@@ -71,7 +71,6 @@ const products = [
 const specimens = [
   ['backgrounds', 'Backgrounds', 'One interface over twenty grounds: colorful gradients, light, linework and material.'],
   ['looks', 'Visual styles', 'Type, shape and color working together. Treat the kit defaults as a starting point.'],
-  ['brand-marks', 'Brand marks', 'Common payment, app, bank and crypto marks, with original artwork on light and dark surfaces.'],
   ['chrome', 'Window chrome', 'Twelve window frames, including glass with an inset page, card, hairline and native browser variants.'],
   ['phones', 'Phones', 'Every phone frame in the kit.'],
   ['controls', 'Controls', 'Field, Segmented, Toggle, Tabs, Code, Chart, Slot, Scroll and a Camera push-in.'],
