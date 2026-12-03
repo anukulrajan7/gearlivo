@@ -151,7 +151,7 @@ UI-level rules (all roles): every signed-in user sees their own outbox. Only `ow
 |---|---|---|---| --- |
 | CMD-031 | If a command's `org_id` differs from the session's active organization, then the server shall reject it with `ORG_MISMATCH` without executing it. | unwanted | §9.2 | v1 |
 | CMD-032 | The server shall execute every command transaction as the database role `app_user` with `app.org_id` set, so that forced row-level security limits every read and write to that organization. | ubiquitous | §9.2 | v1 |
-| CMD-033 | The SDK shall reach the sync engine only through the `SyncAdapter` interface (`connect`, `watch`, `enqueueCommand`, `status`, `disconnect`). Screens and selectors shall not import the sync engine directly. | ubiquitous | ADR-0012 (background only, Deferred; not a dependency) | v1 |
+| CMD-033 | The SDK shall reach the sync engine only through the `SyncAdapter` interface (`connect`, `watch`, `enqueueCommand`, `status`, `disconnect`). Screens and selectors shall not import the sync engine directly. | ubiquitous | ADR-0012 (background only, Deferred; not a dependency; amended 2026-12-03, founder, walking-skeleton spike) | v1 |
 
 ### 4.9 UI behaviour (sync and outbox)
 
