@@ -94,7 +94,7 @@ Index: [Restraint](#restraint), [Type](#type), [Spacing and alignment](#spacing-
 - **Small icons are filled.** At 14px and under, and in tinted tiles, use the filled style; thin outlines go wiry (`examples/kit-extras`).
 - **Icons are one opaque color** (`--ss-icon`, `--ss-icon-faint`, opaque text tokens); fade with `opacity` on the svg; no duotone.
 - **Emoji are content, never icons.** A playful look rounds the icons, it does not swap them for emoji (`emoji icon`).
-- **Other products' logos come from `BrandMark`** or a project asset, in original proportions and colors; never a look-alike (`brands.md`).
+- **Other products' logos are placeholders** (`BrandMark` initial tile) or a project asset; never a look-alike (`brands.md`).
 - **Center glyphs by eye:** shift a play triangle toward its point by a sixth of its width.
 - **AI features get no sparkle, wand or star, and no purple as the AI color.** Show what the AI does. The product's own icon is fine even when it is a sparkle (`examples/hero-demo` uses its product's `list-sparkle`); a sparkle as generic AI decoration is not.
 - **No invented logo.** A letter or glyph in a colored square is not the product's mark (film flags `invented mark`). Use the product's real mark, or a plain text wordmark.

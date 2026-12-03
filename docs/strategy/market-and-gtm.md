@@ -491,7 +491,7 @@ Global stops: no B1 clearance by the end of the 90 days (no launch); zero paying
 
 ## 10. INR 20k net in 60 days (first milestone)
 
-**Target:** launch about 2026-12-29; INR 20,000 per month **net** (after running costs and gateway fees) by about 2027-02-28. All numbers are assumptions. **Every selling step here is B1-gated**; preparation is not.
+**Target:** launch mid-January 2027 (re-planned 2026-12-03, founder); INR 20,000 per month **net** (after running costs and gateway fees) about 2 months after launch (to re-date; was about 2027-02-28). All numbers are assumptions. **Every selling step here is B1-gated**; preparation is not.
 
 ### 10.1 Running cost: which number?
 
@@ -531,7 +531,7 @@ Assisted funnel (founder hand-holds onboarding; assumptions): outreach to reply 
 | P6 | 12-07 | **B1 gate.** If clear: publish page, tools, waitlist. Start LinkedIn posts | Public smoke test |
 | P7 | 12-14 | Founding-offer page; first outreach wave (200); T2 calculator | 200 sent, about 16 replies |
 | P8 | 12-21 | Wave 2 (200); founding offers to waitlist; onboarding checklist and import help doc | 15 founding commitments (target) |
-| L1 | 12-28 | **Launch (2026-12-29)**; first 10 trials started | 10 trials |
+| L1 | 12-28 | **Launch (2026-12-29)** (superseded 2026-12-03: mid-January 2027; P7 to L1 dates to re-date); first 10 trials started | 10 trials |
 | L2 | 01-04 | Onboard founders by async help; outreach wave 3 (250) | 25 trials total |
 | L3 | 01-11 | Fix top onboarding blockers; ask for first reviews/testimonials | 35 trials |
 | L4 | 01-18 | Wave 4 (250); referral prompt live; partner asks (refurbishers, CAs) | 45 trials |

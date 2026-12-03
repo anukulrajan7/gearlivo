@@ -133,7 +133,7 @@ Catalogs of parts and grounds, described in `references/kit.md` (Specimen sheets
 | Kit specimens | `chrome`, `phones`, `controls`, `buttons`, `cards`, `parts`, `kit-extras` | Every frame and part |
 | Glass | `glass` | Frosted surfaces over a color field |
 | Backgrounds | `backgrounds` | One interface over twenty grounds; `references/backgrounds.md` |
-| Logos | `brand-marks` | Real marks, optically sized, on light and dark; `references/brands.md` |
+| Logos | none | Placeholders and the Gearlivo logo only; `references/brands.md` |
 | A product's look | `looks` | Type, shape and color working together |
 
 ## The kit

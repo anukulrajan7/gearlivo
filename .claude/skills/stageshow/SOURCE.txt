@@ -1,3 +1,4 @@
 Source: https://github.com/benjitaylor/skills/tree/main/stageshow
 Commit: 299140f (main, fetched 2026-12-01)
-License: MIT (see LICENSE). App icons in assets/app-icons.ts and brand marks in kit/brands are NOT MIT; do not ship them in Gearlivo.
+License: MIT (see LICENSE).
+2026-12-03: removed assets/app-icons.ts and kit/brands/ (not MIT / third-party marks); references patched.

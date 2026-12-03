@@ -579,7 +579,7 @@ function detectInventedMark({ root, specimen }) {
     const row = tile.parentElement
     const words = row ? (row.textContent || '').replace(t, ' ') : ''
     const hit = words.match(BRANDS)
-    if (hit) { out.push(`invented mark: a "${t}" tile in a brand color stands beside "${hit[0]}", a real company; a real name takes its real mark from kit/brands, or the scene names a company the kit has or a fictional one with the neutral initial tile`); break }
+    if (hit) { out.push(`invented mark: a "${t}" tile in a brand color stands beside "${hit[0]}", a real company; use a fictional company name with the neutral initial tile, or the project's own logo`); break }
   }
   return out
 }

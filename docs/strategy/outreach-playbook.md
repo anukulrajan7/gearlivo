@@ -419,6 +419,8 @@ Also track by hand: open-to-trial path via the free tools (landing analytics), t
 
 ## 12. 16-week calendar (matches the launch date)
 
+> Superseded 2026-12-03 (founder): launch re-planned to mid-January 2027 (docs/specs/PLAN.md H-37). The calendar below is the original plan; shift each week by the same offset once the launch date is set (to re-date).
+
 **Launch = Monday 2026-12-28 (start of week 9)**, about 2 months after today (2026-10-29). "Two months after launch" ends around 2027-02-28, just after week 16. Weeks start on Mondays. Founder time is about 6 to 8 hours a week (market-and-gtm §5.7).
 
 | Wk | Starts | Phase | Outreach tasks | Gate |

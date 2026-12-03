@@ -39,3 +39,11 @@ We want a Linear-like feel: instant reads and live updates. Field staff must wor
 ## Review question for the author
 
 > Why reject (rather than execute or replay) a reused `command_id` with a different payload? Describe a real Gearlivo bug each alternative would cause.
+
+## Amendment 2026-12-03 (founder): findings from the walking-skeleton spike
+
+Accepted by the founder on 2026-12-03 ([RESULT](../../../spikes/walking-skeleton/RESULT.md), problems 2 and 3, "Verify in spike" answer 3). The decision above is not rewritten; these three points refine it.
+
+- **Own uploader.** PowerSync does not upload local-only tables, so the `command_queue` table is uploaded by our own uploader to `POST /v1/commands/batch`, not by the PowerSync upload path.
+- **Sync Streams replace classic sync rules.** Read scope is defined with Sync Streams (edition 3), filtered by `auth.parameter('org_id')` from the token, not by classic sync rules. The leak tests (widening, wrong key, expired token, missing claim) still apply.
+- **Replication role under FORCE RLS.** Because `BYPASSRLS` is banned, the PowerSync replication role has its own `SELECT` policy on each replicated table; without it the first snapshot copies zero rows with no error. PowerSync warns `PSYNC_S1145` to use `BYPASSRLS`; that warning is accepted.

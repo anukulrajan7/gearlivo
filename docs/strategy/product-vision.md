@@ -84,7 +84,7 @@ The first six items are the employer non-overlap rules (guardrails §2.1). They 
 
 ### 8.1 Founder business goals (added Wave 7)
 
-> **First milestone (M2):** ₹20,000 a month **net** (MRR minus running costs) by about 2027-02-28, within 2 months of launching the 8-week cut (about 2026-12-29). That is roughly **12–20 paying orgs**, depending on running costs ([launch-scope §7.4](launch-scope.md#74-paying-orgs-needed-for-20000-net)).
+> **First milestone (M2):** ₹20,000 a month **net** (MRR minus running costs) within 2 months of launching the 8-week cut (mid-January 2027 (re-planned 2026-12-03, founder)); the date is to re-date (was about 2027-02-28). That is roughly **12–20 paying orgs**, depending on running costs ([launch-scope §7.4](launch-scope.md#74-paying-orgs-needed-for-20000-net)).
 >
 > **Later goal (M3):** ₹1,00,000 monthly recurring revenue (MRR) from paying operators.
 

@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Avatar, Badge, Bar, BrandMark, Icon, Meter, Connector, Count, Stage, States, Text, Window, useReducedMotion } from '../../kit'
 import type { Act, Layout, Rect } from '../../kit'
-import { figma, notion, slack } from '../../assets/app-icons'
 import './bento.css'
 
 // The bar for a bento grid (references/bento.md): the features section of
@@ -333,11 +332,11 @@ function Approvals() {
 
 /* ---------------- Coding (diagram) ---------------- */
 
-// Real app icons, from the apps themselves (assets/app-icons.ts)
+// Neutral placeholder tiles, no third-party artwork
 const MERCHANTS = [
-  { name: 'Figma', icon: figma },
-  { name: 'Slack', icon: slack },
-  { name: 'Notion', icon: notion },
+  { name: 'Design' },
+  { name: 'Chat' },
+  { name: 'Docs' },
 ]
 
 function Coding() {
@@ -358,7 +357,7 @@ function Coding() {
                   <div className="kb-merchants">
                     {MERCHANTS.map((m) => (
                       <span key={m.name} className="kb-merchant" data-target={`m-${m.name}`}>
-                        <img className="kb-merchant-icon" src={m.icon} alt="" />
+                        <BrandMark name={m.name} size={22} className="kb-merchant-icon" />
                         <Text>{m.name}</Text>
                       </span>
                     ))}

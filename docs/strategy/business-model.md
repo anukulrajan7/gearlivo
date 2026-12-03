@@ -22,7 +22,7 @@
 
 ## 1. Revenue stream catalogue
 
-**Verdict:** **v1** = at launch (about 2026-12-29) · **v1.x** = within about 6 months, on its trigger · **later** = after G2 (10+ paying orgs) or spec promotion · **no**. **Effort:** S days · M 1–3 weeks part-time · L more. BIZ- IDs are in §4.
+**Verdict:** **v1** = at launch (mid-January 2027 (re-planned 2026-12-03, founder)) · **v1.x** = within about 6 months, on its trigger · **later** = after G2 (10+ paying orgs) or spec promotion · **no**. **Effort:** S days · M 1–3 weeks part-time · L more. BIZ- IDs are in §4.
 
 ### 1.1 Subscription tiers
 

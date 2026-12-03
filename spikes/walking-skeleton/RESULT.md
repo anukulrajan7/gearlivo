@@ -82,12 +82,15 @@ How to read the evidence: **[re-run]** = the main session ran it again. **[check
 
 - **2026-11-20 checkpoint (walking-skeleton half):** not met. The date has passed, so cto-review §8.6 says to re-plan for mid-January.
 - **ADRs to revisit:** 0004 (uploader is ours; Sync Streams replace sync rules; the replication SELECT policy) and 0007 (SQLCipher build untested). No change of approach is indicated so far.
-- **Changes to decide (founder; nothing edited yet):**
-  - `postgres-and-migrations.md` line 22: the `nullif` policy form.
-  - STD-DB-02: how Better Auth's tables, which have no `org_id`, are allowed.
-  - CMD-008: a rule rejection is stored in `command_log` in a second transaction, so a replay is stable.
-  - CMD-018: 401 retries after a token refresh instead of counting as a rejection.
-  - CMD-002: where the session is kept on the device.
+- **Changes decided (founder, 2026-12-03: yes to all):**
+  - `postgres-and-migrations.md` section 1.1 item 4: the `nullif` policy form. Now in the standard.
+  - STD-DB-02: closed list of Better Auth tables without `org_id`. Now in `docs/standards/postgres-and-migrations.md`.
+  - CMD-008: rule rejection stored in `command_log` in a second transaction. Now in `docs/specs/commands-and-sync/spec.md` (test CMT-008).
+  - CMD-018: 401 refreshes once and is not a rejection. Now in the same spec (test CMT-018).
+  - Session on the device: new CMD-055 (OS secure storage, never the local database; test CMT-055).
+  - ADR-0004: own uploader, Sync Streams, replication SELECT policy, PSYNC_S1145 accepted. Now "Amendment 2026-12-03" in `docs/architecture/adr/0004-sync-powersync-and-write-paths.md`.
+  - ADR-0012 is background only. Now shown so in the commands-and-sync header and CMD-033.
+  - Sign-out: CMD-029, CMD-050, new CMD-056, app-shell SHL-032 and SHL-S11 (tests CMT-029, CMT-050, CMT-056).
 - **Must build, already specified:** the sign-out warning (CMD-029, CMD-050) and the denied-command audit (CMD-021). Still to check against the specs: ending the session on the server at sign-out, and deleting the WAL with the database.
 - **Follow-up:** the real-phone step; SQLCipher; PgBouncer; key rotation.
 
