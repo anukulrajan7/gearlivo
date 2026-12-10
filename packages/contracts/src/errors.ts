@@ -16,6 +16,8 @@ const entries = [
   { code: 'ORG_MISMATCH', status: 403, title: 'Organization mismatch', copyKey: 'cmd.error.orgMismatch', retryable: false },
   { code: 'RESERVATION_CONFLICT', status: 409, title: 'Reservation conflict', copyKey: 'cmd.error.reservationConflict', retryable: false },
   { code: 'STALE_STATE', status: 409, title: 'Stale state', copyKey: 'cmd.error.staleState', retryable: false },
+  { code: 'SERIAL_DUPLICATE', status: 409, title: 'Serial already in use', copyKey: 'cat.error.serialDuplicate', retryable: false },
+  { code: 'MODEL_DUPLICATE', status: 409, title: 'Model already exists', copyKey: 'cat.error.modelDuplicate', retryable: false },
   { code: 'INVALID_TRANSITION', status: 409, title: 'Invalid transition', copyKey: 'cmd.error.invalidTransition', retryable: false },
   { code: 'COMMAND_EXPIRED', status: 410, title: 'Command expired', copyKey: 'cmd.error.commandExpired', retryable: false },
   { code: 'VALIDATION_FAILED', status: 422, title: 'Validation failed', copyKey: 'cmd.error.validationFailed', retryable: false },

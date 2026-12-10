@@ -4,3 +4,26 @@ export { batchRequestSchema, batchResponseSchema, commandEnvelopeSchema, command
 export type { BatchRequest, BatchResponse, CommandEnvelope, CommandResult } from './envelope.ts';
 export { errorCodes, errorEntry, errorRegistry, problemFor, problemSchema, problemTypeBase } from './errors.ts';
 export type { ErrorCode, ErrorEntry, FieldError, Problem, ProblemOptions } from './errors.ts';
+export {
+  assetCreateSchema,
+  assetMarkFoundSchema,
+  assetMarkLostSchema,
+  assetRetireSchema,
+  assetUpdateSchema,
+  catalogCategories,
+  labelGenerateSchema,
+  labelLayouts,
+  modelCreateSchema,
+  modelUpdateSchema,
+  retireReasons,
+} from './catalog-commands.ts';
+export type {
+  AssetCreate,
+  AssetMarkFound,
+  AssetMarkLost,
+  AssetRetire,
+  AssetUpdate,
+  LabelGenerate,
+  ModelCreate,
+  ModelUpdate,
+} from './catalog-commands.ts';

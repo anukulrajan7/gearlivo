@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { serve } from '@hono/node-server';
 import { Valkey } from 'iovalkey';
 import pg from 'pg';
@@ -5,6 +6,7 @@ import { buildServerApp } from './compose.ts';
 import { parseEnv } from './env.ts';
 import { createLogger } from './logger.ts';
 import { createCaptureEmail, createInMemoryMemberships, parseAuthConfig } from './modules/identity/auth/index.ts';
+import { createCatalogCommands } from './modules/catalog/index.ts';
 import { commandRegistry } from '@gearlivo/contracts';
 import { createCommandBook } from './pipeline/command-book.ts';
 
@@ -28,7 +30,7 @@ const server = buildServerApp({
   authConfig,
   email: createCaptureEmail(),
   memberships: createInMemoryMemberships(),
-  book: createCommandBook(commandRegistry, []),
+  book: createCommandBook(commandRegistry, createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } })),
   logger,
 });
 

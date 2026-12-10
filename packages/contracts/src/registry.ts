@@ -2,7 +2,16 @@ export const pathKinds = ['online-only', 'offline-capable', 'link-api', 'public-
 
 export type PathKind = (typeof pathKinds)[number];
 
-export const commandTypes = [] as const;
+export const commandTypes = [
+  'model.create',
+  'model.update',
+  'asset.create',
+  'asset.update',
+  'asset.retire',
+  'asset.markLost',
+  'asset.markFound',
+  'label.generate',
+] as const;
 
 export type CommandType = (typeof commandTypes)[number];
 
@@ -12,7 +21,16 @@ export function classifyCommands<const T extends string>(_types: readonly T[], k
   return kinds;
 }
 
-export const commandRegistry = classifyCommands(commandTypes, {});
+export const commandRegistry = classifyCommands(commandTypes, {
+  'model.create': 'online-only',
+  'model.update': 'online-only',
+  'asset.create': 'online-only',
+  'asset.update': 'online-only',
+  'asset.retire': 'online-only',
+  'asset.markLost': 'online-only',
+  'asset.markFound': 'online-only',
+  'label.generate': 'online-only',
+});
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;
 
