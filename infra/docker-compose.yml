@@ -1,0 +1,46 @@
+name: gearlivo
+
+services:
+  postgres:
+    image: postgres:17
+    command: ['postgres', '-c', 'wal_level=logical', '-c', 'max_wal_senders=10', '-c', 'max_replication_slots=10']
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: gearlivo
+    ports:
+      - '127.0.0.1:15432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d gearlivo']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:8
+    ports:
+      - '127.0.0.1:16379:6379'
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  powersync:
+    image: journeyapps/powersync-service:1.29.1
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ['start', '-r', 'unified']
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/powersync.yaml
+      POWERSYNC_REPL_PASSWORD: ${POWERSYNC_REPL_PASSWORD:?set POWERSYNC_REPL_PASSWORD in .env}
+    volumes:
+      - ./powersync/powersync.yaml:/config/powersync.yaml:ro
+    ports:
+      - '127.0.0.1:18080:8080'
+
+volumes:
+  postgres-data:

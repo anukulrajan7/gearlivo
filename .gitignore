@@ -28,3 +28,10 @@ target/
 # Spikes (throwaway code, never committed)
 spikes/rn-reusables-cli/app/
 spikes/walking-skeleton/app/
+
+# Turborepo / tooling caches
+.turbo/
+*.tsbuildinfo
+
+# Agent worktrees
+.claude/worktrees/

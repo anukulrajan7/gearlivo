@@ -1,0 +1,14 @@
+# Minimal placeholder. Sync Streams and client auth arrive with T6.
+# sslmode: disable is for local dev only (loopback Docker network). It must not ship: staging and production need TLS.
+replication:
+  connections:
+    - type: postgresql
+      uri: postgresql://powersync_repl:!env POWERSYNC_REPL_PASSWORD@postgres:5432/gearlivo
+      sslmode: disable
+
+storage:
+  type: postgresql
+  uri: postgresql://powersync_repl:!env POWERSYNC_REPL_PASSWORD@postgres:5432/gearlivo_powersync
+  sslmode: disable
+
+port: 8080

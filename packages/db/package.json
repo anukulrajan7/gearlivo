@@ -1,0 +1,25 @@
+{
+  "name": "@gearlivo/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0 && tsx src/cli/lint-migrations.ts",
+    "test": "vitest run",
+    "migrate": "tsx src/cli/migrate.ts"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@gearlivo/config": "workspace:*",
+    "@testcontainers/postgresql": "12.2.2",
+    "@types/pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  }
+}
