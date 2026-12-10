@@ -1,4 +1,4 @@
-import type { Clock, Role } from '@gearlivo/domain';
+import type { CanContext, Clock, PermissionKey, Role } from '@gearlivo/domain';
 import type pg from 'pg';
 import type { Authenticator } from './authenticator.ts';
 import type { CommandBook } from './command-book.ts';
@@ -11,7 +11,7 @@ export interface PipelineDeps {
   pool: pg.Pool;
   authenticator: Authenticator;
   book: CommandBook;
-  can: (role: Role, permission: string) => boolean;
+  can: (role: Role, permission: PermissionKey, context?: CanContext) => boolean;
   payloadHash: (payload: unknown) => string;
   clock: Clock;
   rateLimiter: RateLimiter;

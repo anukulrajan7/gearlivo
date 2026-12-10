@@ -1,11 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
-import { Valkey } from 'iovalkey';
-import { GenericContainer, Wait } from 'testcontainers';
-import type { StartedTestContainer } from 'testcontainers';
-import { createTestDatabase, startPostgres } from '@gearlivo/db/testing';
-import type { PostgresHandle, TestDatabase } from '@gearlivo/db/testing';
-import { vi } from 'vitest';
+import type { Valkey } from 'iovalkey';
+import { createTestDatabase } from '@gearlivo/db/testing';
+import type { TestDatabase } from '@gearlivo/db/testing';
+import { inject, vi } from 'vitest';
+import { connectTestValkey } from '../support/valkey.ts';
 import { createAuthConfig } from '../../src/modules/identity/auth/config.ts';
 import type { AuthConfig } from '../../src/modules/identity/auth/config.ts';
 import { createCaptureEmail } from '../../src/modules/identity/auth/adapters/capture-email.ts';
@@ -18,28 +17,11 @@ import type { AuthModule } from '../../src/modules/identity/auth/index.ts';
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 240_000 });
 
 export interface Infra {
-  postgres: PostgresHandle;
-  valkeyContainer: StartedTestContainer;
-  valkeyUrl: string;
-  stop(): Promise<void>;
+  postgres: { adminUrl: string; appPassword: string };
 }
 
-export async function startInfra(): Promise<Infra> {
-  const [postgres, valkeyContainer] = await Promise.all([
-    startPostgres(),
-    new GenericContainer('valkey/valkey:8')
-      .withExposedPorts(6379)
-      .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
-      .start(),
-  ]);
-  return {
-    postgres,
-    valkeyContainer,
-    valkeyUrl: `redis://${valkeyContainer.getHost()}:${String(valkeyContainer.getMappedPort(6379))}`,
-    stop: async () => {
-      await Promise.all([postgres.stop(), valkeyContainer.stop()]);
-    },
-  };
+export function sharedInfra(): Infra {
+  return { postgres: { adminUrl: inject('adminUrl'), appPassword: inject('appPassword') } };
 }
 
 export interface MutableClock {
@@ -65,8 +47,8 @@ export async function createHarness(infra: Infra, overrides: Partial<AuthConfig>
   appUrl.username = 'app_user';
   appUrl.password = infra.postgres.appPassword;
 
-  const valkey = new Valkey(infra.valkeyUrl);
-  await valkey.flushall();
+  const valkey = connectTestValkey();
+  await valkey.flushdb();
 
   let offsetMs = 0;
   const clock: MutableClock = {

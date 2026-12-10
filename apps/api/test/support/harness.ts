@@ -5,6 +5,7 @@ import type { CommandEnvelope } from '@gearlivo/contracts';
 import { classifyCommands } from '@gearlivo/contracts';
 import { createTestDatabase, seedTwoOrgs } from '@gearlivo/db/testing';
 import type { TestDatabase } from '@gearlivo/db/testing';
+import { can, payloadHash } from '@gearlivo/domain';
 import type { Clock, Role } from '@gearlivo/domain';
 import { createApp } from '../../src/app.ts';
 import { createLogger } from '../../src/logger.ts';
@@ -93,10 +94,10 @@ export interface HarnessOptions {
   rateLimits?: PipelineDeps['rateLimits'];
   rateLimitFailMode?: PipelineDeps['rateLimitFailMode'];
   poolSize?: number;
+  realDomain?: boolean;
 }
 
-export async function createHarness(options: HarnessOptions = {}): Promise<Harness> {
-  const db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword'), appPoolSize: options.poolSize ?? 12 });
+export async function createEffectTable(db: TestDatabase): Promise<void> {
   await db.admin.query(`
     CREATE TABLE platform.test_effect (
       org_id uuid NOT NULL,
@@ -112,6 +113,11 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
       WITH CHECK (org_id = nullif(current_setting('app.org_id', true), '')::uuid);
     GRANT SELECT, INSERT ON platform.test_effect TO app_user;
   `);
+}
+
+export async function createHarness(options: HarnessOptions = {}): Promise<Harness> {
+  const db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword'), appPoolSize: options.poolSize ?? 12 });
+  await createEffectTable(db);
 
   const logs = captureLogs();
   const steps: PipelineStep[] = [];
@@ -129,8 +135,8 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
       pool: db.app,
       authenticator: fakeAuthenticator(tokens),
       book: createCommandBook(fixtureRegistry, fixtureCommands),
-      can: testCan,
-      payloadHash: testPayloadHash,
+      can: options.realDomain ? can : testCan,
+      payloadHash: options.realDomain ? payloadHash : testPayloadHash,
       clock,
       rateLimiter: options.rateLimiter ?? allowAllLimiter,
       rateLimits: options.rateLimits,

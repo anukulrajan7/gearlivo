@@ -210,7 +210,7 @@ describe('CMD-021 / CMD-026 denied and logged', () => {
       'SELECT action, actor_id, permission, command_type FROM platform.audit_log WHERE command_id = $1',
       [env.command_id],
     );
-    expect(audit.rows).toEqual([{ action: 'command.denied', actor_id: userB, permission: 'test.write', command_type: 'test.effect.add' }]);
+    expect(audit.rows).toEqual([{ action: 'command.denied', actor_id: userB, permission: 'rental.createDraft', command_type: 'test.effect.add' }]);
     expect(await count(h.db, 'platform.audit_log', `command_id = '${ok.command_id}'`)).toBe(1);
     expect(await count(h.db, 'platform.command_log', `command_id = '${env.command_id}'`)).toBe(0);
     expect(await count(h.db, 'platform.test_effect', `label = 'denied-1'`)).toBe(0);

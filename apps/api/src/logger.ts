@@ -33,7 +33,7 @@ export const redactPaths = [
 export function createLogger(options: LoggerOptions = {}): Logger {
   const base = pino(
     {
-      level: options.level ?? 'info',
+      level: options.level ?? process.env['LOG_LEVEL'] ?? (process.env['VITEST'] ? 'silent' : 'info'),
       redact: { paths: redactPaths, censor: '[Redacted]' },
       serializers: { error: pino.stdSerializers.err },
     },

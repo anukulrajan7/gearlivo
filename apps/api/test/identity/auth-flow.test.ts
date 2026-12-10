@@ -1,25 +1,16 @@
 import { getAuthTables } from 'better-auth/db';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { createAuth } from '../../src/modules/identity/auth/create-auth.ts';
-import { createHarness, post, signIn, startInfra } from './harness.ts';
-import type { Harness, Infra } from './harness.ts';
+import { createHarness, post, signIn, sharedInfra } from './harness.ts';
+import type { Harness } from './harness.ts';
 import type { Problem } from '../../src/problem.ts';
 
-let infra: Infra;
 let h: Harness;
 let opened = false;
 
-beforeAll(async () => {
-  infra = await startInfra();
-});
-
-afterAll(async () => {
-  await infra.stop();
-});
-
 async function fresh(overrides: Parameters<typeof createHarness>[1] = {}) {
   if (opened) await h.close();
-  h = await createHarness(infra, overrides);
+  h = await createHarness(sharedInfra(), overrides);
   opened = true;
   return h;
 }

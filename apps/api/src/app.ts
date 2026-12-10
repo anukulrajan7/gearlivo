@@ -1,4 +1,5 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
+import type { Hono } from 'hono';
 import { problemFor } from '@gearlivo/contracts';
 import { createLogger } from './logger.ts';
 import type { Logger } from './logger.ts';
@@ -20,6 +21,7 @@ import { createOnError, problemResponse, resolveRequestId } from './problem.ts';
 export interface AppDeps {
   logger?: Logger;
   pipeline?: PipelineDeps;
+  authRoutes?: Hono;
 }
 
 const defaultMaxBodyBytes = 1_048_576;
@@ -48,6 +50,8 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
     app.use('/v1/*', orgMiddleware(deps.pipeline, logger));
   }
 
+  if (deps.authRoutes) app.use('/auth/*', bodyLimitMiddleware(deps.pipeline?.maxBodyBytes ?? defaultMaxBodyBytes));
+
   app.onError(createOnError(logger));
   app.notFound((c) =>
     problemResponse({
@@ -61,6 +65,7 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
     }),
   );
   app.get('/health', (c) => c.json({ status: 'ok' }, 200));
+  if (deps.authRoutes) app.route('/auth', deps.authRoutes);
   if (deps.pipeline) registerBatchRoute(app, deps.pipeline, logger);
   return app;
 }

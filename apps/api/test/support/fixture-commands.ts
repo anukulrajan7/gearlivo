@@ -13,7 +13,7 @@ const addSchema = z.object({
 
 const addRules = defineCommand({
   type: 'test.effect.add',
-  permission: 'test.write',
+  permission: 'rental.createDraft',
   schemaVersion: 3,
   schema: addSchema,
   rules: async ({ tx, input, outbox, commandId }) => {
@@ -27,7 +27,7 @@ const addRules = defineCommand({
 
 const offlineRules = defineCommand({
   type: 'test.effect.offline',
-  permission: 'test.write',
+  permission: 'rental.createDraft',
   schemaVersion: 1,
   schema: z.object({ label: z.string().min(1) }),
   rules: async ({ tx, input }) => {
@@ -39,7 +39,7 @@ const offlineRules = defineCommand({
 // A deliberately buggy handler: no org_id filter. RLS must still keep it inside the session org (CMD-032).
 const readRules = defineCommand({
   type: 'test.effect.read',
-  permission: 'test.read',
+  permission: 'report.read',
   schemaVersion: 1,
   schema: z.object({}),
   rules: async ({ tx }) => {

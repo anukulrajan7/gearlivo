@@ -1,6 +1,6 @@
 import type { ErrorCode, FieldError } from '@gearlivo/contracts';
 import { err, ok } from '@gearlivo/domain';
-import type { Clock, Result } from '@gearlivo/domain';
+import type { Clock, PermissionKey, Result } from '@gearlivo/domain';
 import type { z } from 'zod';
 import type { AuthenticatedActor } from './authenticator.ts';
 import type { Tx } from './db.ts';
@@ -40,14 +40,14 @@ export interface PreparedCommand {
 
 export interface AnyCommand {
   readonly type: string;
-  readonly permission: string;
+  readonly permission: PermissionKey;
   readonly schemaVersion: number;
   prepare(raw: unknown): Result<PreparedCommand, FieldError[]>;
 }
 
 export interface CommandSpec<S extends z.ZodType> {
   type: string;
-  permission: string;
+  permission: PermissionKey;
   schemaVersion: number;
   schema: S;
   rules: (context: CommandContext<z.output<S>>) => Promise<RuleResult>;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { classifyCommands } from '@gearlivo/contracts';
 import { err, ok } from '@gearlivo/domain';
+import type { PermissionKey } from '@gearlivo/domain';
 import { createApp } from '../src/app.ts';
 import { createLogger } from '../src/logger.ts';
 import { createCommandBook } from '../src/pipeline/command-book.ts';
@@ -9,7 +10,7 @@ import { defineCommand } from '../src/pipeline/define-command.ts';
 import { allowAllLimiter, captureLogs, fakeAuthenticator, fixtureRegistry, testCan, testPayloadHash } from './support/harness.ts';
 import { fixtureCommands } from './support/fixture-commands.ts';
 
-const noop = defineCommand({ type: 'a.create', permission: 'a.create', schemaVersion: 1, schema: z.object({}), rules: () => Promise.resolve(ok({})) });
+const noop = defineCommand({ type: 'a.create', permission: 'rental.createDraft', schemaVersion: 1, schema: z.object({}), rules: () => Promise.resolve(ok({})) });
 
 describe('registry and defineCommand', () => {
   it('CMT-004: a command whose type is not in the registry is refused when the book is built', () => {
@@ -28,7 +29,7 @@ describe('registry and defineCommand', () => {
   });
 
   it('STD-SEC-03: a command without a permission key cannot be defined', () => {
-    expect(() => defineCommand({ type: 'a.create', permission: '', schemaVersion: 1, schema: z.object({}), rules: () => Promise.resolve(err({ code: 'FORBIDDEN' })) })).toThrow(/permission/);
+    expect(() => defineCommand({ type: 'a.create', permission: '' as PermissionKey, schemaVersion: 1, schema: z.object({}), rules: () => Promise.resolve(err({ code: 'FORBIDDEN' })) })).toThrow(/permission/);
   });
 
   it('CMD-004: the fixture registry matches the fixture commands', () => {
@@ -57,7 +58,7 @@ describe('STD-API-24 middleware order', () => {
 describe('STD-API-40 logger', () => {
   it('STD-API-40: password, token, authorization and cookie are redacted by explicit path', () => {
     const logs = captureLogs();
-    const logger = createLogger({ destination: logs.destination });
+    const logger = createLogger({ level: 'info', destination: logs.destination });
     logger.info({ password: 'pw-secret', token: 'tok-secret', authorization: 'Bearer abc-secret', nested: { token: 'n-secret', cookie: 'c-secret' }, headers: { authorization: 'h-secret' }, org_id: 'keep-me' }, 'x');
     const text = JSON.stringify(logs.lines);
     for (const secret of ['pw-secret', 'tok-secret', 'abc-secret', 'n-secret', 'c-secret', 'h-secret']) expect(text).not.toContain(secret);

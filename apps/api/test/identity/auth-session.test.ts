@@ -1,26 +1,17 @@
 import { generateKeyPair, SignJWT, decodeJwt, decodeProtectedHeader } from 'jose';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { bearer, createHarness, getJwt, jwtFor, post, signIn, startInfra } from './harness.ts';
-import type { Harness, Infra } from './harness.ts';
+import { afterAll, describe, expect, it } from 'vitest';
+import { bearer, createHarness, getJwt, jwtFor, post, signIn, sharedInfra } from './harness.ts';
+import type { Harness } from './harness.ts';
 import type { Problem } from '../../src/problem.ts';
 
 const orgId = '00000000-0000-4000-8000-0000000000a1';
 
-let infra: Infra;
 let h: Harness;
 let opened = false;
 
-beforeAll(async () => {
-  infra = await startInfra();
-});
-
-afterAll(async () => {
-  await infra.stop();
-});
-
 async function fresh(overrides: Parameters<typeof createHarness>[1] = {}) {
   if (opened) await h.close();
-  h = await createHarness(infra, overrides);
+  h = await createHarness(sharedInfra(), overrides);
   opened = true;
   return h;
 }
@@ -143,7 +134,7 @@ describe('CMD-056 and WSP-029 sessions', () => {
     expect(await h.module.authenticate(bearer(token))).not.toBeNull();
 
     await h.db.admin.query(`UPDATE identity.session SET expires_at = now() - interval '1 second'`);
-    await h.valkey.flushall();
+    await h.valkey.flushdb();
     expect((await getJwt(h, user.sessionToken)).status).toBe(401);
     expect(await h.module.authenticate(bearer(token))).toBeNull();
   });
