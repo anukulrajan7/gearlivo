@@ -1,3 +1,4 @@
+export { authTablesWithoutOrgId } from './auth-tables.ts';
 export { findRlsCatalogViolations, tenantSchemas } from './catalog.ts';
 export type { Queryable } from './catalog.ts';
 export { lintMigration } from './lint/migration-lint.ts';

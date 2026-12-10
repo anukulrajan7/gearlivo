@@ -42,7 +42,7 @@ Full rules: [`docs/product/scope-and-guardrails.md`](docs/product/scope-and-guar
 - **Dependency direction:** `domain` imports no framework; `sdk` never imports `db`; apps never import each other.
 - **UI code** never calls `fetch` or SQL directly. It uses `packages/sdk` hooks only.
 - **Every write is a command** with a client-generated `command_id` (idempotency). Money, reservation and approval commands are online-only.
-- **Every write handler** follows this order: `can()` → validate → transaction (`SET LOCAL app.org_id` → rules → writes → outbox → command_log).
+- **Every write handler** follows this order (CMD-008): authenticate → org check → idempotency replay lookup (a replay by a different actor, or a different payload hash or type, is rejected `IDEMPOTENCY_KEY_REUSED`) → `can()` → validate → transaction (`SET LOCAL app.org_id` → rules → writes → outbox → command_log).
 - **Permissions:** defined in `packages/domain`. Never check roles by name in UI or handlers.
 - **Migrations:** new tables get `org_id`, `ENABLE` + `FORCE ROW LEVEL SECURITY`, and a policy, in the same migration. Exception (ADR-0019, accepted 2026-12-01): the closed list of platform tables named in ADR-0019 may have no `org_id`; each is read only by `platform_ops` and audited.
 - **PowerSync sync rules** are security code. Any change needs a matching leak test.

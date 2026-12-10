@@ -92,9 +92,9 @@ Wave 7 adds routes that do not run the CMD-008 staff pipeline (integration queue
 
 ## 2. The `defineCommand` skeleton
 
-AGENTS.md order: `can()` → validate → transaction (`SET LOCAL app.org_id` → rules → writes → outbox → `command_log`). The pipeline in CMD-008 also places the **idempotency lookup** before `can()`.
+Order (CMD-008, AGENTS.md): authenticate → org check → idempotency replay lookup (a replay by a different actor, or a different payload hash or type, is rejected `IDEMPOTENCY_KEY_REUSED`) → `can()` → validate → transaction (`SET LOCAL app.org_id` → rules → writes → outbox → `command_log`).
 
-**Point to confirm 1 (see README; STD-OQ-04).** AGENTS.md omits the lookup; CMD-008 puts it before `can()`. Research default: look up by `(org_id, command_id)`, store `actor_id` in `command_log`, and return a replay only to the same actor after `can()` passes. A different actor gets an `IDEMPOTENCY_KEY_REUSED`-style rejection. Until the founder decides, write the skeleton with the lookup as an isolated step so moving it is one line.
+**Point to confirm 1 (STD-OQ-04): resolved 2026-12-10 by the founder.** The lookup runs before `can()`, as in CMD-008. It is keyed `(org_id, command_id)`, and `command_log` stores `actor_id`. A replay by a different actor, or with a different payload hash or type, is rejected `IDEMPOTENCY_KEY_REUSED`.
 
 ```ts
 export const reserveAsset = defineCommand({

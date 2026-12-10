@@ -13,3 +13,20 @@ export function classifyCommands<const T extends string>(_types: readonly T[], k
 }
 
 export const commandRegistry = classifyCommands(commandTypes, {});
+
+export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;
+
+export function isPipelineKind(kind: PathKind): kind is PipelineKind {
+  return kind === 'online-only' || kind === 'offline-capable';
+}
+
+function isPathKind(value: unknown): value is PathKind {
+  return pathKinds.some((k) => k === value);
+}
+
+// Runtime twin of the type-level check, for registries built from data (CMD-004, CMD-051).
+export function assertRegistry(registry: Readonly<Record<string, unknown>>): void {
+  for (const [type, kind] of Object.entries(registry)) {
+    if (!isPathKind(kind)) throw new Error(`Command type ${type} has no valid path kind`);
+  }
+}

@@ -1,3 +1,4 @@
+import { authTablesWithoutOrgId } from '../auth-tables.ts';
 import { platformTablesWithoutOrgId } from '../platform-tables.ts';
 
 export interface LintViolation {
@@ -10,6 +11,10 @@ const phaseLine = /^--\s*phase:\s*(expand|migrate|contract)\s*$/;
 const requirementsLine = /^--\s*requirements:\s*(.+)$/;
 const requirementId = /\b(?:[A-Z]{2,6}-)+\d{2,4}\b/;
 const nullifForm = /nullif\(\s*current_setting\(\s*'app\.[a-z_]+'\s*,\s*true\s*\)\s*,\s*''\s*\)/g;
+
+function hasNoOrgId(table: string): boolean {
+  return platformTablesWithoutOrgId.includes(table) || authTablesWithoutOrgId.includes(table);
+}
 
 function normalise(name: string): string {
   return name.replace(/"/g, '').toLowerCase();
@@ -42,7 +47,7 @@ const tenantPredicate = squash("org_id = nullif(current_setting('app.org_id', tr
 function isTenantPolicyExempt(statement: string, table: string): boolean {
   const command = /\bFOR\s+(ALL|SELECT|INSERT|UPDATE|DELETE)\b/i.exec(statement)?.[1]?.toUpperCase() ?? 'ALL';
   const replicationRead = command === 'SELECT' && /\bTO\s+powersync_repl\b/i.test(statement);
-  return replicationRead || platformTablesWithoutOrgId.includes(table);
+  return replicationRead || hasNoOrgId(table);
 }
 
 function policyTable(statement: string): string {
@@ -63,7 +68,15 @@ function lintPolicy(statement: string, file: string): LintViolation[] {
   if (allSettings !== safeSettings) {
     violations.push({ rule: 'policy-form', file, message: "use nullif(current_setting('app.x', true), '')::uuid (STD-DB-02)" });
   }
-  if (!isTenantPolicyExempt(statement, policyTable(statement))) {
+  const table = policyTable(statement);
+  if (authTablesWithoutOrgId.includes(table)) {
+    for (const [name, clause] of [['USING', using], ['WITH CHECK', check]] as const) {
+      if (clause !== undefined && !squash(clause).includes("current_setting('app.auth_layer',true)")) {
+        violations.push({ rule: 'policy-form', file, message: `${name} on an auth table must be gated on app.auth_layer (STD-DB-02 Exception 2)` });
+      }
+    }
+  }
+  if (!isTenantPolicyExempt(statement, table)) {
     if (using !== undefined && !squash(using).includes(tenantPredicate)) {
       violations.push({ rule: 'policy-form', file, message: "USING must hold org_id = nullif(current_setting('app.org_id', true), '')::uuid (STD-DB-02)" });
     }
@@ -87,14 +100,14 @@ export function lintMigration(sql: string, file: string): LintViolation[] {
     violations.push({ rule: 'header-requirements', file, message: 'header needs "-- requirements:" with a requirement or ADR id (STD-DB-31)' });
   }
 
-  const code = sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, '');
+  const code = sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, '').replaceAll('"', '');
   const statements = code.split(';').map((s) => s.trim());
 
   const tableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w."]+)\s*\(/gi;
   for (const match of code.matchAll(tableRegex)) {
     const name = normalise(match[1] ?? '');
     const body = tableBody(code, match.index + match[0].length - 1);
-    if (!/(^|[\s,(])org_id\s/i.test(body) && !platformTablesWithoutOrgId.includes(name)) {
+    if (!/(^|[\s,(])org_id\s/i.test(body) && !hasNoOrgId(name)) {
       violations.push({ rule: 'org-id-column', file, message: `${name} has no org_id column (STD-DB-02)` });
     }
     const escaped = name.replace('.', '\\.');
@@ -110,7 +123,7 @@ export function lintMigration(sql: string, file: string): LintViolation[] {
     const hasTenantPolicy = tablePolicies.some((st) => squash(clauseAfter(st, /\bUSING\s*\(/i) ?? '').includes(tenantPredicate));
     if (tablePolicies.length === 0) {
       violations.push({ rule: 'policy-missing', file, message: `${name} has no CREATE POLICY` });
-    } else if (!platformTablesWithoutOrgId.includes(name) && !hasTenantPolicy) {
+    } else if (!hasNoOrgId(name) && !hasTenantPolicy) {
       violations.push({ rule: 'policy-missing', file, message: `${name} has no policy whose USING holds the tenant predicate (STD-DB-02)` });
     }
   }

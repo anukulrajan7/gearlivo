@@ -181,7 +181,7 @@ Each request runs inside a transaction that starts with `SET LOCAL app.org_id = 
 - **Hono on Node.** Express is not used.
 - Routes are defined with `@hono/zod-openapi` from `packages/contracts`. This gives request validation, an OpenAPI document (future public API, CFG-03) and AI tool schemas from one source.
 - The SDK calls the API through **Hono RPC (`hc`)** for end-to-end types. Route types are split per module to keep the IDE fast.
-- **Command handler skeleton:** authenticate → resolve org → `can()` → validate → transaction (`SET LOCAL` → rules → writes → outbox → command_log) → result.
+- **Command handler skeleton:** authenticate → resolve org → idempotency replay lookup → `can()` → validate → transaction (`SET LOCAL` → rules → writes → outbox → command_log) → result.
 - **Errors:** RFC 9457 problem+json with stable codes (`RESERVATION_CONFLICT`, `INVALID_TRANSITION`, `FORBIDDEN`, …).
 - **Versioning:** `/v1` prefix. Breaking changes require a new version.
 
@@ -212,7 +212,7 @@ The SDK is implemented independently. No code, design or internal spec is taken 
 
 - Sessions are stored in Postgres (source of truth) and cached in Valkey. Revocation deletes both, and access ends immediately.
 - Staff sign in with email OTP or magic link via Resend. SMS OTP is deferred: India requires TRAI DLT template registration.
-- The organizations plugin handles orgs, memberships and invites.
+- Orgs, memberships and invites live in Gearlivo's own org-scoped RLS tables; Better Auth keeps users, sessions, accounts, verification and JWKS only (amended 2026-12-10, founder; ADR-0006).
 - The API issues short-lived PowerSync JWTs signed with an asymmetric key and serves the JWKS.
 
 ### 9.2 Authorization — RBAC + ABAC

@@ -126,15 +126,15 @@ Lane 3 setup:
 
 ## 4. Blockers
 
-- **`asset.create` and `asset.markLost`** (CAT-007, 011, 022, 023) need the custody movement writer from rental-golden-path (GP-019), which is Draft. Writing a unit without a movement breaks PRD §5.1 #3. Two ways to unblock: approve GP-019 alone, or amend CAT-011 so asset-catalog writes the first `system` movement.
+- **`asset.create` and `asset.markLost`** (CAT-007, 011, 022, 023) needed the custody movement writer from rental-golden-path (GP-019), which is Draft. Writing a unit without a movement breaks PRD §5.1 #3. **Resolved 2026-12-10 (founder):** CAT-011 is amended so asset-catalog writes the first `system` movement itself. CAT-007, 011, 022 and 023 move into T5 scope. GP-019 later reuses the same movement table and writer.
 - **WSP-047/048 acceptance records** belong to LGL (Draft). `org.create` can ship with only the checkbox check, but it cannot go public that way.
 
 ## 5. Founder points
 
 1. **Review** of RLS, sync and idempotency code in each task (cto-review §8.6).
-2. **Idempotency order.** CMD-008 runs the replay lookup before `can()`; AGENTS.md lists `can()` first. The plan follows CMD-008 and rejects a replay by a different actor. Also to confirm: STD-OQ-04 and 05 (batch always answers 2xx) and STD-OQ-01 (zod only in contracts).
+2. **Idempotency order (resolved 2026-12-10, founder).** CMD-008 runs the replay lookup before `can()`; AGENTS.md lists `can()` first. The plan follows CMD-008 and rejects a replay by a different actor. Also to confirm: STD-OQ-04 and 05 (batch always answers 2xx) and STD-OQ-01 (zod only in contracts). AGENTS.md and the standards now follow CMD-008; STD-OQ-04 is resolved.
 3. **CMD-OQ-09:** offline sign-out ends the server session at inactivity expiry? This also needs WSP-OQ-03 (30 days mobile, 7 days web).
-4. **ADR-0006 amendment:** orgs, members and invites in our own RLS tables instead of the Better Auth organization plugin. Invite writes must share a transaction with the outbox and the audit log, and the team list must sync.
+4. **ADR-0006 amendment (resolved 2026-12-10, founder, Accepted):** orgs, members and invites in our own RLS tables instead of the Better Auth organization plugin. Invite writes must share a transaction with the outbox and the audit log, and the team list must sync.
 5. **Queue #108** (gate class for `org.create` and `member.resendInvite`) is open. #84, #102 and #103 still say "pending" although H-34 applied them. WSP-OQ-08 and 09 still read "Pending D-1/D-3".
 6. **Warehouse scope.** cto-review cut 4 limits warehouse users to assigned assets, but Appendix A gives them `asset.read`. The plan builds to the Approved spec.
 7. **Who owns the default stock location ("Main store")?** No spec owns the table.

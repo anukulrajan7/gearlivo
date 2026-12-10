@@ -111,7 +111,7 @@ Copy into the PR template (planned). Tick or write "n/a".
 2. **Tests first:** tests describe behaviour, use a real database where relevant, and tag IDs.
 3. **Tenant scope:** `org_id` on data; `SET LOCAL app.org_id` in the transaction; no cross-tenant read or unique key.
 4. **Permissions:** `can()` is present on every write handler, with the resource; no role-name checks in UI or handlers.
-5. **Write order:** `can()` → validate → transaction (`SET LOCAL` → rules → writes → outbox → `command_log`). Idempotency lookup order follows STD-OQ-04 (default).
+5. **Write order (CMD-008):** authenticate → org check → idempotency replay lookup → `can()` → validate → transaction (`SET LOCAL` → rules → writes → outbox → `command_log`). STD-OQ-04 resolved 2026-12-10 by the founder.
 6. **No UI fetch or SQL:** data only via `packages/sdk` hooks.
 7. **Boundaries:** no import breaks the table in [`typescript.md`](typescript.md); no `any`, `!`, `as`.
 8. **Money and dates:** paise only; org-timezone logic in domain only.

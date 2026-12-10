@@ -1,0 +1,184 @@
+import { Hono } from 'hono';
+import type { Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { z } from 'zod';
+import type { Clock } from '@gearlivo/domain';
+import { problemResponse } from '../../../problem.ts';
+import type { AuthConfig, SessionPlatform } from './config.ts';
+import type { AuthInstance } from './create-auth.ts';
+import type { EmailPort } from './ports.ts';
+import type { createCodeRequestLimiter } from './rate-limit.ts';
+import type { SessionStore } from './session-store.ts';
+
+export interface AuthRouteDeps {
+  authLayer: AuthInstance;
+  sessions: SessionStore;
+  limiter: ReturnType<typeof createCodeRequestLimiter>;
+  email: EmailPort;
+  config: AuthConfig;
+  clock: Clock;
+}
+
+const emailField = z.string().trim().toLowerCase().pipe(z.email().max(254));
+const deviceFields = {
+  platform: z.enum(['web', 'mobile']),
+  deviceId: z.string().trim().min(1).max(128),
+};
+const requestBody = z.object({ email: emailField });
+const verifyCodeBody = z.object({ email: emailField, code: z.string().regex(/^\d{6}$/), ...deviceFields });
+const verifyLinkBody = z.object({ token: z.string().min(16).max(256), ...deviceFields });
+
+const problemBase = 'https://gearlivo.com/problems';
+const requestIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
+
+function problem(c: Context, status: number, code: string, title: string, headers?: Record<string, string>): Response {
+  const incoming = c.req.header('x-request-id');
+  return problemResponse(
+    {
+      type: `${problemBase}/${code.toLowerCase()}`,
+      title,
+      status,
+      detail: title,
+      instance: new URL(c.req.url).pathname,
+      code,
+      request_id: incoming !== undefined && requestIdPattern.test(incoming) ? incoming : crypto.randomUUID(),
+    },
+    new Headers(headers),
+  );
+}
+
+export function createAuthRoutes(deps: AuthRouteDeps): Hono {
+  const { authLayer, sessions, limiter, email, config, clock } = deps;
+  const { auth } = authLayer;
+  const routes = new Hono();
+
+  routes.use(
+    bodyLimit({
+      maxSize: 4096,
+      onError: (c) => problem(c, 413, 'PAYLOAD_TOO_LARGE', 'Payload too large'),
+    }),
+  );
+
+  const invalidCode = (c: Context) => problem(c, 422, 'OTP_INVALID', 'That code or link did not work. Request a new one.');
+  const unauthenticated = (c: Context) => problem(c, 401, 'UNAUTHENTICATED', 'Authentication required');
+  const badRequest = (c: Context) => problem(c, 400, 'BAD_REQUEST', 'The request is not valid');
+
+  async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T> | undefined> {
+    const raw: unknown = await c.req.json().catch(() => undefined);
+    const parsed = schema.safeParse(raw);
+    return parsed.success ? parsed.data : undefined;
+  }
+
+  routes.post('/code/request', async (c) => {
+    const body = await parseBody(c, requestBody);
+    if (!body) return badRequest(c);
+
+    const limit = await limiter.hit(body.email);
+    if (!limit.allowed) {
+      return problem(c, 429, 'RATE_LIMITED', 'Too many requests', { 'retry-after': String(limit.retryAfterSeconds) });
+    }
+
+    const headers = c.req.raw.headers;
+    const collected = await authLayer.collectCodes(async () => {
+      await auth.api.sendVerificationOTP({ body: { email: body.email, type: 'sign-in' }, headers });
+      await auth.api.signInMagicLink({ body: { email: body.email }, headers });
+    });
+    if (collected.otp === undefined || collected.token === undefined) throw new Error('Better Auth did not issue both the code and the link');
+
+    await email.sendSignInEmail({
+      to: body.email,
+      code: collected.otp,
+      link: `${config.linkBaseUrl}?token=${encodeURIComponent(collected.token)}`,
+      expiresAt: new Date(clock.now().getTime() + config.codeLifetimeSeconds * 1000),
+    });
+    return c.json({ status: 'sent' }, 200);
+  });
+
+  async function finishSignIn(
+    c: Context,
+    device: { platform: SessionPlatform; deviceId: string },
+    run: () => Promise<{ headers: Headers; response: { user: { id: string; email: string } } }>,
+  ): Promise<Response> {
+    let result;
+    try {
+      result = await authLayer.withSignInRequest(
+        {
+          platform: device.platform,
+          deviceId: device.deviceId,
+          ipAddress: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(),
+          userAgent: c.req.header('user-agent'),
+        },
+        run,
+      );
+    } catch (error) {
+      if (!authLayer.isAPIError(error) || error.statusCode >= 500) throw error;
+      if (error.statusCode === 403) {
+        return problem(c, 429, 'RATE_LIMITED', 'Too many wrong codes', { 'retry-after': String(config.codeLifetimeSeconds) });
+      }
+      return invalidCode(c);
+    }
+    const sessionToken = result.headers.get('set-auth-token');
+    if (sessionToken === null) throw new Error('Better Auth returned no session credential');
+    const { rows } = await authLayer.pool.query<{ id: string; expires_at: Date }>(
+      'SELECT id, expires_at FROM identity.session WHERE user_id = $1 AND token = $2',
+      [result.response.user.id, decodeURIComponent(sessionToken).split('.')[0]],
+    );
+    const session = rows[0];
+    if (!session) throw new Error('The new session row was not found');
+    return c.json(
+      {
+        sessionToken,
+        user: { id: result.response.user.id, email: result.response.user.email },
+        session: { id: session.id, expiresAt: session.expires_at.toISOString() },
+      },
+      200,
+    );
+  }
+
+  routes.post('/code/verify', async (c) => {
+    const body = await parseBody(c, verifyCodeBody);
+    if (!body) return badRequest(c);
+    const headers = c.req.raw.headers;
+    return finishSignIn(c, body, () =>
+      auth.api.signInEmailOTP({ body: { email: body.email, otp: body.code }, headers, returnHeaders: true }),
+    );
+  });
+
+  routes.post('/magic-link/verify', async (c) => {
+    const body = await parseBody(c, verifyLinkBody);
+    if (!body) return badRequest(c);
+    const headers = c.req.raw.headers;
+    return finishSignIn(c, body, () => auth.api.magicLinkVerify({ query: { token: body.token }, headers, returnHeaders: true }));
+  });
+
+  async function currentSession(c: Context) {
+    try {
+      return await auth.api.getSession({ headers: c.req.raw.headers });
+    } catch (error) {
+      if (authLayer.isAPIError(error) && error.statusCode < 500) return null;
+      throw error;
+    }
+  }
+
+  routes.post('/token', async (c) => {
+    const current = await currentSession(c);
+    if (!current) return unauthenticated(c);
+    await sessions.touch(current.session.id);
+    const { token } = await auth.api.getToken({ headers: c.req.raw.headers });
+    return c.json({ token, expiresIn: config.jwtLifetimeSeconds }, 200);
+  });
+
+  routes.post('/sign-out', async (c) => {
+    const current = await currentSession(c);
+    if (!current) return unauthenticated(c);
+    await sessions.revoke(current.session.id);
+    return c.json({ status: 'signed_out' }, 200);
+  });
+
+  routes.get('/jwks', async (c) => {
+    const jwks = await auth.api.getJwks();
+    return c.json(jwks, 200, { 'cache-control': 'public, max-age=60' });
+  });
+
+  return routes;
+}

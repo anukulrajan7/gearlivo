@@ -31,10 +31,13 @@ export function problemResponse(problem: Problem, headers?: Headers): Response {
   return new Response(JSON.stringify(problem), { status: problem.status, headers: merged });
 }
 
+export function resolveRequestId(incoming: string | undefined): string {
+  return incoming !== undefined && safeRequestId.test(incoming) ? incoming : crypto.randomUUID();
+}
+
 export function createOnError(logger: Logger): ErrorHandler {
   return (error, c) => {
-    const incoming = c.req.header('x-request-id');
-    const requestId = incoming !== undefined && safeRequestId.test(incoming) ? incoming : crypto.randomUUID();
+    const requestId = resolveRequestId(c.req.header('x-request-id'));
     const instance = new URL(c.req.url).pathname;
 
     if (error instanceof HTTPException && error.status in knownStatuses) {
