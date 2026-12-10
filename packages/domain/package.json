@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@gearlivo/config": "workspace:*"
+    "@gearlivo/config": "workspace:*",
+    "fast-check": "4.11.0"
   }
 }
