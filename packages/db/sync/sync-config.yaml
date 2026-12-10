@@ -1,0 +1,51 @@
+config:
+  edition: 3
+
+streams:
+  org_state:
+    auto_subscribe: true
+    query: |
+      SELECT org_id AS id, org_id, name, kind, lifecycle_state, currency, timezone
+        FROM identity.organization
+       WHERE org_id = auth.parameter('org_id')
+         AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations' OR auth.parameter('role') = 'warehouse')
+
+  team:
+    auto_subscribe: true
+    query: |
+      SELECT id, org_id, user_id, email, display_name, preferred_locale, role, status, joined_at, removed_at
+        FROM identity.member
+       WHERE org_id = auth.parameter('org_id')
+         AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+
+  catalog:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, category, make, name, name_key, specs, extra_specs, required_accessories, archived_at, row_version, created_at, updated_at
+          FROM catalog.model
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations' OR auth.parameter('role') = 'warehouse')
+      - |
+        SELECT id, org_id, model_id, business_id, public_code, serial, serial_key, asset_tag, asset_tag_key, state, state_before_lost, lost_note, retire_reason, condition_grade, grade_verified_at, grade_source, purchase_date, warranty_end, specs, extra_specs, row_version, created_at, updated_at
+          FROM catalog.asset_unit
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations' OR auth.parameter('role') = 'warehouse')
+      - |
+        SELECT id, org_id, seq, subject_type, subject_id, kind, actor_id, command_id, occurred_at, before, after
+          FROM catalog.asset_event
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations' OR auth.parameter('role') = 'warehouse')
+      - |
+        SELECT id, org_id, seq, asset_id, from_custody_type, from_custody_ref, to_custody_type, to_custody_ref, method, actor_id, command_id, occurred_at, client_created_at
+          FROM catalog.movement
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations' OR auth.parameter('role') = 'warehouse')
+
+  asset_cost:
+    auto_subscribe: true
+    query: |
+      SELECT asset_id AS id, org_id, asset_id, purchase_cost_paise, updated_at
+        FROM catalog.asset_financial
+       WHERE org_id = auth.parameter('org_id')
+         AND auth.parameter('role') = 'owner'

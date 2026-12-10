@@ -1,5 +1,5 @@
-# Minimal placeholder. Sync Streams and client auth arrive with T6.
 # sslmode: disable is for local dev only (loopback Docker network). It must not ship: staging and production need TLS.
+# jwks_uri and audience point at the local API (AUTH_BASE_URL in .env.example). Production uses the public API URL over https.
 replication:
   connections:
     - type: postgresql
@@ -12,3 +12,11 @@ storage:
   sslmode: disable
 
 port: 8080
+
+sync_config:
+  path: /config/sync-config.yaml
+
+client_auth:
+  jwks_uri: http://host.docker.internal:3000/auth/jwks
+  audience:
+    - http://localhost:3000
