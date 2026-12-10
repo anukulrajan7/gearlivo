@@ -1,0 +1,11 @@
+# @gearlivo/db: How it works
+
+Migrations, the migration runner, lint and the Postgres test harness.
+
+- `migrations/*.sql`: forward-only SQL. Each starts with `-- phase:` and a `-- requirements:` line. `0001` creates the roles `migrator`, `app_user`, `powersync_repl` (all NOLOGIN, none with BYPASSRLS) and the schemas `identity`, `catalog`, `platform`.
+- `src/migrate.ts`: `runMigrations` applies unapplied files in name order, one transaction each, under an advisory lock, and records them in `public.schema_migrations`. CLI: `pnpm --filter @gearlivo/db migrate` (needs `MIGRATOR_DATABASE_URL`, a role that can create roles for 0001).
+- `src/lint/migration-lint.ts`: checks header, `org_id`, ENABLE and FORCE RLS, a policy, and the `nullif(current_setting(...))` form with explicit USING and WITH CHECK. Runs in `pnpm lint`.
+- `src/catalog.ts`: `findRlsCatalogViolations` finds tables without FORCE RLS or a policy.
+- `src/testing`: `startPostgres` (global setup) starts one Testcontainers Postgres 17, migrates a template database and gives `app_user` a test password. `createTestDatabase` copies that template per test file and connects as `app_user`. `withOrg(orgId, fn)` runs `fn` in a transaction with `set_config('app.org_id', ..., true)` (STD-DB-05). `seedTwoOrgs()` returns two org ids.
+
+Run its tests (Docker must be running): `pnpm --filter @gearlivo/db test`.
