@@ -4,7 +4,15 @@ import { parseEnv } from '../src/env.ts';
 import type { Problem } from '../src/problem.ts';
 
 function appThatThrows(error: unknown, logged: Record<string, unknown>[] = []) {
-  const app = createApp({ logger: { error: (entry) => logged.push(entry) } });
+  const app = createApp({
+    logger: {
+      info: () => undefined,
+      warn: () => undefined,
+      error: (entry) => {
+        logged.push(entry);
+      },
+    },
+  });
   app.get('/boom', () => {
     throw error;
   });

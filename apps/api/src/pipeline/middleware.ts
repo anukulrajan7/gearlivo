@@ -1,0 +1,93 @@
+import { createHash } from 'node:crypto';
+import type { MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
+import { secureHeaders } from 'hono/secure-headers';
+import type { Logger } from '../logger.ts';
+import { resolveRequestId } from '../problem.ts';
+import type { AppEnv } from './context.ts';
+import type { PipelineDeps } from './deps.ts';
+import { defaultRateLimits, enforceLimit } from './rate-limit.ts';
+
+type Middleware = MiddlewareHandler<AppEnv>;
+
+// Hono keeps the handler function, so the name is how the order test reads the chain (STD-API-24).
+function named(name: string, handler: Middleware): Middleware {
+  Object.defineProperty(handler, 'name', { value: name });
+  return handler;
+}
+
+export function requestIdMiddleware(): Middleware {
+  return named('request-id', async (c, next) => {
+    const requestId = resolveRequestId(c.req.header('x-request-id'));
+    c.set('requestId', requestId);
+    c.header('x-request-id', requestId);
+    await next();
+  });
+}
+
+export function loggerMiddleware(logger: Logger): Middleware {
+  return named('logger', async (c, next) => {
+    const started = performance.now();
+    await next();
+    logger.info({ request_id: c.get('requestId'), method: c.req.method, path: new URL(c.req.url).pathname, status: c.res.status, latency_ms: Math.round(performance.now() - started) }, 'request');
+  });
+}
+
+export function secureHeadersMiddleware(): Middleware {
+  return named('secure-headers', secureHeaders());
+}
+
+export function corsMiddleware(origins: readonly string[]): Middleware {
+  return named('cors', cors({ origin: [...origins] }));
+}
+
+export function bodyLimitMiddleware(maxSize: number): Middleware {
+  return named(
+    'body-limit',
+    bodyLimit({
+      maxSize,
+      onError: () => {
+        throw new HTTPException(413);
+      },
+    }),
+  );
+}
+
+function credentialFingerprint(request: Request): string {
+  const credential = request.headers.get('authorization') ?? request.headers.get('cookie') ?? 'none';
+  return createHash('sha256').update(credential).digest('hex').slice(0, 32);
+}
+
+// Before auth, so a flood of bad credentials costs a counter and not a session lookup. The IP is never used or stored.
+export function rateLimitMiddleware(deps: PipelineDeps, logger: Logger): Middleware {
+  const limit = { ...defaultRateLimits, ...deps.rateLimits }.credentialPerMinute;
+  return named('rate-limit', async (c, next) => {
+    await enforceLimit(deps.rateLimiter, deps.rateLimitFailMode ?? 'open', logger, `cred:${credentialFingerprint(c.req.raw)}`, limit);
+    await next();
+  });
+}
+
+// A failed authentication is a 401 for the whole request and is never stored as a command rejection (CMD-018).
+export function authMiddleware(deps: PipelineDeps): Middleware {
+  return named('auth', async (c, next) => {
+    deps.trace?.('authenticate');
+    const actor = await deps.authenticator.authenticate(c.req.raw);
+    if (!actor) throw new HTTPException(401);
+    c.set('actor', actor);
+    await next();
+  });
+}
+
+// The session's active organization is the only org a command may touch; per-actor and per-org limits (RB-17, RB-18, CMD-025).
+export function orgMiddleware(deps: PipelineDeps, logger: Logger): Middleware {
+  const limits = { ...defaultRateLimits, ...deps.rateLimits };
+  return named('org', async (c, next) => {
+    const actor = c.get('actor');
+    const mode = deps.rateLimitFailMode ?? 'open';
+    await enforceLimit(deps.rateLimiter, mode, logger, `actor:${actor.orgId}:${actor.userId}`, limits.actorPerMinute);
+    await enforceLimit(deps.rateLimiter, mode, logger, `org:${actor.orgId}`, limits.orgPerMinute);
+    await next();
+  });
+}

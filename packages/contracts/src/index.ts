@@ -1,2 +1,6 @@
-export { classifyCommands, commandRegistry, commandTypes, pathKinds } from './registry.ts';
-export type { CommandRegistry, CommandType, PathKind } from './registry.ts';
+export { assertRegistry, classifyCommands, commandRegistry, commandTypes, isPipelineKind, pathKinds } from './registry.ts';
+export type { CommandRegistry, CommandType, PathKind, PipelineKind } from './registry.ts';
+export { batchRequestSchema, batchResponseSchema, commandEnvelopeSchema, commandResultSchema, maxBatchSize } from './envelope.ts';
+export type { BatchRequest, BatchResponse, CommandEnvelope, CommandResult } from './envelope.ts';
+export { errorCodes, errorEntry, errorRegistry, problemFor, problemSchema, problemTypeBase } from './errors.ts';
+export type { ErrorCode, ErrorEntry, FieldError, Problem, ProblemOptions } from './errors.ts';

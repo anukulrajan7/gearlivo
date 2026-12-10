@@ -1,0 +1,83 @@
+import { z } from 'zod';
+
+export interface ErrorEntry {
+  code: string;
+  status: number;
+  title: string;
+  copyKey: string;
+  retryable: boolean;
+}
+
+// Spec commands-and-sync section 5.2 owns this list. A code is added there first, then here (STD-API-21).
+// The three TRANSPORT codes at the end already existed in the T0 onError and are not in section 5.2 yet.
+const entries = [
+  { code: 'UNAUTHENTICATED', status: 401, title: 'Authentication required', copyKey: 'cmd.error.unauthenticated', retryable: false },
+  { code: 'FORBIDDEN', status: 403, title: 'Forbidden', copyKey: 'cmd.error.forbidden', retryable: false },
+  { code: 'ORG_MISMATCH', status: 403, title: 'Organization mismatch', copyKey: 'cmd.error.orgMismatch', retryable: false },
+  { code: 'RESERVATION_CONFLICT', status: 409, title: 'Reservation conflict', copyKey: 'cmd.error.reservationConflict', retryable: false },
+  { code: 'STALE_STATE', status: 409, title: 'Stale state', copyKey: 'cmd.error.staleState', retryable: false },
+  { code: 'INVALID_TRANSITION', status: 409, title: 'Invalid transition', copyKey: 'cmd.error.invalidTransition', retryable: false },
+  { code: 'COMMAND_EXPIRED', status: 410, title: 'Command expired', copyKey: 'cmd.error.commandExpired', retryable: false },
+  { code: 'VALIDATION_FAILED', status: 422, title: 'Validation failed', copyKey: 'cmd.error.validationFailed', retryable: false },
+  { code: 'IDEMPOTENCY_KEY_REUSED', status: 422, title: 'Idempotency key reused', copyKey: 'cmd.error.idempotencyKeyReused', retryable: false },
+  { code: 'UNSUPPORTED_VERSION', status: 426, title: 'Unsupported version', copyKey: 'cmd.error.unsupportedVersion', retryable: false },
+  { code: 'RATE_LIMITED', status: 429, title: 'Too many requests', copyKey: 'cmd.error.rateLimited', retryable: true },
+  { code: 'NOT_FOUND', status: 404, title: 'Not found', copyKey: 'common.notAvailable', retryable: false },
+  { code: 'OTP_INVALID', status: 422, title: 'Code not valid', copyKey: 'common.otp.invalid', retryable: false },
+  { code: 'BAD_REQUEST', status: 400, title: 'Bad request', copyKey: 'common.error.badRequest', retryable: false },
+  { code: 'PAYLOAD_TOO_LARGE', status: 413, title: 'Payload too large', copyKey: 'common.error.payloadTooLarge', retryable: false },
+  { code: 'INTERNAL', status: 500, title: 'Internal error', copyKey: 'common.error.internal', retryable: true },
+] as const satisfies readonly ErrorEntry[];
+
+export const errorRegistry: readonly ErrorEntry[] = entries;
+
+export const errorCodes = entries.map((e) => e.code);
+
+export type ErrorCode = (typeof entries)[number]['code'];
+
+export const problemTypeBase = 'https://gearlivo.com/problems';
+
+export const problemSchema = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number().int(),
+  detail: z.string(),
+  instance: z.string(),
+  code: z.string(),
+  request_id: z.string(),
+  field_errors: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
+});
+
+export type Problem = z.infer<typeof problemSchema>;
+
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
+export interface ProblemOptions {
+  instance: string;
+  requestId: string;
+  detail?: string;
+  fieldErrors?: readonly FieldError[];
+}
+
+export function errorEntry(code: ErrorCode): ErrorEntry {
+  const found = entries.find((e) => e.code === code);
+  if (!found) throw new Error(`Unknown error code ${code}`);
+  return found;
+}
+
+export function problemFor(code: ErrorCode, options: ProblemOptions): Problem {
+  const entry = errorEntry(code);
+  return {
+    type: `${problemTypeBase}/${code.toLowerCase()}`,
+    title: entry.title,
+    status: entry.status,
+    detail: options.detail ?? entry.title,
+    instance: options.instance,
+    code,
+    request_id: options.requestId,
+    ...(options.fieldErrors && options.fieldErrors.length > 0 ? { field_errors: [...options.fieldErrors] } : {}),
+  };
+}
