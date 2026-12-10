@@ -4,3 +4,48 @@ export { batchRequestSchema, batchResponseSchema, commandEnvelopeSchema, command
 export type { BatchRequest, BatchResponse, CommandEnvelope, CommandResult } from './envelope.ts';
 export { errorCodes, errorEntry, errorRegistry, problemFor, problemSchema, problemTypeBase } from './errors.ts';
 export type { ErrorCode, ErrorEntry, FieldError, Problem, ProblemOptions } from './errors.ts';
+export {
+  assetCreateSchema,
+  assetMarkFoundSchema,
+  assetMarkLostSchema,
+  assetRetireSchema,
+  assetUpdateSchema,
+  catalogCategories,
+  labelGenerateSchema,
+  labelLayouts,
+  modelCreateSchema,
+  modelUpdateSchema,
+  retireReasons,
+} from './catalog-commands.ts';
+export type {
+  AssetCreate,
+  AssetMarkFound,
+  AssetMarkLost,
+  AssetRetire,
+  AssetUpdate,
+  LabelGenerate,
+  ModelCreate,
+  ModelUpdate,
+} from './catalog-commands.ts';
+export {
+  approvalPoints,
+  approvalPolicyUpdateSchema,
+  fleetSizeBands,
+  lifecycleReasons,
+  locales,
+  memberAcceptInviteSchema,
+  memberChangeRoleSchema,
+  memberInviteIdSchema,
+  memberInviteSchema,
+  memberLeaveSchema,
+  memberRemoveSchema,
+  memberRoles,
+  orgCreateSchema,
+  orgSettingsUpdateSchema,
+  profileUpdateSchema,
+  sessionRevokeSchema,
+  startChoices,
+  weekdays,
+  workingHoursSchema,
+} from './workspace.ts';
+export type { ApprovalPolicyPoints, OrgCreateInput } from './workspace.ts';

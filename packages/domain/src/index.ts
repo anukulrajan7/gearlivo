@@ -4,12 +4,16 @@ export { APPROVE_KEYS, PERMISSION_KEYS, PLATFORM_ROLES, ROLES, getPermissionCell
 export type { ApproveKey, PermissionCell, PermissionKey, PlatformKey, PlatformRole, ScopeRule } from './permission-matrix.ts';
 export { GATE_CLASSES, ORG_STATES, checkGateRegistry, evaluateGate, gateVerdict } from './lifecycle-gate.ts';
 export type { GateClass, GateClassMissing, GateOptions, GateVerdict, LifecycleBlocked, OrgState } from './lifecycle-gate.ts';
+export { LIFECYCLE_REASONS, nextLifecycleState } from './lifecycle-transition.ts';
+export type { InvalidLifecycleTransition, LifecycleReason, LifecycleTransitionInput } from './lifecycle-transition.ts';
 export { ASSET_STATES, foundTarget, transitionAsset } from './asset-state.ts';
 export type { AssetState, InvalidTransition } from './asset-state.ts';
 export { normalizeSerial } from './serial.ts';
 export type { NormalizedSerial, SerialInvalid } from './serial.ts';
 export { CROCKFORD_ALPHABET, PUBLIC_CODE_LENGTH, generatePublicCode, isPublicCode } from './public-code.ts';
 export type { RandomSourceShort } from './public-code.ts';
+export { modelNameKey, normalizeAssetTag } from './catalog-keys.ts';
+export type { AssetTagInvalid, NormalizedAssetTag } from './catalog-keys.ts';
 export { formatBusinessId, parseBusinessId } from './business-id.ts';
 export type { BusinessIdInvalid } from './business-id.ts';
 export { CATEGORIES, MAX_EXTRA_SPECS, validateSpecs } from './spec-attributes.ts';
