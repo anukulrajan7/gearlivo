@@ -94,6 +94,31 @@ describe('team list and org state', () => {
     }
   });
 
+  it('WSP-036: operations receives names, roles and status of its own org team but never a member email', async () => {
+    const device = await deviceFor('operations', orgA);
+    await settled(device, 'operations');
+    const members = await device.rows('member');
+    expect(members.map((m) => m['role']).sort()).toEqual(['operations', 'owner', 'technician', 'warehouse']);
+    expect(members.map((m) => m['display_name']).sort()).toEqual(['operations of orga', 'owner of orga', 'technician of orga', 'warehouse of orga']);
+    expect(members.every((m) => m['status'] === 'active')).toBe(true);
+    expect(members.map((m) => m['email'] ?? null)).toEqual([null, null, null, null]);
+    expect(members.map((m) => m['preferred_locale'] ?? null)).toEqual([null, null, null, null]);
+
+    const emails = [markers.orgA.email, 'operations-orga@marker.test', 'warehouse-orga@marker.test', 'technician-orga@marker.test'];
+    const raw = device.rawBytes();
+    expect(findStrings(raw, emails)).toEqual([]);
+    expect(findStrings(raw, ['of orga'])).toEqual(['of orga']);
+  });
+
+  it('WSP-036: the owner still receives every member email, so the email scan above is a real positive control', async () => {
+    const device = await deviceFor('owner', orgA);
+    await settled(device, 'owner');
+    const members = await device.rows('member');
+    const emails = [markers.orgA.email, 'operations-orga@marker.test', 'warehouse-orga@marker.test', 'technician-orga@marker.test'];
+    expect(members.map((m) => m['email']).sort()).toEqual([...emails].sort());
+    expect(findStrings(device.rawBytes(), emails)).toEqual(emails);
+  });
+
   it('WST-014: the team list does not reach warehouse or technician', async () => {
     for (const role of ['warehouse', 'technician'] as const) {
       const device = await deviceFor(role, orgA);

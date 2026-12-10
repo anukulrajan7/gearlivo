@@ -32,7 +32,7 @@ Think of a mail room. Every letter (a database row) is stamped with an org. The 
 | Table | Who receives it | Columns left out |
 |---|---|---|
 | `identity.organization` | owner, operations, warehouse | contact email, phone, working hours, flags |
-| `identity.member` | owner, operations | none are secret; invites are not published |
+| `identity.member` | owner (stream `team_owner`), operations (stream `team_operations`) | owner gets all columns. Operations gets names, roles and status only (WSP-036, spec section 3): no email, locale, joined or removed dates. Invites are not published |
 | `catalog.model`, `asset_unit`, `asset_event`, `movement` | owner, operations, warehouse | none |
 | `catalog.asset_financial` | owner only (`asset.cost.read`) | none |
 | technician | nothing yet | all |
