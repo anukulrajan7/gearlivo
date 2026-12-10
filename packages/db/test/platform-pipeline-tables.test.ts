@@ -24,7 +24,41 @@ const seeds: Record<string, (org: string, n: number) => { sql: string; values: u
   }),
 };
 
-const appendOnly = new Set(['platform.command_log', 'platform.audit_log']);
+const modelCte = (org: string, n: number) =>
+  `m AS (INSERT INTO catalog.model (org_id, category, make, name, name_key) VALUES ('${org}', 'laptop', 'Dell', 'Latitude ${String(n)}', 'dell|' || gen_random_uuid()::text) RETURNING org_id, id)`;
+
+const unitCte = (org: string, n: number) =>
+  `${modelCte(org, n)}, u AS (
+     INSERT INTO catalog.asset_unit (org_id, model_id, business_id, public_code, serial, serial_key, state, condition_grade, grade_source)
+     SELECT org_id, id, 'GL-' || (floor(random() * 900000000) + 100000000)::bigint, upper(substr(md5(random()::text || clock_timestamp()::text), 1, 10)), 'SER-' || md5(random()::text), upper(md5(random()::text)), 'available', 'A', 'catalog' FROM m
+     RETURNING org_id, id)`;
+
+const catalogSeeds: Record<string, (org: string, n: number) => { sql: string; values: unknown[] }> = {
+  'catalog.model': (org, n) => ({ sql: `WITH ${modelCte(org, n)} SELECT 1`, values: [] }),
+  'catalog.asset_unit': (org, n) => ({ sql: `WITH ${unitCte(org, n)} SELECT 1`, values: [] }),
+  'catalog.asset_financial': (org, n) => ({
+    sql: `WITH ${unitCte(org, n)} INSERT INTO catalog.asset_financial (org_id, asset_id, purchase_cost_paise) SELECT org_id, id, 1000 FROM u`,
+    values: [],
+  }),
+  'catalog.asset_counter': (org, n) => ({
+    sql: `INSERT INTO catalog.asset_counter (org_id, last_value) VALUES ($1, $2)
+          ON CONFLICT (org_id) DO UPDATE SET last_value = excluded.last_value`,
+    values: [org, n],
+  }),
+  'catalog.asset_event': (org, n) => ({
+    sql: `INSERT INTO catalog.asset_event (org_id, subject_type, subject_id, kind, actor_id, command_id, after)
+          VALUES ($1, 'asset', gen_random_uuid(), 'asset_created', $2, gen_random_uuid(), jsonb_build_object('n', $3::int))`,
+    values: [org, actor, n],
+  }),
+  'catalog.movement': (org, n) => ({
+    sql: `WITH ${unitCte(org, n)} INSERT INTO catalog.movement (org_id, asset_id, to_custody_type, method, actor_id, command_id)
+          SELECT org_id, id, 'stock_location', 'system', '${actor}', gen_random_uuid() FROM u`,
+    values: [],
+  }),
+};
+Object.assign(seeds, catalogSeeds);
+
+const appendOnly = new Set(['platform.command_log', 'platform.audit_log', 'catalog.asset_event', 'catalog.movement']);
 
 describe('platform pipeline tables', () => {
   let db: TestDatabase;
@@ -56,7 +90,9 @@ describe('platform pipeline tables', () => {
 
   it('STD-TEST-11: every table with an org_id column has a seed in this test (new tables must be added here)', () => {
     expect(tenantTables.filter((t) => seeds[t] === undefined)).toEqual([]);
-    expect(tenantTables).toEqual(expect.arrayContaining(['platform.command_log', 'platform.outbox', 'platform.audit_log']));
+    expect(tenantTables).toEqual(
+      expect.arrayContaining(['platform.command_log', 'platform.outbox', 'platform.audit_log', ...Object.keys(catalogSeeds)]),
+    );
   });
 
   it('STD-DB-02: the catalog has no table without FORCE RLS and a policy', async () => {

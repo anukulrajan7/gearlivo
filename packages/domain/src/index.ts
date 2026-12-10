@@ -10,6 +10,8 @@ export { normalizeSerial } from './serial.ts';
 export type { NormalizedSerial, SerialInvalid } from './serial.ts';
 export { CROCKFORD_ALPHABET, PUBLIC_CODE_LENGTH, generatePublicCode, isPublicCode } from './public-code.ts';
 export type { RandomSourceShort } from './public-code.ts';
+export { modelNameKey, normalizeAssetTag } from './catalog-keys.ts';
+export type { AssetTagInvalid, NormalizedAssetTag } from './catalog-keys.ts';
 export { formatBusinessId, parseBusinessId } from './business-id.ts';
 export type { BusinessIdInvalid } from './business-id.ts';
 export { CATEGORIES, MAX_EXTRA_SPECS, validateSpecs } from './spec-attributes.ts';
