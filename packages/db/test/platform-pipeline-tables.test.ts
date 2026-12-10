@@ -22,9 +22,37 @@ const seeds: Record<string, (org: string, n: number) => { sql: string; values: u
           VALUES ($1, $2, 'command.denied', 'test.noop', $3, 'req-1')`,
     values: [org, actor, `reason-${String(n)}`],
   }),
+  'identity.organization': (org) => ({
+    sql: `INSERT INTO identity.organization (org_id, name, timezone, business_contact_email, lifecycle_state, created_by)
+          VALUES ($1, 'Seed org', 'Asia/Kolkata', 'seed@example.test', 'trial', $2)
+          ON CONFLICT (org_id) DO UPDATE SET name = EXCLUDED.name`,
+    values: [org, actor],
+  }),
+  'identity.member': (org, n) => ({
+    sql: `INSERT INTO identity.member (org_id, user_id, email, display_name, role)
+          VALUES ($1, gen_random_uuid(), $2, 'Seed member', 'owner')`,
+    values: [org, `seed-${String(n)}@example.test`],
+  }),
+  'identity.invite': (org, n) => ({
+    sql: `INSERT INTO identity.invite (org_id, email, role, token_hash, invited_by, expires_at)
+          VALUES ($1::uuid, $2, 'technician', encode(sha256(convert_to($1::uuid::text || $3::text, 'UTF8')), 'hex'), $4, now() + interval '7 days')`,
+    values: [org, `invitee-${String(n)}@example.test`, String(n), actor],
+  }),
+  'identity.approval_policy': (org, n) => ({
+    sql: `INSERT INTO identity.approval_policy (org_id, version, points, created_by) VALUES ($1, $2, '{}'::jsonb, $3)`,
+    values: [org, n, actor],
+  }),
+  'identity.org_lifecycle_event': (org) => ({
+    sql: `INSERT INTO identity.org_lifecycle_event (org_id, new_state, reason_code, requested_by) VALUES ($1, 'trial', 'trial_started', 'system')`,
+    values: [org],
+  }),
+  'identity.session_org': (org) => ({
+    sql: `INSERT INTO identity.session_org (org_id, session_id, user_id) VALUES ($1, gen_random_uuid(), $2)`,
+    values: [org, actor],
+  }),
 };
 
-const appendOnly = new Set(['platform.command_log', 'platform.audit_log']);
+const appendOnly = new Set(['platform.command_log', 'platform.audit_log', 'identity.approval_policy', 'identity.org_lifecycle_event']);
 
 describe('platform pipeline tables', () => {
   let db: TestDatabase;

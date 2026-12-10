@@ -2,7 +2,20 @@ export const pathKinds = ['online-only', 'offline-capable', 'link-api', 'public-
 
 export type PathKind = (typeof pathKinds)[number];
 
-export const commandTypes = [] as const;
+export const commandTypes = [
+  'org.create',
+  'member.invite',
+  'member.resendInvite',
+  'member.revokeInvite',
+  'member.acceptInvite',
+  'member.changeRole',
+  'member.remove',
+  'member.leave',
+  'org.settings.update',
+  'approvalPolicy.update',
+  'profile.update',
+  'session.revoke',
+] as const;
 
 export type CommandType = (typeof commandTypes)[number];
 
@@ -12,7 +25,20 @@ export function classifyCommands<const T extends string>(_types: readonly T[], k
   return kinds;
 }
 
-export const commandRegistry = classifyCommands(commandTypes, {});
+export const commandRegistry = classifyCommands(commandTypes, {
+  'org.create': 'online-only',
+  'member.invite': 'online-only',
+  'member.resendInvite': 'online-only',
+  'member.revokeInvite': 'online-only',
+  'member.acceptInvite': 'online-only',
+  'member.changeRole': 'online-only',
+  'member.remove': 'online-only',
+  'member.leave': 'online-only',
+  'org.settings.update': 'online-only',
+  'approvalPolicy.update': 'online-only',
+  'profile.update': 'online-only',
+  'session.revoke': 'online-only',
+});
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;
 
