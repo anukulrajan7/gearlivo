@@ -79,7 +79,7 @@ Renumbered from research §5. Each default is what the docs assume today. The fo
 | STD-OQ-01 | Allow zod in `packages/domain`? | Zod only in `contracts`; domain stays dependency-free and `contracts` wraps it | |
 | STD-OQ-02 | Own `Result` type or a library? | Own 20-line type, no library | |
 | STD-OQ-03 | Money type: `number` vs `bigint` | `bigint` in domain, string in JSON, `bigint` in DB; revisit after the Hermes spike | |
-| STD-OQ-04 | Idempotency lookup order and replay visibility | Lookup keyed `(org_id, command_id)`, store `actor_id`; a replay by a different actor gets an `IDEMPOTENCY_KEY_REUSED`-style rejection | |
+| STD-OQ-04 | Idempotency lookup order and replay visibility | Lookup keyed `(org_id, command_id)`, store `actor_id`; a replay by a different actor gets an `IDEMPOTENCY_KEY_REUSED`-style rejection | Resolved 2026-12-10 (founder): follow CMD-008; lookup before `can()`; a different actor, payload hash or type is rejected `IDEMPOTENCY_KEY_REUSED` |
 | STD-OQ-05 | Batch endpoint rejection model | Always 2xx with per-command results; 5xx only for temporary faults | |
 | STD-OQ-06 | React Compiler on? | Lint diagnostics now; compiler in web after the spike; in mobile only after the RNR/NativeWind spike passes | |
 | STD-OQ-07 | Boundary tooling | `no-restricted-imports` + `eslint-plugin-boundaries` for rules, `dependency-cruiser` for cycles, `turbo boundaries` informational only | |
@@ -93,7 +93,7 @@ Research §3 found no hard conflict with an Accepted ADR. These five need the fo
 
 | # | Point | Touches |
 |---|---|---|
-| 1 | One canonical order for the idempotency lookup versus `can()`; a replay must not reveal another actor's stored result (STD-OQ-04) | `docs/specs/commands-and-sync/spec.md` (CMD-008), [`AGENTS.md`](../../AGENTS.md) write-handler order, [ARCHITECTURE §7](../architecture/ARCHITECTURE.md) |
+| 1 | **Resolved 2026-12-10 (founder).** One canonical order for the idempotency lookup versus `can()`; a replay must not reveal another actor's stored result (STD-OQ-04) | `docs/specs/commands-and-sync/spec.md` (CMD-008), [`AGENTS.md`](../../AGENTS.md) write-handler order, [ARCHITECTURE §7](../architecture/ARCHITECTURE.md) |
 | 2 | The batch endpoint must answer 2xx with per-command `rejected` results; a whole-batch 4xx would block the PowerSync queue forever (STD-OQ-05) | [ADR-0004](../architecture/adr/0004-sync-powersync-and-write-paths.md), `docs/specs/commands-and-sync/spec.md` |
 | 3 | `turbo boundaries` is experimental, so ESLint rules and dependency-cruiser are the real enforcement (STD-OQ-07) | [ADR-0003](../architecture/adr/0003-modular-monolith-turborepo.md) |
 | 4 | A concurrent duplicate command returns the stored result (CMD-012), not 409 as the IETF draft suggests. A deliberate difference to document | `docs/specs/commands-and-sync/spec.md` (CMD-012), [ADR-0004](../architecture/adr/0004-sync-powersync-and-write-paths.md) |

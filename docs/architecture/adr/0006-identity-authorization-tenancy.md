@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-10-22
+- **Amended:** 2026-12-10 (founder, Accepted): orgs, memberships and invites live in Gearlivo's own org-scoped RLS tables, not the Better Auth organization plugin. Reason: the slice plan ([2026-12-08-slice-1-server](../../plans/2026-12-08-slice-1-server.md), founder point 4) needs invite writes in one transaction with the outbox and audit log, and a team list that syncs. Status stays Accepted.
 - **PRD drivers:** FND-01/02, CFG-02, ACT-04, CUS-04, VND-03, §5.1 #10, §5.2 "Vendor link forwarded", §9.2 tenant isolation + identity
 
 ## Context
@@ -19,7 +20,8 @@ Tenant leakage and unauthorized money or custody changes are High risks (PRD §8
 
 - Sessions are stored in Postgres and cached in Valkey. Revocation is immediate.
 - Email OTP or magic link via Resend. SMS OTP is deferred because it needs TRAI DLT registration.
-- The organizations plugin covers orgs, memberships and invites.
+- Orgs, memberships and invites live in Gearlivo's own org-scoped tables with `org_id` and `ENABLE` + `FORCE ROW LEVEL SECURITY` (amended 2026-12-10, founder). Invite writes then share one transaction with the outbox and the audit log, and the team list can sync. Better Auth keeps only users, sessions, accounts, verification and JWKS (email OTP, magic link, `jwt` plugin, ES256, 300 s). *Rejected:* the Better Auth organization plugin, because its tables cannot join our transaction or our sync rules.
+- Accepting an invite as a not-yet-member needs one narrow `SECURITY DEFINER` function. The founder reviews it when T4 builds it.
 - PowerSync JWTs are short-lived and asymmetric-signed; the API serves the JWKS.
 - *Rejected:* Clerk (hosted, per-user cost, less control); hand-rolled auth.
 
