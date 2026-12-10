@@ -1,0 +1,70 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inject, beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { createTestDatabase } from '../src/testing/index.ts';
+import type { TestDatabase } from '../src/testing/index.ts';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const syncConfig = readFileSync(path.join(here, '../sync/sync-config.yaml'), 'utf8');
+
+const publishedTables = [
+  'catalog.asset_event',
+  'catalog.asset_financial',
+  'catalog.asset_unit',
+  'catalog.model',
+  'catalog.movement',
+  'identity.member',
+  'identity.organization',
+];
+
+describe('sync config and publication', () => {
+  let db: TestDatabase;
+
+  beforeAll(async () => {
+    db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword') });
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it('STD-DB-37: the powersync publication holds exactly the tables the sync streams read', async () => {
+    const { rows } = await db.admin.query<{ name: string }>(
+      `SELECT schemaname || '.' || tablename AS name FROM pg_publication_tables WHERE pubname = 'powersync' ORDER BY 1`,
+    );
+    expect(rows.map((r) => r.name)).toEqual(publishedTables);
+    const streamed = [...syncConfig.matchAll(/FROM\s+([a-z_]+\.[a-z_]+)/g)].map((m) => m[1]).sort();
+    expect([...new Set(streamed)]).toEqual(publishedTables);
+  });
+
+  it('STD-DB-37: powersync_repl has a SELECT policy on every published table, and no other role gets one', async () => {
+    const { rows } = await db.admin.query<{ name: string; roles: string[] }>(
+      `SELECT schemaname || '.' || tablename AS name, roles::text[] AS roles FROM pg_policies WHERE policyname = 'powersync_repl_read' ORDER BY 1`,
+    );
+    expect(rows.map((r) => r.name)).toEqual(publishedTables);
+    for (const row of rows) expect(row.roles).toEqual(['powersync_repl']);
+  });
+
+  it('CMD-027: every stream filters on the org_id claim and a role claim, and never on client parameters', () => {
+    expect(syncConfig).not.toMatch(/subscription\.parameter|connection\.parameter|subscription\.parameters|connection\.parameters/);
+    const queries = syncConfig.split(/\n\s+(?:query:|- )\s*\|/).slice(1);
+    expect(queries.length).toBe(7);
+    for (const query of queries) {
+      expect(query).toContain("org_id = auth.parameter('org_id')");
+      expect(query).toContain("auth.parameter('role')");
+    }
+  });
+
+  it('CAT-037: purchase cost is read only by the owner stream and no stream selects it from another table', () => {
+    expect(syncConfig.match(/purchase_cost/g)?.length).toBe(1);
+    const cost = syncConfig.slice(syncConfig.indexOf('asset_cost:'));
+    expect(cost).toContain("auth.parameter('role') = 'owner'");
+    expect(cost).not.toContain('operations');
+    expect(cost).not.toContain('warehouse');
+  });
+
+  it('STD-TEST-13: no stream selects a token, a hash, a phone or a contact email', () => {
+    expect(syncConfig).not.toMatch(/token|hash|business_phone|business_contact_email|invite/);
+  });
+});

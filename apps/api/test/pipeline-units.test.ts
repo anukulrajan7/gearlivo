@@ -45,13 +45,31 @@ describe('STD-API-24 middleware order', () => {
         authenticator: fakeAuthenticator({}),
         book: createCommandBook(fixtureRegistry, fixtureCommands),
         can: testCan,
+        orgSettings: () => Promise.resolve({ operationsCanSetRates: false }),
         payloadHash: testPayloadHash,
         clock: { now: () => new Date() },
         rateLimiter: allowAllLimiter,
       },
     });
-    const names = app.routes.filter((r) => r.method === 'ALL').map((r) => r.handler.name);
-    expect(names).toEqual(['request-id', 'logger', 'secure-headers', 'cors', 'body-limit', 'rate-limit', 'auth', 'org']);
+    const names = (path: string) => app.routes.filter((r) => r.method === 'ALL' && (r.path === '/*' || r.path === path)).map((r) => r.handler.name);
+    expect(names('/v1/*')).toEqual(['request-id', 'logger', 'secure-headers', 'cors', 'body-limit', 'rate-limit', 'auth', 'org']);
+  });
+
+  it('STD-API-24: the user-scope route gets the body limit and the credential limit before its handler authenticates', () => {
+    const app = createApp({
+      pipeline: {
+        pool: undefined as never,
+        authenticator: fakeAuthenticator({}),
+        book: createCommandBook(fixtureRegistry, fixtureCommands),
+        can: testCan,
+        orgSettings: () => Promise.resolve({ operationsCanSetRates: false }),
+        payloadHash: testPayloadHash,
+        clock: { now: () => new Date() },
+        rateLimiter: allowAllLimiter,
+      },
+    });
+    const names = app.routes.filter((r) => r.method === 'ALL' && (r.path === '/*' || r.path === '/account/*')).map((r) => r.handler.name);
+    expect(names).toEqual(['request-id', 'logger', 'secure-headers', 'cors', 'body-limit', 'rate-limit']);
   });
 });
 

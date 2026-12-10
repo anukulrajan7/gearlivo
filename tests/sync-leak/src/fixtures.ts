@@ -1,0 +1,97 @@
+import type pg from 'pg';
+
+export const roles = ['owner', 'operations', 'warehouse', 'technician'] as const;
+export type Role = (typeof roles)[number];
+
+export const orgA = '00000000-0000-4000-8000-0000000000a1';
+export const orgB = '00000000-0000-4000-8000-0000000000b2';
+
+export const markers = {
+  orgA: { serial: 'SERIAL-ORGA-3KX', model: 'ModelOrgA-Marker', email: 'user-orga@marker.test', costPaise: 7311237 },
+  orgB: { serial: 'SERIAL-ORGB-7QZ', model: 'ModelOrgB-Marker', email: 'user-orgb@marker.test', costPaise: 9187654 },
+} as const;
+
+export function userIdFor(org: string, role: Role): string {
+  const orgDigit = org === orgA ? 'a' : 'b';
+  const roleDigit = String(roles.indexOf(role));
+  return `00000000-0000-4000-8000-00000000${orgDigit}${roleDigit}00`.slice(0, 36);
+}
+
+export const expectedCounts = {
+  owner: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 2 },
+  operations: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0 },
+  warehouse: { organization: 1, member: 0, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0 },
+  technician: { organization: 0, member: 0, model: 0, asset_unit: 0, asset_event: 0, movement: 0, asset_financial: 0 },
+} as const satisfies Record<Role, Record<string, number>>;
+
+export interface OrgMarkers {
+  serial: string;
+  model: string;
+  email: string;
+  costPaise: number;
+}
+
+function code(prefix: string, n: number): string {
+  return `${prefix}${String(n).padStart(10 - prefix.length, '0')}`;
+}
+
+export async function insertAsset(
+  db: pg.Pool,
+  input: { org: string; modelId: string; serial: string; businessId: string; publicCode: string; costPaise: number },
+): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
+    `INSERT INTO catalog.asset_unit (org_id, model_id, business_id, public_code, serial, serial_key, state, condition_grade, grade_source)
+     VALUES ($1, $2, $3, $4, $5, $6, 'available', 'A', 'catalog') RETURNING id`,
+    [input.org, input.modelId, input.businessId, input.publicCode, input.serial, input.serial.toLowerCase()],
+  );
+  const id = rows[0]?.id ?? '';
+  await db.query('INSERT INTO catalog.asset_financial (org_id, asset_id, purchase_cost_paise) VALUES ($1, $2, $3)', [input.org, id, input.costPaise]);
+  await db.query(
+    `INSERT INTO catalog.asset_event (org_id, subject_type, subject_id, kind, actor_id, command_id, after)
+     VALUES ($1, 'asset', $2, 'asset_created', $3, gen_random_uuid(), '{"purchase_cost_changed": true}'::jsonb)`,
+    [input.org, id, userIdFor(input.org, 'owner')],
+  );
+  await db.query(
+    `INSERT INTO catalog.movement (org_id, asset_id, to_custody_type, method, actor_id, command_id)
+     VALUES ($1, $2, 'stock_location', 'system', $3, gen_random_uuid())`,
+    [input.org, id, userIdFor(input.org, 'owner')],
+  );
+  return id;
+}
+
+export async function seedOrg(db: pg.Pool, org: string, name: string, m: OrgMarkers, codePrefix: string): Promise<string> {
+  await db.query(
+    `INSERT INTO identity.organization (org_id, name, lifecycle_state, timezone, business_contact_email, business_phone, created_by)
+     VALUES ($1, $2, 'trial', 'Asia/Kolkata', $3, $4, $5)`,
+    [org, name, `contact-${name}@private.test`, `PHONE-${name}`, userIdFor(org, 'owner')],
+  );
+  for (const role of roles) {
+    await db.query(
+      `INSERT INTO identity.member (org_id, user_id, email, display_name, role) VALUES ($1, $2, $3, $4, $5)`,
+      [org, userIdFor(org, role), role === 'owner' ? m.email : `${role}-${name}@marker.test`, `${role} of ${name}`, role],
+    );
+  }
+  const model = await db.query<{ id: string }>(
+    `INSERT INTO catalog.model (org_id, category, make, name, name_key) VALUES ($1, 'laptop', 'Dell', $2, $3) RETURNING id`,
+    [org, m.model, `dell|${m.model.toLowerCase()}`],
+  );
+  const modelId = model.rows[0]?.id ?? '';
+  for (const n of [1, 2]) {
+    const serial = n === 1 ? m.serial : `${m.serial}-2`;
+    await insertAsset(db, {
+      org,
+      modelId,
+      serial,
+      businessId: `GL-${String(n).padStart(6, '0')}`,
+      publicCode: code(codePrefix, n),
+      costPaise: m.costPaise + n - 1,
+    });
+  }
+  return modelId;
+}
+
+export async function seedTwoOrgs(db: pg.Pool): Promise<{ modelA: string; modelB: string }> {
+  const modelA = await seedOrg(db, orgA, 'orga', markers.orgA, 'A');
+  const modelB = await seedOrg(db, orgB, 'orgb', markers.orgB, 'B');
+  return { modelA, modelB };
+}

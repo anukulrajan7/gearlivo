@@ -6,7 +6,7 @@ import { createTestDatabase } from '@gearlivo/db/testing';
 import type { TestDatabase } from '@gearlivo/db/testing';
 import { payloadHash } from '@gearlivo/domain';
 import { buildServerApp } from '../../src/compose.ts';
-import type { ServerApp } from '../../src/compose.ts';
+import type { ServerApp, ServerDeps } from '../../src/compose.ts';
 import { createAuthConfig, createCaptureEmail } from '../../src/modules/identity/auth/index.ts';
 import type { CaptureEmail } from '../../src/modules/identity/auth/index.ts';
 import { createPostgresMemberships } from '../../src/modules/identity/auth/adapters/postgres-memberships.ts';
@@ -43,6 +43,7 @@ export interface WorkspaceHarness {
 
 export interface WorkspaceHarnessOptions {
   limits?: LimitsPort;
+  rateLimits?: ServerDeps['rateLimits'];
 }
 
 const json = { 'content-type': 'application/json' };
@@ -79,6 +80,7 @@ export async function createWorkspaceHarness(options: WorkspaceHarnessOptions = 
     databaseUrl: appUrl.toString(),
     authConfig: createAuthConfig({ secret: randomBytes(32).toString('hex'), baseUrl: 'http://localhost:3000', linkBaseUrl: 'https://app.example.test/auth/link' }),
     email,
+    rateLimits: options.rateLimits,
     memberships: createPostgresMemberships(db.app),
     workspace: { limits: options.limits ?? createUnlimitedLimits(), ids: { next: () => randomUUID() }, newInviteToken, inviteLinkBase: 'https://app.example.test/invite' },
   });

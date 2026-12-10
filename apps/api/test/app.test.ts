@@ -72,6 +72,12 @@ describe('parseEnv', () => {
     expect(parseEnv(valid)).toMatchObject({ PORT: 3000, NODE_ENV: 'development', LOG_LEVEL: 'info' });
   });
 
+  it('TRUST_PROXY is off by default and parses true or false only', () => {
+    expect(parseEnv(valid)).toMatchObject({ TRUST_PROXY: false, TRUST_PROXY_HOPS: 1 });
+    expect(parseEnv({ ...valid, TRUST_PROXY: 'true', TRUST_PROXY_HOPS: '2' })).toMatchObject({ TRUST_PROXY: true, TRUST_PROXY_HOPS: 2 });
+    expect(() => parseEnv({ ...valid, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
+  });
+
   it('names the bad field without echoing its value', () => {
     expect(() => parseEnv({ ...valid, DATABASE_URL: 'not-a-url-secret' })).toThrow(/DATABASE_URL/);
     expect(() => parseEnv({ ...valid, DATABASE_URL: 'not-a-url-secret' })).not.toThrow(/secret/);

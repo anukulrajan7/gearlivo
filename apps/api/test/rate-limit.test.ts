@@ -33,6 +33,7 @@ describe('CMD-025 rate limit across two API instances', () => {
         authenticator: fakeAuthenticator({ t: { userId: userA, orgId: orgA, role: 'owner' } }),
         book: createCommandBook(fixtureRegistry, fixtureCommands),
         can: testCan,
+        orgSettings: () => Promise.resolve({ operationsCanSetRates: false }),
         payloadHash: testPayloadHash,
         clock: { now: () => new Date('2026-12-10T12:00:00.000Z') },
         rateLimiter: createValkeyRateLimiter(client, prefix),
@@ -59,7 +60,7 @@ describe('CMD-025 rate limit across two API instances', () => {
   });
 
   it('STD-API-25: with Valkey down the command route fails open, and a fail-closed route answers 429 with Retry-After', async () => {
-    const base = { pool: h.db.app, authenticator: fakeAuthenticator({ t: { userId: userA, orgId: orgA, role: 'owner' } }), book: createCommandBook(fixtureRegistry, fixtureCommands), can: testCan, payloadHash: testPayloadHash, clock: { now: () => new Date('2026-12-10T12:00:00.000Z') }, rateLimiter: failing };
+    const base = { pool: h.db.app, authenticator: fakeAuthenticator({ t: { userId: userA, orgId: orgA, role: 'owner' } }), book: createCommandBook(fixtureRegistry, fixtureCommands), can: testCan, orgSettings: () => Promise.resolve({ operationsCanSetRates: false }), payloadHash: testPayloadHash, clock: { now: () => new Date('2026-12-10T12:00:00.000Z') }, rateLimiter: failing };
     const open = createApp({ pipeline: { ...base, rateLimitFailMode: 'open' } });
     const closed = createApp({ pipeline: { ...base, rateLimitFailMode: 'closed' } });
     expect((await post(open)).status).toBe(200);

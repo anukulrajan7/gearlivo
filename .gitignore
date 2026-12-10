@@ -35,3 +35,4 @@ spikes/walking-skeleton/app/
 
 # Agent worktrees
 .claude/worktrees/
+.vitest/

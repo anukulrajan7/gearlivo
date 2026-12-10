@@ -11,3 +11,5 @@ Migrations, the migration runner, lint and the Postgres test harness.
 Run its tests (Docker must be running): `pnpm --filter @gearlivo/db test`.
 
 Platform tables of the command pipeline (`0100` to `0102`): `platform.command_log` (primary key `(org_id, command_id)`, append-only, `payload` nullable for the retention job), `platform.outbox` (side effects written in the business transaction) and `platform.audit_log` (append-only, holds denied commands). All three have FORCE RLS and are not published to devices.
+
+Sync (`sync/sync-config.yaml`, migration `0400`): Sync Streams edition 3 for devices, and the `powersync` publication with a `powersync_repl` SELECT policy per published table. See `docs/explainers/sync-streams.md`. Leak tests live in `tests/sync-leak`.

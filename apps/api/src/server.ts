@@ -28,6 +28,7 @@ const server = buildServerApp({
   databaseUrl: env.DATABASE_URL,
   authConfig,
   email: createCaptureEmail(),
+  trustProxyHops: env.TRUST_PROXY ? env.TRUST_PROXY_HOPS : 0,
   extraCommands: createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }),
   memberships: createPostgresMemberships(pool),
   workspace: {

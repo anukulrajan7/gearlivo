@@ -2,7 +2,7 @@ import { err, ok } from '@gearlivo/domain';
 import { z } from 'zod';
 import { defineCommand } from '../../src/pipeline/define-command.ts';
 
-export const fixtureTypes = ['test.effect.add', 'test.effect.offline', 'test.effect.read'] as const;
+export const fixtureTypes = ['test.effect.add', 'test.effect.offline', 'test.effect.read', 'test.rates.manage'] as const;
 
 const addSchema = z.object({
   label: z.string().min(1),
@@ -48,4 +48,13 @@ const readRules = defineCommand({
   },
 });
 
-export const fixtureCommands = [addRules, offlineRules, readRules];
+// Guarded by a cell that depends on an organization setting: operations passes only with "operations can set rates" on (WSP-065).
+const ratesRules = defineCommand({
+  type: 'test.rates.manage',
+  permission: 'pricePolicy.manage',
+  schemaVersion: 1,
+  schema: z.object({}),
+  rules: () => Promise.resolve(ok({ managed: true })),
+});
+
+export const fixtureCommands = [addRules, offlineRules, readRules, ratesRules];

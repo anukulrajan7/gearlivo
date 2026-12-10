@@ -39,6 +39,9 @@ services:
       POWERSYNC_REPL_PASSWORD: ${POWERSYNC_REPL_PASSWORD:?set POWERSYNC_REPL_PASSWORD in .env}
     volumes:
       - ./powersync/powersync.yaml:/config/powersync.yaml:ro
+      - ../packages/db/sync/sync-config.yaml:/config/sync-config.yaml:ro
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     ports:
       - '127.0.0.1:18080:8080'
 
