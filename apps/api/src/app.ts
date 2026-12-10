@@ -1,15 +1,54 @@
-import { Hono } from 'hono';
+import { OpenAPIHono } from '@hono/zod-openapi';
+import { problemFor } from '@gearlivo/contracts';
+import { createLogger } from './logger.ts';
 import type { Logger } from './logger.ts';
-import { stderrLogger } from './logger.ts';
-import { createOnError, problemResponse } from './problem.ts';
+import { registerBatchRoute } from './pipeline/batch-route.ts';
+import type { AppEnv } from './pipeline/context.ts';
+import type { PipelineDeps } from './pipeline/deps.ts';
+import {
+  authMiddleware,
+  bodyLimitMiddleware,
+  corsMiddleware,
+  loggerMiddleware,
+  orgMiddleware,
+  rateLimitMiddleware,
+  requestIdMiddleware,
+  secureHeadersMiddleware,
+} from './pipeline/middleware.ts';
+import { createOnError, problemResponse, resolveRequestId } from './problem.ts';
 
 export interface AppDeps {
   logger?: Logger;
+  pipeline?: PipelineDeps;
 }
 
-export function createApp(deps: AppDeps = {}): Hono {
-  const app = new Hono();
-  app.onError(createOnError(deps.logger ?? stderrLogger));
+const defaultMaxBodyBytes = 1_048_576;
+
+export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
+  const logger = deps.logger ?? createLogger();
+  const app = new OpenAPIHono<AppEnv>({
+    defaultHook: (result, c) => {
+      if (!result.success) {
+        const fieldErrors = result.error.issues.map((issue) => ({ field: issue.path.map(String).join('.') || 'body', message: issue.message }));
+        return problemResponse(problemFor('VALIDATION_FAILED', { instance: new URL(c.req.url).pathname, requestId: resolveRequestId(c.req.header('x-request-id')), fieldErrors }));
+      }
+      return undefined;
+    },
+  });
+
+  // The only place that calls app.use, in this order (STD-API-24).
+  app.use('*', requestIdMiddleware());
+  app.use('*', loggerMiddleware(logger));
+  app.use('*', secureHeadersMiddleware());
+  app.use('*', corsMiddleware(deps.pipeline?.corsOrigins ?? []));
+  if (deps.pipeline) {
+    app.use('/v1/*', bodyLimitMiddleware(deps.pipeline.maxBodyBytes ?? defaultMaxBodyBytes));
+    app.use('/v1/*', rateLimitMiddleware(deps.pipeline, logger));
+    app.use('/v1/*', authMiddleware(deps.pipeline));
+    app.use('/v1/*', orgMiddleware(deps.pipeline, logger));
+  }
+
+  app.onError(createOnError(logger));
   app.notFound((c) =>
     problemResponse({
       type: 'https://gearlivo.com/problems/not_found',
@@ -18,9 +57,10 @@ export function createApp(deps: AppDeps = {}): Hono {
       detail: 'Not found',
       instance: new URL(c.req.url).pathname,
       code: 'NOT_FOUND',
-      request_id: c.req.header('x-request-id') ?? crypto.randomUUID(),
+      request_id: c.get('requestId'),
     }),
   );
   app.get('/health', (c) => c.json({ status: 'ok' }, 200));
+  if (deps.pipeline) registerBatchRoute(app, deps.pipeline, logger);
   return app;
 }

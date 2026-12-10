@@ -9,3 +9,5 @@ Migrations, the migration runner, lint and the Postgres test harness.
 - `src/testing`: `startPostgres` (global setup) starts one Testcontainers Postgres 17, migrates a template database and gives `app_user` a test password. `createTestDatabase` copies that template per test file and connects as `app_user`. `withOrg(orgId, fn)` runs `fn` in a transaction with `set_config('app.org_id', ..., true)` (STD-DB-05). `seedTwoOrgs()` returns two org ids.
 
 Run its tests (Docker must be running): `pnpm --filter @gearlivo/db test`.
+
+Platform tables of the command pipeline (`0100` to `0102`): `platform.command_log` (primary key `(org_id, command_id)`, append-only, `payload` nullable for the retention job), `platform.outbox` (side effects written in the business transaction) and `platform.audit_log` (append-only, holds denied commands). All three have FORCE RLS and are not published to devices.
