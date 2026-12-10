@@ -11,6 +11,18 @@ export const commandTypes = [
   'asset.markLost',
   'asset.markFound',
   'label.generate',
+  'org.create',
+  'member.invite',
+  'member.resendInvite',
+  'member.revokeInvite',
+  'member.acceptInvite',
+  'member.changeRole',
+  'member.remove',
+  'member.leave',
+  'org.settings.update',
+  'approvalPolicy.update',
+  'profile.update',
+  'session.revoke',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -30,6 +42,18 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'asset.markLost': 'online-only',
   'asset.markFound': 'online-only',
   'label.generate': 'online-only',
+  'org.create': 'online-only',
+  'member.invite': 'online-only',
+  'member.resendInvite': 'online-only',
+  'member.revokeInvite': 'online-only',
+  'member.acceptInvite': 'online-only',
+  'member.changeRole': 'online-only',
+  'member.remove': 'online-only',
+  'member.leave': 'online-only',
+  'org.settings.update': 'online-only',
+  'approvalPolicy.update': 'online-only',
+  'profile.update': 'online-only',
+  'session.revoke': 'online-only',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

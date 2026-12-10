@@ -127,7 +127,7 @@ describe('CAT-005 / CAT-006 model update and archive', () => {
     const refused = await h.send('asset.create', { model_id: model, serial: 'ARCHIVED-1', condition_grade: 'A', initial_state: 'available' });
     expect(codeOf(refused)).toBe('VALIDATION_FAILED');
     expect(await unitRow(unit.assetId)).toEqual(before);
-    expect(commandTypes.filter((type) => /delete|remove/i.test(type))).toEqual([]);
+    expect(commandTypes.filter((type) => /^(model|asset|label)\./.test(type) && /delete|remove/i.test(type))).toEqual([]);
     synced(await h.send('model.update', { model_id: model, row_version: 2, archived: false }));
     expect(codeOf(await h.send('asset.create', { model_id: model, serial: 'ARCHIVED-1', condition_grade: 'A', initial_state: 'available' }))).toBe('synced');
   });

@@ -27,3 +27,25 @@ export type {
   ModelCreate,
   ModelUpdate,
 } from './catalog-commands.ts';
+export {
+  approvalPoints,
+  approvalPolicyUpdateSchema,
+  fleetSizeBands,
+  lifecycleReasons,
+  locales,
+  memberAcceptInviteSchema,
+  memberChangeRoleSchema,
+  memberInviteIdSchema,
+  memberInviteSchema,
+  memberLeaveSchema,
+  memberRemoveSchema,
+  memberRoles,
+  orgCreateSchema,
+  orgSettingsUpdateSchema,
+  profileUpdateSchema,
+  sessionRevokeSchema,
+  startChoices,
+  weekdays,
+  workingHoursSchema,
+} from './workspace.ts';
+export type { ApprovalPolicyPoints, OrgCreateInput } from './workspace.ts';
