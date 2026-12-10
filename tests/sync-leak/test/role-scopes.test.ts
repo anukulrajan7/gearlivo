@@ -1,0 +1,121 @@
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import pg from 'pg';
+import { mintToken, openDevice } from '../src/device.ts';
+import type { Device } from '../src/device.ts';
+import { expectedCounts, markers, orgA, orgB, roles, userIdFor } from '../src/fixtures.ts';
+import type { Role } from '../src/fixtures.ts';
+import { findStrings, foreignOrgRows, orgACostStrings, orgBStrings } from '../src/scan.ts';
+
+const inviteTokenHash = 'f'.repeat(32) + 'c0ffee'.repeat(5) + 'ab';
+
+let admin: pg.Pool;
+const devices: Device[] = [];
+
+async function deviceFor(role: Role, org: string): Promise<Device> {
+  const device = await openDevice({
+    powersyncUrl: inject('powersyncUrl'),
+    token: () => mintToken(inject('privateJwk'), { userId: userIdFor(org, role), orgId: org, role }),
+  });
+  devices.push(device);
+  return device;
+}
+
+async function settled(device: Device, role: Role): Promise<void> {
+  const want = expectedCounts[role];
+  await device.waitFor(async () => {
+    const counts = await device.counts();
+    return Object.entries(want).every(([table, n]) => counts[table as keyof typeof want] === n);
+  });
+  await device.db.waitForFirstSync();
+}
+
+beforeAll(async () => {
+  admin = new pg.Pool({ connectionString: inject('adminUrl'), max: 2 });
+  await admin.query(
+    `INSERT INTO identity.invite (org_id, email, role, token_hash, invited_by, expires_at)
+     VALUES ($1, 'invitee-orga@marker.test', 'warehouse', $2, $3, now() + interval '7 days')`,
+    [orgA, inviteTokenHash, userIdFor(orgA, 'owner')],
+  );
+});
+
+afterAll(async () => {
+  for (const device of devices) await device.close();
+  await admin.end();
+});
+
+describe.each(roles)('role %s', (role) => {
+  for (const org of [orgA, orgB]) {
+    const label = org === orgA ? 'org A' : 'org B';
+    const own = org === orgA ? markers.orgA : markers.orgB;
+    const other = org === orgA ? markers.orgB : markers.orgA;
+
+    it(`CMT-027: a ${role} of ${label} receives exactly the scope of the role and no row of the other org`, async () => {
+      const device = await deviceFor(role, org);
+      await settled(device, role);
+
+      expect(await device.counts()).toEqual(expectedCounts[role]);
+      expect(await foreignOrgRows(device, org)).toEqual([]);
+
+      const raw = device.rawBytes();
+      expect(findStrings(raw, [other.serial, other.model, other.email, org === orgA ? orgB : orgA])).toEqual([]);
+      expect(findStrings(raw, [inviteTokenHash, 'invitee-orga@marker.test'])).toEqual([]);
+
+      const hasCatalog = role !== 'technician';
+      expect(findStrings(raw, [own.serial]).length > 0).toBe(hasCatalog);
+    });
+
+    it(`CTT-038: purchase cost of ${label} reaches ${role === 'owner' ? 'the owner replica' : 'no replica of a ' + role}`, async () => {
+      const device = await deviceFor(role, org);
+      await settled(device, role);
+
+      const costs = (await device.rows('asset_financial')).map((row) => Number(row['purchase_cost_paise']));
+      const raw = device.rawBytes();
+      const ownCosts = [String(own.costPaise), String(own.costPaise + 1)];
+      if (role === 'owner') {
+        expect(costs.sort()).toEqual([own.costPaise, own.costPaise + 1]);
+        expect(findStrings(raw, ownCosts)).toEqual(ownCosts);
+      } else {
+        expect(costs).toEqual([]);
+        expect(findStrings(raw, ownCosts)).toEqual([]);
+      }
+      expect(findStrings(raw, org === orgA ? orgBStrings.slice(4) : orgACostStrings)).toEqual([]);
+    });
+  }
+});
+
+describe('team list and org state', () => {
+  it('WST-014: the team list reaches owner and operations with safe columns only, and never the invite token', async () => {
+    for (const role of ['owner', 'operations'] as const) {
+      const device = await deviceFor(role, orgA);
+      await settled(device, role);
+      const members = await device.rows('member');
+      expect(members.map((m) => m['role']).sort()).toEqual(['operations', 'owner', 'technician', 'warehouse']);
+      expect(findStrings(device.rawBytes(), [inviteTokenHash, 'invitee-orga@marker.test', 'token_hash'])).toEqual([]);
+    }
+  });
+
+  it('WST-014: the team list does not reach warehouse or technician', async () => {
+    for (const role of ['warehouse', 'technician'] as const) {
+      const device = await deviceFor(role, orgA);
+      await settled(device, role);
+      expect((await device.rows('member')).length).toBe(0);
+      expect(findStrings(device.rawBytes(), [markers.orgA.email])).toEqual([]);
+    }
+  });
+
+  it('WST-046: one read-only org row with the lifecycle state syncs, follows a change, and carries no contact details', async () => {
+    const device = await deviceFor('owner', orgA);
+    await settled(device, 'owner');
+    const [row, ...rest] = await device.rows('organization');
+    expect(rest).toEqual([]);
+    expect(row?.['lifecycle_state']).toBe('trial');
+    expect(row?.['business_contact_email']).toBeNull();
+    expect(row?.['business_phone']).toBeNull();
+
+    await admin.query(`UPDATE identity.organization SET lifecycle_state = 'past_due' WHERE org_id = $1`, [orgA]);
+    await device.waitFor(async () => (await device.rows('organization'))[0]?.['lifecycle_state'] === 'past_due');
+    await admin.query(`UPDATE identity.organization SET lifecycle_state = 'trial' WHERE org_id = $1`, [orgA]);
+    await device.waitFor(async () => (await device.rows('organization'))[0]?.['lifecycle_state'] === 'trial');
+    expect(findStrings(device.rawBytes(), ['contact-orga@private.test', 'PHONE-orga'])).toEqual([]);
+  });
+});
