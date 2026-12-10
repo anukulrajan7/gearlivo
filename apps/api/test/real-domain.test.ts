@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BatchResponse, CommandResult } from '@gearlivo/contracts';
 import { payloadHash } from '@gearlivo/domain';
-import { count, createHarness, envelope, userA, userB } from './support/harness.ts';
+import { count, createHarness, envelope, orgA, userA, userB } from './support/harness.ts';
 import type { Harness } from './support/harness.ts';
 
 let h: Harness;
@@ -61,5 +61,27 @@ describe('pipeline with the real domain can() and payloadHash()', () => {
     const changed = { ...env, payload: { label: 'real-second' }, payload_hash: payloadHash({ label: 'real-second' }) };
     expect(rejectedCode((await send([changed]))[0])).toBe('IDEMPOTENCY_KEY_REUSED');
     expect(await count(h.db, 'platform.test_effect', `label = 'real-second'`)).toBe(0);
+  });
+});
+
+describe('WSP-065 org settings reach can() in the pipeline', () => {
+  const rates = (actorId = userB) => envelope({ actor_id: actorId, type: 'test.rates.manage', schema_version: 1, payload: {}, payload_hash: payloadHash({}) });
+
+  it('WST-065: an operations command guarded by org_rates_setting is FORBIDDEN with the setting off and allowed with it on, and the owner always passes', async () => {
+    await h.db.admin.query(
+      `INSERT INTO identity.organization (org_id, name, lifecycle_state, timezone, business_contact_email, created_by) VALUES ($1, 'Acme', 'active', 'Asia/Kolkata', 'a@acme.test', $2)`,
+      [orgA, userA],
+    );
+    const off = rates();
+    expect(rejectedCode((await send([off], 'ops-a'))[0])).toBe('FORBIDDEN');
+    const audit = await h.db.admin.query<{ permission: string; reason: string }>('SELECT permission, reason FROM platform.audit_log WHERE command_id = $1', [off.command_id]);
+    expect(audit.rows).toEqual([{ permission: 'pricePolicy.manage', reason: 'can_denied' }]);
+
+    await h.db.admin.query('UPDATE identity.organization SET operations_can_set_rates = true WHERE org_id = $1', [orgA]);
+    expect((await send([rates()], 'ops-a'))[0]?.status).toBe('synced');
+    expect((await send([rates(userA)], 'owner-a'))[0]?.status).toBe('synced');
+
+    await h.db.admin.query('UPDATE identity.organization SET operations_can_set_rates = false WHERE org_id = $1', [orgA]);
+    expect(rejectedCode((await send([rates()], 'ops-a'))[0])).toBe('FORBIDDEN');
   });
 });

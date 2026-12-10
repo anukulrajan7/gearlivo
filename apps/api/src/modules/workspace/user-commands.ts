@@ -5,9 +5,12 @@ import { batchRequestSchema, batchResponseSchema, commandEnvelopeSchema, problem
 import type { CommandResult, ErrorCode, FieldError } from '@gearlivo/contracts';
 import type { Clock, IdGenerator } from '@gearlivo/domain';
 import type pg from 'pg';
+import type { Logger } from '../../logger.ts';
 import type { AppEnv } from '../../pipeline/context.ts';
 import { withOrgTx } from '../../pipeline/db.ts';
 import type { AnyCommand } from '../../pipeline/define-command.ts';
+import { defaultRateLimits, enforceLimit } from '../../pipeline/rate-limit.ts';
+import type { RateLimiter, RateLimits } from '../../pipeline/rate-limit.ts';
 import { findLogged, insertLogged, lockCommand } from '../../pipeline/idempotency.ts';
 import type { StoredOutcome } from '../../pipeline/idempotency.ts';
 import type { AuthenticatedUser } from '../identity/auth/index.ts';
@@ -25,6 +28,9 @@ export interface UserCommandDeps {
   ids: IdGenerator;
   commands: readonly AnyCommand[];
   authenticateUser: (request: Request) => Promise<AuthenticatedUser | null>;
+  rateLimiter: RateLimiter;
+  rateLimits?: Partial<RateLimits> | undefined;
+  logger: Logger;
 }
 
 function rejection(code: ErrorCode, detail?: string, fieldErrors?: FieldError[]): StoredOutcome {
@@ -117,6 +123,8 @@ export function registerUserCommandRoute(app: OpenAPIHono<AppEnv>, deps: UserCom
   app.openapi(userCommandRoute, async (c) => {
     const user = await deps.authenticateUser(c.req.raw);
     if (!user) throw new HTTPException(401);
+    const limit = { ...defaultRateLimits, ...deps.rateLimits }.actorPerMinute;
+    await enforceLimit(deps.rateLimiter, 'closed', deps.logger, `user:${user.userId}`, limit); // RB-17 per user, no organization yet
     const { commands } = c.req.valid('json');
     const instance = new URL(c.req.url).pathname;
     const requestId = c.get('requestId');

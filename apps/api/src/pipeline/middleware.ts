@@ -9,6 +9,7 @@ import { resolveRequestId } from '../problem.ts';
 import type { AppEnv } from './context.ts';
 import type { PipelineDeps } from './deps.ts';
 import { defaultRateLimits, enforceLimit } from './rate-limit.ts';
+import type { RateLimitFailMode } from './rate-limit.ts';
 
 type Middleware = MiddlewareHandler<AppEnv>;
 
@@ -61,10 +62,10 @@ function credentialFingerprint(request: Request): string {
 }
 
 // Before auth, so a flood of bad credentials costs a counter and not a session lookup. The IP is never used or stored.
-export function rateLimitMiddleware(deps: PipelineDeps, logger: Logger): Middleware {
+export function rateLimitMiddleware(deps: PipelineDeps, logger: Logger, failMode: RateLimitFailMode = deps.rateLimitFailMode ?? 'open'): Middleware {
   const limit = { ...defaultRateLimits, ...deps.rateLimits }.credentialPerMinute;
   return named('rate-limit', async (c, next) => {
-    await enforceLimit(deps.rateLimiter, deps.rateLimitFailMode ?? 'open', logger, `cred:${credentialFingerprint(c.req.raw)}`, limit);
+    await enforceLimit(deps.rateLimiter, failMode, logger, `cred:${credentialFingerprint(c.req.raw)}`, limit);
     await next();
   });
 }

@@ -1,5 +1,6 @@
 import { commandEnvelopeSchema, problemFor } from '@gearlivo/contracts';
 import type { CommandEnvelope, CommandResult, ErrorCode, FieldError } from '@gearlivo/contracts';
+import type { PermissionKey } from '@gearlivo/domain';
 import type { Logger } from '../logger.ts';
 import type { AuthenticatedActor } from './authenticator.ts';
 import { withOrgTx } from './db.ts';
@@ -88,6 +89,13 @@ function validate(deps: PipelineDeps, envelope: CommandEnvelope, command: AnyCom
   return { prepared: prepared.value };
 }
 
+// Settings are read only after a plain denial, so the common path costs no query. They can only widen access (WSP-065).
+async function canRun(deps: PipelineDeps, scope: OrgScope, actor: AuthenticatedActor, permission: PermissionKey): Promise<boolean> {
+  if (deps.can(actor.role, permission)) return true;
+  const orgSettings = await withOrgTx(deps.pool, scope, (tx) => deps.orgSettings(actor.orgId, tx));
+  return deps.can(actor.role, permission, { orgSettings });
+}
+
 async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Promise<Processed> {
   const { actor } = request;
   const scope: OrgScope = { orgId: actor.orgId, userId: actor.userId };
@@ -118,7 +126,7 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
   if (logged) return done({ outcome: replayOutcome(logged, envelope, actor.userId), replayed: true });
 
   deps.trace?.('can');
-  if (!deps.can(actor.role, command.permission)) {
+  if (!(await canRun(deps, scope, actor, command.permission))) {
     await auditDenied(deps, request, envelope, command.permission, 'can_denied');
     return done(reject('FORBIDDEN')); // CMD-021
   }

@@ -41,7 +41,7 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function createHarness(infra: Infra, overrides: Partial<AuthConfig> = {}): Promise<Harness> {
+export async function createHarness(infra: Infra, overrides: Partial<AuthConfig> = {}, options: { trustProxyHops?: number } = {}): Promise<Harness> {
   const db = await createTestDatabase(infra.postgres.adminUrl, { appPassword: infra.postgres.appPassword });
   const appUrl = new URL(db.adminUrl);
   appUrl.username = 'app_user';
@@ -65,7 +65,7 @@ export async function createHarness(infra: Infra, overrides: Partial<AuthConfig>
   });
   const email = createCaptureEmail();
   const memberships = createInMemoryMemberships();
-  const module = createAuthModule({ databaseUrl: appUrl.toString(), valkey, email, memberships, config, clock });
+  const module = createAuthModule({ databaseUrl: appUrl.toString(), valkey, email, memberships, config, clock, trustProxyHops: options.trustProxyHops ?? 0 });
   const app = new Hono();
   app.onError((error) => {
     process.stderr.write(`${JSON.stringify(Object.entries(error))} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);

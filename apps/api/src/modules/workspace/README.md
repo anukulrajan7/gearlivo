@@ -31,6 +31,7 @@ system       transitionOrgLifecycle()     SUB and LGL only, not a command
 - Three SECURITY DEFINER functions exist (migration `0202`): `identity.accept_invite`, `identity.find_active_memberships`, `identity.create_org_owner_member`. Each is a founder-review item.
 - Sessions end only through the auth module's `revokeSession` and `revokeAllSessions`. Never raw SQL.
 - A session is bound to an organization when its first token is issued (`identity.session_org`).
+- Known item: `platform.outbox.payload` for `member.invite.email` holds the invite URL with the raw token (`member.invite`, `member.resendInvite`). `identity.invite` keeps only the hash, so the URL cannot be rebuilt from the invite id at send time, and there is no relay yet. Closing it needs the notifications spec (NTF-016, notice type `member_invite`) to decide how the token reaches the sender without sitting in a table. Until then outbox rows for this topic are as sensitive as the token (valid 7 days, one use).
 - Rejected user-scope commands are returned but not stored: there is no organization row to hold them.
 
 ## Run and test

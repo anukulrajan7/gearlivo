@@ -8,6 +8,7 @@ import type { TestDatabase } from '@gearlivo/db/testing';
 import { can, payloadHash } from '@gearlivo/domain';
 import type { Clock, Role } from '@gearlivo/domain';
 import { createApp } from '../../src/app.ts';
+import { loadOrgSettings } from '../../src/modules/workspace/org-settings.ts';
 import { createLogger } from '../../src/logger.ts';
 import { createCommandBook } from '../../src/pipeline/command-book.ts';
 import type { PipelineDeps } from '../../src/pipeline/deps.ts';
@@ -76,6 +77,7 @@ export const fixtureRegistry = classifyCommands(fixtureTypes, {
   'test.effect.add': 'online-only',
   'test.effect.offline': 'offline-capable',
   'test.effect.read': 'online-only',
+  'test.rates.manage': 'online-only',
 });
 
 export interface Harness {
@@ -126,6 +128,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
   const tokens: Record<string, AuthenticatedActor> = {
     'owner-a': { userId: userA, orgId: orgA, role: 'owner' },
     'tech-a': { userId: userB, orgId: orgA, role: 'technician' },
+    'ops-a': { userId: userB, orgId: orgA, role: 'operations' },
     'owner-b': { userId: userA, orgId: orgB, role: 'owner' },
   };
 
@@ -136,6 +139,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
       authenticator: fakeAuthenticator(tokens),
       book: createCommandBook(fixtureRegistry, fixtureCommands),
       can: options.realDomain ? can : testCan,
+      orgSettings: (_orgId, tx) => loadOrgSettings(tx),
       payloadHash: options.realDomain ? payloadHash : testPayloadHash,
       clock,
       rateLimiter: options.rateLimiter ?? allowAllLimiter,

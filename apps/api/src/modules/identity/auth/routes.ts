@@ -7,13 +7,16 @@ import { problemResponse } from '../../../problem.ts';
 import type { AuthConfig, SessionPlatform } from './config.ts';
 import type { AuthInstance } from './create-auth.ts';
 import type { EmailPort } from './ports.ts';
-import type { createCodeRequestLimiter } from './rate-limit.ts';
+import { resolveClientIp } from './client-ip.ts';
+import type { createCodeRequestLimiter, createVerifyLimiter } from './rate-limit.ts';
 import type { SessionStore } from './session-store.ts';
 
 export interface AuthRouteDeps {
   authLayer: AuthInstance;
   sessions: SessionStore;
   limiter: ReturnType<typeof createCodeRequestLimiter>;
+  verifyLimiter: ReturnType<typeof createVerifyLimiter>;
+  trustProxyHops: number;
   email: EmailPort;
   config: AuthConfig;
   clock: Clock;
@@ -48,7 +51,7 @@ function problem(c: Context, status: number, code: string, title: string, header
 }
 
 export function createAuthRoutes(deps: AuthRouteDeps): Hono {
-  const { authLayer, sessions, limiter, email, config, clock } = deps;
+  const { authLayer, sessions, limiter, verifyLimiter, trustProxyHops, email, config, clock } = deps;
   const { auth } = authLayer;
   const routes = new Hono();
 
@@ -67,6 +70,12 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
     const raw: unknown = await c.req.json().catch(() => undefined);
     const parsed = schema.safeParse(raw);
     return parsed.success ? parsed.data : undefined;
+  }
+
+  async function verifyLimited(c: Context, fallback: string): Promise<Response | undefined> {
+    const limit = await verifyLimiter.hit({ ip: resolveClientIp(c, trustProxyHops), fallback });
+    if (limit.allowed) return undefined;
+    return problem(c, 429, 'RATE_LIMITED', 'Too many requests', { 'retry-after': String(limit.retryAfterSeconds) });
   }
 
   routes.post('/code/request', async (c) => {
@@ -105,7 +114,7 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
         {
           platform: device.platform,
           deviceId: device.deviceId,
-          ipAddress: c.req.header('x-forwarded-for')?.split(',')[0]?.trim(),
+          ipAddress: resolveClientIp(c, trustProxyHops),
           userAgent: c.req.header('user-agent'),
         },
         run,
@@ -138,6 +147,8 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
   routes.post('/code/verify', async (c) => {
     const body = await parseBody(c, verifyCodeBody);
     if (!body) return badRequest(c);
+    const limited = await verifyLimited(c, body.email);
+    if (limited) return limited;
     const headers = c.req.raw.headers;
     return finishSignIn(c, body, () =>
       auth.api.signInEmailOTP({ body: { email: body.email, otp: body.code }, headers, returnHeaders: true }),
@@ -147,6 +158,8 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
   routes.post('/magic-link/verify', async (c) => {
     const body = await parseBody(c, verifyLinkBody);
     if (!body) return badRequest(c);
+    const limited = await verifyLimited(c, body.token);
+    if (limited) return limited;
     const headers = c.req.raw.headers;
     return finishSignIn(c, body, () => auth.api.magicLinkVerify({ query: { token: body.token }, headers, returnHeaders: true }));
   });

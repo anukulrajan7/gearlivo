@@ -50,6 +50,12 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
     app.use('/v1/*', orgMiddleware(deps.pipeline, logger));
   }
 
+  // The user-scope command route (no organization yet) is an auth-adjacent surface: it fails closed (STD-API-25). Its per-user limit runs after auth, in the route.
+  if (deps.pipeline) {
+    app.use('/account/*', bodyLimitMiddleware(deps.pipeline.maxBodyBytes ?? defaultMaxBodyBytes));
+    app.use('/account/*', rateLimitMiddleware(deps.pipeline, logger, 'closed'));
+  }
+
   if (deps.authRoutes) app.use('/auth/*', bodyLimitMiddleware(deps.pipeline?.maxBodyBytes ?? defaultMaxBodyBytes));
 
   app.onError(createOnError(logger));

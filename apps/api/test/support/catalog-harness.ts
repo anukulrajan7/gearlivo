@@ -6,6 +6,7 @@ import { createTestDatabase } from '@gearlivo/db/testing';
 import type { TestDatabase } from '@gearlivo/db/testing';
 import { can, payloadHash } from '@gearlivo/domain';
 import type { Clock, Role } from '@gearlivo/domain';
+import { loadOrgSettings } from '../../src/modules/workspace/org-settings.ts';
 import { createApp } from '../../src/app.ts';
 import { createLogger } from '../../src/logger.ts';
 import { createCatalogCommands } from '../../src/modules/catalog/index.ts';
@@ -58,6 +59,7 @@ export async function createCatalogHarness(): Promise<CatalogHarness> {
       authenticator: fakeAuthenticator(tokens),
       book: createCommandBook(commandRegistry, createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } })),
       can,
+      orgSettings: (_orgId, tx) => loadOrgSettings(tx),
       payloadHash,
       clock,
       rateLimiter: allowAllLimiter,

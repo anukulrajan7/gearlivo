@@ -5,7 +5,7 @@ import type { Clock, Role } from '@gearlivo/domain';
 import type { AuthConfig } from './config.ts';
 import { createAuth } from './create-auth.ts';
 import type { AuthenticatedActor, AuthenticatedUser, EmailPort, MembershipLookup } from './ports.ts';
-import { createCodeRequestLimiter } from './rate-limit.ts';
+import { createCodeRequestLimiter, createVerifyLimiter } from './rate-limit.ts';
 import { createAuthRoutes } from './routes.ts';
 import { createSessionStore } from './session-store.ts';
 import { createTokenVerifier } from './token-verifier.ts';
@@ -25,6 +25,8 @@ export interface AuthModuleDeps {
   memberships: MembershipLookup;
   config: AuthConfig;
   clock?: Clock;
+  /** Proxies we run in front of the API; 0 means x-forwarded-for is never trusted. */
+  trustProxyHops?: number;
 }
 
 export interface AuthModule {
@@ -52,6 +54,7 @@ export function createAuthModule(deps: AuthModuleDeps): AuthModule {
   const authLayer = createAuth({ databaseUrl: deps.databaseUrl, config: deps.config, clock, memberships: deps.memberships });
   const sessions = createSessionStore(authLayer.pool, deps.valkey, clock, deps.config);
   const limiter = createCodeRequestLimiter(deps.valkey, deps.config);
+  const verifyLimiter = createVerifyLimiter(deps.valkey);
   const verifier = createTokenVerifier(() => authLayer.auth.api.getJwks(), deps.config, clock);
 
   async function verifiedClaims(request: Request) {
@@ -67,7 +70,7 @@ export function createAuthModule(deps: AuthModuleDeps): AuthModule {
   }
 
   return {
-    routes: createAuthRoutes({ authLayer, sessions, limiter, email: deps.email, config: deps.config, clock }),
+    routes: createAuthRoutes({ authLayer, sessions, limiter, verifyLimiter, trustProxyHops: deps.trustProxyHops ?? 0, email: deps.email, config: deps.config, clock }),
     async authenticate(request) {
       const claims = await verifiedClaims(request);
       if (!claims?.org_id || !claims.role) return null;

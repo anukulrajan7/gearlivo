@@ -42,6 +42,7 @@ export function createMemberCommands(deps: WorkspaceDeps): AnyCommand[] {
         `SELECT (SELECT display_name FROM identity.member WHERE user_id = $1 AND status = 'active') AS inviter, (SELECT name FROM identity.organization) AS org_name`,
         [actor.userId],
       );
+      // TODO(notifications NTF-016, member_invite): the outbox row holds the raw token until the notice planner can build the URL at send time. See the workspace README.
       await outbox.add({
         topic: 'member.invite.email',
         payload: { inviteId, to: input.email, role: input.role, orgName: context.rows[0]?.org_name, inviterName: context.rows[0]?.inviter, inviteUrl: `${deps.inviteLinkBase}/${token}` },
