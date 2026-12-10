@@ -149,6 +149,55 @@ describe('scope change within the token lifetime', () => {
   });
 });
 
+describe('owner downgraded to operations', () => {
+  async function downgradeOwner(org: string, name: string, codePrefix: string, secureDelete: boolean): Promise<{ emails: string[]; after: string[] }> {
+    const marker = { serial: `SERIAL-${name}-4TV`, model: `Model-${name}-Marker`, email: `user-${name}@marker.test`, costPaise: 6620001 };
+    const emails = [marker.email, `operations-${name}@marker.test`, `warehouse-${name}@marker.test`, `technician-${name}@marker.test`];
+    let role: 'owner' | 'operations' = 'owner';
+    await seedOrg(admin, org, name, marker, codePrefix);
+    const device = track(
+      await openDevice({
+        powersyncUrl: inject('powersyncUrl'),
+        token: () => mintToken(inject('privateJwk'), { userId: userIdFor(org, 'owner'), orgId: org, role }),
+        secureDelete,
+      }),
+    );
+    await device.waitFor(async () => (await device.counts()).member === 4);
+    await device.waitFor(async () => (await device.rows('member')).every((m) => m['email'] !== null && m['email'] !== undefined));
+    expect((await device.rows('member')).map((m) => m['email']).sort()).toEqual([...emails].sort());
+    expect((await device.db.get<{ secure_delete: number }>('PRAGMA secure_delete')).secure_delete).toBe(secureDelete ? 1 : 0);
+    await device.db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    expect(findStrings(device.rawBytes(), emails)).toEqual(emails);
+
+    await admin.query(`UPDATE identity.member SET role = 'operations' WHERE org_id = $1 AND user_id = $2`, [org, userIdFor(org, 'owner')]);
+    role = 'operations';
+    await device.reconnect();
+    await device.waitFor(async () => (await device.rows('member')).length === 4 && (await device.rows('member')).every((m) => m['email'] == null));
+    await device.waitFor(async () => (await device.rows('member')).every((m) => typeof m['display_name'] === 'string' && m['display_name'] !== ''));
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+
+    const members = await device.rows('member');
+    expect(members).toHaveLength(4);
+    for (const column of ['email', 'preferred_locale', 'joined_at', 'removed_at']) {
+      expect(members.map((m) => m[column] ?? null)).toEqual([null, null, null, null]);
+    }
+    expect(members.map((m) => m['role']).sort()).toEqual(['operations', 'operations', 'technician', 'warehouse']);
+
+    await device.db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    return { emails, after: findStrings(device.rawBytes(), emails) };
+  }
+
+  it('WSP-036: an owner downgraded to operations loses every member email from the table and the raw SQLite/WAL bytes', async () => {
+    const { after } = await downgradeOwner('00000000-0000-4000-8000-0000000000d4', 'orgd', 'D', true);
+    expect(after).toEqual([]);
+  });
+
+  it('WSP-036: without secure_delete the downgraded emails stay in freed pages (why the SDK must set it)', async () => {
+    const { after } = await downgradeOwner('00000000-0000-4000-8000-0000000000e6', 'orge', 'E', false);
+    expect(after.length).toBeGreaterThan(0);
+  });
+});
+
 describe('the raw file scan itself', () => {
   it('CMT-027: positive control, the scan finds a marker planted in the local database', async () => {
     const planted = `PLANTED-${randomUUID()}`;

@@ -123,6 +123,7 @@ Lane 3 setup:
 - its own uploader (problem 3)
 - the credential in OS secure storage (problem 6)
 - a `signOut()` that warns, counts unsynced commands, asks for a second confirmation and deletes the database together with its WAL (problem 7)
+- opens the local database with `PRAGMA secure_delete=ON` so data that leaves the sync scope (role downgrade, removal, sign-out) is overwritten in freed pages, not just deleted (founder decision 2026-12-10; proved by the WSP-036 downgrade leak test)
 
 ## 4. Blockers
 

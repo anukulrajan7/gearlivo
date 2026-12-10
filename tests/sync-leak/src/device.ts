@@ -66,10 +66,24 @@ export async function openDevice(options: {
   powersyncUrl: string;
   token: () => Promise<string>;
   connectionParams?: Record<string, string>;
+  secureDelete?: boolean;
 }): Promise<Device> {
+  const secureDelete = options.secureDelete ?? true;
   const dir = mkdtempSync(path.join(tmpdir(), 'sync-leak-'));
   const dbFilename = `${path.basename(dir)}.db`;
-  const db = new PowerSyncDatabase({ schema, database: { dbFilename, dbLocation: dir } });
+  const db = new PowerSyncDatabase({
+    schema,
+    database: {
+      dbFilename,
+      dbLocation: dir,
+      initializeConnection: async (connection) => {
+        const wanted = secureDelete ? 1 : 0;
+        await connection.execute(secureDelete ? 'PRAGMA secure_delete = 1' : 'PRAGMA secure_delete = 0');
+        const applied = await connection.get<{ secure_delete: number }>('PRAGMA secure_delete');
+        if (applied.secure_delete !== wanted) throw new Error(`PRAGMA secure_delete is ${String(applied.secure_delete)}, wanted ${String(wanted)}`);
+      },
+    },
+  });
   const connector: PowerSyncBackendConnector = {
     fetchCredentials: async () => ({ endpoint: options.powersyncUrl, token: await options.token() }),
     uploadData: () => Promise.resolve(),

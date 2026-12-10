@@ -44,6 +44,7 @@ Think of a mail room. Every letter (a database row) is stamped with an org. The 
 | Service exits with PSYNC_R0001 | A stream query uses syntax the service rejects (for example `role IN ('a','b')`; use `OR`) | `packages/db/sync/sync-config.yaml` | service log `Sync config error` |
 | Device gets 0 rows and no error | New table without a `powersync_repl` SELECT policy (PSYNC_S1145 warning) | `0400_powersync_publication.sql` | `PSYNC_S1145` |
 | Device never connects | Wrong audience or key in `client_auth` | `infra/powersync/powersync.yaml` | `Sync stream started` missing |
+| Old synced values found in the raw device DB after a scope shrink | `secure_delete` off; SQLite keeps freed pages and old `ps_oplog` payloads stay in them | the connection setup (`initializeConnection` in `tests/sync-leak/src/device.ts`; the future `packages/sdk`) | `PRAGMA secure_delete` returns 0 on the writer. Fix: open every connection with `PRAGMA secure_delete=ON` (founder decision 2026-12-10) |
 
 ## 6. How to debug it locally
 
