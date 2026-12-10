@@ -1,4 +1,5 @@
 # Minimal placeholder. Sync Streams and client auth arrive with T6.
+# sslmode: disable is for local dev only (loopback Docker network). It must not ship: staging and production need TLS.
 replication:
   connections:
     - type: postgresql

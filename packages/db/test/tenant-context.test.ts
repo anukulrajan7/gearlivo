@@ -6,7 +6,7 @@ describe('tenant context', () => {
   let db: TestDatabase;
 
   beforeAll(async () => {
-    db = await createTestDatabase(inject('adminUrl'), { appPoolSize: 1 });
+    db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword'), appPoolSize: 1 });
   });
 
   afterAll(async () => {

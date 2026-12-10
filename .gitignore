@@ -32,3 +32,6 @@ spikes/walking-skeleton/app/
 # Turborepo / tooling caches
 .turbo/
 *.tsbuildinfo
+
+# Agent worktrees
+.claude/worktrees/

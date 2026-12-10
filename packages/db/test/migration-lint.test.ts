@@ -43,6 +43,20 @@ describe('migration lint', () => {
     expect(lintFixture('bad-migrations', '0007_missing_with_check.sql').map((v) => v.rule)).toContain('policy-form');
   });
 
+  it('STD-DB-02: a FORCE ROW LEVEL SECURITY hidden in a block comment is caught', () => {
+    expect(lintFixture('bad-migrations', '0008_block_comment_force.sql').map((v) => v.rule)).toContain('force-rls');
+  });
+
+  it('STD-DB-02: USING (true) WITH CHECK (true) is caught', () => {
+    const rules = lintFixture('bad-migrations', '0009_true_using_and_check.sql').map((v) => v.rule);
+    expect(rules).toContain('policy-form');
+    expect(rules).toContain('policy-missing');
+  });
+
+  it('STD-DB-02: a tenant USING with WITH CHECK (true) is caught', () => {
+    expect(lintFixture('bad-migrations', '0010_true_check.sql').map((v) => v.rule)).toContain('policy-form');
+  });
+
   it('STD-DB-02: a closed-list platform table may have no org_id but still needs FORCE RLS and a policy (ADR-0019)', () => {
     const sql = `-- phase: expand
 -- requirements: ADR-0019

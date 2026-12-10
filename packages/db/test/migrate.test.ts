@@ -7,7 +7,7 @@ describe('migration runner and 0001 roles and schemas', () => {
   let db: TestDatabase;
 
   beforeAll(async () => {
-    db = await createTestDatabase(inject('adminUrl'));
+    db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword') });
   });
 
   afterAll(async () => {

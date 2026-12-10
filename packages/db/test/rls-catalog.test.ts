@@ -13,7 +13,7 @@ describe('RLS catalog', () => {
   let db: TestDatabase;
 
   beforeAll(async () => {
-    db = await createTestDatabase(inject('adminUrl'));
+    db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword') });
   });
 
   afterAll(async () => {

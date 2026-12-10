@@ -23,6 +23,26 @@ describe('createApp', () => {
     expect(logged[0]).toMatchObject({ request_id: 'req-1' });
   });
 
+  it('STD-API-20: a well-formed x-request-id is kept, a UUID too', async () => {
+    const uuid = '3f2b8c1e-5d4a-4b6f-9a1c-0e7d2f4a6b8c';
+    for (const id of ['req-1.a_B', uuid]) {
+      const res = await appThatThrows(new Error('x')).request('/boom', { headers: { 'x-request-id': id } });
+      expect(((await res.json()) as Problem).request_id).toBe(id);
+    }
+  });
+
+  it('STD-API-20: a bad x-request-id is replaced by a fresh UUID in the body and the log', async () => {
+    const logged: Record<string, unknown>[] = [];
+    const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    for (const bad of ['a'.repeat(200), 'has space', 'semi;colon', 'tab\tinside']) {
+      const res = await appThatThrows(new Error('x'), logged).request('/boom', { headers: { 'x-request-id': bad } });
+      const id = ((await res.json()) as Problem).request_id;
+      expect(id).not.toBe(bad);
+      expect(id).toMatch(uuidShape);
+    }
+    expect(logged.map((l) => l['request_id'])).not.toContain('a'.repeat(200));
+  });
+
   it('STD-API-22: an unknown route is a 404 problem+json', async () => {
     const res = await createApp().request('/nope');
     expect(res.status).toBe(404);

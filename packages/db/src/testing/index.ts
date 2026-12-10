@@ -1,13 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
 import { runMigrations } from '../migrate.ts';
 
 const templateDb = 'gearlivo_template';
-const appPassword = 'app_user_test_password';
 
 export interface PostgresHandle {
   adminUrl: string;
+  appPassword: string;
   stop(): Promise<void>;
 }
 
@@ -20,6 +20,7 @@ export interface TestDatabase {
 }
 
 export interface TestDatabaseOptions {
+  appPassword: string;
   appPoolSize?: number;
 }
 
@@ -34,6 +35,7 @@ function withDatabase(url: string, database: string, credentials?: { user: strin
 }
 
 export async function startPostgres(): Promise<PostgresHandle> {
+  const appPassword = randomBytes(24).toString('hex');
   const container = await new PostgreSqlContainer('postgres:17')
     .withCommand(['postgres', '-c', 'wal_level=logical'])
     .start();
@@ -54,13 +56,14 @@ export async function startPostgres(): Promise<PostgresHandle> {
 
   return {
     adminUrl: serverUrl,
+    appPassword,
     stop: async () => {
       await container.stop();
     },
   };
 }
 
-export async function createTestDatabase(serverAdminUrl: string, options: TestDatabaseOptions = {}): Promise<TestDatabase> {
+export async function createTestDatabase(serverAdminUrl: string, options: TestDatabaseOptions): Promise<TestDatabase> {
   const name = `test_${randomUUID().replaceAll('-', '')}`;
   const server = new pg.Client({ connectionString: serverAdminUrl });
   await server.connect();
@@ -71,7 +74,7 @@ export async function createTestDatabase(serverAdminUrl: string, options: TestDa
   }
 
   const adminUrl = withDatabase(serverAdminUrl, name);
-  const appUrl = withDatabase(serverAdminUrl, name, { user: 'app_user', password: appPassword });
+  const appUrl = withDatabase(serverAdminUrl, name, { user: 'app_user', password: options.appPassword });
   const admin = new pg.Pool({ connectionString: adminUrl, max: 4 });
   const app = new pg.Pool({ connectionString: appUrl, max: options.appPoolSize ?? 4 });
 

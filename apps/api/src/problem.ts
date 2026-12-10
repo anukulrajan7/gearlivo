@@ -12,6 +12,8 @@ export interface Problem {
   request_id: string;
 }
 
+const safeRequestId = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z0-9._-]{1,64})$/i;
+
 const problemType = 'https://gearlivo.com/problems';
 
 const knownStatuses: Readonly<Record<number, { code: string; title: string }>> = {
@@ -31,7 +33,8 @@ export function problemResponse(problem: Problem, headers?: Headers): Response {
 
 export function createOnError(logger: Logger): ErrorHandler {
   return (error, c) => {
-    const requestId = c.req.header('x-request-id') ?? crypto.randomUUID();
+    const incoming = c.req.header('x-request-id');
+    const requestId = incoming !== undefined && safeRequestId.test(incoming) ? incoming : crypto.randomUUID();
     const instance = new URL(c.req.url).pathname;
 
     if (error instanceof HTTPException && error.status in knownStatuses) {
