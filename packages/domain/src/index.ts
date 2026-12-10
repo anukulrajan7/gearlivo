@@ -1,7 +1,37 @@
 export { can } from './can.ts';
-export type { Role } from './can.ts';
-export { assertNever } from './never.ts';
+export type { CanContext, OrgSettings, Role } from './can.ts';
+export { APPROVE_KEYS, PERMISSION_KEYS, PLATFORM_ROLES, ROLES, getPermissionCell, platformCan } from './permission-matrix.ts';
+export type { ApproveKey, PermissionCell, PermissionKey, PlatformKey, PlatformRole, ScopeRule } from './permission-matrix.ts';
+export { GATE_CLASSES, ORG_STATES, checkGateRegistry, evaluateGate, gateVerdict } from './lifecycle-gate.ts';
+export type { GateClass, GateClassMissing, GateOptions, GateVerdict, LifecycleBlocked, OrgState } from './lifecycle-gate.ts';
+export { ASSET_STATES, foundTarget, transitionAsset } from './asset-state.ts';
+export type { AssetState, InvalidTransition } from './asset-state.ts';
+export { normalizeSerial } from './serial.ts';
+export type { NormalizedSerial, SerialInvalid } from './serial.ts';
+export { CROCKFORD_ALPHABET, PUBLIC_CODE_LENGTH, generatePublicCode, isPublicCode } from './public-code.ts';
+export type { RandomSourceShort } from './public-code.ts';
+export { formatBusinessId, parseBusinessId } from './business-id.ts';
+export type { BusinessIdInvalid } from './business-id.ts';
+export { CATEGORIES, MAX_EXTRA_SPECS, validateSpecs } from './spec-attributes.ts';
+export type { Category, ExtraSpec, FieldError, SpecInput } from './spec-attributes.ts';
+export { MAX_PURCHASE_COST_PAISE, MAX_WARRANTY_YEARS, validateAssetFinancials } from './asset-fields.ts';
+export type { AssetFinancials } from './asset-fields.ts';
+export { QR_ERROR_CORRECTION, QR_QUIET_ZONE_MODULES, buildLabelModel, buildQrPayload } from './label.ts';
+export type { LabelModel, LabelUnit } from './label.ts';
+export { decideApproval, isSoloApprovalEligible, validateSoloApproval } from './solo-owner.ts';
+export type {
+  ApprovalDecision,
+  ApprovalMember,
+  DecideApprovalInput,
+  SeparationOfDuties,
+  SoloApproval,
+  SoloApprovalInvalid,
+  SoloEligibilityInput,
+} from './solo-owner.ts';
+export { canonicalJson } from './canonical-json.ts';
+export { sha256Hex, utf8Bytes } from './sha256.ts';
 export { payloadHash } from './payload-hash.ts';
+export { assertNever } from './never.ts';
 export type { Clock, IdGenerator, RandomSource } from './ports.ts';
 export { err, isErr, isOk, ok } from './result.ts';
 export type { Err, Ok, Result } from './result.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertNever, can, err, isErr, isOk, ok, payloadHash } from '../src/index.ts';
+import { assertNever, err, isErr, isOk, ok } from '../src/index.ts';
 import type { Clock, IdGenerator, RandomSource, Result } from '../src/index.ts';
 
 describe('Result', () => {
@@ -25,12 +25,5 @@ describe('ports', () => {
     expect(clock.now().toISOString()).toBe('2026-01-01T00:00:00.000Z');
     expect(ids.next()).toBe('id-1');
     expect(random.bytes(4)).toHaveLength(4);
-  });
-});
-
-describe('stubs', () => {
-  it('T2 placeholder: can() and payloadHash() are not implemented yet', () => {
-    expect(() => can('owner', 'asset.read')).toThrow('not implemented');
-    expect(() => payloadHash({})).toThrow('not implemented');
   });
 });
