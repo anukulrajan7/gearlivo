@@ -10,13 +10,21 @@ streams:
        WHERE org_id = auth.parameter('org_id')
          AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations' OR auth.parameter('role') = 'warehouse')
 
-  team:
+  team_owner:
     auto_subscribe: true
     query: |
       SELECT id, org_id, user_id, email, display_name, preferred_locale, role, status, joined_at, removed_at
         FROM identity.member
        WHERE org_id = auth.parameter('org_id')
-         AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+         AND auth.parameter('role') = 'owner'
+
+  team_operations:
+    auto_subscribe: true
+    query: |
+      SELECT id, org_id, user_id, display_name, role, status
+        FROM identity.member
+       WHERE org_id = auth.parameter('org_id')
+         AND auth.parameter('role') = 'operations'
 
   catalog:
     auto_subscribe: true

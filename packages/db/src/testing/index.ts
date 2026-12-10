@@ -105,6 +105,13 @@ export async function createTestDatabase(serverAdminUrl: string, options: TestDa
       const cleanup = new pg.Client({ connectionString: serverAdminUrl });
       await cleanup.connect();
       try {
+        // pool.end() can resolve before the server has closed its backends. A FORCE drop would then
+        // terminate a closing client (57P01) and surface as an unhandled error, so wait for them first.
+        for (let attempt = 0; attempt < 50; attempt += 1) {
+          const open = await cleanup.query<{ n: number }>('SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = $1', [name]);
+          if ((open.rows[0]?.n ?? 0) === 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
         await cleanup.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
       } finally {
         await cleanup.end();

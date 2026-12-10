@@ -49,7 +49,7 @@ describe('sync config and publication', () => {
   it('CMD-027: every stream filters on the org_id claim and a role claim, and never on client parameters', () => {
     expect(syncConfig).not.toMatch(/subscription\.parameter|connection\.parameter|subscription\.parameters|connection\.parameters/);
     const queries = syncConfig.split(/\n\s+(?:query:|- )\s*\|/).slice(1);
-    expect(queries.length).toBe(7);
+    expect(queries.length).toBe(8);
     for (const query of queries) {
       expect(query).toContain("org_id = auth.parameter('org_id')");
       expect(query).toContain("auth.parameter('role')");
@@ -62,6 +62,19 @@ describe('sync config and publication', () => {
     expect(cost).toContain("auth.parameter('role') = 'owner'");
     expect(cost).not.toContain('operations');
     expect(cost).not.toContain('warehouse');
+  });
+
+  it('WSP-036: the team list is split by role and only the owner stream selects email and the other personal columns', () => {
+    const owner = syncConfig.slice(syncConfig.indexOf('team_owner:'), syncConfig.indexOf('team_operations:'));
+    const operations = syncConfig.slice(syncConfig.indexOf('team_operations:'), syncConfig.indexOf('catalog:'));
+    expect(owner).toContain("auth.parameter('role') = 'owner'");
+    expect(owner).not.toContain('operations');
+    expect(owner).toContain('email');
+    expect(operations).toContain("auth.parameter('role') = 'operations'");
+    expect(operations).not.toContain("'owner'");
+    expect(operations).toContain('SELECT id, org_id, user_id, display_name, role, status\n');
+    expect(operations).not.toMatch(/email|preferred_locale|joined_at|removed_at/);
+    expect(syncConfig.match(/\bemail\b/g)?.length).toBe(1);
   });
 
   it('STD-TEST-13: no stream selects a token, a hash, a phone or a contact email', () => {

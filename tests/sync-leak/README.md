@@ -13,7 +13,7 @@ test: sign a token (org_id, role) -> @powersync/node device -> count rows, read 
 - `src/stack.ts`: starts the containers once per run (one PowerSync container for all files).
 - `src/fixtures.ts`: two orgs with distinct marker strings and purchase costs.
 - `src/device.ts`: token signing and a device with a temporary SQLite file.
-- `test/role-scopes.test.ts`: four roles times two orgs, cost, team list and org row.
+- `test/role-scopes.test.ts`: four roles times two orgs, cost, team list (owner full, operations without emails) and org row.
 - `test/tokens-and-scope.test.ts`: wrong-key, expired and claim-less tokens, widening attempts, role change and removal, scan positive control.
 
 Run (Docker must be running): `pnpm --filter @gearlivo/sync-leak-tests test`. Details: `docs/explainers/sync-streams.md`.
