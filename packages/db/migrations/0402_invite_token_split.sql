@@ -20,7 +20,7 @@
 CREATE TABLE identity.invite_token (
   org_id uuid NOT NULL,
   invite_id uuid NOT NULL,
-  token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+  token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[0-9a-f]{64}$'), -- the UNIQUE index is the lookup index for accept_invite and invite_preview
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (org_id, invite_id),
   FOREIGN KEY (org_id, invite_id) REFERENCES identity.invite (org_id, id) ON DELETE CASCADE

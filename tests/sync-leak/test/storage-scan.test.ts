@@ -7,7 +7,7 @@ import { inviteEmailFor, inviteHashFor, orgA, userIdFor } from '../src/fixtures.
 let storage: pg.Pool;
 let device: Device;
 
-const secretKinds = ['pending', 'revoked', 'accepted'] as const;
+const secretKinds = ['pending', 'expired', 'revoked', 'accepted'] as const;
 
 async function storageHits(needles: string[]): Promise<string[]> {
   const columns = await storage.query<{ table_schema: string; table_name: string; column_name: string; data_type: string }>(

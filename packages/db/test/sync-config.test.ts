@@ -84,6 +84,7 @@ describe('sync config and publication', () => {
   });
 
   it('CMD-027: no stream selects or mentions accepted_by or a token hash anywhere', () => {
+    // Deliberately broad: no stream, comment or parameter may mention any token at all (the invite secret lives in identity.invite_token).
     expect(syncConfig).not.toMatch(/accepted_by|token_hash|token/);
   });
 

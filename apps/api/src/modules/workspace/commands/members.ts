@@ -70,7 +70,9 @@ export function createMemberCommands(deps: WorkspaceDeps): AnyCommand[] {
       const token = deps.newInviteToken();
       const expiresAt = new Date(clock.now().getTime() + inviteLifetimeMs);
       await tx.query('UPDATE identity.invite SET expires_at = $2, resend_count = resend_count + 1 WHERE id = $1', [row.id, expiresAt]);
-      await tx.query('UPDATE identity.invite_token SET token_hash = $3 WHERE org_id = $1 AND invite_id = $2', [actor.orgId, row.id, hashInviteToken(token)]);
+      const rotated = await tx.query('UPDATE identity.invite_token SET token_hash = $3 WHERE org_id = $1 AND invite_id = $2', [actor.orgId, row.id, hashInviteToken(token)]);
+      // Every invite has exactly one token row (0402); a missing row would send a dead link, so fail the transaction instead.
+      if (rotated.rowCount !== 1) throw new Error('invite token row missing');
       const context = await tx.query<{ inviter: string | null; org_name: string }>(
         `SELECT (SELECT display_name FROM identity.member WHERE user_id = $1 AND status = 'active') AS inviter, (SELECT name FROM identity.organization) AS org_name`,
         [actor.userId],
