@@ -4,14 +4,31 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./state-map": "./state-map.json",
+    "./css/tokens.css": "./dist/css/tokens.css",
+    "./tailwind/theme.css": "./dist/tailwind/theme.css",
+    "./tailwind/preset": "./dist/tailwind/preset.cjs",
+    "./native/global.css": "./dist/native/global.css",
+    "./native/theme": {
+      "types": "./dist/native/theme.ts",
+      "default": "./dist/native/theme.ts"
+    },
+    "./types": {
+      "types": "./dist/types/tokens.d.ts"
+    },
+    "./contrast/pairs.resolved.json": "./dist/contrast/pairs.resolved.json"
   },
   "scripts": {
+    "build": "node scripts/build.ts",
+    "contrast": "node scripts/contrast.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
   },
   "devDependencies": {
-    "@gearlivo/config": "workspace:*"
+    "@gearlivo/config": "workspace:*",
+    "@radix-ui/colors": "3.0.0",
+    "style-dictionary": "5.8.0"
   }
 }

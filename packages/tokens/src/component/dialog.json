@@ -1,0 +1,8 @@
+{
+  "dialog": {
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.lg}"
+    }
+  }
+}

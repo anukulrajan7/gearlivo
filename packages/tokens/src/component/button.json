@@ -1,0 +1,30 @@
+{
+  "button": {
+    "height": {
+      "sm": {
+        "$type": "dimension",
+        "$value": "{size.control.sm}"
+      },
+      "md": {
+        "$type": "dimension",
+        "$value": "{size.control.md}"
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": "{size.control.lg}"
+      },
+      "xl": {
+        "$type": "dimension",
+        "$value": "{size.control.xl}"
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.sm}"
+    },
+    "icon-gap": {
+      "$type": "dimension",
+      "$value": "{space.half}"
+    }
+  }
+}
