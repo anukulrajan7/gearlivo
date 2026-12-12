@@ -1,0 +1,7 @@
+{
+  "composite": "StateBadge",
+  "platform": "mobile",
+  "slots": ["Icon", "Label"],
+  "slotProps": {},
+  "variants": ["quiet", "subtle", "solid", "outline"]
+}

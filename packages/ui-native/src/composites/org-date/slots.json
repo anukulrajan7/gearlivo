@@ -1,0 +1,7 @@
+{
+  "composite": "OrgDate",
+  "platform": "mobile",
+  "slots": ["Tz"],
+  "slotProps": {},
+  "variants": ["date", "datetime"]
+}

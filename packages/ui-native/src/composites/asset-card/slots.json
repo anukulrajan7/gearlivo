@@ -1,0 +1,7 @@
+{
+  "composite": "AssetCard",
+  "platform": "mobile",
+  "slots": ["Image", "Title", "Serial", "State", "Custodian", "Due", "Action"],
+  "slotProps": {},
+  "variants": ["row", "compact", "selected", "unit"]
+}

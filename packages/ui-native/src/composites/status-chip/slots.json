@@ -1,0 +1,7 @@
+{
+  "composite": "StatusChip",
+  "platform": "mobile",
+  "slots": ["Icon", "Label", "Detail", "Action"],
+  "slotProps": {},
+  "variants": ["inline", "row", "summary"]
+}

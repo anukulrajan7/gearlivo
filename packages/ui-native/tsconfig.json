@@ -3,9 +3,10 @@
   "include": [
     "src",
     "test",
-    "vitest.config.ts"
+    "nativewind-env.d.ts"
   ],
   "compilerOptions": {
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "types": ["node", "jest"]
   }
 }

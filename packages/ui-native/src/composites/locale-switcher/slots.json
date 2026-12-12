@@ -1,0 +1,7 @@
+{
+  "composite": "LocaleSwitcher",
+  "platform": "mobile",
+  "slots": ["Item"],
+  "slotProps": {},
+  "variants": []
+}

@@ -1,0 +1,7 @@
+{
+  "composite": "OfflineBanner",
+  "platform": "mobile",
+  "slots": ["Message", "Action"],
+  "slotProps": {},
+  "variants": ["app", "inline", "compact"]
+}

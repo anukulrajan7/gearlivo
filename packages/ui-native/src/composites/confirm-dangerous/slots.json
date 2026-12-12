@@ -1,0 +1,7 @@
+{
+  "composite": "ConfirmDangerous",
+  "platform": "mobile",
+  "slots": ["Title", "Consequence", "Confirm", "Cancel"],
+  "slotProps": {},
+  "variants": ["standard"]
+}
