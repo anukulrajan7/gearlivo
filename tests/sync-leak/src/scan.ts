@@ -11,10 +11,12 @@ export const orgBStrings = [
   String(markers.orgB.costPaise + 1),
   inviteEmailFor('orgb'),
   inviteHashFor('orgb'),
+  inviteEmailFor('orgb', 'expired'),
+  inviteHashFor('orgb', 'expired'),
 ];
 
 export function inviteSecrets(name: string): string[] {
-  return [inviteHashFor(name), inviteHashFor(name, 'revoked'), inviteHashFor(name, 'accepted'), 'token_hash'];
+  return [inviteHashFor(name), inviteHashFor(name, 'revoked'), inviteHashFor(name, 'accepted'), inviteHashFor(name, 'expired'), 'token_hash'];
 }
 
 export function inviteNonPending(name: string): string[] {

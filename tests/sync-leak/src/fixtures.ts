@@ -7,6 +7,14 @@ export type Role = (typeof roles)[number];
 export const orgA = '00000000-0000-4000-8000-0000000000a1';
 export const orgB = '00000000-0000-4000-8000-0000000000b2';
 
+export const scratchOrgs = {
+  tokens: '00000000-0000-4000-8000-0000000000c3',
+  ownerDowngrade: '00000000-0000-4000-8000-0000000000d4',
+  ownerStays: '00000000-0000-4000-8000-0000000000e6',
+  inviteLifecycle: '00000000-0000-4000-8000-0000000000f7',
+  inviteDowngrade: '00000000-0000-4000-8000-0000000000f8',
+} as const;
+
 export const markers = {
   orgA: { serial: 'SERIAL-ORGA-3KX', model: 'ModelOrgA-Marker', email: 'user-orga@marker.test', costPaise: 7311237 },
   orgB: { serial: 'SERIAL-ORGB-7QZ', model: 'ModelOrgB-Marker', email: 'user-orgb@marker.test', costPaise: 9187654 },
@@ -18,16 +26,16 @@ export function userIdFor(org: string, role: Role): string {
   return `00000000-0000-4000-8000-00000000${orgDigit}${roleDigit}00`.slice(0, 36);
 }
 
-export function inviteHashFor(name: string, kind: 'pending' | 'revoked' | 'accepted' = 'pending'): string {
+export function inviteHashFor(name: string, kind: 'pending' | 'revoked' | 'accepted' | 'expired' = 'pending'): string {
   return createHash('sha256').update(`${kind}-${name}`).digest('hex');
 }
 
-export function inviteEmailFor(name: string, kind: 'invitee' | 'revoked' | 'accepted' = 'invitee'): string {
+export function inviteEmailFor(name: string, kind: 'invitee' | 'revoked' | 'accepted' | 'expired' = 'invitee'): string {
   return `${kind}-${name}@marker.test`;
 }
 
 export const expectedCounts = {
-  owner: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 2, org_basics: 1, me: 1, invite: 1 },
+  owner: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 2, org_basics: 1, me: 1, invite: 2 },
   operations: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0 },
   warehouse: { organization: 1, member: 0, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0 },
   technician: { organization: 0, member: 0, model: 0, asset_unit: 0, asset_event: 0, movement: 0, asset_financial: 0, org_basics: 1, me: 1, invite: 0 },
@@ -68,6 +76,27 @@ export async function insertAsset(
   return id;
 }
 
+export interface InviteSeed {
+  email: string;
+  role: string;
+  hash: string;
+  expiresAt: string;
+  revoked: boolean;
+  accepted: boolean;
+}
+
+export async function insertInvite(db: pg.Pool, org: string, invitedBy: string, invite: InviteSeed, acceptedBy?: string): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(
+    `INSERT INTO identity.invite (org_id, email, role, invited_by, expires_at, revoked_at, accepted_at, accepted_by)
+     VALUES ($1, $2, $3, $4, now() + $5::interval, CASE WHEN $6::boolean THEN now() END, CASE WHEN $7::boolean THEN now() END, $8)
+     RETURNING id`,
+    [org, invite.email, invite.role, invitedBy, invite.expiresAt, invite.revoked, invite.accepted, acceptedBy ?? null],
+  );
+  const id = rows[0]?.id ?? '';
+  await db.query('INSERT INTO identity.invite_token (org_id, invite_id, token_hash) VALUES ($1, $2, $3)', [org, id, invite.hash]);
+  return id;
+}
+
 export async function seedOrg(db: pg.Pool, org: string, name: string, m: OrgMarkers, codePrefix: string): Promise<string> {
   await db.query(
     `INSERT INTO identity.organization (org_id, name, lifecycle_state, timezone, business_contact_email, business_phone, created_by)
@@ -80,23 +109,16 @@ export async function seedOrg(db: pg.Pool, org: string, name: string, m: OrgMark
       [org, userIdFor(org, role), role === 'owner' ? m.email : `${role}-${name}@marker.test`, `${role} of ${name}`, role],
     );
   }
-  await db.query(
-    `INSERT INTO identity.invite (org_id, email, role, token_hash, invited_by, expires_at, revoked_at, accepted_at, accepted_by)
-     VALUES ($1, $2, 'warehouse', $3, $6, now() + interval '7 days', NULL, NULL, NULL),
-            ($1, $4, 'technician', $5, $6, now() + interval '7 days', now(), NULL, NULL),
-            ($1, $7, 'operations', $8, $6, now() + interval '7 days', NULL, now(), $9)`,
-    [
-      org,
-      inviteEmailFor(name),
-      inviteHashFor(name),
-      inviteEmailFor(name, 'revoked'),
-      inviteHashFor(name, 'revoked'),
-      userIdFor(org, 'owner'),
-      inviteEmailFor(name, 'accepted'),
-      inviteHashFor(name, 'accepted'),
-      userIdFor(org, 'operations'),
-    ],
-  );
+  const owner = userIdFor(org, 'owner');
+  const invites = [
+    { email: inviteEmailFor(name), role: 'warehouse', hash: inviteHashFor(name), expiresAt: '7 days', revoked: false, accepted: false },
+    { email: inviteEmailFor(name, 'expired'), role: 'warehouse', hash: inviteHashFor(name, 'expired'), expiresAt: '-1 day', revoked: false, accepted: false },
+    { email: inviteEmailFor(name, 'revoked'), role: 'technician', hash: inviteHashFor(name, 'revoked'), expiresAt: '7 days', revoked: true, accepted: false },
+    { email: inviteEmailFor(name, 'accepted'), role: 'operations', hash: inviteHashFor(name, 'accepted'), expiresAt: '7 days', revoked: false, accepted: true },
+  ];
+  for (const invite of invites) {
+    await insertInvite(db, org, owner, invite, invite.accepted ? userIdFor(org, 'operations') : undefined);
+  }
   const model = await db.query<{ id: string }>(
     `INSERT INTO catalog.model (org_id, category, make, name, name_key) VALUES ($1, 'laptop', 'Dell', $2, $3) RETURNING id`,
     [org, m.model, `dell|${m.model.toLowerCase()}`],

@@ -55,6 +55,7 @@ describe.each(roles)('role %s', (role) => {
       expect(findStrings(raw, [other.serial, other.model, other.email, org === orgA ? orgB : orgA])).toEqual([]);
       expect(findStrings(raw, [inviteTokenHash, 'token_hash'])).toEqual([]);
       expect(findStrings(raw, ['invitee-orga@marker.test']).length > 0).toBe(role === 'owner' && org === orgA);
+      expect(findStrings(raw, ['expired-orga@marker.test']).length > 0).toBe(role === 'owner' && org === orgA);
 
       const hasCatalog = role !== 'technician';
       expect(findStrings(raw, [own.serial]).length > 0).toBe(hasCatalog);

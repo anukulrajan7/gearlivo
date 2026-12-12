@@ -17,12 +17,14 @@ describe('workspace SECURITY DEFINER functions (founder review item)', () => {
   }
 
   async function invite(org: string, email: string, token: string, patch = ''): Promise<void> {
-    await db.admin.query(
-      `INSERT INTO identity.invite (org_id, email, role, token_hash, invited_by, expires_at)
-       VALUES ($1, $2, 'technician', $3, $4, now() + interval '7 days')`,
-      [org, email, hashOf(token), owner],
+    const { rows } = await db.admin.query<{ id: string }>(
+      `INSERT INTO identity.invite (org_id, email, role, invited_by, expires_at)
+       VALUES ($1, $2, 'technician', $3, now() + interval '7 days') RETURNING id`,
+      [org, email, owner],
     );
-    if (patch) await db.admin.query(`UPDATE identity.invite SET ${patch} WHERE token_hash = $1`, [hashOf(token)]);
+    const inviteId = rows[0]?.id ?? '';
+    await db.admin.query('INSERT INTO identity.invite_token (org_id, invite_id, token_hash) VALUES ($1, $2, $3)', [org, inviteId, hashOf(token)]);
+    if (patch) await db.admin.query(`UPDATE identity.invite SET ${patch} WHERE id = $1`, [inviteId]);
   }
 
   const accept = (token: string, userId: string) =>
@@ -44,7 +46,7 @@ describe('workspace SECURITY DEFINER functions (founder review item)', () => {
     const { rows } = await accept('tok-valid', id);
     expect(rows).toEqual([{ result_outcome: 'accepted', result_org_id: orgA }]);
     expect(await membersOf(id)).toEqual([{ org_id: orgA }]);
-    const used = await db.admin.query('SELECT accepted_at, accepted_by FROM identity.invite WHERE token_hash = $1', [hashOf('tok-valid')]);
+    const used = await db.admin.query('SELECT i.accepted_at, i.accepted_by FROM identity.invite i JOIN identity.invite_token t ON t.invite_id = i.id WHERE t.token_hash = $1', [hashOf('tok-valid')]);
     expect(used.rows[0]).toMatchObject({ accepted_by: id });
   });
 
@@ -158,7 +160,7 @@ describe('workspace SECURITY DEFINER functions (founder review item)', () => {
     expect((await db.app.query('SELECT * FROM identity.invite_preview($1)', [hashOf('nope')])).rows).toEqual([]);
   });
 
-  it('WSP-056: app_user setting app.definer_scope itself reads 0 rows from invite, organization and member, while the definer functions do return them', async () => {
+  it('WSP-056: app_user setting app.definer_scope itself reads 0 rows from invite, invite_token, organization and member, while the definer functions do return them', async () => {
     const scoped = randomUUID();
     await organization(scoped, 'Scoped');
     const id = await user('scope@acme.test');
@@ -174,7 +176,7 @@ describe('workspace SECURITY DEFINER functions (founder review item)', () => {
       try {
         await client.query('BEGIN');
         await client.query(`SELECT set_config('app.definer_scope', $1, true)`, [scope]);
-        for (const table of ['identity.invite', 'identity.organization', 'identity.member']) {
+        for (const table of ['identity.invite', 'identity.invite_token', 'identity.organization', 'identity.member']) {
           const { rows } = await client.query<{ n: string }>(`SELECT count(*) AS n FROM ${table}`);
           expect(rows[0]?.n, `${table} under ${scope}`).toBe('0');
         }
@@ -208,5 +210,28 @@ describe('workspace SECURITY DEFINER functions (founder review item)', () => {
     expect((await db.admin.query('SELECT role, email FROM identity.member WHERE org_id = $1', [orgC])).rows).toEqual([{ role: 'owner', email: 'founder@acme.test' }]);
     await expect(db.withOrg(orgC, (q) => q.query('SELECT identity.create_org_owner_member($1)', [other]))).rejects.toThrow(/already has members/);
     await expect(db.withOrg(orgB, (q) => q.query('SELECT identity.create_org_owner_member($1)', [other]))).rejects.toThrow(/no organization in context/);
+  });
+
+  it('WSP-012: invite_token is tenant-isolated, never published, and powersync_repl has no grant or policy on it', async () => {
+    await invite(orgA, 'tokena@acme.test', 'tok-iso-a');
+    await invite(orgB, 'tokenb@acme.test', 'tok-iso-b');
+    const seenByA = await db.withOrg(orgA, (q) => q.query<{ org_id: string; token_hash: string }>('SELECT org_id, token_hash FROM identity.invite_token'));
+    expect(seenByA.rows.length).toBeGreaterThan(0);
+    expect(new Set(seenByA.rows.map((r) => r.org_id))).toEqual(new Set([orgA]));
+    expect(seenByA.rows.map((r) => r.token_hash)).not.toContain(hashOf('tok-iso-b'));
+    const foreign = (await db.admin.query<{ id: string }>('SELECT id FROM identity.invite WHERE org_id = $1 LIMIT 1', [orgB])).rows[0]?.id;
+    await expect(
+      db.withOrg(orgA, (q) => q.query(`INSERT INTO identity.invite_token (org_id, invite_id, token_hash) VALUES ($1, $2, repeat('a', 64))`, [orgB, foreign])),
+    ).rejects.toThrow(/row-level security/);
+    expect((await db.app.query('SELECT 1 FROM identity.invite_token')).rows).toEqual([]);
+
+    const published = await db.admin.query(`SELECT 1 FROM pg_publication_tables WHERE pubname = 'powersync' AND tablename = 'invite_token'`);
+    expect(published.rows).toEqual([]);
+    const grants = await db.admin.query(`SELECT has_table_privilege('powersync_repl', 'identity.invite_token', 'SELECT') AS can_select`);
+    expect(grants.rows).toEqual([{ can_select: false }]);
+    const policies = await db.admin.query(`SELECT 1 FROM pg_policies WHERE tablename = 'invite_token' AND 'powersync_repl' = ANY(roles)`);
+    expect(policies.rows).toEqual([]);
+    const columns = await db.admin.query(`SELECT 1 FROM information_schema.columns WHERE table_schema = 'identity' AND table_name = 'invite' AND column_name = 'token_hash'`);
+    expect(columns.rows).toEqual([]);
   });
 });

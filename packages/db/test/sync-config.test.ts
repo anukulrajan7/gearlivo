@@ -78,6 +78,23 @@ describe('sync config and publication', () => {
     expect(invites).toContain('accepted_at IS NULL');
     expect(invites).toContain('revoked_at IS NULL');
     expect(invites).not.toMatch(/token|hash|accepted_by/);
+    expect(syncConfig.match(/FROM\s+identity\.invite\b/g)?.length).toBe(1);
+    expect(syncConfig.indexOf('invites_owner:')).not.toBe(-1);
+    expect(syncConfig.indexOf('invites_owner:')).toBeLessThan(syncConfig.indexOf('team_owner:'));
+  });
+
+  it('CMD-027: no stream selects or mentions accepted_by or a token hash anywhere', () => {
+    expect(syncConfig).not.toMatch(/accepted_by|token_hash|token/);
+  });
+
+  it('STD-DB-37: the invites_owner select list is the publication column list minus the filter-only columns revoked_at and accepted_at', async () => {
+    const select = /invites_owner:[\s\S]*?SELECT ([^\n]+)\n/.exec(syncConfig)?.[1] ?? '';
+    const selected = select.split(',').map((c) => c.trim()).sort();
+    const { rows } = await db.admin.query<{ attnames: string[] }>(
+      `SELECT attnames::text[] AS attnames FROM pg_publication_tables WHERE pubname = 'powersync' AND tablename = 'invite'`,
+    );
+    const published = (rows[0]?.attnames ?? []).filter((c) => !['revoked_at', 'accepted_at'].includes(c)).sort();
+    expect(selected).toEqual(published);
   });
 
   it('STD-DB-37: the invite publication column list excludes token_hash and accepted_by', async () => {

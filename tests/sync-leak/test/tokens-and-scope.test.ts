@@ -5,7 +5,7 @@ import type { JWK } from 'jose';
 import pg from 'pg';
 import { mintToken, openDevice } from '../src/device.ts';
 import type { Device } from '../src/device.ts';
-import { insertAsset, markers, orgA, orgB, seedOrg, userIdFor } from '../src/fixtures.ts';
+import { insertAsset, markers, orgA, orgB, scratchOrgs, seedOrg, userIdFor } from '../src/fixtures.ts';
 import { findStrings, foreignOrgRows, orgBStrings } from '../src/scan.ts';
 import { keyId } from '../src/stack.ts';
 
@@ -83,7 +83,7 @@ describe('widening attempts', () => {
 });
 
 describe('scope change within the token lifetime', () => {
-  const orgC = '00000000-0000-4000-8000-0000000000c3';
+  const orgC = scratchOrgs.tokens;
   const marker = { serial: 'SERIAL-ORGC-9WM', model: 'ModelOrgC-Marker', email: 'user-orgc@marker.test', costPaise: 5550001 };
   let modelC: string;
   let role: string | undefined = 'warehouse';
@@ -189,12 +189,12 @@ describe('owner downgraded to operations', () => {
   }
 
   it('WSP-036: an owner downgraded to operations loses every member email from the table and the raw SQLite/WAL bytes', async () => {
-    const { after } = await downgradeOwner('00000000-0000-4000-8000-0000000000d4', 'orgd', 'D', true);
+    const { after } = await downgradeOwner(scratchOrgs.ownerDowngrade, 'orgd', 'D', true);
     expect(after).toEqual([]);
   });
 
   it('WSP-036: without secure_delete the downgraded emails stay in freed pages (why the SDK must set it)', async () => {
-    const { after } = await downgradeOwner('00000000-0000-4000-8000-0000000000e6', 'orge', 'E', false);
+    const { after } = await downgradeOwner(scratchOrgs.ownerStays, 'orge', 'E', false);
     expect(after.length).toBeGreaterThan(0);
   });
 });

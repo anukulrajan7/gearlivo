@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import pg from 'pg';
 import { mintToken, openDevice } from '../src/device.ts';
 import type { Device } from '../src/device.ts';
-import { inviteEmailFor, inviteHashFor, markers, orgA, orgB, roles, seedOrg, userIdFor } from '../src/fixtures.ts';
+import { insertInvite, inviteEmailFor, inviteHashFor, markers, orgA, orgB, roles, scratchOrgs, seedOrg, userIdFor } from '../src/fixtures.ts';
 import type { Role } from '../src/fixtures.ts';
 import { findStrings, foreignOrgRows, inviteNonPending, inviteSecrets, orgBStrings } from '../src/scan.ts';
 
@@ -29,6 +29,16 @@ async function oplogKeys(device: Device, table: string): Promise<string[]> {
   const keys = new Set<string>();
   for (const row of rows) for (const key of Object.keys(JSON.parse(row.data) as Record<string, unknown>)) keys.add(key);
   return [...keys].sort();
+}
+
+async function settleOnSentinel(device: Device, org: string, role: Role): Promise<void> {
+  const sentinel = 'hi-IN';
+  await admin.query(`UPDATE identity.member SET preferred_locale = $3 WHERE org_id = $1 AND user_id = $2`, [org, userIdFor(org, role), sentinel]);
+  try {
+    await device.waitFor(async () => (await device.rows('me'))[0]?.['preferred_locale'] === sentinel);
+  } finally {
+    await admin.query(`UPDATE identity.member SET preferred_locale = 'en-IN' WHERE org_id = $1 AND user_id = $2`, [org, userIdFor(org, role)]);
+  }
 }
 
 beforeAll(() => {
@@ -95,11 +105,12 @@ describe('org_basics follows the lifecycle state for a technician', () => {
 describe('invites_owner', () => {
   it('WST-014: only the owner receives pending invites, with no token hash, and never an accepted or revoked one', async () => {
     const device = await deviceFor('owner', orgA);
-    await device.waitFor(async () => (await device.rows('invite')).length === 1);
+    await device.waitFor(async () => (await device.rows('invite')).length === 2);
     await device.db.waitForFirstSync();
 
-    const [invite, ...rest] = await device.rows('invite');
-    expect(rest).toEqual([]);
+    const invites = await device.rows('invite');
+    expect(invites.map((row) => row['email']).sort()).toEqual([inviteEmailFor('orga'), inviteEmailFor('orga', 'expired')].sort());
+    const invite = invites.find((row) => row['email'] === inviteEmailFor('orga'));
     expect(invite).toMatchObject({ org_id: orgA, email: inviteEmailFor('orga'), role: 'warehouse', invited_by: userIdFor(orgA, 'owner') });
     expect(await oplogKeys(device, 'invite')).toEqual(['created_at', 'email', 'expires_at', 'id', 'invited_by', 'org_id', 'resend_count', 'role']);
 
@@ -109,44 +120,55 @@ describe('invites_owner', () => {
     expect(findStrings(raw, [...orgBStrings, inviteEmailFor('orgb', 'revoked'), inviteEmailFor('orgb', 'accepted')])).toEqual([]);
   });
 
+  it('WST-014: an expired but still pending invite syncs to the owner, so the client filters expires_at for display and resend', async () => {
+    const device = await deviceFor('owner', orgA);
+    await device.waitFor(async () => (await device.rows('invite')).length === 2);
+    const expired = (await device.rows('invite')).find((row) => row['email'] === inviteEmailFor('orga', 'expired'));
+    expect(expired).toBeDefined();
+    expect(new Date(String(expired?.['expires_at'])).getTime()).toBeLessThan(Date.now());
+  });
+
   it('WST-014: the owner of org B receives only the invites of org B', async () => {
     const device = await deviceFor('owner', orgB);
-    await device.waitFor(async () => (await device.rows('invite')).length === 1);
+    await device.waitFor(async () => (await device.rows('invite')).length === 2);
     await device.db.waitForFirstSync();
     expect(await foreignOrgRows(device, orgB)).toEqual([]);
-    expect((await device.rows('invite'))[0]).toMatchObject({ org_id: orgB, email: inviteEmailFor('orgb') });
-    expect(findStrings(device.rawBytes(), [inviteEmailFor('orga'), inviteHashFor('orga'), inviteHashFor('orgb')])).toEqual([]);
+    expect((await device.rows('invite')).map((row) => row['org_id'])).toEqual([orgB, orgB]);
+    expect(findStrings(device.rawBytes(), [inviteEmailFor('orga'), inviteEmailFor('orga', 'expired'), inviteHashFor('orga'), inviteHashFor('orgb')])).toEqual([]);
   });
 
   it.each(['operations', 'warehouse', 'technician'] as const)('WST-014: a %s receives no invite row and no invited email', async (role) => {
     const device = await deviceFor(role, orgA);
     await syncedBasics(device);
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await settleOnSentinel(device, orgA, role);
     expect(await device.rows('invite')).toEqual([]);
-    expect(findStrings(device.rawBytes(), [inviteEmailFor('orga'), ...inviteNonPending('orga'), ...inviteSecrets('orga')])).toEqual([]);
+    expect(findStrings(device.rawBytes(), [inviteEmailFor('orga'), inviteEmailFor('orga', 'expired'), ...inviteNonPending('orga'), ...inviteSecrets('orga')])).toEqual([]);
   });
 
   it('WSP-013: a new invite appears, and a revoked or accepted one leaves the device and its bytes', async () => {
-    const org = '00000000-0000-4000-8000-0000000000f7';
+    const org = scratchOrgs.inviteLifecycle;
     await seedOrg(admin, org, 'orgf', { serial: 'SERIAL-ORGF-1AA', model: 'Model-orgf-Marker', email: 'user-orgf@marker.test', costPaise: 4410001 }, 'F');
     const device = await deviceFor('owner', org);
-    await device.waitFor(async () => (await device.rows('invite')).length === 1);
-
-    await admin.query(
-      `INSERT INTO identity.invite (org_id, email, role, token_hash, invited_by, expires_at) VALUES ($1, 'second-orgf@marker.test', 'operations', $2, $3, now() + interval '3 days')`,
-      [org, `a${inviteHashFor('orgf', 'revoked').slice(1)}`, userIdFor(org, 'owner')],
-    );
     await device.waitFor(async () => (await device.rows('invite')).length === 2);
+
+    await insertInvite(
+      admin,
+      org,
+      userIdFor(org, 'owner'),
+      { email: 'second-orgf@marker.test', role: 'operations', hash: `a${inviteHashFor('orgf', 'revoked').slice(1)}`, expiresAt: '3 days', revoked: false, accepted: false },
+    );
+    await device.waitFor(async () => (await device.rows('invite')).length === 3);
 
     await admin.query(`UPDATE identity.invite SET revoked_at = now() WHERE org_id = $1 AND email = $2`, [org, inviteEmailFor('orgf')]);
     await admin.query(`UPDATE identity.invite SET accepted_at = now(), accepted_by = $3 WHERE org_id = $1 AND email = $2`, [org, 'second-orgf@marker.test', userIdFor(org, 'operations')]);
-    await device.waitFor(async () => (await device.rows('invite')).length === 0);
+    await device.waitFor(async () => (await device.rows('invite')).length === 1);
+    expect((await device.rows('invite'))[0]?.['email']).toBe(inviteEmailFor('orgf', 'expired'));
     await device.db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
     expect(findStrings(device.rawBytes(), [inviteEmailFor('orgf'), 'second-orgf@marker.test'])).toEqual([]);
   });
 
   it('CMD-028: an owner made technician loses every invite row and invited email from the device bytes', async () => {
-    const org = '00000000-0000-4000-8000-0000000000f8';
+    const org = scratchOrgs.inviteDowngrade;
     await seedOrg(admin, org, 'orgg', { serial: 'SERIAL-ORGG-1AB', model: 'Model-orgg-Marker', email: 'user-orgg@marker.test', costPaise: 4410101 }, 'G');
     let role: 'owner' | 'technician' = 'owner';
     const device = await openDevice({
@@ -154,9 +176,9 @@ describe('invites_owner', () => {
       token: () => mintToken(inject('privateJwk'), { userId: userIdFor(org, 'owner'), orgId: org, role }),
     });
     devices.push(device);
-    await device.waitFor(async () => (await device.rows('invite')).length === 1 && (await device.counts()).member === 4);
+    await device.waitFor(async () => (await device.rows('invite')).length === 2 && (await device.counts()).member === 4);
     await device.db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
-    expect(findStrings(device.rawBytes(), [inviteEmailFor('orgg'), 'user-orgg@marker.test'])).toHaveLength(2);
+    expect(findStrings(device.rawBytes(), [inviteEmailFor('orgg'), inviteEmailFor('orgg', 'expired'), 'user-orgg@marker.test'])).toHaveLength(3);
 
     await admin.query(`UPDATE identity.member SET role = 'technician' WHERE org_id = $1 AND user_id = $2`, [org, userIdFor(org, 'owner')]);
     role = 'technician';
@@ -165,7 +187,7 @@ describe('invites_owner', () => {
     await device.waitFor(async () => (await device.rows('me'))[0]?.['role'] === 'technician');
     expect((await device.rows('org_basics')).length).toBe(1);
     await device.db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
-    expect(findStrings(device.rawBytes(), [inviteEmailFor('orgg'), 'user-orgg@marker.test', ...inviteSecrets('orgg')])).toEqual([]);
+    expect(findStrings(device.rawBytes(), [inviteEmailFor('orgg'), inviteEmailFor('orgg', 'expired'), 'user-orgg@marker.test', ...inviteSecrets('orgg')])).toEqual([]);
   });
 });
 
@@ -176,7 +198,7 @@ describe('widening attempts on the new streams', () => {
       await device.db.syncStream(stream, { org_id: orgB, role: 'owner' }).subscribe();
     }
     await syncedBasics(device);
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await settleOnSentinel(device, orgA, 'technician');
     expect(await device.rows('invite')).toEqual([]);
     expect((await device.rows('org_basics')).map((row) => row['org_id'])).toEqual([orgA]);
     expect((await device.rows('me')).map((row) => row['user_id'])).toEqual([userIdFor(orgA, 'technician')]);

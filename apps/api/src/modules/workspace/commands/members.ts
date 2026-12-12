@@ -34,10 +34,11 @@ export function createMemberCommands(deps: WorkspaceDeps): AnyCommand[] {
       const token = deps.newInviteToken();
       const expiresAt = new Date(clock.now().getTime() + inviteLifetimeMs);
       const inserted = await tx.query<{ id: string }>(
-        'INSERT INTO identity.invite (org_id, email, role, token_hash, invited_by, expires_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-        [actor.orgId, input.email, input.role, hashInviteToken(token), actor.userId, expiresAt],
+        'INSERT INTO identity.invite (org_id, email, role, invited_by, expires_at) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+        [actor.orgId, input.email, input.role, actor.userId, expiresAt],
       );
       const inviteId = inserted.rows[0]?.id ?? '';
+      await tx.query('INSERT INTO identity.invite_token (org_id, invite_id, token_hash) VALUES ($1, $2, $3)', [actor.orgId, inviteId, hashInviteToken(token)]);
       const context = await tx.query<{ inviter: string | null; org_name: string }>(
         `SELECT (SELECT display_name FROM identity.member WHERE user_id = $1 AND status = 'active') AS inviter, (SELECT name FROM identity.organization) AS org_name`,
         [actor.userId],
@@ -68,7 +69,8 @@ export function createMemberCommands(deps: WorkspaceDeps): AnyCommand[] {
       if (row.resend_count >= maxInviteResends) return err({ code: 'RATE_LIMITED', detail: 'An invite can be resent 3 times.' });
       const token = deps.newInviteToken();
       const expiresAt = new Date(clock.now().getTime() + inviteLifetimeMs);
-      await tx.query('UPDATE identity.invite SET token_hash = $2, expires_at = $3, resend_count = resend_count + 1 WHERE id = $1', [row.id, hashInviteToken(token), expiresAt]);
+      await tx.query('UPDATE identity.invite SET expires_at = $2, resend_count = resend_count + 1 WHERE id = $1', [row.id, expiresAt]);
+      await tx.query('UPDATE identity.invite_token SET token_hash = $3 WHERE org_id = $1 AND invite_id = $2', [actor.orgId, row.id, hashInviteToken(token)]);
       const context = await tx.query<{ inviter: string | null; org_name: string }>(
         `SELECT (SELECT display_name FROM identity.member WHERE user_id = $1 AND status = 'active') AS inviter, (SELECT name FROM identity.organization) AS org_name`,
         [actor.userId],

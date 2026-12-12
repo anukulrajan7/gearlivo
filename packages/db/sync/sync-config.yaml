@@ -18,6 +18,7 @@ streams:
        WHERE org_id = auth.parameter('org_id')
          AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations' OR auth.parameter('role') = 'warehouse' OR auth.parameter('role') = 'technician')
 
+  # me leaves out the mail address column on purpose: the signed-in user already knows it from the session, and the stream carries no personal data beyond the display name.
   me:
     auto_subscribe: true
     query: |
