@@ -77,20 +77,21 @@ export interface SyncSummary {
   readonly uploadPaused: boolean;
 }
 
-type Summarize = (connected: boolean, syncing: boolean, uploading: boolean, rows: readonly QueueRow[] | undefined, session: SessionSnapshot, flags: AppFlags) => SyncSummary;
+type Summarize = (connected: boolean, syncing: boolean, uploading: boolean, rows: readonly QueueRow[] | undefined, session: SessionSnapshot, flags: AppFlags, authRequired: boolean) => SyncSummary;
 
 function createSummarize(): Summarize {
-  return memoizeLast((connected, syncing, uploading, rows, session, flags): SyncSummary => {
+  return memoizeLast((connected, syncing, uploading, rows, session, flags, authRequired): SyncSummary => {
     const queue = rows ?? [];
     const scope = session.userId === undefined ? undefined : { userId: session.userId, orgId: session.orgId };
     const { held, rejected, queued } = countQueueBuckets(queue, scope);
-    const input: IndicatorInput = { connected, syncing, uploading, queued, rejected, held, authState: session.state };
+    const authState = authRequired && session.state === 'signed-in' ? 'reauth-required' : session.state;
+    const input: IndicatorInput = { connected, syncing, uploading, queued, rejected, held, authState };
     return {
       input,
       web: selectWebIndicator(input),
       pill: selectMobilePill(input),
       badge: selectMoreBadge(queue.length),
-      banner: selectBanner({ updateRequired: flags.updateRequired, reauth: session.state === 'reauth-required', offline: !connected, held }),
+      banner: selectBanner({ updateRequired: flags.updateRequired, reauth: authState === 'reauth-required', offline: !connected, held }),
       updateRequired: flags.updateRequired,
       uploadPaused: flags.uploadPaused,
     };
@@ -117,5 +118,5 @@ export function useSyncStatus(): SyncSummary {
   const sessionSnapshot = useSyncExternalStore(session.store.subscribe, session.store.getSnapshot, session.store.getSnapshot);
   const uploading = useSyncExternalStore(uploader.uploading.subscribe, uploader.uploading.getSnapshot, uploader.uploading.getSnapshot);
   const appFlags = useSyncExternalStore(flags.subscribe, flags.getSnapshot, flags.getSnapshot);
-  return summarizerFor(sdk)(status.connected, status.syncing, uploading, rows, sessionSnapshot, appFlags);
+  return summarizerFor(sdk)(status.connected, status.syncing, uploading, rows, sessionSnapshot, appFlags, status.authRequired === true);
 }

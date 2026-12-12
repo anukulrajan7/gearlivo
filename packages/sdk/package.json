@@ -33,7 +33,8 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.89.0",
-    "vite": "8.4.0"
+    "vite": "8.4.0",
+    "yaml": "2.9.1"
   },
   "peerDependencies": {
     "react": "19.3.0",

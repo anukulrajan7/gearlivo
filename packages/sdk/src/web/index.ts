@@ -1,5 +1,5 @@
 export { createWebAdapter, openPowerSyncDatabase } from './adapter.ts';
-export type { WebAdapter, WebAdapterOptions, WebDatabase } from './adapter.ts';
+export type { WebAdapter, WebAdapterOptions, WebDatabase, WipeChannel } from './adapter.ts';
 export { createConnectivity } from './connectivity.ts';
 export type { Connectivity, ConnectivityWindow } from './connectivity.ts';
 export { createWebConnector, createWebCredentialPort } from './credentials.ts';

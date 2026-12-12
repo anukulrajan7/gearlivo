@@ -15,6 +15,7 @@ export interface ScanResult {
 
 let adapter: WebAdapter | undefined;
 let captured: WebDatabase | undefined;
+let remoteWiped = false;
 
 function must<T>(value: T | undefined): T {
   if (value === undefined) throw new Error('call open() first');
@@ -87,6 +88,9 @@ const harness = {
       apiBaseUrl: location.origin,
       powerSyncUrl: `${location.origin}/powersync`,
       dbFilename,
+      onRemoteWipe: () => {
+        remoteWiped = true;
+      },
       openDatabase: (name) => {
         captured = openPowerSyncDatabase(name);
         return captured;
@@ -117,6 +121,15 @@ const harness = {
   },
   async removeQueueRow(commandId: string): Promise<void> {
     await must(adapter).queue.remove(commandId);
+  },
+  async removeQueueRowWithoutSecureDelete(commandId: string): Promise<void> {
+    await must(captured).writeLock(async (context) => {
+      await context.execute('PRAGMA secure_delete = OFF');
+      await context.execute('DELETE FROM command_queue WHERE command_id = ?', [commandId]);
+    });
+  },
+  remoteWiped(): boolean {
+    return remoteWiped;
   },
   async queueCount(): Promise<number> {
     return (await must(adapter).queue.list()).length;

@@ -23,11 +23,12 @@ export interface FetchTransportOptions {
   readonly appVersion?: string;
   // Web sends the HttpOnly session cookie; native sends a bearer instead.
   readonly includeCredentials?: boolean;
-  readonly fetchFn?: typeof fetch;
+  // The platform entry point passes its own fetch: core never reads the global.
+  readonly fetchFn: typeof fetch;
 }
 
 export function createFetchTransport(options: FetchTransportOptions): HttpTransport {
-  const doFetch = options.fetchFn ?? fetch;
+  const doFetch = options.fetchFn;
   return {
     async send(request) {
       const headers: Record<string, string> = { accept: 'application/json, application/problem+json' };

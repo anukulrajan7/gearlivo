@@ -1,7 +1,8 @@
 const retryDelayMs = 100;
 const maxAttempts = 30;
 
-// The wa-sqlite OPFS VFS also keeps a `.ahp-<id>` directory of empty temporary-file handles next to the database.
+// One Gearlivo database per origin: the wa-sqlite OPFS VFS keeps a `.ahp-<random>` directory of empty temporary-file handles next to the database, and its name is random per VFS
+// instance, so it cannot be tied to this database. Every `.ahp-` entry at the root of the origin is therefore treated as ours. Do not host another OPFS database on the same origin.
 function matches(name: string, dbFilename: string): boolean {
   return name.startsWith('.ahp-') || name === dbFilename || name.startsWith(`${dbFilename}-`) || name.startsWith(`${dbFilename}.`);
 }

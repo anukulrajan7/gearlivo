@@ -65,6 +65,17 @@ describe('react hooks on useSyncExternalStore', () => {
     expect(result.current.banner?.kind).toBe('offline');
   });
 
+  it('CMT-055: an adapter that reports authRequired shows the re-auth banner and the paused indicator', () => {
+    const h = createHarness();
+    const { result } = renderHook(() => useSyncStatus(), { wrapper: wrapperFor(sdkFor(h)) });
+    expect(result.current.banner?.kind).not.toBe('reauth');
+    act(() => {
+      h.adapter.setStatus({ authRequired: true });
+    });
+    expect(result.current.banner?.kind).toBe('reauth');
+    expect(result.current.web.state).toBe('sync-paused');
+  });
+
   it('CMT-020: a held row that is also rejected is counted once, as held', async () => {
     const h = createHarness();
     await enqueueFor(h, userB, '00000000-0000-7000-8000-0000000000b1');

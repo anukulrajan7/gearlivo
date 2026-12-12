@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createWebAdapter, createWebConnector, createWebCredentialPort } from '../../src/web/index.ts';
-import type { WebDatabase } from '../../src/web/index.ts';
+import type { WebConnector, WebDatabase } from '../../src/web/index.ts';
 import type { QueueEntry } from '../../src/core/sync-adapter.ts';
 
 interface Recorded {
@@ -8,7 +8,16 @@ interface Recorded {
   readonly db: WebDatabase;
 }
 
-function fakeDatabase(options: { secureDelete?: number; connected?: boolean } = {}): Recorded {
+interface FakeOptions {
+  secureDelete?: number;
+  connected?: boolean;
+  throwOn?: 'init' | 'disconnect' | 'disconnectAndClear' | 'close';
+  watchRows?: unknown[];
+  onConnect?: (connector: WebConnector) => void;
+  onDisconnect?: () => void;
+}
+
+function fakeDatabase(options: FakeOptions = {}): Recorded {
   const calls: string[] = [];
   let secureDelete = 0;
   const context: Pick<WebDatabase, 'execute' | 'getAll'> = {
@@ -26,28 +35,32 @@ function fakeDatabase(options: { secureDelete?: number; connected?: boolean } = 
     currentStatus: { connected: options.connected ?? false, connecting: false, downloading: false, hasSynced: undefined, lastSyncedAt: undefined },
     init: () => {
       calls.push('init');
-      return Promise.resolve();
+      return options.throwOn === 'init' ? Promise.reject(new Error('init failed')) : Promise.resolve();
     },
     writeLock: (callback) => callback(context),
     execute: context.execute,
     getAll: context.getAll,
-    watchWithCallback: () => undefined,
+    watchWithCallback: (_sql, _params, handler) => {
+      handler.onResult({ rows: { _array: options.watchRows ?? [] } });
+    },
     registerListener: () => () => undefined,
-    connect: () => {
+    connect: (connector) => {
       calls.push('connect');
+      options.onConnect?.(connector);
       return Promise.resolve();
     },
     disconnect: () => {
       calls.push('disconnect');
-      return Promise.resolve();
+      options.onDisconnect?.();
+      return options.throwOn === 'disconnect' ? Promise.reject(new Error('disconnect failed')) : Promise.resolve();
     },
     disconnectAndClear: () => {
       calls.push('disconnectAndClear');
-      return Promise.resolve();
+      return options.throwOn === 'disconnectAndClear' ? Promise.reject(new Error('clear failed')) : Promise.resolve();
     },
     close: () => {
       calls.push('close');
-      return Promise.resolve();
+      return options.throwOn === 'close' ? Promise.reject(new Error('close failed')) : Promise.resolve();
     },
   };
   return { calls, db };
@@ -55,12 +68,44 @@ function fakeDatabase(options: { secureDelete?: number; connected?: boolean } = 
 
 const noWindow = { navigator: { onLine: true }, addEventListener: () => undefined, removeEventListener: () => undefined };
 
-function adapterWith(recorded: Recorded, extra: { fetchFn?: typeof fetch; deleted?: string[] } = {}) {
+interface FakeChannel {
+  readonly posted: unknown[];
+  onmessage: ((event: MessageEvent) => void) | null;
+  postMessage(message: unknown): void;
+  close(): void;
+}
+
+function fakeChannel(): FakeChannel {
+  return {
+    posted: [],
+    onmessage: null,
+    postMessage(message) {
+      this.posted.push(message);
+    },
+    close() {
+      this.onmessage = null;
+    },
+  };
+}
+
+interface AdapterExtra {
+  fetchFn?: typeof fetch;
+  deleted?: string[];
+  channel?: FakeChannel;
+  signOutTimeoutMs?: number;
+  onRemoteWipe?: () => void;
+  openDatabase?: () => WebDatabase;
+}
+
+function adapterWith(recorded: Recorded, extra: AdapterExtra = {}) {
   return createWebAdapter({
     apiBaseUrl: 'https://api.test',
     powerSyncUrl: 'https://sync.test',
     dbFilename: 'gearlivo-test.db',
-    openDatabase: () => recorded.db,
+    openDatabase: extra.openDatabase ?? (() => recorded.db),
+    ...(extra.channel ? { createWipeChannel: () => extra.channel } : {}),
+    ...(extra.signOutTimeoutMs === undefined ? {} : { signOutTimeoutMs: extra.signOutTimeoutMs }),
+    ...(extra.onRemoteWipe ? { onRemoteWipe: extra.onRemoteWipe } : {}),
     deleteLocalFiles: (name) => {
       extra.deleted?.push(name);
       recorded.calls.push('deleteLocalFiles');
@@ -130,6 +175,7 @@ describe('web adapter', () => {
     const fetchFn = (() => Promise.reject(new TypeError('offline'))) as typeof fetch;
     const deleted: string[] = [];
     const adapter = adapterWith(recorded, { fetchFn, deleted });
+    await adapter.enqueueCommand(entry);
     await adapter.signOut();
     expect(deleted).toEqual(['gearlivo-test.db']);
     expect(recorded.calls).toContain('disconnectAndClear');
@@ -143,6 +189,177 @@ describe('web adapter', () => {
     await adapter.enqueueCommand(entry);
     await adapter.disconnect({ wipe: true });
     expect(deleted).toEqual(['gearlivo-test.db']);
+  });
+});
+
+describe('web adapter wipe is best effort', () => {
+  it('CMD-029: when the database never opened, sign-out deletes the files and opens nothing', async () => {
+    const recorded = fakeDatabase();
+    const opened = vi.fn(() => recorded.db);
+    const deleted: string[] = [];
+    const adapter = adapterWith(recorded, { deleted, openDatabase: opened });
+    await adapter.signOut();
+    expect(opened).not.toHaveBeenCalled();
+    expect(deleted).toEqual(['gearlivo-test.db']);
+    expect(recorded.calls).not.toContain('disconnectAndClear');
+  });
+
+  it('CMD-029: when open failed, sign-out still deletes the files and does not clear a database it could not open', async () => {
+    const recorded = fakeDatabase({ throwOn: 'init' });
+    const deleted: string[] = [];
+    const adapter = adapterWith(recorded, { deleted });
+    await expect(adapter.enqueueCommand(entry)).rejects.toThrow(/init failed/);
+    await adapter.signOut();
+    expect(deleted).toEqual(['gearlivo-test.db']);
+    expect(recorded.calls).not.toContain('disconnectAndClear');
+  });
+
+  it('CMD-029: close() throws, the files are still deleted and the error is reported afterwards', async () => {
+    const recorded = fakeDatabase({ throwOn: 'close' });
+    const deleted: string[] = [];
+    const adapter = adapterWith(recorded, { deleted });
+    await adapter.enqueueCommand(entry);
+    await expect(adapter.signOut()).rejects.toThrow(/close failed/);
+    expect(deleted).toEqual(['gearlivo-test.db']);
+  });
+
+  it('CMD-029: disconnectAndClear() throws, close and the file delete still run', async () => {
+    const recorded = fakeDatabase({ throwOn: 'disconnectAndClear' });
+    const deleted: string[] = [];
+    const adapter = adapterWith(recorded, { deleted });
+    await adapter.enqueueCommand(entry);
+    await expect(adapter.signOut()).rejects.toThrow(/clear failed/);
+    expect(recorded.calls).toContain('close');
+    expect(deleted).toEqual(['gearlivo-test.db']);
+  });
+
+  it('CMD-029: disconnect() throws, the rest of the wipe still runs', async () => {
+    const recorded = fakeDatabase({ throwOn: 'disconnect' });
+    const deleted: string[] = [];
+    const adapter = adapterWith(recorded, { deleted });
+    await adapter.enqueueCommand(entry);
+    await expect(adapter.disconnect({ wipe: true })).rejects.toThrow(/disconnect failed/);
+    expect(recorded.calls).toEqual(expect.arrayContaining(['disconnectAndClear', 'close', 'deleteLocalFiles']));
+  });
+
+  it('CMD-056: the server call never delays the wipe, and it is aborted by the timeout', async () => {
+    const recorded = fakeDatabase();
+    const deleted: string[] = [];
+    let aborted = false;
+    const fetchFn = ((_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          aborted = true;
+          reject(new DOMException('timed out', 'TimeoutError'));
+        });
+      })) as typeof fetch;
+    const adapter = adapterWith(recorded, { fetchFn, deleted, signOutTimeoutMs: 80 });
+    await adapter.enqueueCommand(entry);
+    const finished = adapter.signOut();
+    await vi.waitFor(() => {
+      expect(deleted).toEqual(['gearlivo-test.db']);
+    });
+    expect(aborted).toBe(false);
+    await finished;
+    expect(aborted).toBe(true);
+  });
+
+  it('CMD-029: PRAGMA secure_delete=ON is asserted again before a queue row is removed and before the wipe', async () => {
+    const recorded = fakeDatabase();
+    const adapter = adapterWith(recorded);
+    await adapter.enqueueCommand(entry);
+    recorded.calls.length = 0;
+    await adapter.queue.remove(entry.commandId);
+    const pragma = recorded.calls.findIndex((c) => /PRAGMA secure_delete\s*=\s*ON/i.test(c));
+    const del = recorded.calls.findIndex((c) => /DELETE FROM command_queue/i.test(c));
+    expect(pragma).toBeGreaterThan(-1);
+    expect(del).toBeGreaterThan(pragma);
+    recorded.calls.length = 0;
+    await adapter.signOut();
+    const wipePragma = recorded.calls.findIndex((c) => /PRAGMA secure_delete\s*=\s*ON/i.test(c));
+    expect(wipePragma).toBeGreaterThan(-1);
+    expect(wipePragma).toBeLessThan(recorded.calls.indexOf('disconnectAndClear'));
+  });
+
+  it('CMD-029: after the wipe no queue rows or watched rows stay in JavaScript memory', async () => {
+    const queueRaw = {
+      seq: 1,
+      command_id: entry.commandId,
+      org_id: 'org-A',
+      actor_id: 'u1',
+      device_id: 'd1',
+      type: 'model.create',
+      schema_version: 1,
+      payload: '{"a":1}',
+      payload_hash: 'h',
+      client_created_at: '2026-12-12T10:00:00.000Z',
+      created_offset_ms: null,
+      status: 'queued',
+      committed: 0,
+      result: null,
+      problem: null,
+      attempts: 0,
+    };
+    const recorded = fakeDatabase({ watchRows: [queueRaw] });
+    const adapter = adapterWith(recorded);
+    const watched = adapter.watch('SELECT * FROM model');
+    const unsubscribeWatched = watched.subscribe(() => undefined);
+    const unsubscribeQueue = adapter.queue.rows.subscribe(() => undefined);
+    await vi.waitFor(() => {
+      expect(adapter.queue.rows.getSnapshot()?.length).toBe(1);
+      expect(watched.getSnapshot()?.length).toBe(1);
+    });
+    await adapter.signOut();
+    expect(adapter.queue.rows.getSnapshot()).toBeUndefined();
+    expect(watched.getSnapshot()).toBeUndefined();
+    expect(adapter.status().getSnapshot().connected).toBe(false);
+    unsubscribeWatched();
+    unsubscribeQueue();
+  });
+});
+
+describe('web adapter multi-tab wipe', () => {
+  it('CMD-029: sign-out broadcasts gearlivo:wiped before it deletes the files', async () => {
+    const recorded = fakeDatabase();
+    const channel = fakeChannel();
+    const adapter = adapterWith(recorded, { channel });
+    recorded.calls.length = 0;
+    const original = channel.postMessage.bind(channel);
+    channel.postMessage = (message) => {
+      recorded.calls.push('broadcast');
+      original(message);
+    };
+    await adapter.enqueueCommand(entry);
+    await adapter.signOut();
+    expect(channel.posted).toEqual(['gearlivo:wiped']);
+    expect(recorded.calls.indexOf('broadcast')).toBeLessThan(recorded.calls.indexOf('deleteLocalFiles'));
+  });
+
+  it('CMD-029: a tab that hears gearlivo:wiped closes its database, resets its stores and signs out', async () => {
+    const recorded = fakeDatabase();
+    const channel = fakeChannel();
+    const wiped = vi.fn();
+    const adapter = adapterWith(recorded, { channel, onRemoteWipe: wiped });
+    await adapter.enqueueCommand(entry);
+    channel.onmessage?.(new MessageEvent('message', { data: 'gearlivo:wiped' }));
+    await vi.waitFor(() => {
+      expect(wiped).toHaveBeenCalledTimes(1);
+    });
+    expect(recorded.calls).toEqual(expect.arrayContaining(['disconnect', 'close']));
+    expect(recorded.calls).not.toContain('deleteLocalFiles');
+    expect(adapter.queue.rows.getSnapshot()).toBeUndefined();
+  });
+
+  it('CMD-029: other messages on the channel are ignored', async () => {
+    const recorded = fakeDatabase();
+    const channel = fakeChannel();
+    const wiped = vi.fn();
+    const adapter = adapterWith(recorded, { channel, onRemoteWipe: wiped });
+    await adapter.enqueueCommand(entry);
+    channel.onmessage?.(new MessageEvent('message', { data: 'something-else' }));
+    await Promise.resolve();
+    expect(wiped).not.toHaveBeenCalled();
+    expect(recorded.calls).not.toContain('close');
   });
 });
 
@@ -162,11 +379,52 @@ describe('web credentials', () => {
     expect(JSON.stringify(seen[0]?.init?.headers ?? {})).not.toMatch(/authorization/i);
   });
 
-  it('CMD-055: a 401 means signed out (null), a network failure throws so PowerSync retries', async () => {
-    const unauthorized = createWebConnector({ apiBaseUrl: 'https://a', powerSyncUrl: 'https://s', fetchFn: (() => Promise.resolve(new Response(null, { status: 401 }))) });
-    expect(await unauthorized.fetchCredentials()).toBeNull();
-    const down = createWebConnector({ apiBaseUrl: 'https://a', powerSyncUrl: 'https://s', fetchFn: (() => Promise.reject(new TypeError('offline'))) });
+  it('CMD-055: 401 and 403 mean re-auth (null, callback once per answer), 5xx and network failures throw so PowerSync retries', async () => {
+    for (const status of [401, 403]) {
+      const onAuthRequired = vi.fn();
+      const denied = createWebConnector({ apiBaseUrl: 'https://a', powerSyncUrl: 'https://s', fetchFn: () => Promise.resolve(new Response(null, { status })), onAuthRequired });
+      expect(await denied.fetchCredentials()).toBeNull();
+      expect(onAuthRequired).toHaveBeenCalledTimes(1);
+    }
+    const onAuthRequired = vi.fn();
+    const broken = createWebConnector({ apiBaseUrl: 'https://a', powerSyncUrl: 'https://s', fetchFn: () => Promise.resolve(new Response(null, { status: 503 })), onAuthRequired });
+    await expect(broken.fetchCredentials()).rejects.toThrow(/503/);
+    const down = createWebConnector({ apiBaseUrl: 'https://a', powerSyncUrl: 'https://s', fetchFn: () => Promise.reject(new TypeError('offline')), onAuthRequired });
     await expect(down.fetchCredentials()).rejects.toThrow();
+    expect(onAuthRequired).not.toHaveBeenCalled();
+  });
+
+  it('CMD-055: after a 401 the adapter flags authRequired, disconnects, and /auth/token is not called again within the retry window', async () => {
+    let tokenCalls = 0;
+    const fetchFn = (() => {
+      tokenCalls += 1;
+      return Promise.resolve(new Response(null, { status: 401 }));
+    }) as typeof fetch;
+    let stopped = false;
+    let loop: ReturnType<typeof setTimeout> | undefined;
+    const recorded = fakeDatabase({
+      onConnect: (connector) => {
+        const retry = (): void => {
+          void connector.fetchCredentials().then((credentials) => {
+            if (credentials === null && !stopped) loop = setTimeout(retry, 5);
+          });
+        };
+        retry();
+      },
+      onDisconnect: () => {
+        stopped = true;
+        if (loop) clearTimeout(loop);
+      },
+    });
+    const adapter = adapterWith(recorded, { fetchFn });
+    expect(adapter.status().getSnapshot().authRequired).toBe(false);
+    await adapter.connect({ userId: 'u', orgId: undefined, role: undefined, getToken: () => Promise.resolve(undefined) });
+    await vi.waitFor(() => {
+      expect(adapter.status().getSnapshot().authRequired).toBe(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(tokenCalls).toBe(1);
+    expect(recorded.calls).toContain('disconnect');
   });
 
   it('CMD-055: the web credential port stores nothing and reads nothing', async () => {

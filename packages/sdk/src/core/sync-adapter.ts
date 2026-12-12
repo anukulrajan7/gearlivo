@@ -11,6 +11,8 @@ export interface SyncStatus {
   readonly syncing: boolean;
   readonly hasSynced: boolean;
   readonly lastSyncedAt: string | undefined;
+  // The engine's credential call was refused (401 or 403) and sync stopped; the session must be re-established. Web only for now.
+  readonly authRequired?: boolean;
 }
 
 export interface SyncAuth {

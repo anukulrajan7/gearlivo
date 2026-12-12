@@ -3,7 +3,7 @@ import { createStore } from '../core/store.ts';
 import type { MutableStore, Store } from '../core/store.ts';
 import { queueQuery } from '../core/queries/queue.sql.ts';
 import type { Problem } from '@gearlivo/contracts';
-import type { QueueEntry, QueuePatch, QueueRow, Row, SqlParam, SyncAdapter, SyncAuth, SyncStatus } from '../core/sync-adapter.ts';
+import type { QueueEntry, QueuePatch, QueueRow, Row, SqlParam, SyncAdapter, SyncStatus } from '../core/sync-adapter.ts';
 import { createConnectivity } from './connectivity.ts';
 import type { Connectivity, ConnectivityWindow } from './connectivity.ts';
 import { createWebConnector } from './credentials.ts';
@@ -42,6 +42,16 @@ export interface WebDatabase extends SqlContext {
   close(): Promise<void>;
 }
 
+export interface WipeChannel {
+  onmessage: ((event: MessageEvent) => void) | null;
+  postMessage(message: unknown): void;
+  close(): void;
+}
+
+export const wipedMessage = 'gearlivo:wiped';
+const wipeChannelName = 'gearlivo:wipe';
+const defaultSignOutTimeoutMs = 5000;
+
 export interface WebAdapterOptions {
   readonly apiBaseUrl: string;
   readonly powerSyncUrl: string;
@@ -51,6 +61,10 @@ export interface WebAdapterOptions {
   readonly window?: ConnectivityWindow;
   readonly openDatabase?: (dbFilename: string) => WebDatabase;
   readonly deleteLocalFiles?: (dbFilename: string) => Promise<void>;
+  readonly signOutTimeoutMs?: number;
+  readonly createWipeChannel?: () => WipeChannel | undefined;
+  // Another tab signed out and deleted the shared database: this tab has closed it and holds no data. The app shows the signed-out screen.
+  readonly onRemoteWipe?: () => void;
 }
 
 export interface WebAdapter extends SyncAdapter {
@@ -104,22 +118,34 @@ function patchValue(key: keyof QueuePatch, value: unknown): SqlParam {
   return value as SqlParam;
 }
 
+function defaultWipeChannel(): WipeChannel | undefined {
+  return typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(wipeChannelName);
+}
+
 export function createWebAdapter(options: WebAdapterOptions): WebAdapter {
   const dbFilename = options.dbFilename ?? defaultDbFilename;
   const openDatabase = options.openDatabase ?? ((name: string) => openPowerSyncDatabase(name, options.enableMultiTabs));
   const deleteLocalFiles = options.deleteLocalFiles ?? deleteOpfsDatabase;
   const win = options.window ?? (globalThis);
   const connectivity: Connectivity = createConnectivity(win);
-  const connector = createWebConnector({ apiBaseUrl: options.apiBaseUrl, powerSyncUrl: options.powerSyncUrl, ...(options.fetchFn ? { fetchFn: options.fetchFn } : {}) });
+  const connector = createWebConnector({
+    apiBaseUrl: options.apiBaseUrl,
+    powerSyncUrl: options.powerSyncUrl,
+    ...(options.fetchFn ? { fetchFn: options.fetchFn } : {}),
+    onAuthRequired: markAuthRequired,
+  });
   const doFetch = options.fetchFn ?? fetch;
+  const signOutTimeoutMs = options.signOutTimeoutMs ?? defaultSignOutTimeoutMs;
 
   let database: WebDatabase | undefined;
   let opening: Promise<WebDatabase> | undefined;
   let stopStatusListener: (() => void) | undefined;
   let epoch = 0;
 
-  const status: MutableStore<SyncStatus> = createStore<SyncStatus>({ connected: false, syncing: false, hasSynced: false, lastSyncedAt: undefined });
+  let authRequired = false;
+  const status: MutableStore<SyncStatus> = createStore<SyncStatus>({ connected: false, syncing: false, hasSynced: false, lastSyncedAt: undefined, authRequired: false });
   const watchers = new Set<() => void>();
+  const resetters = new Set<() => void>();
 
   function publishStatus(): void {
     const ps = database?.currentStatus;
@@ -128,20 +154,36 @@ export function createWebAdapter(options: WebAdapterOptions): WebAdapter {
       syncing: ps?.downloading === true || ps?.connecting === true,
       hasSynced: ps?.hasSynced === true,
       lastSyncedAt: ps?.lastSyncedAt?.toISOString(),
+      authRequired,
     });
   }
   connectivity.subscribe(publishStatus);
 
-  // CMD-029: secure_delete overwrites deleted rows with zeros. The pragma is per connection, so it runs on every open and is read back.
+  // The session cookie was refused: stop PowerSync from retrying with it and let the app ask for a sign-in.
+  function markAuthRequired(): void {
+    authRequired = true;
+    publishStatus();
+    if (database) void database.disconnect().catch(() => undefined);
+  }
+
+  // CMD-029: secure_delete overwrites deleted rows with zeros. The pragma is per connection. @powersync/web 2.7.2 has no hook that runs a statement on every connection it opens,
+  // so it runs on every open (read back) and again before each delete and before the wipe.
+  async function assertSecureDelete(context: SqlContext): Promise<void> {
+    await context.execute('PRAGMA secure_delete = ON');
+    const rows = await context.getAll<Record<string, unknown>>('PRAGMA secure_delete');
+    const value = rows[0] ? Object.values(rows[0])[0] : undefined;
+    if (Number(value) !== 1) throw new Error('PRAGMA secure_delete did not turn on; refusing to open the local database');
+  }
+
   async function open(): Promise<WebDatabase> {
     const db = openDatabase(dbFilename);
-    await db.init();
-    await db.writeLock(async (context) => {
-      await context.execute('PRAGMA secure_delete = ON');
-      const rows = await context.getAll<Record<string, unknown>>('PRAGMA secure_delete');
-      const value = rows[0] ? Object.values(rows[0])[0] : undefined;
-      if (Number(value) !== 1) throw new Error('PRAGMA secure_delete did not turn on; refusing to open the local database');
-    });
+    try {
+      await db.init();
+      await db.writeLock(assertSecureDelete);
+    } catch (error) {
+      await db.close().catch(() => undefined);
+      throw error;
+    }
     database = db;
     stopStatusListener = db.registerListener({ statusChanged: publishStatus });
     publishStatus();
@@ -159,6 +201,9 @@ export function createWebAdapter(options: WebAdapterOptions): WebAdapter {
 
   function watchStore(sql: string, params: readonly SqlParam[], map: (raw: Record<string, unknown>) => Row): MutableStore<readonly Row[] | undefined> {
     const store = createStore<readonly Row[] | undefined>(undefined);
+    resetters.add(() => {
+      store.set(undefined);
+    });
     let listeners = 0;
     let controller: AbortController | undefined;
     const start = (): void => {
@@ -213,19 +258,85 @@ export function createWebAdapter(options: WebAdapterOptions): WebAdapter {
     return rows.map(toQueueRow);
   }
 
-  async function teardownLocal(): Promise<void> {
-    const db = await ready();
+  function stopLocalWork(): void {
     epoch += 1;
     for (const stop of watchers) stop();
     stopStatusListener?.();
     stopStatusListener = undefined;
-    await db.disconnect();
-    await db.disconnectAndClear();
-    await db.close();
+  }
+
+  function resetMemory(): void {
+    for (const reset of resetters) reset();
+    authRequired = false;
+    publishStatus();
+  }
+
+  async function attempt(errors: unknown[], step: () => Promise<unknown>): Promise<void> {
+    try {
+      await step();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+
+  // Takes the open database (if any) away from the adapter. An open that is still running is awaited so it can be closed; a database that was never opened is never opened here.
+  async function takeDatabase(): Promise<WebDatabase | undefined> {
+    if (opening) await opening.catch(() => undefined);
+    const db = database;
     database = undefined;
     opening = undefined;
-    publishStatus();
-    await deleteLocalFiles(dbFilename);
+    return db;
+  }
+
+  function fail(errors: unknown[]): void {
+    if (errors.length === 0) return;
+    if (errors.length === 1) throw errors[0] instanceof Error ? errors[0] : new Error('Local wipe failed');
+    throw new AggregateError(errors, 'Local wipe failed in more than one step');
+  }
+
+  // CMD-029: every step runs even when an earlier one fails, and the files are always deleted. Errors are thrown after the delete ran.
+  async function teardownLocal(): Promise<void> {
+    const errors: unknown[] = [];
+    wipeChannel?.postMessage(wipedMessage);
+    stopLocalWork();
+    const db = await takeDatabase();
+    if (db) {
+      await attempt(errors, () => db.disconnect());
+      await attempt(errors, () => db.writeLock((context) => context.execute('PRAGMA secure_delete = ON')));
+      await attempt(errors, () => db.disconnectAndClear());
+      await attempt(errors, () => db.close());
+    }
+    await attempt(errors, () => deleteLocalFiles(dbFilename));
+    resetMemory();
+    fail(errors);
+  }
+
+  // Another tab deleted the files. Close this tab's handles so the delete can finish, then drop everything held in memory.
+  async function closeAfterRemoteWipe(): Promise<void> {
+    const errors: unknown[] = [];
+    stopLocalWork();
+    const db = await takeDatabase();
+    if (db) {
+      await attempt(errors, () => db.disconnect());
+      await attempt(errors, () => db.close());
+    }
+    resetMemory();
+    options.onRemoteWipe?.();
+  }
+
+  const wipeChannel = (options.createWipeChannel ?? defaultWipeChannel)();
+  if (wipeChannel) {
+    wipeChannel.onmessage = (event) => {
+      if (event.data === wipedMessage) void closeAfterRemoteWipe();
+    };
+  }
+
+  async function endServerSession(): Promise<void> {
+    try {
+      await doFetch(`${options.apiBaseUrl}/auth/sign-out`, { method: 'POST', credentials: 'include', signal: AbortSignal.timeout(signOutTimeoutMs) });
+    } catch {
+      // CMD-056: offline or slow, the server session ends at inactivity expiry.
+    }
   }
 
   return {
@@ -242,16 +353,23 @@ export function createWebAdapter(options: WebAdapterOptions): WebAdapter {
       },
       async remove(commandId) {
         const db = await ready();
-        await db.execute('DELETE FROM command_queue WHERE command_id = ?', [commandId]);
+        await db.writeLock(async (context) => {
+          await context.execute('PRAGMA secure_delete = ON');
+          await context.execute('DELETE FROM command_queue WHERE command_id = ?', [commandId]);
+        });
       },
     },
-    async connect(_auth: SyncAuth) {
+    // The session is the HttpOnly cookie, so the auth argument of the SyncAdapter door is not needed here.
+    async connect() {
       const db = await ready();
+      authRequired = false;
+      publishStatus();
       await db.connect(connector);
     },
     watch(sql, params = []) {
       return watchStore(sql, params, (raw) => raw);
     },
+    // seq = MAX(seq) + 1 inside the one INSERT: PowerSync serialises writes through its write lock, so two commands never read the same MAX. seq only orders rows; it is not a unique key (id is command_id).
     async enqueueCommand(entry: QueueEntry) {
       const db = await ready();
       await db.execute(
@@ -280,14 +398,12 @@ export function createWebAdapter(options: WebAdapterOptions): WebAdapter {
       }
       if (database) await database.disconnect();
     },
-    // CMD-029, CMD-056: end the server session while online, then delete everything on the device. An offline sign-out still deletes.
+    // CMD-029, CMD-056: the server call and the local wipe run together. The wipe never waits for the network, and a failed wipe is reported only after the server call settled.
     async signOut() {
-      try {
-        await doFetch(`${options.apiBaseUrl}/auth/sign-out`, { method: 'POST', credentials: 'include' });
-      } catch {
-        // CMD-056: offline, the server session ends at inactivity expiry.
-      }
-      await teardownLocal();
+      const server = endServerSession();
+      const local = teardownLocal();
+      const [, result] = await Promise.allSettled([server, local]);
+      if (result.status === 'rejected') throw result.reason as Error;
     },
   };
 }

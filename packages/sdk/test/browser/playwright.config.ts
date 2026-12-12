@@ -11,7 +11,7 @@ export default defineConfig({
   webServer: {
     command: 'pnpm exec vite --config test/browser/vite.config.ts',
     url: 'http://localhost:4173',
-    reuseExistingServer: false,
+    reuseExistingServer: !process.env['CI'],
     timeout: 60_000,
     cwd: `${import.meta.dirname}/../..`,
   },

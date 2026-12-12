@@ -4,6 +4,8 @@ export interface WebConnectorOptions {
   readonly apiBaseUrl: string;
   readonly powerSyncUrl: string;
   readonly fetchFn?: typeof fetch;
+  // The cookie was refused (401 or 403). PowerSync would retry forever, so the owner of the connector must stop it.
+  readonly onAuthRequired?: () => void;
 }
 
 export interface WebConnector {
@@ -26,7 +28,10 @@ export function createWebConnector(options: WebConnectorOptions): WebConnector {
   return {
     async fetchCredentials() {
       const response = await doFetch(`${options.apiBaseUrl}/auth/token`, { method: 'POST', credentials: 'include', headers: { accept: 'application/json' } });
-      if (response.status === 401) return null;
+      if (response.status === 401 || response.status === 403) {
+        options.onAuthRequired?.();
+        return null;
+      }
       if (!response.ok) throw new Error(`Token request failed with ${String(response.status)}`);
       const body = (await response.json()) as { token?: unknown };
       if (typeof body.token !== 'string') throw new Error('Token response has no token');

@@ -74,8 +74,42 @@ test('CMT-029: a removed queue row is zeroed in the raw file because secure_dele
   await page.evaluate((id) => window.harness.removeQueueRow(id), commandId);
   expect(await page.evaluate(() => window.harness.queueCount())).toBe(0);
   const after = await scan(page, [queueMarker, replicaMarker]);
-  expect(after.found[queueMarker]).toBeUndefined();
+  expect(after.found[queueMarker], `marker found in: ${(after.found[queueMarker] ?? []).join(', ')}`).toBeUndefined();
   expect(after.found[replicaMarker]?.length ?? 0, 'unrelated row still present').toBeGreaterThan(0);
+});
+
+test('CMT-029: negative control, with secure_delete OFF a removed queue row stays readable in the raw file', async ({ page, context }) => {
+  await prepare(context, page);
+  await page.evaluate(() => window.harness.open());
+  await page.evaluate(({ id, q, r }) => window.harness.writeMarkers(id, q, r), { id: commandId, q: queueMarker, r: replicaMarker });
+  const before = await scan(page, [queueMarker]);
+  expect(before.found[queueMarker]?.length ?? 0, 'positive control').toBeGreaterThan(0);
+  await page.evaluate((id) => window.harness.removeQueueRowWithoutSecureDelete(id), commandId);
+  expect(await page.evaluate(() => window.harness.queueCount())).toBe(0);
+  const after = await scan(page, [queueMarker]);
+  test.info().annotations.push({ type: 'opfs-secure-delete-off', description: JSON.stringify(after.found) });
+  expect(after.found[queueMarker]?.length ?? 0, `marker must survive in raw bytes with secure_delete OFF; files scanned: ${after.files.map((f) => f.path).join(', ')}`).toBeGreaterThan(0);
+});
+
+test('CMT-029: sign-out in one tab closes the database in the other tab and every file is deleted', async ({ page, context }) => {
+  await prepare(context, page);
+  await page.evaluate(() => window.harness.open());
+  await page.evaluate(({ id, q, r }) => window.harness.writeMarkers(id, q, r), { id: commandId, q: queueMarker, r: replicaMarker });
+
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.waitForFunction(() => 'harness' in window);
+  await other.evaluate(() => window.harness.open());
+  expect(await other.evaluate(() => window.harness.queueCount())).toBe(1);
+
+  await page.evaluate(() => window.harness.signOut());
+
+  await expect.poll(() => other.evaluate(() => window.harness.remoteWiped())).toBe(true);
+  for (const tab of [page, other]) {
+    const after = await scan(tab, [queueMarker, replicaMarker]);
+    expect(after.files.map((f) => f.path), 'files left in OPFS').toEqual([]);
+    expect(after.found).toEqual({});
+  }
 });
 
 test('CMT-055: the session cookie and the PowerSync token are in no OPFS file, localStorage, sessionStorage or IndexedDB', async ({ page, context }) => {
