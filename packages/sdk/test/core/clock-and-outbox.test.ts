@@ -57,7 +57,7 @@ describe('clock offset and outbox', () => {
     expect(offset.ageOf('2026-12-12T12:00:00.000Z', undefined)).toEqual({ ageMs: 0, justNow: true });
   });
 
-  it('CMD-037: rejected items come first, then queued, grouped by record with the oldest group first', () => {
+  it('CMT-037: rejected items come first, then queued, grouped by record with the oldest group first', () => {
     const rows = [
       row({ seq: 1, commandId: 'q1', clientCreatedAt: '2026-12-12T09:50:00.000Z', payload: { asset_id: 'a2' } }),
       row({ seq: 2, commandId: 'q2', clientCreatedAt: '2026-12-12T09:51:00.000Z', payload: { asset_id: 'a1' } }),

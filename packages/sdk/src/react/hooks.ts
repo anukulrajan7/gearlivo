@@ -13,8 +13,11 @@ import { selectBanner } from '../core/selectors/banner.selector.ts';
 import type { Banner } from '../core/selectors/banner.selector.ts';
 import { selectMoreBadge } from '../core/selectors/more-badge.selector.ts';
 import type { MoreBadge } from '../core/selectors/more-badge.selector.ts';
-import { heldRows } from '../core/commands/queue.ts';
+import { countQueueBuckets } from '../core/commands/queue.ts';
+import type { AppFlags } from '../core/app-flags.ts';
+import type { QueueRow } from '../core/sync-adapter.ts';
 import { useSdk } from './provider.ts';
+import type { Sdk } from './provider.ts';
 
 const noRows: readonly Row[] = [];
 
@@ -70,33 +73,49 @@ export interface SyncSummary {
   readonly badge: MoreBadge | undefined;
   readonly banner: Banner | undefined;
   readonly updateRequired: boolean;
+  // The uploader gave up on an unclassified server answer and kept the rows. No copy is defined for it yet (CMD-018).
+  readonly uploadPaused: boolean;
 }
 
-const summarize = memoizeLast(
-  (connected: boolean, syncing: boolean, uploading: boolean, rows: Parameters<typeof heldRows>[0] | undefined, session: SessionSnapshot, updateRequired: boolean): SyncSummary => {
+type Summarize = (connected: boolean, syncing: boolean, uploading: boolean, rows: readonly QueueRow[] | undefined, session: SessionSnapshot, flags: AppFlags) => SyncSummary;
+
+function createSummarize(): Summarize {
+  return memoizeLast((connected, syncing, uploading, rows, session, flags): SyncSummary => {
     const queue = rows ?? [];
     const scope = session.userId === undefined ? undefined : { userId: session.userId, orgId: session.orgId };
-    const held = scope ? heldRows(queue, scope).length : 0;
-    const rejected = queue.filter((r) => r.status === 'rejected').length;
-    const input: IndicatorInput = { connected, syncing, uploading, queued: queue.length - rejected - held, rejected, held, authState: session.state };
+    const { held, rejected, queued } = countQueueBuckets(queue, scope);
+    const input: IndicatorInput = { connected, syncing, uploading, queued, rejected, held, authState: session.state };
     return {
       input,
       web: selectWebIndicator(input),
       pill: selectMobilePill(input),
       badge: selectMoreBadge(queue.length),
-      banner: selectBanner({ updateRequired, reauth: session.state === 'reauth-required', offline: !connected, held }),
-      updateRequired,
+      banner: selectBanner({ updateRequired: flags.updateRequired, reauth: session.state === 'reauth-required', offline: !connected, held }),
+      updateRequired: flags.updateRequired,
+      uploadPaused: flags.uploadPaused,
     };
-  },
-);
+  });
+}
+
+const summarizers = new WeakMap<Sdk, Summarize>();
+
+// One memo per provider instance, so two providers on a page never evict each other's snapshot.
+function summarizerFor(sdk: Sdk): Summarize {
+  const existing = summarizers.get(sdk);
+  if (existing) return existing;
+  const created = createSummarize();
+  summarizers.set(sdk, created);
+  return created;
+}
 
 // One snapshot for the sync indicator, the mobile pill, the More badge and the banner.
 export function useSyncStatus(): SyncSummary {
-  const { adapter, session, uploader, flags } = useSdk();
+  const sdk = useSdk();
+  const { adapter, session, uploader, flags } = sdk;
   const status = useSyncExternalStore(adapter.status().subscribe, adapter.status().getSnapshot, adapter.status().getSnapshot);
   const rows = useSyncExternalStore(adapter.queue.rows.subscribe, adapter.queue.rows.getSnapshot, adapter.queue.rows.getSnapshot);
   const sessionSnapshot = useSyncExternalStore(session.store.subscribe, session.store.getSnapshot, session.store.getSnapshot);
   const uploading = useSyncExternalStore(uploader.uploading.subscribe, uploader.uploading.getSnapshot, uploader.uploading.getSnapshot);
   const appFlags = useSyncExternalStore(flags.subscribe, flags.getSnapshot, flags.getSnapshot);
-  return summarize(status.connected, status.syncing, uploading, rows, sessionSnapshot, appFlags.updateRequired);
+  return summarizerFor(sdk)(status.connected, status.syncing, uploading, rows, sessionSnapshot, appFlags);
 }

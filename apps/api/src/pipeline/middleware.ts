@@ -47,7 +47,8 @@ export function corsMiddleware(origins: readonly string[]): Middleware {
     credentials: true,
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     allowHeaders: ['authorization', 'content-type', 'x-request-id'],
-    exposeHeaders: ['retry-after', 'x-request-id'],
+    // CMD-038: a browser reads the Date header (clock offset) and Retry-After only when they are exposed.
+    exposeHeaders: ['date', 'retry-after', 'x-request-id'],
     maxAge: 600,
   });
   return named('cors', async (c, next) => {

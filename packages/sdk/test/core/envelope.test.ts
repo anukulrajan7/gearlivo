@@ -30,7 +30,7 @@ describe('commands: envelope and client', () => {
     expect(parsed.org_id).toBe(orgId);
   });
 
-  it('CMD-001: org.create goes to /account/commands without org_id', async () => {
+  it('CMT-001: org.create goes to /account/commands without org_id', async () => {
     const h = createHarness({ script: [batchSynced({ orgId: 'o1' })] });
     await h.client.submit('org.create', { name: 'Acme' });
     expect(h.http.requests[0]?.path).toBe('/account/commands');

@@ -24,7 +24,7 @@ describe('shell selectors', () => {
     });
   });
 
-  it('SHT-012: the sidebar shows 9, 7, 4 and 3 items for owner, operations, warehouse and technician, in order', () => {
+  it('SHT-013: the sidebar shows 9, 7, 4 and 3 items for owner, operations, warehouse and technician, in order', () => {
     const ids = (role: Role) => {
       const sidebar = selectSidebar(canSeeFor(role));
       return [...sidebar.groups.flat(), ...sidebar.pinned].map((i) => i.id);
@@ -35,14 +35,14 @@ describe('shell selectors', () => {
     expect(ids('technician')).toEqual(['home', 'assets', 'actions']);
   });
 
-  it('SHT-012: groups collapse when empty and Settings is pinned apart', () => {
+  it('SHT-013: groups collapse when empty and Settings is pinned apart', () => {
     const warehouse = selectSidebar(canSeeFor('warehouse'));
     expect(warehouse.groups.map((g) => g.map((i) => i.id))).toEqual([['home'], ['assets', 'rentals', 'actions']]);
     expect(warehouse.pinned).toEqual([]);
     expect(selectSidebar(canSeeFor('owner')).pinned.map((i) => i.id)).toEqual(['settings']);
   });
 
-  it('SHT-012: only items whose route exists are shown when a route set is given', () => {
+  it('SHT-013: only items whose route exists are shown when a route set is given', () => {
     const slice = selectSidebar(canSeeFor('owner'), new Set(['home', 'assets', 'settings']));
     expect(slice.groups.flat().map((i) => i.id)).toEqual(['home', 'assets']);
     expect(slice.pinned.map((i) => i.id)).toEqual(['settings']);
@@ -50,7 +50,7 @@ describe('shell selectors', () => {
 
   it('SHT-012: the More badge returns count 3 as text with a label that carries the count, and nothing for none', () => {
     const badge = selectMoreBadge(3);
-    expect(badge).toEqual({ count: 3, text: '3', labelKey: 'shl.tab.moreWaiting', labelParams: { count: 3 } });
+    expect(badge).toEqual({ count: 3, text: '3', labelKey: 'shl.tab.more.a11y', labelParams: { count: 3 } });
     expect(selectMoreBadge(0)).toBeUndefined();
   });
 });

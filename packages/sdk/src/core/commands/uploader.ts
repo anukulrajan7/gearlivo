@@ -1,5 +1,5 @@
-import { batchResponseSchema, maxBatchSize, problemFor, problemSchema } from '@gearlivo/contracts';
-import type { ErrorCode, Problem } from '@gearlivo/contracts';
+import { batchResponseSchema, maxBatchSize } from '@gearlivo/contracts';
+import type { Problem } from '@gearlivo/contracts';
 import type { Clock } from '@gearlivo/domain';
 import type { AppFlags } from '../app-flags.ts';
 import type { SessionPort } from '../auth/session.ts';
@@ -8,12 +8,17 @@ import type { ProbeFor } from '../probes.ts';
 import { resultProbeFor } from '../probes.ts';
 import type { MutableStore, Store } from '../store.ts';
 import type { QueueRow, SyncAdapter } from '../sync-adapter.ts';
-import { envelopeFromQueue, routeFor } from './envelope.ts';
+import { envelopeFromQueue, problemFor, routeFor } from './envelope.ts';
 import { awaitRows, committedRows, probeOf, uploadable } from './queue.ts';
+import { responseClass } from './response-class.ts';
 import type { StatusBook } from './status.ts';
 
 export const backoffBaseMs = 1000;
 export const backoffCapMs = 60_000;
+// A server (or a proxy in front of it) must not park the queue for hours with one header.
+export const maxRetryAfterMs = 600_000;
+// 404, 405, 409 and other unclassified answers: this many tries, then the uploader pauses and keeps the rows.
+export const maxUnexpectedAttempts = 3;
 
 export interface BackoffInput {
   readonly attempt: number;
@@ -30,14 +35,14 @@ export function backoffDelay(input: BackoffInput): number {
 
 export function parseRetryAfter(header: string | undefined, now: Date): number | undefined {
   if (!header) return undefined;
-  if (/^\d+$/.test(header)) return Number(header) * 1000;
+  if (/^\d+$/.test(header)) return Math.min(maxRetryAfterMs, Number(header) * 1000);
   const date = Date.parse(header);
-  return Number.isNaN(date) ? undefined : Math.max(0, date - now.getTime());
+  return Number.isNaN(date) ? undefined : Math.min(maxRetryAfterMs, Math.max(0, date - now.getTime()));
 }
 
 export type DrainOutcome =
   | { readonly kind: 'drained' }
-  | { readonly kind: 'paused'; readonly reason: 'reauth' | 'update-required' | 'offline' | 'stopped' };
+  | { readonly kind: 'paused'; readonly reason: 'reauth' | 'update-required' | 'offline' | 'stopped' | 'unexpected-response' };
 
 export interface Uploader {
   drain(): Promise<DrainOutcome>;
@@ -57,20 +62,27 @@ export interface UploaderDeps {
   readonly statusBook: StatusBook;
   readonly clock: Clock;
   readonly random: () => number;
-  readonly sleep: (ms: number) => Promise<void>;
+  readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>;
+  readonly onError?: (error: unknown) => void;
   readonly probeFor?: ProbeFor;
   readonly onResponse?: (result: HttpResult) => void;
 }
 
-function syntheticProblem(status: number, body: unknown): Problem {
-  const parsed = problemSchema.safeParse(body);
-  if (parsed.success) return parsed.data;
-  const code = (typeof (body as { code?: unknown } | undefined)?.code === 'string' ? (body as { code: string }).code : status === 403 ? 'FORBIDDEN' : status === 413 ? 'PAYLOAD_TOO_LARGE' : status === 422 ? 'VALIDATION_FAILED' : 'BAD_REQUEST') as ErrorCode;
-  try {
-    return problemFor(code, { instance: '/v1/commands/batch', requestId: 'client' });
-  } catch {
-    return problemFor('BAD_REQUEST', { instance: '/v1/commands/batch', requestId: 'client' });
-  }
+// Resolves early when the signal aborts, so stop() does not wait out a long backoff.
+export function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const done = (): void => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done);
+  });
 }
 
 export function createUploader(deps: UploaderDeps): Uploader {
@@ -80,7 +92,7 @@ export function createUploader(deps: UploaderDeps): Uploader {
   const flight: { running: Promise<DrainOutcome> | undefined; rerun: boolean } = { running: undefined, rerun: false };
   const rerunRequested = (): boolean => flight.rerun;
   let stopped = false;
-  
+  let abort = new AbortController();
   let uploadingNow = false;
   const listeners = new Set<() => void>();
   const setUploading = (value: boolean): void => {
@@ -94,7 +106,12 @@ export function createUploader(deps: UploaderDeps): Uploader {
     const finish = async (): Promise<void> => {
       if (probe) await awaitRows(deps.adapter, probe);
       deps.statusBook.apply(row.commandId, { kind: 'rows-arrived' });
-      await deps.adapter.queue.remove(row.commandId);
+      try {
+        await deps.adapter.queue.remove(row.commandId);
+      } catch (error) {
+        // The row stays committed; the next drain settles it again (CMD-014).
+        deps.onError?.(error);
+      }
     };
     const task = finish().finally(() => {
       pending.delete(task);
@@ -114,6 +131,7 @@ export function createUploader(deps: UploaderDeps): Uploader {
   async function run(): Promise<DrainOutcome> {
     let refreshed = false;
     let attempt = 0;
+    let unexpected = 0;
     for (;;) {
       if (stopped) return { kind: 'paused', reason: 'stopped' };
       if (deps.flags.getSnapshot().updateRequired) return { kind: 'paused', reason: 'update-required' };
@@ -161,9 +179,11 @@ export function createUploader(deps: UploaderDeps): Uploader {
         }
         if (status === 200) {
           const parsed = batchResponseSchema.safeParse(result.body);
-          if (parsed.success) {
+          if (parsed.success && parsed.data.results.length === batch.length) {
             refreshed = false;
             attempt = 0;
+            unexpected = 0;
+            if (deps.flags.getSnapshot().uploadPaused) deps.flags.set({ ...deps.flags.getSnapshot(), uploadPaused: false });
             for (const item of parsed.data.results) {
               const row = batch[item.index];
               if (!row) continue;
@@ -180,52 +200,71 @@ export function createUploader(deps: UploaderDeps): Uploader {
             }
             continue;
           }
-        } else if (status >= 400 && status < 500 && status !== 429) {
-          await reject(batch, () => syntheticProblem(status, result.body));
-          refreshed = false;
-          continue;
+        } else {
+          const kind = responseClass(status);
+          if (kind === 'reject-all') {
+            await reject(batch, () => problemFor(path, status, result.body));
+            refreshed = false;
+            continue;
+          }
+          if (kind === 'unexpected') {
+            unexpected += 1;
+            if (unexpected >= maxUnexpectedAttempts) {
+              for (const row of batch) await deps.adapter.queue.patch(row.commandId, { attempts: row.attempts + 1 });
+              deps.flags.set({ ...deps.flags.getSnapshot(), uploadPaused: true });
+              setUploading(false);
+              return { kind: 'paused', reason: 'unexpected-response' };
+            }
+          }
         }
       }
 
       const retryAfterMs = result.kind === 'response' ? parseRetryAfter(result.headers.retryAfter, deps.clock.now()) : undefined;
       for (const row of batch) await deps.adapter.queue.patch(row.commandId, { attempts: row.attempts + 1 });
       setUploading(false);
-      await deps.sleep(backoffDelay({ attempt, random: deps.random, retryAfterMs }));
+      await deps.sleep(backoffDelay({ attempt, random: deps.random, retryAfterMs }), abort.signal);
       attempt += 1;
     }
   }
 
   const uploader: Uploader = {
     drain() {
-      stopped = false;
       if (flight.running) {
         flight.rerun = true;
         return flight.running;
       }
+      stopped = false;
+      abort = new AbortController();
       const started = (async (): Promise<DrainOutcome> => {
-        let outcome: DrainOutcome;
-        do {
-          flight.rerun = false;
-          outcome = await run();
-        } while (rerunRequested());
-        flight.running = undefined;
-        setUploading(false);
-        return outcome;
+        try {
+          let outcome: DrainOutcome;
+          do {
+            flight.rerun = false;
+            outcome = await run();
+          } while (rerunRequested());
+          return outcome;
+        } finally {
+          flight.running = undefined;
+          setUploading(false);
+        }
       })();
       flight.running = started;
       return started;
     },
     kick() {
-      void uploader.drain();
+      uploader.drain().catch((error: unknown) => {
+        deps.onError?.(error);
+      });
     },
     stop() {
       stopped = true;
+      abort.abort();
     },
     async idle() {
-      await flight.running;
+      await flight.running?.catch(() => undefined);
     },
     async settled() {
-      await flight.running;
+      await flight.running?.catch(() => undefined);
       while (pending.size > 0) await Promise.all([...pending]);
     },
     uploading: {

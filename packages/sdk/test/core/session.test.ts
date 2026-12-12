@@ -10,7 +10,7 @@ function jwt(claims: Record<string, unknown>): string {
 }
 
 describe('session', () => {
-  it('CMD-019: a failed refresh leaves the session unsigned-in for the uploader, the credential stays', async () => {
+  it('CMT-019: a failed refresh leaves the session unsigned-in for the uploader, the credential stays', async () => {
     const credentials = createMemoryCredentialPort('session-token');
     const http = scriptedHttp([respond(200, { token: jwt({ sub: userA, org_id: orgId, role: 'owner' }), expiresIn: 300 }), respond(401)]);
     const session = createSession({ http, credentials, clock: fixedClock(), deviceId: 'd', platform: 'mobile' });
@@ -24,7 +24,7 @@ describe('session', () => {
     expect(http.requests[0]?.bearer).toBe('session-token');
   });
 
-  it('CMD-001: command ids are UUIDv7 and sort by time', () => {
+  it('CMT-001: command ids are UUIDv7 and sort by time', () => {
     const clock = fixedClock('2026-12-12T10:00:00.000Z');
     const ids = createUuidV7Generator(clock, { bytes: (length) => new Uint8Array(length).fill(0xab) });
     const first = ids.next();

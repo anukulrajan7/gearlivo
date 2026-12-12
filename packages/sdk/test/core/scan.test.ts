@@ -27,12 +27,12 @@ describe('scan resolution', () => {
     expect(resolve('gl000124')).toBe('u2');
   });
 
-  it('CAT-029: an unknown value gives the same not-found result with no hint', () => {
+  it('CTT-030: an unknown value gives the same not-found result with no hint', () => {
     expect(selectAssetByScanInput(units, 'ZZZZZZZZZZ')).toEqual({ kind: 'not-found' });
     expect(selectAssetByScanInput(units, '')).toEqual({ kind: 'not-found' });
   });
 
-  it('CAT-052: the unit card shows the serial tail, state and no job primary', () => {
+  it('CTT-031: the unit card shows the serial tail, state and no job primary', () => {
     const card = selectUnitCard({ asset: units[0] ?? {}, modelName: 'Dell 5440', custodian: { type: 'warehouse', ref: null } });
     expect(card.serialTail).toBe('2M91');
     expect(card.businessId).toBe('GL-000123');

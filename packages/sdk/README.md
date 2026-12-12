@@ -46,14 +46,27 @@ screen  -> react hooks (useQuery / useCommand / useSyncStatus / useCan)
 
 | Answer | What the uploader does |
 |---|---|
-| network error, 5xx, 429 | keep the commands queued, wait `backoff` and retry. Backoff is `min(60 s, 1 s * 2^n)` with equal jitter. `Retry-After` is a floor. |
+| network error, 408, 429, 5xx | keep the commands queued, wait `backoff` and retry. Backoff is `min(60 s, 1 s * 2^n)` with equal jitter. `Retry-After` is a floor, capped at 10 minutes. `stop()` wakes the wait. |
 | 200 with a per-item `rejected` | mark that item `rejected` with the problem. No retry. |
 | 200 with a per-item `UNSUPPORTED_VERSION`, or HTTP 426 | set `updateRequired`, keep the queue, pause. |
+| 200 with invalid `results` or a different length than the batch | malformed: count an attempt, back off, send again. |
 | 401 | refresh the token once and retry once. A second 401, or a failed refresh: mark the session `reauth-required`, keep the queue, pause. Never a rejection (CMD-019). |
-| other 4xx (400, 403, 413, 422 ...) | the whole batch is marked `rejected` with the problem body. No retry. |
+| 400, 403, 413, 422 | the whole batch is marked `rejected` with the problem body. No retry. |
+| 404, 405, 409 and any other status | retry with backoff; after 3 tries pause (`unexpected-response`) and set `uploadPaused` in the app flags. Rows are kept. |
 | rows of another user (or another org) | held: never sent, skipped (CMD-020). They go out when the original user signs in. |
 
 Order: per-device creation order (`seq`). One batch holds consecutive commands for the same route, at most 100.
+
+## Things to know
+
+- `select` passed to `useQuery` must be a stable function (module level or `useCallback`). A new function each render recomputes the view model every render.
+- `useCommand` tracks one command in flight per hook instance. A second `submit` replaces the tracked `commandId`; the first still runs to the end. Use one hook per button.
+- Command ids are UUIDv7 with millisecond ordering. Two ids made in the same millisecond have no defined order; creation order for upload is the queue `seq`, not the id (CMD-018).
+- A drain that throws (for example the local database fails) rejects, clears its flight and sets `uploading` to false. `kick()` reports it through the optional `onError` and never leaves an unhandled rejection.
+- More-badge label: the selector returns `shl.tab.more.a11y` with `count`. The tab renderer adds `name`, `index` and `total`.
+- `useSyncStatus` keeps one memo per `Sdk` object, and `uploadPaused` is exposed there. No copy is defined for it yet.
+
+Explainer: [`docs/explainers/sdk-commands-and-sync.md`](../../docs/explainers/sdk-commands-and-sync.md).
 
 ## Main files
 
@@ -66,7 +79,7 @@ Order: per-device creation order (`seq`). One batch holds consecutive commands f
 
 ## Pinned versions
 
-Declared in `package.json`: `react` and `react-native` peers 0.89.0 / 19.3.0 (exact), dev `@types/react` 19.3.3. Runtime deps: `@gearlivo/contracts`, `@gearlivo/domain` (workspace). Tests: Vitest 5.1.2 from the root.
+Declared in `package.json`: `react` and `react-native` peers 0.89.0 / 19.3.0 (exact), dev `@types/react` 19.3.3. The one hook test file (`test/react/hooks.test.ts`) uses dev `react-dom` 19.3.0, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `jsdom` 31.2.0. Runtime deps: `@gearlivo/contracts`, `@gearlivo/domain` (workspace). Tests: Vitest 5.1.2 from the root.
 
 ## Boundaries (dependency-cruiser, `packages/config/src/boundaries.ts`)
 

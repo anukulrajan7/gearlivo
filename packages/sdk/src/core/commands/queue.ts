@@ -18,6 +18,25 @@ export function heldRows(rows: readonly QueueRow[], scope: UploadScope | undefin
   return rows.filter((row) => (scope === undefined ? true : isHeld(row, scope)));
 }
 
+export interface QueueBuckets {
+  readonly held: number;
+  readonly rejected: number;
+  readonly queued: number;
+}
+
+// One pass, three disjoint buckets: a row held for another user is held even if it is also rejected (CMD-020).
+export function countQueueBuckets(rows: readonly QueueRow[], scope: UploadScope | undefined): QueueBuckets {
+  let held = 0;
+  let rejected = 0;
+  let queued = 0;
+  for (const row of rows) {
+    if (scope && isHeld(row, scope)) held += 1;
+    else if (row.status === 'rejected') rejected += 1;
+    else queued += 1;
+  }
+  return { held, rejected, queued };
+}
+
 // Per-device creation order (CMD-018). Rows the server already committed wait only for their replica rows.
 export function uploadable(rows: readonly QueueRow[], scope: UploadScope): QueueRow[] {
   return rows.filter((row) => row.status === 'queued' && !row.committed && !isHeld(row, scope)).sort((a, b) => a.seq - b.seq);

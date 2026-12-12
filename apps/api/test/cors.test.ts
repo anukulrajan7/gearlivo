@@ -35,4 +35,10 @@ describe('CORS for the web client', () => {
     expect(bad.headers.get('access-control-allow-origin')).toBeNull();
     expect(bad.headers.get('access-control-allow-credentials')).toBeNull();
   });
+
+  it('CMT-038: a cross-origin response exposes Date and Retry-After so the browser SDK can read the clock offset and backoff', async () => {
+    const res = await app([origin]).request('/health', { headers: { origin } });
+    const exposed = (res.headers.get('access-control-expose-headers') ?? '').toLowerCase().split(',').map((name) => name.trim());
+    expect(exposed).toEqual(expect.arrayContaining(['date', 'retry-after']));
+  });
 });

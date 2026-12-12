@@ -37,6 +37,7 @@
   "shl.pill.waiting": "{count, plural, one {# waiting} other {# waiting}}",
   "shl.pill.notAccepted": "{count, plural, one {# not accepted} other {# not accepted}}",
   "shl.pill.signIn": "Sign in to send",
+  "shl.held.banner": "{count, plural, one {# unsynced change from another user is held on this device.} other {# unsynced changes from another user are held on this device.}} They upload when that user signs in again.",
   "shl.reauth.title": "Sign in again to sync",
   "shl.reauth.body": "Your session expired. Your changes are saved on this device.",
   "shl.reauth.savedOnDevice": "{count, plural, one {# change is saved on this device.} other {# changes are saved on this device.}}",

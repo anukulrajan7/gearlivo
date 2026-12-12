@@ -48,12 +48,12 @@ export interface MobilePill {
 }
 
 const mobile: Record<MobilePillState, { icon: string; labelKey: string }> = {
-  'all-synced': { icon: 'check', labelKey: 'shl.pill.allSynced' },
+  'all-synced': { icon: 'check', labelKey: 'shl.pill.synced' },
   sending: { icon: 'upload', labelKey: 'shl.pill.sending' },
   waiting: { icon: 'clock', labelKey: 'shl.pill.waiting' },
   'not-accepted': { icon: 'circle-alert', labelKey: 'shl.pill.notAccepted' },
   'sign-in': { icon: 'lock', labelKey: 'shl.pill.signIn' },
-  offline: { icon: 'cloud-off', labelKey: 'shl.pill.offline' },
+  offline: { icon: 'cloud-off', labelKey: 'shl.sync.offline' },
 };
 
 // SHL-026 (mobile): "N not accepted" wins, then Sign in to send, then Sending or N waiting, then Offline with nothing waiting.

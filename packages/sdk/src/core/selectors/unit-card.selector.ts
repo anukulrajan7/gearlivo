@@ -19,6 +19,7 @@ export interface UnitCardInput {
 }
 
 export function selectUnitCard(input: UnitCardInput): UnitCard {
+  // TODO(CAT-052): when Smart Actions leaves Draft, pick `primary` from the user's own open jobs for this unit.
   const serial = (text(input.asset, 'serial') ?? '').replace(/[\s\p{Pd}]/gu, '');
   return {
     serialTail: Array.from(serial).slice(-4).join(''),

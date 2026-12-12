@@ -1,5 +1,5 @@
-import { batchResponseSchema, commandRegistry, problemFor, problemSchema } from '@gearlivo/contracts';
-import type { ErrorCode, PathKind, Problem } from '@gearlivo/contracts';
+import { batchResponseSchema, commandRegistry } from '@gearlivo/contracts';
+import type { PathKind, Problem } from '@gearlivo/contracts';
 import type { Clock, IdGenerator } from '@gearlivo/domain';
 import type { AppFlags } from '../app-flags.ts';
 import type { SessionPort } from '../auth/session.ts';
@@ -9,8 +9,9 @@ import { resultProbeFor } from '../probes.ts';
 import type { ProbeFor } from '../probes.ts';
 import type { MutableStore } from '../store.ts';
 import type { SyncAdapter } from '../sync-adapter.ts';
-import { buildEnvelope, routeFor } from './envelope.ts';
+import { buildEnvelope, problemFor, routeFor } from './envelope.ts';
 import { awaitRows } from './queue.ts';
+import { responseClass } from './response-class.ts';
 import type { StatusBook } from './status.ts';
 import type { Uploader, } from './uploader.ts';
 import { parseRetryAfter } from './uploader.ts';
@@ -53,13 +54,6 @@ export interface CommandClient {
   canSubmit(type: string): { readonly ok: true } | { readonly ok: false; readonly reason: 'needs-connection' | 'unknown-type' };
   resume(): Promise<void>;
   idle(): Promise<void>;
-}
-
-function rejectionProblem(status: number, body: unknown): Problem {
-  const parsed = problemSchema.safeParse(body);
-  if (parsed.success) return parsed.data;
-  const code: ErrorCode = status === 403 ? 'FORBIDDEN' : status === 413 ? 'PAYLOAD_TOO_LARGE' : status === 422 ? 'VALIDATION_FAILED' : 'BAD_REQUEST';
-  return problemFor(code, { instance: '/v1/commands/batch', requestId: 'client' });
 }
 
 export function createCommandClient(deps: CommandClientDeps): CommandClient {
@@ -112,21 +106,22 @@ export function createCommandClient(deps: CommandClientDeps): CommandClient {
         deps.statusBook.forget(commandId);
         return { kind: 'update-required', commandId };
       }
-      if (status === 429 || status >= 500) {
+      const kind = status === 200 ? undefined : responseClass(status);
+      if (kind === 'transient' || kind === 'unexpected') {
         deps.statusBook.forget(commandId);
         return { kind: 'transient', commandId, retryAfterMs: parseRetryAfter(result.headers.retryAfter, deps.clock.now()) };
       }
       let item: { status: 'synced'; result: Record<string, unknown> } | { status: 'rejected'; problem: Problem } | undefined;
       if (status === 200) {
         const parsed = batchResponseSchema.safeParse(result.body);
-        const first = parsed.success ? parsed.data.results[0] : undefined;
+        const first = parsed.success && parsed.data.results.length === 1 ? parsed.data.results[0] : undefined;
         if (first) item = first.status === 'synced' ? { status: 'synced', result: first.result } : { status: 'rejected', problem: first.problem };
         else {
           deps.statusBook.forget(commandId);
           return { kind: 'transient', commandId, retryAfterMs: undefined };
         }
       } else {
-        item = { status: 'rejected', problem: rejectionProblem(status, result.body) };
+        item = { status: 'rejected', problem: problemFor(path, status, result.body) };
       }
       if (item.status === 'rejected') {
         if (item.problem.code === 'UNSUPPORTED_VERSION') {

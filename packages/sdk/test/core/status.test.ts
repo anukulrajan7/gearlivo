@@ -5,7 +5,7 @@ import { batchSynced, createHarness, respond } from '../support/harness.ts';
 const probe = { table: 'asset_unit', id: 'row-1' } as const;
 
 describe('commands: status machine', () => {
-  it('CMD-014: queued stays queued after the server commits, and becomes synced only when the rows arrive', async () => {
+  it('CMT-014: queued stays queued after the server commits, and becomes synced only when the rows arrive', async () => {
     const h = createHarness({ script: [batchSynced({ id: 'row-1' })], probe });
     h.adapter.setStatus({ connected: false });
     const outcome = await h.client.submit('test.effect.offline', { label: 'x' });
@@ -26,7 +26,7 @@ describe('commands: status machine', () => {
     expect(await h.adapter.queue.list()).toHaveLength(0);
   });
 
-  it('CMD-014: an online-only command is pending until the rows arrive, never synced before', async () => {
+  it('CMT-014: an online-only command is pending until the rows arrive, never synced before', async () => {
     const h = createHarness({ script: [batchSynced({ model_id: 'm1', row_version: 1 })], probe: { table: 'model', id: 'm1' } });
     const outcome = await h.client.submit('model.create', { name: 'x' });
     expect(outcome.kind).toBe('committed');
@@ -37,7 +37,7 @@ describe('commands: status machine', () => {
     expect(h.statusBook.get(outcome.commandId)?.status).toBe('synced');
   });
 
-  it('CMD-014: a rejection is terminal and carries the code', async () => {
+  it('CMT-014: a rejection is terminal and carries the code', async () => {
     const rejecting = createHarness({
       script: [
         respond(200, {
@@ -52,7 +52,7 @@ describe('commands: status machine', () => {
     expect(rejecting.statusBook.get(outcome.commandId)?.problem?.code).toBe('STALE_STATE');
   });
 
-  it('CMD-005: an online-only command is refused while offline and nothing is sent or queued', async () => {
+  it('CMT-005: an online-only command is refused while offline and nothing is sent or queued', async () => {
     const h = createHarness();
     h.adapter.setStatus({ connected: false });
     const outcome = await h.client.submit('model.create', { name: 'x' });
@@ -61,7 +61,7 @@ describe('commands: status machine', () => {
     expect(await h.adapter.queue.list()).toHaveLength(0);
   });
 
-  it('CMD-007: an offline-capable command is persisted in command_queue before it reports queued', async () => {
+  it('CMT-007: an offline-capable command is persisted in command_queue before it reports queued', async () => {
     const h = createHarness();
     h.adapter.setStatus({ connected: false });
     const outcome = await h.client.submit('test.effect.offline', { label: 'x' });
@@ -70,7 +70,7 @@ describe('commands: status machine', () => {
     expect(rows.map((r) => r.type)).toEqual(['test.effect.offline']);
   });
 
-  it('CMD-001: a retry of the same user action reuses the command_id', async () => {
+  it('CMT-001: a retry of the same user action reuses the command_id', async () => {
     const h = createHarness({ script: [{ kind: 'network-error' }, batchSynced({ model_id: 'm1' })] });
     const first = await h.client.submit('model.create', { name: 'x' });
     expect(first.kind).toBe('network-error');

@@ -1,4 +1,5 @@
-import type { CommandEnvelope } from '@gearlivo/contracts';
+import { errorCodes, problemFor as contractProblemFor, problemSchema } from '@gearlivo/contracts';
+import type { CommandEnvelope, ErrorCode, Problem } from '@gearlivo/contracts';
 import { payloadHash } from '@gearlivo/domain';
 import type { QueueEntry, QueueRow } from '../sync-adapter.ts';
 
@@ -52,4 +53,19 @@ export function envelopeFromQueue(row: QueueEntry | QueueRow): WireEnvelope {
     payload_hash: row.payloadHash,
     client_created_at: row.clientCreatedAt,
   };
+}
+
+const statusCodes: Readonly<Record<number, ErrorCode>> = { 403: 'FORBIDDEN', 413: 'PAYLOAD_TOO_LARGE', 422: 'VALIDATION_FAILED' };
+
+function isErrorCode(value: unknown): value is ErrorCode {
+  return typeof value === 'string' && (errorCodes as readonly string[]).includes(value);
+}
+
+// The problem for a whole-request rejection. `path` is the route that was called, so `instance` points at it (STD-API-21).
+export function problemFor(path: string, status: number, body: unknown): Problem {
+  const parsed = problemSchema.safeParse(body);
+  if (parsed.success) return parsed.data;
+  const bodyCode = typeof body === 'object' && body !== null ? (body as { code?: unknown }).code : undefined;
+  const code = isErrorCode(bodyCode) ? bodyCode : (statusCodes[status] ?? 'BAD_REQUEST');
+  return contractProblemFor(code, { instance: path, requestId: 'client' });
 }

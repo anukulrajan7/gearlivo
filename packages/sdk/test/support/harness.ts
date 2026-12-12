@@ -129,6 +129,8 @@ export interface HarnessOptions {
   fallback?: Scripted;
   session?: StubSession;
   probe?: RowProbe | undefined;
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  onError?: (error: unknown) => void;
 }
 
 export function createHarness(options: HarnessOptions = {}) {
@@ -150,11 +152,12 @@ export function createHarness(options: HarnessOptions = {}) {
     statusBook,
     clock,
     random: () => 0.5,
-    sleep: (ms) => {
+    sleep: (ms, signal) => {
       sleeps.push(ms);
-      return Promise.resolve();
+      return options.sleep ? options.sleep(ms, signal) : Promise.resolve();
     },
     probeFor,
+    ...(options.onError ? { onError: options.onError } : {}),
   });
   const client = createCommandClient({
     adapter,

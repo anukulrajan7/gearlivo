@@ -50,7 +50,7 @@ describe('uploader', () => {
     expect(h.http.requests).toHaveLength(1);
   });
 
-  it('CMD-018: a whole-request 4xx other than 401, 426 and 429 is not retried', async () => {
+  it('CMT-018: a whole-request 4xx other than 401, 426 and 429 is not retried', async () => {
     const h = createHarness({ script: [respond(403, { code: 'ORG_MISMATCH', title: 'Organization mismatch' })] });
     h.adapter.setStatus({ connected: false });
     await queueThree(h);
@@ -85,7 +85,7 @@ describe('uploader', () => {
     expect(rows.map((r) => r.status)).toEqual(['queued', 'queued', 'queued']);
   });
 
-  it('CMD-018: a second 401 after the refresh asks for sign-in and keeps the queue', async () => {
+  it('CMT-018: a second 401 after the refresh asks for sign-in and keeps the queue', async () => {
     const h = createHarness({ script: [respond(401), respond(401)] });
     h.adapter.setStatus({ connected: false });
     await queueThree(h);
@@ -96,7 +96,7 @@ describe('uploader', () => {
     expect(await h.adapter.queue.list()).toHaveLength(3);
   });
 
-  it('CMD-024: a 426 sets updateRequired and keeps the queue', async () => {
+  it('CMT-024: a 426 sets updateRequired and keeps the queue', async () => {
     const h = createHarness({ script: [respond(426, { code: 'UNSUPPORTED_VERSION' })] });
     h.adapter.setStatus({ connected: false });
     await queueThree(h);
@@ -107,7 +107,7 @@ describe('uploader', () => {
     expect((await h.adapter.queue.list()).every((r) => r.status === 'queued')).toBe(true);
   });
 
-  it("CMD-020: another user's commands are held and never uploaded until the original user signs in", async () => {
+  it("CMT-020: another user's commands are held and never uploaded until the original user signs in", async () => {
     const h = createHarness({ script: [], fallback: batchSynced() });
     h.adapter.setStatus({ connected: false });
     await queueThree(h);
