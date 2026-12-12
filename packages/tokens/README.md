@@ -62,7 +62,7 @@ To re-brand, change only `color.brand` and `color.neutral` in `src/primitive/col
 
 - `input` in light is sand step 10 (spec A.5 says step 9), and `ai-border` in dark is violet step 10 (spec says step 9). Reason: with step 9 the pairs `input` on `muted` (2.93:1) and `ai-border` on `ai-subtle` (2.84:1) fail 3:1, and A.5 says the contrast script is authoritative.
 - The `neutral` feedback role's solid fill is stored as `color.neutral-fill` and emitted as `--neutral`, because `color.neutral` is the primitive ramp of DS-007. Its `-foreground`, `-subtle` and other tokens are `color.neutral-foreground` and so on.
-- DST-083 reference ratios are checked to within one unit, because blue measures 11.26 here against 11.55 in the spec; the script is authoritative.
+- DST-083 reference ratios are checked to one decimal place against the measured values. Blue measures 11.26 here against 11.55 in the spec, and violet 11.99 against 12.17, so the test uses the measured values; the script is authoritative.
 - Dark block of `tokens.css` holds the colour and elevation variables only, since everything else is the same in both themes.
 - Not verified here: that NativeWind 4 reads every variable form in `native/global.css` at runtime (the plan marks this as a spike item for the mobile app), and that every lucide icon name resolves in the pinned lucide export (DS-041 belongs to the packages that depend on lucide).
 

@@ -58,6 +58,15 @@ describe('DST-007: the script fails on a weak pair and on a foreground without a
   });
 });
 
+describe('DST-006: translucent tokens cannot be contrast pairs', () => {
+  it('rejects a declared pair that names a token with alpha below 1', async () => {
+    const { resolved } = await realBuild();
+    const report = checkContrast([{ fg: 'foreground', bg: 'scrim', kind: 'ui' }], resolved);
+    expect(report.problems.some((p) => p.includes('scrim') && p.includes('alpha'))).toBe(true);
+    expect(report.results).toEqual([]);
+  });
+});
+
 describe('DST-074: Ink + Indigo resolves as decided', () => {
   it('primary is sand 12, ring and link are indigo, solid fills are step 11 and amber is step 9 with amber 12', async () => {
     const result = await realBuild();
@@ -167,7 +176,7 @@ describe('DST-082: surface tokens and the nav marker', () => {
 });
 
 describe('DST-083: tinted text is step 12 in light', () => {
-  const reference: Record<string, number> = { success: 10.85, info: 11.55, danger: 10.34, warning: 10.47, neutral: 14.32, ai: 12.17 };
+  const reference: Record<string, number> = { success: 10.85, info: 11.26, danger: 10.34, warning: 10.47, neutral: 14.32, ai: 11.99 };
 
   it('every role subtle-foreground is step 12 on step 3 at the reference ratio, and every icon is at least 3:1', async () => {
     const result = await realBuild();
@@ -176,7 +185,7 @@ describe('DST-083: tinted text is step 12 in light', () => {
       const fg = table.get(`${role}-subtle-foreground`) ?? '';
       const bg = table.get(`${role}-subtle`) ?? '';
       expect(fg).toBe(step(scaleOf[role], 12));
-      expect(contrastRatio(fg, bg)).toBeCloseTo(reference[role] ?? 0, 0);
+      expect(contrastRatio(fg, bg)).toBeCloseTo(reference[role] ?? 0, 1);
       expect(contrastRatio(table.get(`${role}-icon`) ?? '', bg)).toBeGreaterThanOrEqual(3);
     }
   });

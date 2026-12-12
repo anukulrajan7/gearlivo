@@ -15,7 +15,8 @@
       "default": "./dist/native/theme.ts"
     },
     "./types": {
-      "types": "./dist/types/tokens.d.ts"
+      "types": "./dist/types/tokens.d.ts",
+      "default": "./dist/types/tokens.d.ts"
     },
     "./contrast/pairs.resolved.json": "./dist/contrast/pairs.resolved.json"
   },

@@ -32,13 +32,30 @@ export function colourTable(resolved: ResolvedTokens, mode: Mode): Map<string, s
   return new Map(vars.filter((v) => v.hex !== undefined).map((v) => [v.name, v.hex?.[mode] ?? '']));
 }
 
+function translucentNames(resolved: ResolvedTokens): Set<string> {
+  const { vars } = collectVars(resolved, 'web');
+  const names = new Set<string>();
+  for (const v of vars) {
+    if (v.hex === undefined) continue;
+    const alphas = modes.map((mode) => resolved.models[mode].get(v.path)?.alpha ?? 1);
+    if (alphas.some((alpha) => alpha < 1)) names.add(v.name);
+  }
+  return names;
+}
+
 export function checkContrast(pairs: readonly ContrastPair[], resolved: ResolvedTokens): ContrastReport {
   const results: PairResult[] = [];
   const problems: string[] = [];
+  const translucent = translucentNames(resolved);
   const known = colourTable(resolved, 'light');
   for (const mode of modes) {
     const table = colourTable(resolved, mode);
     for (const pair of pairs) {
+      const alphaToken = [pair.fg, pair.bg].find((name) => translucent.has(name));
+      if (alphaToken !== undefined) {
+        if (mode === 'light') problems.push(`pair ${pair.fg} on ${pair.bg}: ${alphaToken} has alpha below 1, so a raw hex contrast check would be wrong`);
+        continue;
+      }
       const fgHex = table.get(pair.fg);
       const bgHex = table.get(pair.bg);
       if (fgHex === undefined || bgHex === undefined) {

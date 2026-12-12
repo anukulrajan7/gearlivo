@@ -898,7 +898,7 @@ Variable names are shadcn's (`--background`, `--foreground`, `--primary`, `--mut
 
 **Default palette: Ink + Indigo on Radix Colors v3** (Direction A of the [UX review §6](../../strategy/ux-review.md)), decided as **D-10** in H-31, 2026-10-30 (DS-OQ-01, DS-057). The earlier Tailwind `slate` / `green` / `amber` / `red` / `blue` / `violet` ramps and the teal `brand` placeholder are retired; the prototype already runs on Radix.
 
-Primitives are Radix Colors v3 12-step scales, each with a light and a dark set (Radix names the dark set `sandDark`, `indigoDark` and so on): `sand` (neutral, exposed as `color.neutral.*`), `indigo` (accent, exposed as `color.brand.*`), `grass` (success), `amber` (warning), `tomato` (danger), `blue` (info) and `violet` (AI). Hex values below come from the UX review and are reference values; **the contrast script, not this table, is authoritative** and may change a step.
+Primitives are Radix Colors v3 12-step scales, each with a light and a dark set (Radix names the dark set `sandDark`, `indigoDark` and so on): `sand` (neutral, exposed as `color.neutral.*`), `indigo` (accent, exposed as `color.brand.*`), `grass` (success), `amber` (warning), `tomato` (danger), `blue` (info) and `violet` (AI). Hex values below come from the UX review and are reference values; **the contrast script, not this table, is authoritative** and may change a step. (amended 2026-12-12, build: client slice 1): light `input` is sand 10, not 9, because `input` on `muted` measured 2.93:1 at step 9; dark `ai-border` is violet 10, not 9, because it measured 2.84:1 on `ai-subtle` at step 9. The contrast script is authoritative per this section. The neutral role's solid fill is the token `color.neutral-fill`, emitted as the CSS variable `--neutral`, because `color.neutral` is the DS-007 primitive ramp.
 
 Usage rule: indigo is used only for the focus ring, links, the selected-navigation marker, charts and one hero band on the marketing site. It is never used for state. The primary button is ink, so colour on a screen almost always means state and "Overdue" is the loudest thing on it.
 
@@ -921,7 +921,7 @@ Usage rule: indigo is used only for the focus ring, links, the selected-navigati
 | `--link` | `indigo.11` (`#3a5bc7`) | `indigoDark.11` (`#9eb1ff`) | Text links |
 | `--border` | `sand.6` (`#dad9d6`) | `sandDark.6` (`#3b3a37`) | Decorative dividers and the 1 px card edge (no contrast requirement; the card also differs from `canvas` by tone) |
 | `--border-strong` | `sand.7` | `sandDark.7` | The rule under a page header; the top edge of a sticky action bar and of a sticky table header (`elev-1`) |
-| `--input` | `sand.9` (`#8d8d86`) | `sandDark.9` (`#6f6d66`) | Control edges (≥ 3:1 against surface) |
+| `--input` | `sand.10` (amended 2026-12-12, build: client slice 1): was `sand.9` (`#8d8d86`), which measured 2.93:1 on `muted` | `sandDark.9` (`#6f6d66`) | Control edges (≥ 3:1 against surface) |
 | `--ring` | `indigo.9` (`#3e63dd`) | `indigoDark.10` (`#5472e4`) | Focus ring (≥ 3:1 against background and control) |
 | `--ring-offset` | `sand.1` | `sandDark.1` | Gap behind the ring (equals `--background`) |
 | `--nav-marker` | `indigo.9` (`#3e63dd`) | `indigoDark.9` (`#3e63dd`) | The 3 px bar on the selected sidebar item and selected table row. A redundant cue, so it has no contrast pair (DS-061) |
@@ -949,7 +949,7 @@ Direction A has two primary fills (rest and hover/pressed), not three. A disable
 | `danger` | Failed, overdue, lost, destructive | `tomato.11` (`#d13415`) / `white` | `tomatoDark.11` (`#ff977d`) / `tomatoDark.1` | `tomato.3` (`#feebe7`) / `tomato.12` | `tomatoDark.3` (`#391714`) / `tomatoDark.11` | `tomato.11` / `tomatoDark.9` |
 | `info` | In progress, informational | `blue.11` (`#0d74ce`) / `white` | `blueDark.11` (`#70b8ff`) / `blueDark.1` | `blue.3` / `blue.12` | `blueDark.3` / `blueDark.11` | `blue.11` / `blueDark.9` |
 | `neutral` | Category, inactive, closed | `sand.11` / `white` | `sandDark.11` / `sandDark.1` | `sand.3` / `sand.12` | `sandDark.3` / `sandDark.11` | `sand.11` / `sandDark.9` |
-| `ai` | AI-originated content only | `violet.11` (`#6550b9`) / `white` | `violetDark.11` (`#baa7ff`) / `violetDark.1` | `violet.3` / `violet.12` | `violetDark.3` / `violetDark.11` | `violet.11` / `violetDark.9` |
+| `ai` | AI-originated content only | `violet.11` (`#6550b9`) / `white` | `violetDark.11` (`#baa7ff`) / `violetDark.1` | `violet.3` / `violet.12` | `violetDark.3` / `violetDark.11` | `violet.11` / `violetDark.10` (amended 2026-12-12, build: client slice 1): was `violetDark.9`, which measured 2.84:1 on `ai-subtle` |
 
 **Solid fills use step 11** (rule of DS-057). Radix step 9 on `grass` and `tomato` is too light under white text (below 4.5:1), so step 9 never carries text there. In the dark theme step 11 is a light tint, so the foreground is the dark scale's step 1. Step 9 is allowed as a non-text UI fill (a progress bar, a chart mark) with a step-12 label beside it. `warning` is the exception: amber 9 with amber 12 text, in both themes. Because amber 9 on a white or sand background is far below 3:1, a warning fill is never the only boundary: it always sits with `warning-border` (amber 11 in light) and its icon and text.
 
