@@ -1,0 +1,13 @@
+{
+  "extends": "@react-native/typescript-config",
+  "include": [
+    "src",
+    "__tests__",
+    "*.ts",
+    "*.tsx"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "android"
+  ]
+}

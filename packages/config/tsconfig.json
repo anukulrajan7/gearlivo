@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "allowJs": true, "checkJs": false },
-  "include": ["src", "test", "vitest.config.ts", "vitest.base.ts", "eslint.js"],
+  "include": ["src", "test", "vitest.config.ts", "vitest.base.ts", "eslint.js", "lint-rules.js"],
   "exclude": ["fixtures"]
 }

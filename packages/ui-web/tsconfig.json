@@ -1,0 +1,11 @@
+{
+  "extends": "@gearlivo/config/tsconfig.base.json",
+  "include": [
+    "src",
+    "test",
+    "vitest.config.ts"
+  ],
+  "compilerOptions": {
+    "jsx": "react-jsx"
+  }
+}

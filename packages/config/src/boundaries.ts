@@ -28,8 +28,38 @@ export const boundaryRules: IForbiddenRuleType[] = [
     name: 'sdk-never-db',
     severity: 'error',
     comment: `STD-TS-06, ${adr}: sdk never imports db. It may import contracts and domain.`,
-    from: { path: '^packages/sdk/' },
+    from: { path: '^packages/sdk/src/' },
     to: { path: '^(packages|apps)/', pathNot: '^packages/(sdk|contracts|domain)/' },
+  },
+  {
+    name: 'ui-never-sdk-db-domain',
+    severity: 'error',
+    comment: `DST-060, DS-045, STD-WEB-17, STD-RN-16: ui-web and ui-native are presentational. They never import sdk, db or domain.`,
+    from: { path: '^packages/ui-(web|native)/' },
+    to: { path: '^packages/(sdk|db|domain)/' },
+  },
+  {
+    name: 'i18n-imports-no-gearlivo-package',
+    severity: 'error',
+    comment: `ADR-0015 amendment 2026-12-12: packages/i18n imports no other @gearlivo package.`,
+    from: { path: '^packages/i18n/src/' },
+    to: { path: '^(packages|apps)/', pathNot: '^packages/i18n/' },
+  },
+  {
+    name: 'web-never-react-native',
+    severity: 'error',
+    comment: `STD-SDK-01, ${adr}: apps/web never imports react-native or a react-native-* package.`,
+    from: { path: '^apps/web/' },
+    to: { path: '(^|node_modules/)react-native(-|/|$)' },
+  },
+  {
+    name: 'sync-engine-only-in-sdk-adapters',
+    severity: 'error',
+    comment: `CMT-033, DST-060, STD-RN-06: only packages/sdk/src/web and packages/sdk/src/native import @powersync/*, wa-sqlite, op-sqlite or secure storage. Screens, selectors, composites and sdk core never do.`,
+    from: { path: '^(apps|packages)/', pathNot: '^packages/sdk/src/(web|native)/' },
+    to: {
+      path: '(^|node_modules/)(@powersync/|wa-sqlite|@journeyapps/wa-sqlite|@op-engineering/op-sqlite|react-native-keychain|expo-secure-store)',
+    },
   },
   {
     name: 'packages-never-import-apps',
@@ -55,7 +85,7 @@ export const boundaryRules: IForbiddenRuleType[] = [
 ];
 
 export const boundaryOptions: ICruiseOptions = {
-  exclude: { path: '(^|/)(node_modules|dist|fixtures|\\.turbo)(/|$)' },
+  exclude: { path: '(^|/)(node_modules|dist|build|storybook-static|fixtures|\\.turbo)(/|$)' },
   tsPreCompilationDeps: true,
   doNotFollow: { path: 'node_modules' },
   moduleSystems: ['es6', 'cjs'],
