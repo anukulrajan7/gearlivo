@@ -210,6 +210,8 @@ T8 risk: op-sqlite with SQLCipher was never built in a spike, and op-sqlite 19.x
 | 4 | **T13 mobile scan + unit card + QR link** | T12 frame merged | Today Scan button (SHL-004), `ScanSheet` lookup, unit card (CAT-052), App Link `/q/:code` with the signed-out continuation (SHL-006–008), not-found (SHL-S13, `shl.qr.notFound`) | SHT-005 and 061 (Today part), 007 (via an adb intent), 009, 062; CTT-031, 043 (S07), 057 (no-job branch), 058; DST-031, 033, 095 (manual and logic parts) |
 | 5 | **T14 workbench gates** | T5, T6 | `apps/workbench`: a story per composite state, Storybook keyboard tests, `@axe-core/playwright` light and dark, visual baselines (self-hosted, DS-OQ-10 default), `en-XA` overflow, parity script over both `slots.json` sets | DST-023, 048, 049, 053, 056, 063 (`OtpInput` only), 090 (parity) |
 
+T12 done-when (added 2026-12-12 from the T2 review): on a Hermes Android build, `new Intl.PluralRules('hi').select(0)` and `new Intl.RelativeTimeFormat('en-IN').format(-1, 'day')` work after `@gearlivo/i18n/polyfills/hermes` loads (spike S-12 risk; T2 proved it only in Node).
+
 ### Wave 4
 
 - **T15 slice proof and review (one agent, then reviewers):**
