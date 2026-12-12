@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { I18n } from '@gearlivo/i18n';
@@ -147,7 +147,7 @@ describe('ActionTimeline', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(4);
     expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute('href', '/assets/1/history');
     compact.unmount();
-    renderUi(<ActionTimeline events={events} hasMore onLoadMore={loadMore} loadMoreLabel="Load more" />, i18n);
+    renderUi(<ActionTimeline events={events} hasMore onLoadMore={loadMore} />, i18n);
     await user.click(screen.getByRole('button', { name: 'Load more' }));
     expect(loadMore).toHaveBeenCalled();
   });
@@ -208,6 +208,21 @@ describe('MoneyAmount', () => {
     expect(value?.textContent).not.toContain('.00');
   });
 
+  it('DS-030: a bigint above 2^53 keeps every digit; an unsafe or fractional number is rejected, never formatted', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderUi(<MoneyAmount paise={9007199254740993n} />, i18n);
+    expect(document.querySelector('[data-money-value]')).toHaveTextContent('₹9,00,71,99,25,47,409.93');
+    expect(spy).not.toHaveBeenCalled();
+    cleanup();
+    renderUi(<MoneyAmount paise={2 ** 53 + 2} />, i18n);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-money-value]')).not.toHaveTextContent('9,00,71,99,25,47,410');
+    cleanup();
+    renderUi(<MoneyAmount paise={12.5} />, i18n);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+
   it('DS-037: MoneyAmount is axe clean in light and dark', async () => {
     const { container } = renderUi(<MoneyAmount paise={12345} qualifier="billed" variant="emphasis" />, i18n);
     await expectAxeClean(container);
@@ -230,6 +245,23 @@ describe('OrgDate', () => {
     expect(times[2]).toHaveAttribute('datetime', '2026-10-27T20:00:00Z');
     expect(screen.getByText('Shown in Asia/Kolkata')).toBeInTheDocument();
     await expectAxeClean(container);
+  });
+
+  it('DST-040: the format follows the org zone, not the device zone; the note shows only when they differ', () => {
+    const previous = process.env['TZ'];
+    process.env['TZ'] = 'Pacific/Auckland';
+    try {
+      renderUi(<OrgDate value="2026-10-27T20:00:00Z" kind="datetime" />, i18n);
+      expect(document.querySelector('time')).toHaveTextContent('28 Oct 2026, 1:30 am');
+      expect(screen.getByText('Shown in Asia/Kolkata')).toBeInTheDocument();
+      cleanup();
+      process.env['TZ'] = 'Asia/Kolkata';
+      renderUi(<OrgDate value="2026-10-27T20:00:00Z" kind="datetime" />, i18n);
+      expect(document.querySelector('time')).toHaveTextContent('28 Oct 2026, 1:30 am');
+      expect(screen.queryByText('Shown in Asia/Kolkata')).toBeNull();
+    } finally {
+      process.env['TZ'] = previous;
+    }
   });
 
   it('DST-040: relative text from the domain is shown next to the date', () => {

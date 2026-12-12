@@ -123,6 +123,10 @@ describe('Icon', () => {
   });
 });
 
+function chips(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-status-chip]')];
+}
+
 describe('StatusChip', () => {
   it('DST-020: the four command statuses read Reserving…, Saving…, Saved on this phone, Synced and Not accepted: reason', () => {
     renderUi(
@@ -135,7 +139,7 @@ describe('StatusChip', () => {
       </div>,
       i18n,
     );
-    const labels = screen.getAllByRole('status').map((s) => s.textContent);
+    const labels = chips().map((s) => s.textContent);
     expect(labels).toEqual(['Reserving…', 'Saving…', 'Saved on this phone', 'Synced', 'Not accepted: Item no longer available']);
   });
 
@@ -147,8 +151,8 @@ describe('StatusChip', () => {
       ['rejected', 'Not accepted: Over limit'],
     ] as const) {
       const { unmount } = renderUi(<StatusChip status={status} reason="Over limit" />, i18n);
-      const chip = screen.getByRole('status', { name: label });
-      expect(chip.querySelector('svg')).not.toBeNull();
+      const chip = chips()[0];
+      expect(chip?.querySelector('svg')).not.toBeNull();
       expect(chip).toHaveTextContent(label);
       unmount();
     }
@@ -159,7 +163,7 @@ describe('StatusChip', () => {
     const ui = (status: 'queued' | 'synced') => (
       <div>
         <Button>Other</Button>
-        <StatusChip status={status} />
+        <StatusChip status={status} announce />
       </div>
     );
     const { rerender } = renderUi(ui('queued'), i18n);
@@ -170,6 +174,34 @@ describe('StatusChip', () => {
     expect(region).toHaveAttribute('aria-live', 'polite');
     expect(region).toHaveTextContent('Synced');
     expect(document.activeElement).toBe(focused);
+  });
+
+  it('DST-018: five chips on a page create no live region; only an announcing chip does', () => {
+    renderUi(
+      <div>
+        <StatusChip status="pending" />
+        <StatusChip status="queued" />
+        <StatusChip status="synced" />
+        <StatusChip status="rejected" reason="No" />
+        <StatusChip status="synced" />
+      </div>,
+      i18n,
+    );
+    expect(document.querySelectorAll('[role="status"], [aria-live]')).toHaveLength(0);
+    renderUi(<StatusChip variant="summary" state="synced" />, i18n);
+    expect(document.querySelectorAll('[role="status"], [aria-live]')).toHaveLength(1);
+  });
+
+  it('DST-018: the live region is empty on mount and speaks a change once', () => {
+    const ui = (status: 'queued' | 'synced') => <StatusChip status={status} announce />;
+    const { rerender } = renderUi(ui('queued'), i18n);
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+    rerender(<Wrap i18n={i18n}>{ui('synced')}</Wrap>);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Synced$/);
+    rerender(<Wrap i18n={i18n}>{ui('synced')}</Wrap>);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Synced$/);
   });
 
   it('DS-OQ-17: the summary variant shows state and count with icon and text', () => {
@@ -184,7 +216,7 @@ describe('StatusChip', () => {
       </div>,
       i18n,
     );
-    expect(screen.getAllByRole('status').map((s) => s.textContent)).toEqual([
+    expect(chips().map((s) => s.textContent)).toEqual([
       'All synced',
       'Sending 3…',
       '2 waiting',
@@ -192,12 +224,12 @@ describe('StatusChip', () => {
       'Sign in to send',
       'Offline',
     ]);
-    for (const chip of screen.getAllByRole('status')) expect(chip.querySelector('svg')).not.toBeNull();
+    for (const chip of chips()) expect(chip.querySelector('svg')).not.toBeNull();
   });
 
   it('DST-085: the stamp is 4 px, not a pill', () => {
     renderUi(<StatusChip status="synced" />, i18n);
-    expect(screen.getByRole('status').className).toContain('rounded-xs');
+    expect(chips()[0]?.className).toContain('rounded-xs');
   });
 
   it('DS-037: StatusChip is axe clean in light and dark', async () => {

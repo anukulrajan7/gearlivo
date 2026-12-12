@@ -37,8 +37,8 @@ function DetailLayoutHeader({ className, ...props }: ComponentProps<'div'>) {
   return <div className={cn('col-span-full', className)} {...props} />;
 }
 
-// Main may be a div when the app shell already owns the page's main landmark.
-function DetailLayoutMain({ as = 'main', className, ...props }: ComponentProps<'div'> & { as?: 'main' | 'div' }) {
+// The app shell owns the page's one main landmark, so Main is a div unless a screen opts in with as="main".
+function DetailLayoutMain({ as = 'div', className, ...props }: ComponentProps<'div'> & { as?: 'main' | 'div' }) {
   const Tag = as;
   return (
     <Tag className={cn('flex min-w-0 flex-col gap-4', className)} {...props} />

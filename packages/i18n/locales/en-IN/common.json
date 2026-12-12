@@ -37,6 +37,8 @@
   "common.action.done": "Done",
   "common.action.remove": "Remove",
   "common.action.viewAll": "View all",
+  "common.action.loadMore": "Load more",
+  "common.action.moreActions": "More actions",
   "common.loading.label": "Loading",
   "common.error.title": "Something went wrong",
   "common.error.body": "Try again. If it keeps happening, contact support.",

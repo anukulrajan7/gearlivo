@@ -376,6 +376,8 @@ Namespace `common.*`. Keys follow `<pfx>.<screen>.<element>`; for `common`, the 
 | `common.action.done` | Done | End of a flow | 12 | none |
 | `common.action.remove` | Remove | List item removal | 12 | none |
 | `common.action.viewAll` | View all | Link | 16 | none |
+| `common.action.loadMore` | Load more | `ActionTimeline.LoadMore` and other load-more buttons (added 2026-12-12, build: client slice 1) | 16 | none |
+| `common.action.moreActions` | More actions | Accessible name of the `PrimaryActionBar.Overflow` trigger (added 2026-12-12, build: client slice 1) | 20 | none |
 | `common.loading.label` | Loading | Screen-reader label of skeletons and spinners | 16 | none |
 | `common.error.title` | Something went wrong | `ErrorState` heading | 32 | none |
 | `common.error.body` | Try again. If it keeps happening, contact support. | `ErrorState` body | 80 | none |

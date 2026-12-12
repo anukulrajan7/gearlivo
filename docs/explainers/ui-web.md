@@ -38,6 +38,10 @@ The user gets screens where every status shows an icon and a word (never colour 
 | DS-037 | Axe clean in light and dark for every composite and primitive | every test file |
 | DS-OQ-17 | `StatusChip` `summary` variant (All synced, Sending N, N waiting, N not accepted, Sign in to send, Offline) | `packages/ui-web/test/status.test.tsx` |
 
+Not verified at T5: colour contrast (jsdom has no layout or CSS variables) and the DST-014 real-layout checks (two columns at `lg`, centring at 1440 px, which are checked by class name here). T14 does both in a real browser with axe and layout assertions.
+
+`MoneyAmount` never uses float maths: `paise` is a `bigint` or a safe integer. An unsafe or fractional `number` is reported as a development error (DS-030) and is not formatted as if it were exact; a `bigint` above 2^53 keeps every digit.
+
 ## 3. The step-by-step flow
 
 n/a for SDK, API, DB and outbox: this is a presentation package and touches none of them. The path inside the browser:
@@ -69,9 +73,10 @@ n/a: no database table. The package holds no data and reads none: every value ar
 | Console: `StateBadge: no state-map entry for asset.x` | A state value the state map does not know | `packages/tokens/state-map.json` | n/a |
 | Console: `StateBadge: subtle is not allowed ... in row context` | A screen tried to force an appearance (DS-067) | the caller of `StateBadge` | n/a |
 | Console: `PrimaryActionBar: more than one Primary` | Two primary actions in one bar (DS-027) | the screen using the bar | n/a |
+| Two or more live regions announce the same list | Several `StatusChip`s mounted with `announce` | `announce` is on by default only for the `summary` chip and `PrimaryActionBar.Status`; leave it off in rows | n/a |
 | A Tailwind class has no effect | The class is not a token utility, or the app's CSS does not scan this package | `src/styles.css` (`@source`), `test/css.test.ts` | n/a |
-| Axe `aria-hidden-focus` on a dialog | Radix focus guards, expected | helper excludes `[data-radix-focus-guard]` | n/a |
-| Nested `main` landmark | `DetailLayout.Main` inside the shell's `main` | pass `as="div"` | n/a |
+| Axe `aria-hidden-focus` on a dialog | Radix focus guards, expected | the helper skips only the `aria-hidden-focus` rule, and only for `[data-radix-focus-guard]` | n/a |
+| Nested `main` landmark | `DetailLayout.Main` inside the shell's `main` | `Main` is a `div` by default; use `as="main"` only where no shell supplies the landmark | n/a |
 
 ## 6. How to debug it locally
 
@@ -90,7 +95,7 @@ Run one file: `pnpm --filter @gearlivo/ui-web exec vitest run test/status.test.t
 | shadcn/ui | new-york-v4 style, copy-in | https://ui.shadcn.com/docs | Components are copied and edited, not installed; they import from the single `radix-ui` package; `data-slot` attributes |
 | Radix Primitives | `radix-ui` 1.8.4 | https://www.radix-ui.com/primitives/docs | `AlertDialog` focuses Cancel first and closes on Esc; `Slot` merges props into a child; focus guards are `aria-hidden` and focusable |
 | Tailwind CSS | 4.3.5 | https://tailwindcss.com/docs | `@theme inline` variables become utilities (`max-w-list` from `--container-list`); utility classes must appear as whole strings; `compile()` is used in `test/css.test.ts` |
-| lucide-react | 1.91.0 | https://lucide.dev/guide/packages/lucide-react | Named icon imports; `nonScalingStroke` replaces the deprecated `absoluteStrokeWidth` and keeps the `stroke-width` attribute equal to the drawn stroke |
+| lucide-react | 1.90.0 | https://lucide.dev/guide/packages/lucide-react | Named icon imports; `nonScalingStroke` replaces the deprecated `absoluteStrokeWidth` and keeps the `stroke-width` attribute equal to the drawn stroke |
 | input-otp | 1.5.0 | https://github.com/guilhermerodz/input-otp | One real input with `autoComplete="one-time-code"`; `onComplete` fires on the last digit; needs `document.elementFromPoint` (stubbed in jsdom) |
 | Testing Library | react 16.3.3, user-event 14.6.15 | https://testing-library.com/docs/react-testing-library/intro/ | Query by role and name; `userEvent.paste` |
 | axe-core | 4.14.1 | https://github.com/dequelabs/axe-core | `axe.run({ include, exclude }, options)`; colour contrast needs a real browser, so it is off in jsdom **[unverified]** that no other rule is silently skipped in jsdom |

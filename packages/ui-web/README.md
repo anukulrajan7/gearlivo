@@ -56,6 +56,7 @@ The app must have loaded the `common`, `shl` and `cmd` catalogue prefixes (`i18n
 - Colours, radii and shadows come from token utilities (`bg-success-subtle`, `rounded-xs`, `shadow-elev-3`). The 8px grid lint is on: a 4px half step needs `data-inline-gap`.
 - No blur, no backdrop filter, no pill badges (DS-064). `test/css.test.ts` compiles the real Tailwind output and checks it.
 - Icons: `Icon` only. A status icon sits next to its word (DS-014).
+- `StatusChip` owns a live region only with `announce` (default on for the `summary` variant and `PrimaryActionBar.Status`). The region is empty on mount. `DetailLayout.Main` is a `div` unless `as="main"`.
 - Compound parts: `Composite.Part`. The parts are listed in `slots.json`, and `test/package.test.ts` fails if the file and the code disagree (DST-090).
 
 ## Lint contracts
@@ -73,7 +74,7 @@ Tests run in Vitest with the `jsdom` environment, Testing Library and `axe-core`
 - Why jsdom: no browser download, runs in about 3 seconds, works in every CI job. The composites are markup and keyboard behaviour, which jsdom handles.
 - What jsdom cannot do: layout and CSS variables. So colour contrast is not checked here (the tokens package checks every pair, DST-006), and "never wraps" or "48 px high" are checked by class name. The workbench (task T14) runs the same states in a real browser with `@axe-core/playwright` in light and dark, plus visual baselines.
 - Light and dark: the helper toggles the `dark` class on `<html>` and runs axe in both. Structure is the same in both themes, so this catches ARIA problems only.
-- Radix focus guards are excluded from axe (`[data-radix-focus-guard]`). They are meant to be focusable and `aria-hidden`.
+- Radix focus guards are meant to be focusable and `aria-hidden`, so the helper switches off only the `aria-hidden-focus` rule for `[data-radix-focus-guard]`. Every other rule still covers them.
 - `vitest-axe` is not used: its last release is 0.1.0 and `axe-core` has a small direct API.
 
 Run: `pnpm --filter @gearlivo/ui-web test`. Tests are named `"<ID>: ..."`.
@@ -83,7 +84,7 @@ Run: `pnpm --filter @gearlivo/ui-web test`. Tests are named `"<ID>: ..."`.
 | Package | Version | Note |
 |---|---|---|
 | `radix-ui` | 1.8.4 | The single package that current shadcn uses (`import { Dialog } from 'radix-ui'`) |
-| `lucide-react` | 1.91.0 | Needs a `minimumReleaseAgeExclude` line in `pnpm-workspace.yaml` (too new for the default age gate) |
+| `lucide-react` | 1.90.0 | Newest release past the one-day release-age gate; no exclusion line needed |
 | `tailwindcss` | 4.3.5 | Utilities only. The theme comes from tokens |
 | `class-variance-authority` | 0.7.1 | Variants |
 | `clsx` / `tailwind-merge` | 2.1.1 / 3.7.3 | `cn()` |

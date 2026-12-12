@@ -53,7 +53,7 @@ function ActionTimelineRoot({ events, variant = 'full', hasMore = false, onLoadM
           {t('common.action.viewAll')}
         </a>
       ) : null}
-      {hasMore && onLoadMore !== undefined ? <ActionTimelineLoadMore onClick={onLoadMore}>{loadMoreLabel}</ActionTimelineLoadMore> : null}
+      {hasMore && onLoadMore !== undefined ? <ActionTimelineLoadMore onClick={onLoadMore}>{loadMoreLabel ?? t('common.action.loadMore')}</ActionTimelineLoadMore> : null}
     </section>
   );
 }

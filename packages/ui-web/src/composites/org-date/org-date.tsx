@@ -10,6 +10,10 @@ export interface OrgDateProps {
   showZone?: boolean;
 }
 
+function canonicalZone(zone?: string): string {
+  return Intl.DateTimeFormat(undefined, zone === undefined ? undefined : { timeZone: zone }).resolvedOptions().timeZone;
+}
+
 const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // DS-031: a calendar date (YYYY-MM-DD) never shifts; an instant is shown in the organisation zone, never the device zone.
@@ -17,8 +21,8 @@ function OrgDateRoot({ value, kind, relative, showZone = true }: OrgDateProps) {
   const { t, locale, orgTimeZone } = useUi();
   const plain = PLAIN_DATE.test(value);
   const text = plain ? formatPlainDate(value, locale) : formatOrgDate(value, orgTimeZone, kind === 'date' ? 'date' : 'dateTime', locale);
-  const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const zoneNote = showZone && !plain && kind === 'datetime' && deviceZone !== orgTimeZone;
+  // The device zone only decides whether to show the org-zone note; the text above always uses the org zone.
+  const zoneNote = showZone && !plain && kind === 'datetime' && canonicalZone() !== canonicalZone(orgTimeZone);
   return (
     <span data-org-date="" className="inline-flex flex-wrap items-baseline gap-2">
       <time dateTime={value} className="tabular-nums whitespace-nowrap">

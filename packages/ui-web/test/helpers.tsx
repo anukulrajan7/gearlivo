@@ -7,6 +7,10 @@ import { createI18n } from '@gearlivo/i18n';
 import type { I18n } from '@gearlivo/i18n';
 import { UiProvider } from '../src/lib/ui-context.tsx';
 
+// Radix focus guards are span[data-radix-focus-guard][tabindex=0] with aria-hidden. They are meant to be focusable so
+// focus can be trapped. Only the aria-hidden-focus rule skips them; every other rule still covers them.
+axe.configure({ rules: [{ id: 'aria-hidden-focus', selector: '[aria-hidden="true"]:not([data-radix-focus-guard])' }] });
+
 let shared: I18n | undefined;
 
 export async function loadI18n(): Promise<I18n> {
@@ -34,9 +38,11 @@ export const themes: readonly Theme[] = ['light', 'dark'];
 // tokens pair script (DST-006) and again by Playwright axe in the workbench (T14).
 export async function axeViolations(container: Element, theme: Theme): Promise<string[]> {
   document.documentElement.classList.toggle('dark', theme === 'dark');
-  // Radix focus guards are intentionally focusable and aria-hidden; axe reports them as aria-hidden-focus.
-  const result = await axe.run({ include: [container], exclude: [['[data-radix-focus-guard]']] }, {
-    rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+  const result = await axe.run({ include: [container] }, {
+    rules: {
+      'color-contrast': { enabled: false },
+      region: { enabled: false },
+    },
   });
   return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' | ')}`);
 }

@@ -1,6 +1,6 @@
 import { CircleAlert, CircleCheck, CloudCheck, CloudOff, Loader, LogIn, Send, Clock } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { createContext, use } from 'react';
+import { createContext, use, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../../lib/cn.ts';
 import { Icon } from '../../lib/icon.tsx';
@@ -35,6 +35,7 @@ export type StatusChipProps =
       variant?: 'inline' | 'row';
       status: CommandStatus;
       pendingVerb?: 'reserve' | 'save';
+      announce?: boolean;
       reason?: string;
       code?: string;
       children?: ReactNode;
@@ -43,6 +44,7 @@ export type StatusChipProps =
       variant: 'summary';
       state: SummaryState;
       count?: number;
+      announce?: boolean;
       children?: ReactNode;
     };
 
@@ -80,17 +82,16 @@ function SummaryView(state: SummaryState, count: number, t: ReturnType<typeof us
   }
 }
 
-// DS-015: the region exists from the first render, so only later changes are spoken. DS-014: icon and word together.
+// DS-015: only a chip with `announce` owns a live region (default: the summary variant, the one device-wide indicator).
+// The region is empty on mount, so only later changes are spoken. DS-014: icon and word together.
 export function StatusChip(props: StatusChipProps) {
   const t = useT();
   const view = 'state' in props ? SummaryView(props.state, props.count ?? 0, t) : CommandView(props, t);
   const variant = 'state' in props ? 'summary' : (props.variant ?? 'inline');
+  const announce = props.announce ?? variant === 'summary';
   return (
     <ChipContext value={view}>
       <span
-        role="status"
-        aria-live="polite"
-        aria-label={view.label}
         data-status-chip=""
         data-variant={variant}
         className={cn('inline-flex w-fit items-center gap-2 rounded-xs px-2 min-h-8 text-label whitespace-nowrap', view.tone)}
@@ -98,8 +99,23 @@ export function StatusChip(props: StatusChipProps) {
         <StatusChipIcon />
         <StatusChipLabel />
         {props.children}
+        {announce ? <StatusChipAnnouncer label={view.label} /> : null}
       </span>
     </ChipContext>
+  );
+}
+
+function StatusChipAnnouncer({ label }: { label: string }) {
+  const [seen, setSeen] = useState(label);
+  const [spoken, setSpoken] = useState('');
+  if (seen !== label) {
+    setSeen(label);
+    setSpoken(label);
+  }
+  return (
+    <span role="status" aria-live="polite" className="sr-only">
+      {spoken}
+    </span>
   );
 }
 

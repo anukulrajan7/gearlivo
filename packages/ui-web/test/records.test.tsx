@@ -13,7 +13,7 @@ import {
   RecordHeader,
   StateBadge,
 } from '../src/index.ts';
-import { expectAxeClean, loadI18n, renderUi } from './helpers.tsx';
+import { axeViolations, expectAxeClean, loadI18n, renderUi } from './helpers.tsx';
 
 let i18n: I18n;
 beforeAll(async () => {
@@ -45,7 +45,7 @@ describe('RecordHeader', () => {
   it('DST-021: a queued command shows the server state plus "Saved on this phone", never the intended state', () => {
     renderUi(header(true), i18n);
     expect(screen.getByText('Reserved')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Saved on this phone' })).toBeInTheDocument();
+    expect(document.querySelector('[data-status-chip]')).toHaveTextContent('Saved on this phone');
     expect(screen.queryByText('Out')).toBeNull();
   });
 
@@ -77,7 +77,7 @@ describe('DetailLayout', () => {
     const { container } = renderUi(
       <DetailLayout variant="two-pane">
         <DetailLayout.Header>head</DetailLayout.Header>
-        <DetailLayout.Main>main content</DetailLayout.Main>
+        <DetailLayout.Main as="main">main content</DetailLayout.Main>
         <DetailLayout.Side>side content</DetailLayout.Side>
         <DetailLayout.History>history</DetailLayout.History>
         <DetailLayout.Footer>foot</DetailLayout.Footer>
@@ -92,6 +92,30 @@ describe('DetailLayout', () => {
     expect(screen.getByText('main content').parentElement?.className).toContain('lg:grid-cols');
     expect(screen.getByRole('link', { name: 'History' })).toHaveAttribute('href', `#${screen.getByText('history').closest('section')?.id ?? 'x'}`);
     await expectAxeClean(container);
+  });
+
+  it('DST-014: Main is a div by default, so inside a shell main there is one main landmark and axe passes', async () => {
+    const { container } = renderUi(
+      <main>
+        <DetailLayout>
+          <DetailLayout.Main>main content</DetailLayout.Main>
+        </DetailLayout>
+      </main>,
+      i18n,
+    );
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getByText('main content').tagName).toBe('DIV');
+    expect(await axeViolations(container, 'light')).toEqual([]);
+  });
+
+  it('DST-014: Main as="main" opts in to the landmark', () => {
+    renderUi(
+      <DetailLayout>
+        <DetailLayout.Main as="main">main content</DetailLayout.Main>
+      </DetailLayout>,
+      i18n,
+    );
+    expect(screen.getByRole('main')).toHaveTextContent('main content');
   });
 
   it('DST-014: the stacked variant has no two-column grid', () => {
@@ -137,6 +161,23 @@ describe('PrimaryActionBar', () => {
     expect(screen.getByRole('button', { name: 'Reserve' })).toHaveFocus();
   });
 
+  it('DS-039: the overflow trigger is named from the catalogue, and a caller label overrides it', () => {
+    renderUi(
+      <PrimaryActionBar>
+        <PrimaryActionBar.Primary>Reserve</PrimaryActionBar.Primary>
+        <PrimaryActionBar.Overflow>
+          <span>item</span>
+        </PrimaryActionBar.Overflow>
+        <PrimaryActionBar.Overflow label="Custom">
+          <span>item</span>
+        </PrimaryActionBar.Overflow>
+      </PrimaryActionBar>,
+      i18n,
+    );
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Custom' })).toBeInTheDocument();
+  });
+
   it('DST-090: a failed command shows "Not accepted: reason" in .Status next to the primary', async () => {
     const { container } = renderUi(
       <PrimaryActionBar>
@@ -145,7 +186,8 @@ describe('PrimaryActionBar', () => {
       </PrimaryActionBar>,
       i18n,
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Not accepted: Item no longer available');
+    expect(document.querySelector('[data-status-chip]')).toHaveTextContent('Not accepted: Item no longer available');
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     await expectAxeClean(container);
   });
 

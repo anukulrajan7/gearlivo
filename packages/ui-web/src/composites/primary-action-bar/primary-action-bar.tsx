@@ -4,6 +4,7 @@ import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { cn } from '../../lib/cn.ts';
 import { reportDevError } from '../../lib/dev-error.ts';
 import { Icon } from '../../lib/icon.tsx';
+import { useT } from '../../lib/ui-context.tsx';
 import { Button } from '../../primitives/button.tsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../../primitives/dropdown-menu.tsx';
 import { DisabledReason } from '../disabled-reason/disabled-reason.tsx';
@@ -69,11 +70,12 @@ function PrimaryActionBarSecondary(props: ComponentProps<typeof Button>) {
   return <Button variant="outline" {...props} />;
 }
 
-function PrimaryActionBarOverflow({ label, children }: { label: string; children: ReactNode }) {
+function PrimaryActionBarOverflow({ label, children }: { label?: string; children: ReactNode }) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={label}>
+        <Button variant="ghost" size="icon" aria-label={label ?? t('common.action.moreActions')}>
           <Icon as={Ellipsis} size={20} />
         </Button>
       </DropdownMenuTrigger>
@@ -87,7 +89,7 @@ function PrimaryActionBarReason(props: Omit<DisabledReasonProps, 'variant'>) {
 }
 
 function PrimaryActionBarStatus(props: Extract<ComponentProps<typeof StatusChip>, { status: unknown }>) {
-  return <StatusChip {...props} />;
+  return <StatusChip announce {...props} />;
 }
 
 export const PrimaryActionBar = Object.assign(PrimaryActionBarRoot, {
