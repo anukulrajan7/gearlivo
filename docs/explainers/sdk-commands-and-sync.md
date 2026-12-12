@@ -110,3 +110,25 @@ Copy keys: `packages/sdk/test/core/i18n-keys.test.ts` reads `packages/i18n/local
 | Testing Library React | 16.3.3 | https://testing-library.com/docs/react-testing-library/intro/ | `renderHook` and `act` for the hook test **[unverified: API read from the package, not re-fetched]** |
 | jsdom (hook test only) | 31.2.0 | https://github.com/jsdom/jsdom | browser-like DOM for the one hook test file |
 | Vitest | 5.1.2 | https://vitest.dev/guide/environment | `// @vitest-environment jsdom` docblock sets the environment per file |
+
+## 8. Web adapter (T7, `packages/sdk/src/web`)
+
+The web adapter is the browser's copy of the post-office back room: the same `SyncAdapter` door, but behind it sits `@powersync/web` and a SQLite file in the browser's private disk area (OPFS).
+
+- **Files:** `adapter.ts` (`createWebAdapter`), `schema.ts` (replica tables from `sync-config.yaml` plus local-only `command_queue`), `credentials.ts` (`createWebConnector`, `createWebCredentialPort`), `connectivity.ts`, `opfs.ts`.
+- **Storage:** wa-sqlite with `WASQLiteVFS.OPFSCoopSyncVFS`, file `gearlivo.db` (CMD-029). Every open runs `PRAGMA secure_delete = ON` on the write connection and reads it back; if it is not 1 the adapter refuses to open (founder decision 2026-12-10).
+- **Credential (CMD-055):** the session is the HttpOnly cookie `gearlivo_session`. `fetchCredentials` posts `/auth/token` with `credentials: 'include'` and hands the short JWT to PowerSync. Nothing is written to the database, localStorage, sessionStorage or IndexedDB; the web `CredentialPort` stores nothing.
+- **Sign-out (CMD-029, CMD-056):** `signOut()` posts `/auth/sign-out` (a network failure is ignored, the server session then expires by inactivity), then `disconnect`, `disconnectAndClear`, `close`, then deletes the OPFS entries: `gearlivo.db`, its `-wal`, `-shm` and `-journal` files and the VFS directory `.ahp-<id>` (empty temp-file handles). `disconnect({ wipe: true })` does the same without the server call. The caller shows the unsynced-commands warning (CMD-050) first.
+- **Connectivity (CMD-047):** `navigator.onLine` and the `online` / `offline` events. `status().connected` is true only when the browser is online and PowerSync is connected. `adapter.connectivity` is the raw store.
+- **`command_queue`:** `id` = `command_id`; `seq` is `MAX(seq) + 1` in the same INSERT statement, so creation order holds (CMD-018).
+
+Tests: unit `packages/sdk/test/web/*.test.ts` (fake database, node). Real browser: `pnpm --filter @gearlivo/sdk run test:browser` (Playwright, chromium headless, a Vite page in `test/browser/`; not part of turbo `test`). First time: `pnpm --filter @gearlivo/sdk exec playwright install chromium`. The browser tests write a marker, scan the raw OPFS bytes (positive control), sign out, then scan again (CMT-029, CMT-055).
+
+| Symptom | Likely cause | Where to look | Log fields |
+|---|---|---|---|
+| Open throws "secure_delete did not turn on" | the VFS opened a connection that ignores the pragma | `open()` in `adapter.ts` | n/a |
+| Sign-out throws `NoModificationAllowedError` after 3 s | a worker still holds a file handle | `opfs.ts` retry loop | n/a |
+| A leftover `.ahp-*` entry after sign-out | the VFS pool directory was not matched | `matches()` in `opfs.ts` | n/a |
+
+Docs: PowerSync web SDK https://docs.powersync.com/client-sdk-references/javascript-web **[unverified: page not fetched; VFS names and open options read from `@powersync/web` 2.7.2 `lib/db/adapters/options.d.ts` and `wa-sqlite/vfs.d.ts`]**. Vite settings (`optimizeDeps.exclude`, ES workers) follow the package README's Vite pointer. Versions: `@powersync/web` 2.7.2, `@powersync/common` 2.5.1, `@journeyapps/wa-sqlite` 2.0.11 (npm `latest` on 2026-12-12), `@playwright/test` 1.66.0, `vite` 8.4.0.
+

@@ -6,7 +6,7 @@ Four entry points:
 
 - `@gearlivo/sdk`: core. `SyncAdapter`, commands, queue, uploader, status, auth session, queries, selectors, `can`. No React, no sync engine.
 - `@gearlivo/sdk/react`: hooks on `useSyncExternalStore` (`useQuery`, `useCommand`, `useSyncStatus`, `useCan`, `useSession`). React is an optional peer.
-- `@gearlivo/sdk/web`: `@powersync/web` and wa-sqlite (OPFS). Task T7.
+- `@gearlivo/sdk/web`: `@powersync/web` and wa-sqlite (OPFS), `createWebAdapter`. See the explainer, section 8.
 - `@gearlivo/sdk/native`: `@powersync/react-native`, op-sqlite (SQLCipher) and secure storage. Task T8.
 
 ## Layers
@@ -79,7 +79,7 @@ Explainer: [`docs/explainers/sdk-commands-and-sync.md`](../../docs/explainers/sd
 
 ## Pinned versions
 
-Declared in `package.json`: `react` and `react-native` peers 0.89.0 / 19.3.0 (exact), dev `@types/react` 19.3.3. The one hook test file (`test/react/hooks.test.ts`) uses dev `react-dom` 19.3.0, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `jsdom` 31.2.0. Runtime deps: `@gearlivo/contracts`, `@gearlivo/domain` (workspace). Tests: Vitest 5.1.2 from the root.
+Declared in `package.json`: `react` and `react-native` peers 0.89.0 / 19.3.0 (exact), dev `@types/react` 19.3.3. The one hook test file (`test/react/hooks.test.ts`) uses dev `react-dom` 19.3.0, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `jsdom` 31.2.0. Runtime deps: `@gearlivo/contracts`, `@gearlivo/domain` (workspace), `@powersync/web` 2.7.2, `@powersync/common` 2.5.1, `@journeyapps/wa-sqlite` 2.0.11 (web adapter only). Browser tests: dev `@playwright/test` 1.66.0, `vite` 8.4.0. Tests: Vitest 5.1.2 from the root.
 
 ## Boundaries (dependency-cruiser, `packages/config/src/boundaries.ts`)
 
@@ -89,3 +89,5 @@ Declared in `package.json`: `react` and `react-native` peers 0.89.0 / 19.3.0 (ex
 ## Run the tests
 
 `pnpm --filter @gearlivo/sdk test`. Date tests run under `TZ=UTC` and `TZ=Pacific/Kiritimati` (STD-TEST-32): `TZ=Pacific/Kiritimati pnpm --filter @gearlivo/sdk test`.
+
+Real-browser tests (web adapter, OPFS scan): `pnpm --filter @gearlivo/sdk run test:browser` (needs `pnpm --filter @gearlivo/sdk exec playwright install chromium` once). Not part of turbo `test`.

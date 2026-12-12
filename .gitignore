@@ -39,3 +39,7 @@ spikes/walking-skeleton/app/
 
 # Storybook build output
 storybook-static/
+
+# Playwright output
+test-results/
+playwright-report/
