@@ -5,7 +5,6 @@
 }
 
 (hardening) {
-	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
@@ -16,6 +15,7 @@
 
 {$DOMAIN_API} {
 	import hardening
+	encode zstd gzip
 	reverse_proxy api-1:3000 api-2:3000 {
 		lb_policy round_robin
 		lb_try_duration 5s
@@ -28,7 +28,7 @@
 
 {$DOMAIN_SYNC} {
 	import hardening
-	# PowerSync streams; never buffer the response.
+	# No encode here: PowerSync streams and compresses on its own; an encoder would buffer the stream.
 	reverse_proxy powersync:8080 {
 		flush_interval -1
 	}

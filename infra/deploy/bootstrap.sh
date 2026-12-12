@@ -18,6 +18,14 @@ if [ -z "$APP_USER_PASSWORD" ] || [ -z "$POWERSYNC_REPL_PASSWORD" ]; then
   echo "APP_USER_PASSWORD and POWERSYNC_REPL_PASSWORD must be set in .env" >&2
   exit 1
 fi
+# Compose strips quotes and expands $ in .env, and the passwords also sit inside connection URIs,
+# so only letters and digits are accepted (openssl rand -hex 32 qualifies). Otherwise the role
+# password and the one in DATABASE_URL could differ.
+for value in "$APP_USER_PASSWORD" "$POWERSYNC_REPL_PASSWORD"; do
+  case "$value" in
+    *[!A-Za-z0-9]*) echo "APP_USER_PASSWORD and POWERSYNC_REPL_PASSWORD must contain only letters and digits" >&2; exit 1 ;;
+  esac
+done
 
 compose() { docker compose --env-file .env "$@"; }
 psql() { compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d gearlivo "$@"; }
@@ -39,10 +47,11 @@ if [ "$(psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'gearlivo_powersync
 fi
 
 # PowerSync verifies the Postgres certificate but takes the CA as PEM text in its config, not as a file.
-# Copy the certificate pg-certs-init wrote into .env as one double-quoted line (compose expands \n).
+# Write the certificate pg-certs-init made into .env.powersync (the powersync service's env_file) as one
+# double-quoted line; compose expands \n. .env itself is never rewritten.
 cacert=$(compose exec -T postgres cat /certs/server.crt | awk '{ printf "%s\\n", $0 }')
-grep -v '^PS_PG_CACERT=' .env > .env.next && mv .env.next .env
-printf 'PS_PG_CACERT="%s"\n' "$cacert" >> .env
+umask 077
+printf 'PS_PG_CACERT="%s"\n' "$cacert" > .env.powersync
 
 echo "4/4 api, powersync, caddy"
 compose up -d --wait
