@@ -1,6 +1,6 @@
 export { CopyProvider, useCopy } from './copy/copy-provider.tsx';
 export type { CopyValue } from './copy/copy-provider.tsx';
-export { AppPortalHost, ModalPortalHost, usePortalHostName, useBackClose } from './portal/index.ts';
+export { AppPortalHost, ModalPortalHost, useBackClose } from './portal/index.ts';
 export * from './primitives/index.ts';
 export { AssetCard } from './composites/asset-card/asset-card.tsx';
 export { ConfirmDangerous } from './composites/confirm-dangerous/confirm-dangerous.tsx';

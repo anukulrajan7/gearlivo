@@ -6,20 +6,22 @@ import { renderWithCopy } from './helpers.tsx';
 
 interface ScannerProps {
   onBarcodeScanned: (barcodes: { rawValue?: string; format: string }[]) => void;
+  onError?: (error: unknown) => void;
 }
 
 const mockCamera: {
   device: object | undefined;
   hasPermission: boolean;
+  canRequestPermission: boolean;
   scanner: ScannerProps | undefined;
-} = { device: {}, hasPermission: true, scanner: undefined };
+} = { device: {}, hasPermission: true, canRequestPermission: false, scanner: undefined };
 
 jest.mock('react-native-vision-camera', () => ({
   useCameraDevice: () => mockCamera.device,
   useCameraPermission: () => ({
     hasPermission: mockCamera.hasPermission,
     status: mockCamera.hasPermission ? 'authorized' : 'denied',
-    canRequestPermission: false,
+    canRequestPermission: mockCamera.canRequestPermission,
     requestPermission: () => Promise.resolve(mockCamera.hasPermission),
   }),
 }));
@@ -43,6 +45,7 @@ describe('ScanSheet', () => {
   beforeEach(() => {
     mockCamera.device = {};
     mockCamera.hasPermission = true;
+    mockCamera.canRequestPermission = false;
     mockCamera.scanner = undefined;
     jest.useFakeTimers();
   });
@@ -74,6 +77,38 @@ describe('ScanSheet', () => {
     await renderWithCopy(<ScanSheet mode="single" open onClose={() => undefined} onScan={() => undefined} onManual={() => undefined} />);
     expect(screen.getByLabelText('Enter serial manually')).toBeOnTheScreen();
     expect(mockCamera.scanner).toBeUndefined();
+  });
+
+  it('DS-075: permission granted but no camera device shows the no-camera copy and manual entry, and never mounts the scanner', async () => {
+    mockCamera.hasPermission = true;
+    mockCamera.device = undefined;
+    await renderWithCopy(<ScanSheet mode="lookup" open onClose={() => undefined} onScan={() => undefined} onManual={() => undefined} />);
+    expect(mockCamera.scanner).toBeUndefined();
+    expect(screen.getByText('This device has no camera. You can enter the serial manually.')).toBeOnTheScreen();
+    expect(screen.queryByText('Camera access is off. You can enter the serial manually.')).toBeNull();
+    expect(screen.getByLabelText('Reason for manual entry')).toBeOnTheScreen();
+  });
+
+  it('DS-075: a camera error falls back to manual entry', async () => {
+    await renderWithCopy(<ScanSheet mode="lookup" open onClose={() => undefined} onScan={() => undefined} onManual={() => undefined} />);
+    expect(screen.queryByLabelText('Reason for manual entry')).toBeNull();
+    await act(() => {
+      mockCamera.scanner?.onError?.(new Error('camera failed'));
+    });
+    expect(screen.getByLabelText('Reason for manual entry')).toBeOnTheScreen();
+  });
+
+  it('DS-075: while the permission prompt is pending manual entry does not flash open, then it opens once permission is refused', async () => {
+    mockCamera.hasPermission = false;
+    mockCamera.canRequestPermission = true;
+    const view = await renderWithCopy(<ScanSheet mode="lookup" open onClose={() => undefined} onScan={() => undefined} onManual={() => undefined} />);
+    expect(screen.queryByLabelText('Reason for manual entry')).toBeNull();
+    expect(screen.queryByText('Camera access is off. You can enter the serial manually.')).toBeNull();
+
+    mockCamera.canRequestPermission = false;
+    await view.rerenderWithCopy(<ScanSheet mode="lookup" open onClose={() => undefined} onScan={() => undefined} onManual={() => undefined} />);
+    expect(screen.getByLabelText('Reason for manual entry')).toBeOnTheScreen();
+    expect(screen.getByText('Camera access is off. You can enter the serial manually.')).toBeOnTheScreen();
   });
 
   it('DST-095: only a QR seen in consecutive frames is accepted, then the sheet holds about 150 ms before it reports', async () => {

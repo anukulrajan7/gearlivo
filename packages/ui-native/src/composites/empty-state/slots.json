@@ -1,7 +1,8 @@
 {
   "composite": "EmptyState",
-  "platform": "mobile",
+  "platforms": ["mobile"],
   "slots": ["Icon", "Title", "Body", "Action"],
-  "slotProps": {},
-  "variants": ["first-run", "filtered", "all-clear", "blocked"]
+  "variants": {
+    "variant": ["first-run", "filtered", "all-clear", "blocked"]
+  }
 }

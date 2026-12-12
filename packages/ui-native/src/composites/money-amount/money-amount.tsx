@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { formatPaise } from '@gearlivo/i18n';
 import { useCopy } from '../../copy/copy-provider.tsx';
 import { cn } from '../../lib/cn.ts';
+import { reportDevError } from '../../lib/dev-error.ts';
 import { Text } from '../../primitives/text.tsx';
 import { StateBadge } from '../state-badge/state-badge.tsx';
 
@@ -31,11 +32,20 @@ function MoneyQualifier({ value }: { value: Qualifier }) {
 // DS-030: integer arithmetic only (formatPaise), en-IN grouping, Latin digits, the whole amount spoken.
 function MoneyAmountRoot({ paise, qualifier, variant = 'exact' }: MoneyAmountProps) {
   const { t, locale } = useCopy();
+  if (typeof paise === 'number' && !Number.isInteger(paise)) {
+    reportDevError(`MoneyAmount: ${String(paise)} is not a whole number of paise. Pass integer paise (DS-030).`);
+    return null;
+  }
   const amount = BigInt(paise);
   const text = formatPaise(amount, locale);
   const shown = variant === 'compact' && text.endsWith('.00') ? text.slice(0, -3) : text;
   const magnitude = amount < 0n ? -amount : amount;
-  const spoken = t('common.money.spoken', { rupees: Number(magnitude / 100n), paise: Number(magnitude % 100n) });
+  const rupees = magnitude / 100n;
+  // Above 2^53 a number would round, so the full grouped figure is read as written.
+  const spoken =
+    rupees <= BigInt(Number.MAX_SAFE_INTEGER)
+      ? t('common.money.spoken', { rupees: Number(rupees), paise: Number(magnitude % 100n) })
+      : formatPaise(magnitude, locale);
   const label = amount < 0n ? t('common.money.negative', { amount: spoken }) : spoken;
   const qualifierWord = qualifier === undefined ? '' : `, ${t(`common.state.qualifier.${qualifier}`)}`;
   return (

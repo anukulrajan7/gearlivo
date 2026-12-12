@@ -1,7 +1,10 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import '@testing-library/react-native/matchers';
-import { BackHandler } from 'react-native';
+import { useState } from 'react';
+import { BackHandler, Text } from 'react-native';
 import { ConfirmDangerous } from '../src/composites/confirm-dangerous/confirm-dangerous.tsx';
+import { Sheet } from '../src/primitives/sheet.tsx';
+import { Button } from '../src/primitives/button.tsx';
 import { Dialog, DialogContent, DialogTitle } from '../src/primitives/dialog.tsx';
 import { AppPortalHost, ModalPortalHost } from '../src/portal/portal-host.tsx';
 import { renderWithCopy } from './helpers.tsx';
@@ -61,6 +64,76 @@ describe('ConfirmDangerous', () => {
     const handled = listeners.at(-1)?.({} as never);
     expect(handled).toBe(true);
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+function mockBackStack() {
+  const stack: BackListener[] = [];
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, listener) => {
+    stack.push(listener);
+    return {
+      remove: () => {
+        const at = stack.indexOf(listener);
+        if (at >= 0) stack.splice(at, 1);
+      },
+    };
+  });
+  // Same rule as React Native: newest listener first, stop at the first one that returns true.
+  return () => {
+    for (let at = stack.length - 1; at >= 0; at -= 1) if (stack[at]?.({} as never) === true) return;
+  };
+}
+
+function StackedLayers() {
+  const [sheetOpen, setSheetOpen] = useState(true);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  return (
+    <>
+      {sheetOpen ? <Text>sheet is open</Text> : null}
+      <Sheet
+        open={sheetOpen}
+        onClose={() => {
+          setSheetOpen(false);
+        }}
+      >
+        <Button
+          label="Open confirm"
+          onPress={() => {
+            setConfirmOpen(true);
+          }}
+        />
+      </Sheet>
+      <ConfirmDangerous open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <ConfirmDangerous.Title copyKey="cmd.discard.title" />
+        <ConfirmDangerous.Cancel />
+        <ConfirmDangerous.Confirm copyKey="cmd.discard.confirm" onPress={() => undefined} />
+      </ConfirmDangerous>
+      <AppPortalHost />
+    </>
+  );
+}
+
+describe('Back key stacking', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('ADR-0015: with a Sheet and a ConfirmDangerous open, one Back closes only the confirm and a second closes the sheet (build rule 4)', async () => {
+    const pressBack = mockBackStack();
+    await renderWithCopy(<StackedLayers />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open confirm' }));
+    expect(screen.getByText('Remove this change from the phone?')).toBeOnTheScreen();
+
+    await act(() => {
+      pressBack();
+    });
+    expect(screen.queryByText('Remove this change from the phone?')).toBeNull();
+    expect(screen.getByText('sheet is open')).toBeOnTheScreen();
+
+    await act(() => {
+      pressBack();
+    });
+    expect(screen.queryByText('sheet is open')).toBeNull();
   });
 });
 

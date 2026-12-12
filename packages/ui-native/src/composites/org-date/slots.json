@@ -1,7 +1,8 @@
 {
   "composite": "OrgDate",
-  "platform": "mobile",
+  "platforms": ["mobile"],
   "slots": ["Tz"],
-  "slotProps": {},
-  "variants": ["date", "datetime"]
+  "variants": {
+    "kind": ["date", "datetime"]
+  }
 }

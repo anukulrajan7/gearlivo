@@ -43,11 +43,12 @@ interface ScanSheetProps {
 
 const REASON_REQUIRED_KEY = 'common.scan.manualReasonRequired';
 const CAMERA_DENIED_KEY = 'common.scan.cameraDenied';
+const NO_CAMERA_KEY = 'common.scan.noCamera';
 
 // DS-075: about 150 ms on the result before the sheet reports it.
 const HOLD_MS = 150;
 
-function ScanViewfinder({ active, onFrame }: { active: boolean; onFrame: (readings: FrameReading[]) => void }) {
+function ScanViewfinder({ active, onFrame, onError }: { active: boolean; onFrame: (readings: FrameReading[]) => void; onError?: () => void }) {
   const { t } = useCopy();
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="h-64 overflow-hidden rounded-lg bg-sunken" accessibilityLabel={t('common.scan.ready')}>
@@ -58,7 +59,9 @@ function ScanViewfinder({ active, onFrame }: { active: boolean; onFrame: (readin
         onBarcodeScanned={(barcodes) => {
           onFrame(barcodes.map((barcode) => ({ value: barcode.rawValue ?? barcode.displayValue ?? '', format: barcode.format })));
         }}
-        onError={() => undefined}
+        onError={() => {
+          onError?.();
+        }}
       />
     </View>
   );
@@ -122,7 +125,8 @@ function ScanSheetRoot({ mode, open, onClose, onScan, onManual, onHaptic, result
   const device = useCameraDevice('back');
   const permission = useCameraPermission();
   const cameraReady = permission.hasPermission && device !== undefined;
-  const [manualOpen, setManualOpen] = useState(!cameraReady);
+  const permissionPending = !permission.hasPermission && permission.canRequestPermission;
+  const [manualOpen, setManualOpen] = useState(!cameraReady && !permissionPending);
   const [accepted, setAccepted] = useState<string | undefined>(undefined);
   const frames = useRef<AcceptState>(initialAcceptState);
   const holding = useRef(false);
@@ -133,8 +137,8 @@ function ScanSheetRoot({ mode, open, onClose, onScan, onManual, onHaptic, result
   }, [open, permission]);
 
   useEffect(() => {
-    if (!cameraReady) setManualOpen(true);
-  }, [cameraReady]);
+    if (!cameraReady && !permissionPending) setManualOpen(true);
+  }, [cameraReady, permissionPending]);
 
   useEffect(() => {
     if (result?.alreadyScanned === true) onHaptic?.('light');
@@ -176,7 +180,19 @@ function ScanSheetRoot({ mode, open, onClose, onScan, onManual, onHaptic, result
 
   return (
     <Sheet open={open} onClose={onClose} snapPoints={['90%']}>
-      {cameraReady && open ? <ScanViewfinder active={accepted === undefined} onFrame={onFrame} /> : <CopyText copyKey={CAMERA_DENIED_KEY} />}
+      {cameraReady ? (
+        open ? (
+          <ScanViewfinder
+            active={accepted === undefined}
+            onFrame={onFrame}
+            onError={() => {
+              setManualOpen(true);
+            }}
+          />
+        ) : null
+      ) : permissionPending ? null : (
+        <CopyText copyKey={permission.hasPermission ? NO_CAMERA_KEY : CAMERA_DENIED_KEY} />
+      )}
       <ScanFeedback copyKey={feedback.copyKey} serial={feedback.serial} />
       {result === undefined ? null : <ScanResult result={result} />}
       {manualOpen ? (

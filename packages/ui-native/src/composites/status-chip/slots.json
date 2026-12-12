@@ -1,7 +1,10 @@
 {
   "composite": "StatusChip",
-  "platform": "mobile",
+  "platforms": ["mobile"],
   "slots": ["Icon", "Label", "Detail", "Action"],
-  "slotProps": {},
-  "variants": ["inline", "row", "summary"]
+  "variants": {
+    "variant": ["inline", "row", "summary"],
+    "status": ["pending", "queued", "synced", "rejected"],
+    "summaryState": ["synced", "sending", "waiting", "notAccepted", "signIn", "offline"]
+  }
 }

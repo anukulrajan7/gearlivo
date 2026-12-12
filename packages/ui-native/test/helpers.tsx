@@ -8,18 +8,10 @@ import { CopyProvider } from '../src/copy/copy-provider.tsx';
 
 // The package loader uses dynamic import(), which Jest's CommonJS runtime refuses. The files are the same
 // catalogues, read from disk, so the tests see the real en-IN and hi-IN copy.
-// The qualifier words (MoneyAmount) have no keys in the slice-1 catalogues because no screen in this slice
-// shows them. They are added here so the composite is tested with real words.
-const qualifierWords: Messages = {
-  'common.state.qualifier.estimated': 'Estimated',
-  'common.state.qualifier.billed': 'Billed',
-  'common.state.qualifier.collected': 'Collected',
-};
-
 const loader: CatalogueLoader = (locale, prefix) => {
   const file = resolve(__dirname, '../../i18n/locales', locale, `${prefix}.json`);
   const messages = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Messages) : {};
-  return Promise.resolve(prefix === 'common' ? { ...messages, ...qualifierWords } : messages);
+  return Promise.resolve(messages);
 };
 
 export async function makeI18n(locale = 'en-IN') {

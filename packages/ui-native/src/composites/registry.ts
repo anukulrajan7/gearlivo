@@ -33,12 +33,11 @@ import statusChipSlots from './status-chip/slots.json';
 
 export interface SlotsManifest {
   composite: string;
-  platform: string;
+  platforms: string[];
   slots: string[];
-  slotProps: Record<string, string>;
-  variants: string[];
+  slotProps?: Record<string, string>;
+  variants: Record<string, string[]>;
 }
-
 
 interface RegistryEntry {
   component: object;

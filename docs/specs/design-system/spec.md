@@ -415,6 +415,7 @@ Namespace `common.*`. Keys follow `<pfx>.<screen>.<element>`; for `common`, the 
 | `common.scan.manualReason` | Reason for manual entry | Required field label | 32 | none |
 | `common.scan.manualReasonRequired` | Enter a reason | Field error | 24 | none |
 | `common.scan.cameraDenied` | Camera access is off. You can enter the serial manually. | | 70 | none |
+| `common.scan.noCamera` | This device has no camera. You can enter the serial manually. | `ScanSheet` when the device has no camera, so it is not read as a permission problem (added 2026-12-12, build: client slice 1) | 70 | none |
 | `common.scan.torch` | Torch | | 12 | none |
 | `common.signature.title` | Signature | | 16 | none |
 | `common.signature.draw` | Sign here | Pad placeholder | 16 | none |

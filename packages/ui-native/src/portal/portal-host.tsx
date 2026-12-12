@@ -2,14 +2,10 @@ import { createContext, useContext, useId } from 'react';
 import type { ReactNode } from 'react';
 import { PortalHost } from '@rn-primitives/portal';
 
-const HostNameContext = createContext<string | undefined>(undefined);
-
 // Build rule 1 (spike S-6): a native Modal is its own window, so a portal drawn to the root host sits
 // under it and shows nothing. Every portal component reads the nearest host name from this context,
 // so no screen passes a host name by hand.
-export function usePortalHostName(): string | undefined {
-  return useContext(HostNameContext);
-}
+const HostNameContext = createContext<string | undefined>(undefined);
 
 // Spread this onto a primitive Portal. With no Modal host above, nothing is passed and the root host is used.
 export function usePortalHostProps(): { hostName?: string } {

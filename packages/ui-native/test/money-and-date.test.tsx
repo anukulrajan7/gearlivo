@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react-native';
 import '@testing-library/react-native/matchers';
+import { formatPaise } from '@gearlivo/i18n';
 import { MoneyAmount } from '../src/composites/money-amount/money-amount.tsx';
 import { OrgDate } from '../src/composites/org-date/org-date.tsx';
 import { renderWithCopy } from './helpers.tsx';
@@ -25,6 +26,25 @@ describe('MoneyAmount', () => {
   it('DST-039: the qualifier text shows when given', async () => {
     await renderWithCopy(<MoneyAmount paise={150000} qualifier="estimated" />);
     expect(screen.getByText('Estimated')).toBeOnTheScreen();
+  });
+
+  it('DS-030: a number that is not a whole number of paise logs a development error and renders no amount', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const paise of [1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const view = await renderWithCopy(<MoneyAmount paise={paise} />);
+      expect(view.queryByText(/₹/)).toBeNull();
+      await view.unmount();
+    }
+    expect(spy).toHaveBeenCalledTimes(3);
+    spy.mockRestore();
+  });
+
+  it('DST-039: above 2^53 rupees the spoken label keeps every digit', async () => {
+    const paise = 9007199254740993n * 1000n + 7n;
+    const view = await renderWithCopy(<MoneyAmount paise={paise} />);
+    const written = formatPaise(paise, 'en-IN');
+    expect(view.getByText(written)).toBeOnTheScreen();
+    expect(view.getByLabelText(written)).toBeOnTheScreen();
   });
 
   it('DS-030: compact hides the .00 in lists', async () => {

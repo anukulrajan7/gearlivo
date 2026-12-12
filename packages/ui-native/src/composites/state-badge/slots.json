@@ -1,7 +1,10 @@
 {
   "composite": "StateBadge",
-  "platform": "mobile",
+  "platforms": ["mobile"],
   "slots": ["Icon", "Label"],
-  "slotProps": {},
-  "variants": ["quiet", "subtle", "solid", "outline"]
+  "variants": {
+    "appearance": ["quiet", "subtle", "solid", "outline"],
+    "context": ["row", "header"],
+    "size": ["sm", "md"]
+  }
 }

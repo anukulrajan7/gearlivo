@@ -45,7 +45,7 @@ Three attributes tell the design lints what an element is. Add them on the JSX e
 - `data-script="latin"` (DST-079): on an element with a copy key, lets `tracking-tight` pass for large Latin type (24px and up). Without it, any `tracking-*` class on copy fails.
 - `data-status-icon` (DST-055): marks a lucide icon that shows a status. The lint fails it unless a sibling in the same parent carries text, so status is never icon only.
 
-The `i18next/no-literal-string` lint flags a JSX attribute named `copyKey` that holds a literal. Inside this package keys are held in a constant (`copyKey={RETRY_KEY}`). Screens in `apps/mobile` will hit the same lint (see the explainer, T12 notes).
+The `i18next/no-literal-string` lint lets these props hold a literal key: `copyKey`, `titleKey`, `bodyKey`, `actionKey`, `reasonKey`, `errorKey`, `labelKey`. Any other prop that holds copy still fails.
 
 ## How to run and test
 

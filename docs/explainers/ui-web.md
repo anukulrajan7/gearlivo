@@ -51,7 +51,7 @@ n/a for SDK, API, DB and outbox: this is a presentation package and touches none
 3. **Composite:** `src/composites/<name>/<name>.tsx`. Words come from `t(key)`. Money and dates come from `formatPaise` and `formatOrgDate` in `@gearlivo/i18n`. State colour, icon and key come from `lookupState` in `@gearlivo/tokens`.
 4. **Primitive:** `src/primitives/*.tsx` (shadcn copy-in on `radix-ui`) provides focus handling, dialogs and menus.
 5. **Style:** Tailwind utilities map to token CSS variables. Light and dark switch by the system setting only (DS-OQ-02).
-6. **Manifest:** each composite has a `slots.json` (name, platforms, slot names, variants). The workbench parity script reads these (T14).
+6. **Manifest:** each composite has a `slots.json` (`composite`, `platforms` array, `slots`, `variants` as an object keyed by axis). `packages/ui-native` uses the same shape, plus an optional `slotProps` key (slots that are render props, not child parts; ui-web has none today). The workbench parity script reads both sets (T14) and must ignore `slotProps` when it compares slot names, or compare it only when both sides have it. `packages/ui-native/test/slots.test.ts` reads the ui-web files from disk and checks both sets against one shape.
 
 ### How to add a composite
 

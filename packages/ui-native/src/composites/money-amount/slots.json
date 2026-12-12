@@ -1,7 +1,8 @@
 {
   "composite": "MoneyAmount",
-  "platform": "mobile",
+  "platforms": ["mobile"],
   "slots": ["Value", "Qualifier"],
-  "slotProps": {},
-  "variants": ["compact", "exact", "emphasis"]
+  "variants": {
+    "variant": ["compact", "exact", "emphasis"]
+  }
 }

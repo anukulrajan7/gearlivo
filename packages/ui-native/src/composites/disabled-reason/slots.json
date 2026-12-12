@@ -1,7 +1,8 @@
 {
   "composite": "DisabledReason",
-  "platform": "mobile",
+  "platforms": ["mobile"],
   "slots": ["Text", "Target"],
-  "slotProps": {},
-  "variants": ["inline", "summary"]
+  "variants": {
+    "variant": ["inline", "summary"]
+  }
 }
