@@ -128,3 +128,8 @@ New: `packages/ui-web`, `packages/ui-native` (presentational composites; may imp
 ## Amendment 2026-12-12: mobile half chosen
 
 The founder accepted the spike verdict in [`spikes/rn-reusables-cli/RESULT.md`](../../../spikes/rn-reusables-cli/RESULT.md) ("Founder verdict") on Android emulator evidence: the mobile half is **React Native Reusables + NativeWind v4 (Tailwind 3) on bare RN CLI**. The written fallback is not used. The six workarounds listed in that verdict are build rules. iOS is still parked and gets its own check before the first iOS release.
+
+## Amendment 2026-12-12: `packages/i18n` (founder)
+
+A new package `@gearlivo/i18n` holds the message catalogues, the i18next factory, the locale resolver, the money and org-date formatters and the Hermes polyfills (ADR-0016). `ui-web` and `ui-native` may import `@gearlivo/i18n` as well as `@gearlivo/tokens` and contract types; they still never import `sdk`, `db` or `domain`. `@gearlivo/i18n` imports no `@gearlivo` package. The design-system state map (role, icon name, copy key per state) lives as platform-neutral data in `@gearlivo/tokens`. Source: [client slice 1 plan](../../plans/2026-12-12-slice-1-client.md) §2 and §7 point 1.
+

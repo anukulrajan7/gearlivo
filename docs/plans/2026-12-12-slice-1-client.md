@@ -238,6 +238,9 @@ T8 risk: op-sqlite with SQLCipher was never built in a spike, and op-sqlite 19.x
 
 ## 7. Founder points
 
+**Decided by the founder, 2026-12-12:** point 1 approved (`packages/i18n`, `ui-* → i18n`, state map as data in `tokens`; ADR-0015 amended). Point 2 approved in full, including the technician `org_basics` row. Point 11: Android `applicationId` is `com.gearlivo.app`; hostnames and `assetlinks.json` wait for the deploy work. Points 3–9 and 12–14: every default in this section is accepted as written (Hindi ships as drafts behind a flag). Point 10 stays open until the founder's phone is available.
+
+
 1. **New package `packages/i18n`.** It is named in design-system ask #2. Approve it, the import `ui-* → i18n` (ADR-0015 says "tokens and contracts types only"), and the state map as data in `tokens`. ARCHITECTURE §3 is updated in T0.
 2. **Server gaps (T4a, T4b).** They need review as security code:
    - the web HttpOnly cookie and CSRF stance (SameSite plus an origin check);
