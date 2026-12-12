@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createI18n } from '../src/create-i18n.ts';
+import { bundledLoader } from '../src/catalogue-loader.ts';
 import type { MissingKeyReport } from '../src/create-i18n.ts';
 
 describe('createI18n', () => {
@@ -19,6 +20,60 @@ describe('createI18n', () => {
     await i18n.enterRoute(['cat']);
     await i18n.enterRoute(['cat']);
     expect(i18n.loadedPrefixes('en-IN').filter((prefix) => prefix === 'cat')).toHaveLength(1);
+  });
+
+  it('SHT-047: concurrent enterRoute calls for one prefix share one load and report no false missing key', async () => {
+    const reports: MissingKeyReport[] = [];
+    const calls: string[] = [];
+    const i18n = await createI18n({
+      locale: 'en-IN',
+      hindiEnabled: false,
+      onMissingKey: (report) => reports.push(report),
+      loader: async (locale, prefix) => {
+        calls.push(`${locale}/${prefix}`);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return bundledLoader(locale, prefix);
+      },
+    });
+    calls.length = 0;
+    await Promise.all([i18n.enterRoute(['wsp']), i18n.enterRoute(['wsp'])]);
+    expect(calls).toEqual(['en-IN/wsp']);
+    expect(i18n.t('wsp.team.title')).toBe('Team');
+    expect(reports).toEqual([]);
+  });
+
+  it('SHT-047: a second enterRoute while the first is still loading waits for the same load', async () => {
+    const i18n = await createI18n({
+      locale: 'en-IN',
+      hindiEnabled: false,
+      loader: async (locale, prefix) => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return bundledLoader(locale, prefix);
+      },
+    });
+    const first = i18n.enterRoute(['cat']);
+    await i18n.enterRoute(['cat']);
+    expect(i18n.t('cat.list.count', { count: 2 })).toBe('2 assets');
+    await first;
+  });
+
+  it('SHT-047: a loader that rejects once can be retried', async () => {
+    let fail = true;
+    const i18n = await createI18n({
+      locale: 'en-IN',
+      hindiEnabled: false,
+      loader: async (locale, prefix) => {
+        if (prefix === 'wsp' && fail) {
+          fail = false;
+          throw new Error('network');
+        }
+        return bundledLoader(locale, prefix);
+      },
+    });
+    await expect(i18n.enterRoute(['wsp'])).rejects.toThrow('network');
+    expect(i18n.loadedPrefixes('en-IN')).not.toContain('wsp');
+    await i18n.enterRoute(['wsp']);
+    expect(i18n.t('wsp.team.title')).toBe('Team');
   });
 
   it('SHT-047: a key missing in hi-IN falls back to English and is reported once', async () => {
@@ -66,6 +121,15 @@ describe('createI18n', () => {
     await i18n.setLocale('hi-IN');
     expect(i18n.locale).toBe('hi-IN');
     expect(i18n.t('shl.more.signOut')).toBe('साइन आउट');
+  });
+
+  it('SHL-059: setLocale with an unknown locale or hi-IN with the flag off keeps en-IN', async () => {
+    const i18n = await createI18n({ locale: 'en-IN', hindiEnabled: false });
+    await i18n.setLocale('xx');
+    expect(i18n.locale).toBe('en-IN');
+    await i18n.setLocale('hi-IN');
+    expect(i18n.locale).toBe('en-IN');
+    expect(i18n.t('shl.tab.today')).toBe('Today');
   });
 
   it('DS-039: the en-XA pseudo-locale can be selected and wraps text in brackets', async () => {

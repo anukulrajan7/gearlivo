@@ -8,14 +8,13 @@ export interface LocaleOffer {
   label: string;
 }
 
-export function enabledLocales(options: { hindiEnabled: boolean }): readonly ShippedLocale[] {
-  return options.hindiEnabled ? ['en-IN', 'hi-IN'] : ['en-IN'];
+// SHL-059: the field app and link pages launch with en-IN and hi-IN; office web with en-IN only.
+export function enabledFor(surface: Surface, options: { hindiEnabled: boolean }): readonly ShippedLocale[] {
+  return surface !== 'office' && options.hindiEnabled ? ['en-IN', 'hi-IN'] : ['en-IN'];
 }
 
-// SHL-059: the field app and link pages launch with en-IN and hi-IN; office web with en-IN only.
 export function offeredLocales(options: { surface: Surface; hindiEnabled: boolean }): LocaleOffer[] {
-  const locales = options.surface === 'office' ? (['en-IN'] as const) : enabledLocales(options);
-  return locales.map((locale) => ({ locale, label: LOCALE_LABELS[locale] }));
+  return enabledFor(options.surface, options).map((locale) => ({ locale, label: LOCALE_LABELS[locale] }));
 }
 
 function matchEnabled(tag: string | undefined, enabled: readonly ShippedLocale[]): ShippedLocale | undefined {
@@ -31,14 +30,16 @@ export interface ResolveInput {
   user?: string | undefined;
   org?: string | undefined;
   device?: string | readonly string[] | undefined;
-  enabled: readonly ShippedLocale[];
+  surface: Surface;
+  hindiEnabled: boolean;
 }
 
 // SHL-041, SHL-059: user preference, then org default, then device language, then en-IN.
 export function resolveLocale(input: ResolveInput): ShippedLocale {
   const device = input.device === undefined ? [] : typeof input.device === 'string' ? [input.device] : input.device;
+  const enabled = enabledFor(input.surface, input);
   for (const candidate of [input.user, input.org, ...device]) {
-    const match = matchEnabled(candidate, input.enabled);
+    const match = matchEnabled(candidate, enabled);
     if (match !== undefined) return match;
   }
   return 'en-IN';

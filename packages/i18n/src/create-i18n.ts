@@ -42,6 +42,7 @@ export async function createI18n(options: CreateI18nOptions): Promise<I18n> {
   const loader = options.loader ?? bundledLoader;
   const instance = createInstance();
   const loaded = new Map<AppLocale, Set<Prefix>>();
+  const inFlight = new Map<string, Promise<void>>();
   const reported = new Set<string>();
   let current = gate(options.locale, options.hindiEnabled);
 
@@ -58,16 +59,26 @@ export async function createI18n(options: CreateI18nOptions): Promise<I18n> {
     returnNull: false,
   });
 
-  async function loadPrefix(locale: AppLocale, prefix: Prefix): Promise<void> {
-    const have = loaded.get(locale) ?? new Set<Prefix>();
-    loaded.set(locale, have);
-    if (have.has(prefix)) return;
-    have.add(prefix);
+  async function fetchPrefix(locale: AppLocale, prefix: Prefix): Promise<void> {
     const messages =
       locale === PSEUDO_LOCALE
         ? pseudoCatalogue(await loader(SOURCE_LOCALE, prefix))
         : await loader(isShippedLocale(locale) ? locale : SOURCE_LOCALE, prefix);
     instance.addResourceBundle(locale, 'translation', messages, true, true);
+    const have = loaded.get(locale) ?? new Set<Prefix>();
+    have.add(prefix);
+    loaded.set(locale, have);
+  }
+
+  // SHT-047: callers that ask for a prefix already loading wait for the same load; a failed load can be retried.
+  function loadPrefix(locale: AppLocale, prefix: Prefix): Promise<void> {
+    if (loaded.get(locale)?.has(prefix) === true) return Promise.resolve();
+    const id = `${locale}|${prefix}`;
+    const pending = inFlight.get(id);
+    if (pending !== undefined) return pending;
+    const started = fetchPrefix(locale, prefix).finally(() => inFlight.delete(id));
+    inFlight.set(id, started);
+    return started;
   }
 
   async function loadPrefixes(locale: AppLocale, prefixes: readonly Prefix[]): Promise<void> {

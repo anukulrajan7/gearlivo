@@ -2,7 +2,7 @@ export { createI18n } from './create-i18n.ts';
 export type { CreateI18nOptions, I18n, MissingKeyReport, TranslationValues } from './create-i18n.ts';
 export { bundledLoader } from './catalogue-loader.ts';
 export type { CatalogueLoader, Messages } from './catalogue-loader.ts';
-export { enabledLocales, localeFallbackChain, offeredLocales, resolveLocale } from './resolver.ts';
+export { enabledFor, localeFallbackChain, offeredLocales, resolveLocale } from './resolver.ts';
 export type { LocaleOffer, ResolveInput, Surface } from './resolver.ts';
 export { formatPaise } from './format-money.ts';
 export { formatOrgDate, formatPlainDate } from './format-date.ts';

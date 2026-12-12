@@ -1,46 +1,58 @@
 import { describe, expect, it } from 'vitest';
-import { enabledLocales, localeFallbackChain, offeredLocales, resolveLocale } from '../src/resolver.ts';
+import { enabledFor, localeFallbackChain, offeredLocales, resolveLocale } from '../src/resolver.ts';
 
-const both = enabledLocales({ hindiEnabled: true });
-const englishOnly = enabledLocales({ hindiEnabled: false });
 
 describe('resolveLocale', () => {
   it('SHT-045: user locale hi-IN gives hi-IN; none plus org default en-IN gives en-IN; an unknown locale falls back to en', () => {
-    expect(resolveLocale({ user: 'hi-IN', enabled: both })).toBe('hi-IN');
-    expect(resolveLocale({ org: 'en-IN', enabled: both })).toBe('en-IN');
+    expect(resolveLocale({ user: 'hi-IN', surface: 'field', hindiEnabled: true })).toBe('hi-IN');
+    expect(resolveLocale({ org: 'en-IN', surface: 'field', hindiEnabled: true })).toBe('en-IN');
     expect(localeFallbackChain('xx-ZZ')).toEqual(['en']);
     expect(localeFallbackChain('hi-IN')).toEqual(['hi-IN', 'en-IN', 'en']);
     expect(localeFallbackChain('en-IN')).toEqual(['en-IN', 'en']);
   });
 
   it('SHT-045: the order is user preference, org default, device, then en-IN', () => {
-    expect(resolveLocale({ user: 'en-IN', org: 'hi-IN', device: 'hi-IN', enabled: both })).toBe('en-IN');
-    expect(resolveLocale({ org: 'hi-IN', device: 'en-US', enabled: both })).toBe('hi-IN');
-    expect(resolveLocale({ device: 'hi-IN', enabled: both })).toBe('hi-IN');
-    expect(resolveLocale({ enabled: both })).toBe('en-IN');
+    expect(resolveLocale({ user: 'en-IN', org: 'hi-IN', device: 'hi-IN', surface: 'field', hindiEnabled: true })).toBe('en-IN');
+    expect(resolveLocale({ org: 'hi-IN', device: 'en-US', surface: 'field', hindiEnabled: true })).toBe('hi-IN');
+    expect(resolveLocale({ device: 'hi-IN', surface: 'field', hindiEnabled: true })).toBe('hi-IN');
+    expect(resolveLocale({ surface: 'field', hindiEnabled: true })).toBe('en-IN');
   });
 
   it('SHT-045: an unknown or disabled user locale is skipped, not returned', () => {
-    expect(resolveLocale({ user: 'xx-ZZ', org: 'en-IN', enabled: both })).toBe('en-IN');
-    expect(resolveLocale({ user: 'ta-IN', device: 'hi-IN', enabled: both })).toBe('hi-IN');
-    expect(resolveLocale({ user: 'hi-IN', enabled: englishOnly })).toBe('en-IN');
+    expect(resolveLocale({ user: 'xx-ZZ', org: 'en-IN', surface: 'field', hindiEnabled: true })).toBe('en-IN');
+    expect(resolveLocale({ user: 'ta-IN', device: 'hi-IN', surface: 'field', hindiEnabled: true })).toBe('hi-IN');
+    expect(resolveLocale({ user: 'hi-IN', surface: 'field', hindiEnabled: false })).toBe('en-IN');
   });
 
   it('SHT-070: a field build opens in hi-IN, en-IN and en-IN for device language Hindi, English and French', () => {
-    expect(resolveLocale({ device: 'hi', enabled: both })).toBe('hi-IN');
-    expect(resolveLocale({ device: 'hi-IN', enabled: both })).toBe('hi-IN');
-    expect(resolveLocale({ device: 'hi_IN', enabled: both })).toBe('hi-IN');
-    expect(resolveLocale({ device: 'en-US', enabled: both })).toBe('en-IN');
-    expect(resolveLocale({ device: 'fr-FR', enabled: both })).toBe('en-IN');
+    expect(resolveLocale({ device: 'hi', surface: 'field', hindiEnabled: true })).toBe('hi-IN');
+    expect(resolveLocale({ device: 'hi-IN', surface: 'field', hindiEnabled: true })).toBe('hi-IN');
+    expect(resolveLocale({ device: 'hi_IN', surface: 'field', hindiEnabled: true })).toBe('hi-IN');
+    expect(resolveLocale({ device: 'en-US', surface: 'field', hindiEnabled: true })).toBe('en-IN');
+    expect(resolveLocale({ device: 'fr-FR', surface: 'field', hindiEnabled: true })).toBe('en-IN');
   });
 
   it('SHT-070: the first device language that is enabled wins', () => {
-    expect(resolveLocale({ device: ['fr-FR', 'hi-IN', 'en-US'], enabled: both })).toBe('hi-IN');
-    expect(resolveLocale({ device: ['fr-FR', 'de-DE'], enabled: both })).toBe('en-IN');
+    expect(resolveLocale({ device: ['fr-FR', 'hi-IN', 'en-US'], surface: 'field', hindiEnabled: true })).toBe('hi-IN');
+    expect(resolveLocale({ device: ['fr-FR', 'de-DE'], surface: 'field', hindiEnabled: true })).toBe('en-IN');
   });
 
   it('SHL-059: with the Hindi flag off a Hindi device still opens in en-IN', () => {
-    expect(resolveLocale({ device: 'hi-IN', enabled: englishOnly })).toBe('en-IN');
+    expect(resolveLocale({ device: 'hi-IN', surface: 'field', hindiEnabled: false })).toBe('en-IN');
+  });
+});
+
+describe('surface-aware enablement', () => {
+  it('SHT-070: office web is en-IN only even when the device is Hindi and the flag is on', () => {
+    expect(resolveLocale({ surface: 'office', hindiEnabled: true, device: 'hi' })).toBe('en-IN');
+    expect(resolveLocale({ surface: 'office', hindiEnabled: true, user: 'hi-IN' })).toBe('en-IN');
+    expect(resolveLocale({ surface: 'field', hindiEnabled: true, device: 'hi' })).toBe('hi-IN');
+  });
+
+  it('SHL-059: enabledFor is the single source for both functions', () => {
+    expect(enabledFor('office', { hindiEnabled: true })).toEqual(['en-IN']);
+    expect(enabledFor('field', { hindiEnabled: true })).toEqual(['en-IN', 'hi-IN']);
+    expect(enabledFor('field', { hindiEnabled: false })).toEqual(['en-IN']);
   });
 });
 

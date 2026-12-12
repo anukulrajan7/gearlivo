@@ -105,3 +105,7 @@ AI understanding, speech and translation are covered in [ADR-0018](0018-multilin
 - **Line height:** a per-script token chosen from the text node's script, not the UI locale: `lh-latin` 1.5, `lh-devanagari` 1.6, `lh-bengali` 1.6, `lh-tamil` 1.6, `lh-telugu` 1.7, `lh-kannada` 1.7, rounded up to 4 px. Fixed-height controls use min-height plus padding (design-system DS-040). This replaces "line height ≥ 1.5".
 - **Spacing and case:** no letter-spacing or case transforms on Indic text (DS-059). Real `ta-IN` and `te-IN` snapshot tests.
 - **PDFs:** every product PDF is rendered by an engine with complex-script (OpenType) shaping, with subset Noto fonts embedded, text kept extractable, and no network fetch while rendering. A PDF library without shaping is not used for any string that can hold Indic script. Proved by the DST-080 fixtures (DS-060, PTI-028, MKT-018). The engine is chosen in a small ADR after a spike (PTI-OQ-24).
+
+## Implementation note 2026-12-12: flat dotted keys
+
+Catalogues use flat dotted keys (`"shl.firstSync": "..."`) with i18next `keySeparator: false`. Nested JSON cannot hold a key that is both a message and a parent (for example `shl.firstSync` and `shl.firstSync.failed`). The key naming `<pfx>.<screen>.<element>` is unchanged.

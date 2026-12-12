@@ -34,11 +34,8 @@ describe('formatPaise', () => {
     expect(formatPaise(15000000n, 'hi-IN')).toMatch(/^[₹0-9,.]+$/);
   });
 
-  it('DST-039: the output is the same under any device time zone and numbering system', () => {
-    const before = formatPaise(1234567890n, 'en-IN');
-    process.env['TZ'] = 'Pacific/Kiritimati';
-    const after = formatPaise(1234567890n, 'en-IN');
-    delete process.env['TZ'];
-    expect(after).toBe(before);
+  it('DST-039: the output uses only Latin digits and fixed separators in both locales', () => {
+    expect(formatPaise(1234567890n, 'en-IN')).toBe('₹1,23,45,678.90');
+    expect(formatPaise(1234567890n, 'hi-IN')).toBe('₹1,23,45,678.90');
   });
 });
