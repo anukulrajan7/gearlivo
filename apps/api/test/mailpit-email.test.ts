@@ -61,10 +61,13 @@ describe('WSP-001 Mailpit EmailPort (dev and e2e only)', () => {
     expect(text).toContain('https://app.example.test/auth/link?token=abc');
   });
 
-  it('WSP-001: a recipient that cannot carry a header break', async () => {
+  it('WSP-001: a recipient with whitespace, angle brackets or a line break is rejected before any SMTP traffic', async () => {
     const { port, received } = await fakeSmtp();
-    await createMailpitEmail({ host: '127.0.0.1', port, from: 'no-reply@gearlivo.test' }).sendSignInEmail({ ...email, to: 'a@example.com\r\nBcc: x@evil.test' });
-    expect(received.join('\n')).not.toMatch(/^Bcc:/m);
+    const adapter = createMailpitEmail({ host: '127.0.0.1', port, from: 'no-reply@gearlivo.test' });
+    for (const to of ['a b@example.com', 'a@example.com>', '<a@example.com', 'a@example.com\r\nRCPT TO:<x@evil.test>', 'a@example.com\n', '']) {
+      await expect(adapter.sendSignInEmail({ ...email, to })).rejects.toThrow(/recipient/i);
+    }
+    expect(received).toEqual([]);
   });
 
   it('WSP-001: a refused recipient rejects, so the caller sees the failure', async () => {

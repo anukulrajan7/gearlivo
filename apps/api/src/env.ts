@@ -36,6 +36,7 @@ const envSchema = z
     TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(10).default(1),
     WEB_ORIGINS: webOrigins,
     WEB_COOKIE_SECURE: booleanFlag('true'),
+    INVITE_LINK_BASE: z.url().default('http://localhost:3000/invite'),
     MIN_APP_VERSION_ANDROID: appVersion.default('0.0.0'),
     MIN_APP_VERSION_IOS: appVersion.default('0.0.0'),
     MIN_APP_VERSION_WEB: appVersion.default('0.0.0'),
@@ -47,6 +48,7 @@ const envSchema = z
   .superRefine((value, context) => {
     if (value.NODE_ENV !== 'production') return;
     if (value.MAIL_SINK === 'mailpit') context.addIssue({ code: 'custom', path: ['MAIL_SINK'], message: 'The Mailpit sink is for development and e2e only' });
+    if (value.WEB_ORIGINS.some((origin) => !origin.startsWith('https://'))) context.addIssue({ code: 'custom', path: ['WEB_ORIGINS'], message: 'Production origins must use https' });
     if (!value.WEB_COOKIE_SECURE) context.addIssue({ code: 'custom', path: ['WEB_COOKIE_SECURE'], message: 'The session cookie must be Secure in production' });
   });
 

@@ -100,6 +100,8 @@ async function readAccount(pool: pg.Pool, userId: string): Promise<AccountMe | u
 
 const invalid: InvitePreview = { valid: false };
 
+let warnedUnknownClientIp = false;
+
 export function registerAccountReadRoutes(app: OpenAPIHono<AppEnv>, deps: AccountReadDeps): void {
   const limits = { ...defaultRateLimits, ...deps.rateLimits };
 
@@ -114,7 +116,12 @@ export function registerAccountReadRoutes(app: OpenAPIHono<AppEnv>, deps: Accoun
 
   // WSP-012: one body for every token that is not a live invite. The token is never logged or stored; only its hash is looked up.
   app.openapi(previewRoute, async (c) => {
-    const address = deps.clientIp(c) ?? 'unknown';
+    const known = deps.clientIp(c);
+    if (known === undefined && !warnedUnknownClientIp) {
+      warnedUnknownClientIp = true;
+      deps.logger.warn({}, 'invite preview: client address unknown, every caller shares one rate-limit bucket; check TRUST_PROXY and TRUST_PROXY_HOPS');
+    }
+    const address = known ?? 'unknown';
     const key = `invite-preview:${createHash('sha256').update(address).digest('hex')}`;
     await enforceLimit(deps.rateLimiter, 'closed', deps.logger, key, limits.invitePreviewPerMinute);
     const { token } = c.req.valid('param');

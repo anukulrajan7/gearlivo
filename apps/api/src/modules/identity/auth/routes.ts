@@ -153,19 +153,40 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
     if (device.platform === 'mobile') return c.json({ sessionToken, ...profile }, 200);
     // CMD-055: on web the credential lives only in an HttpOnly cookie. SameSite=Strict: the cookie is used by fetch calls to
     // /auth only, never by a top-level navigation, so Strict costs nothing and blocks every cross-site send.
-    setCookie(c, sessionCookieName, sessionToken, {
+    issueSessionCookie(c, sessionToken);
+    return c.json(profile, 200);
+  }
+
+  function issueSessionCookie(c: Context, value: string): void {
+    setCookie(c, sessionCookieName, value, {
       httpOnly: true,
       secure: web.cookieSecure,
       sameSite: 'Strict',
       path: sessionCookiePath,
       maxAge: config.sessionInactivitySeconds.web,
     });
-    return c.json(profile, 200);
   }
 
+  const originAllowed = (c: Context): boolean => {
+    const origin = c.req.header('origin');
+    return origin !== undefined && web.origins.includes(origin);
+  };
+
+  const notJson = (c: Context): Response | undefined => {
+    const type = c.req.header('content-type')?.split(';')[0]?.trim().toLowerCase();
+    return type === 'application/json' ? undefined : problem(c, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send application/json');
+  };
+
+  // Login CSRF (CMT-055): a web sign-in sets a cookie, so it needs a listed Origin like every other cookie request.
+  const webSignInRefused = (c: Context, platform: SessionPlatform): Response | undefined => (platform === 'web' && !originAllowed(c) ? forbidden(c) : undefined);
+
   routes.post('/code/verify', async (c) => {
+    const unsupported = notJson(c);
+    if (unsupported) return unsupported;
     const body = await parseBody(c, verifyCodeBody);
     if (!body) return badRequest(c);
+    const refused = webSignInRefused(c, body.platform);
+    if (refused) return refused;
     const limited = await verifyLimited(c, body.email);
     if (limited) return limited;
     const headers = c.req.raw.headers;
@@ -175,8 +196,12 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
   });
 
   routes.post('/magic-link/verify', async (c) => {
+    const unsupported = notJson(c);
+    if (unsupported) return unsupported;
     const body = await parseBody(c, verifyLinkBody);
     if (!body) return badRequest(c);
+    const refused = webSignInRefused(c, body.platform);
+    if (refused) return refused;
     const limited = await verifyLimited(c, body.token);
     if (limited) return limited;
     const headers = c.req.raw.headers;
@@ -190,8 +215,7 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
     if (headers.has('authorization')) return { headers, viaCookie: false };
     const cookie = getCookie(c, sessionCookieName);
     if (cookie === undefined || cookie === '') return undefined;
-    const origin = c.req.header('origin');
-    if (origin === undefined || !web.origins.includes(origin)) return { rejected: forbidden(c) };
+    if (!originAllowed(c)) return { rejected: forbidden(c) };
     headers.delete('cookie');
     headers.set('authorization', `Bearer ${cookie}`);
     return { headers, viaCookie: true };
@@ -214,6 +238,7 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
     if (!current) return unauthenticated(c);
     await sessions.touch(current.session.id);
     const { token } = await auth.api.getToken({ headers });
+    if (credential?.viaCookie) issueSessionCookie(c, getCookie(c, sessionCookieName) ?? '');
     return c.json({ token, expiresIn: config.jwtLifetimeSeconds }, 200);
   });
 

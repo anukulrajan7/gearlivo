@@ -158,6 +158,33 @@ describe('workspace SECURITY DEFINER functions (founder review item)', () => {
     expect((await db.app.query('SELECT * FROM identity.invite_preview($1)', [hashOf('nope')])).rows).toEqual([]);
   });
 
+  it('WSP-056: app_user setting app.definer_scope itself reads 0 rows from invite, organization and member, while the definer functions do return them', async () => {
+    const scoped = randomUUID();
+    await organization(scoped, 'Scoped');
+    const id = await user('scope@acme.test');
+    await db.admin.query(`UPDATE identity."user" SET email_verified = true WHERE id = $1`, [id]);
+    await db.admin.query(`INSERT INTO identity.member (org_id, user_id, email, display_name, role) VALUES ($1, $2, 'scope-owner@acme.test', 'Owner', 'owner')`, [scoped, owner]);
+    await invite(scoped, 'scope@acme.test', 'tok-scope');
+
+    expect((await db.app.query('SELECT * FROM identity.account_pending_invites($1)', [id])).rows).toHaveLength(1);
+    expect((await db.app.query('SELECT * FROM identity.invite_preview($1)', [hashOf('tok-scope')])).rows).toHaveLength(1);
+
+    for (const scope of ['account_read', 'invite_preview']) {
+      const client = await db.app.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SELECT set_config('app.definer_scope', $1, true)`, [scope]);
+        for (const table of ['identity.invite', 'identity.organization', 'identity.member']) {
+          const { rows } = await client.query<{ n: string }>(`SELECT count(*) AS n FROM ${table}`);
+          expect(rows[0]?.n, `${table} under ${scope}`).toBe('0');
+        }
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
+    }
+  });
+
   it('WSP-004: find_active_memberships returns only the one user memberships, three columns, and marks the bound session', async () => {
     const id = await user('lookup@acme.test');
     const other = await user('lookup-other@acme.test');

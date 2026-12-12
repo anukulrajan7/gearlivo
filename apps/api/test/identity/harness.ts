@@ -107,7 +107,7 @@ export async function signIn(h: Harness, email: string, platform: 'web' | 'mobil
   const requested = await post(h, '/code/request', { email });
   if (requested.status !== 200) throw new Error(`code request failed: ${String(requested.status)}`);
   const sent = h.email.lastTo(email);
-  const verified = await post(h, '/code/verify', { email, code: sent.code, platform, deviceId });
+  const verified = await post(h, '/code/verify', { email, code: sent.code, platform, deviceId }, platform === 'web' ? { origin: webOrigin } : {});
   if (verified.status !== 200) throw new Error(`code verify failed: ${String(verified.status)}`);
   const body = (await verified.clone().json()) as { user: { id: string }; session: { id: string } };
   return { sessionToken: await sessionTokenFrom(verified), userId: body.user.id, sessionId: body.session.id };

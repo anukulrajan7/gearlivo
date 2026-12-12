@@ -97,7 +97,7 @@ export async function createWorkspaceHarness(options: WorkspaceHarnessOptions = 
       expect(requested.status).toBe(200);
       const verified = await server.app.request('/auth/code/verify', {
         method: 'POST',
-        headers: json,
+        headers: { ...json, origin: webOrigin },
         body: JSON.stringify({ email: address, code: email.lastTo(address).code, platform: 'web', deviceId }),
       });
       expect(verified.status).toBe(200);

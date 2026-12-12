@@ -43,7 +43,7 @@ const server = buildServerApp({
     limits: createUnlimitedLimits(),
     ids: { next: () => randomUUID() },
     newInviteToken,
-    inviteLinkBase: process.env['INVITE_LINK_BASE'] ?? 'http://localhost:3000/invite',
+    inviteLinkBase: env.INVITE_LINK_BASE,
   },
   logger,
 });

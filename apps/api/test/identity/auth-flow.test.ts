@@ -1,12 +1,14 @@
-import { sessionTokenFrom } from '../support/session-cookie.ts';
+import { sessionTokenFrom, webOrigin } from '../support/session-cookie.ts';
 import { getAuthTables } from 'better-auth/db';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createAuth } from '../../src/modules/identity/auth/create-auth.ts';
-import { createHarness, post, signIn, sharedInfra } from './harness.ts';
+import { createHarness, post as postJson, signIn, sharedInfra } from './harness.ts';
 import type { Harness } from './harness.ts';
 import type { Problem } from '../../src/problem.ts';
 
 let h: Harness;
+
+const post = (harness: Harness, path: string, body: unknown, headers: Record<string, string> = {}) => postJson(harness, path, body, { origin: webOrigin, ...headers });
 let opened = false;
 
 async function fresh(overrides: Parameters<typeof createHarness>[1] = {}) {

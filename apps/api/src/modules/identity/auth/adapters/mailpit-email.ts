@@ -14,6 +14,12 @@ function oneLine(value: string): string {
   return value.replace(/[\r\n]+/g, ' ').trim();
 }
 
+const unsafeRecipient = /[\s<>]/;
+
+function assertSafeRecipient(address: string): void {
+  if (address === '' || unsafeRecipient.test(address)) throw new Error('Mailpit refused an unsafe recipient address');
+}
+
 function compose(options: MailpitEmailOptions, email: SignInEmail): string {
   const body = [
     `Your Gearlivo sign-in code is ${email.code}.`,
@@ -38,6 +44,12 @@ export function createMailpitEmail(options: MailpitEmailOptions): EmailPort {
   return {
     sendSignInEmail: (email) =>
       new Promise<void>((resolve, reject) => {
+        try {
+          assertSafeRecipient(email.to);
+        } catch (error) {
+          reject(error instanceof Error ? error : new Error('Mailpit refused an unsafe recipient address'));
+          return;
+        }
         const socket = connect({ host: options.host, port: options.port });
         socket.setTimeout(options.timeoutMs ?? 5000, () => {
           socket.destroy(new Error('Mailpit SMTP timed out'));

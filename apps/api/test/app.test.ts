@@ -78,6 +78,21 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...valid, TRUST_PROXY: 'yes' })).toThrow(/TRUST_PROXY/);
   });
 
+  it('WEB_ORIGINS in production accepts https origins only, and development may use http', () => {
+    const production = { ...valid, NODE_ENV: 'production' };
+    expect(parseEnv({ ...production, WEB_ORIGINS: 'https://app.example.com' }).WEB_ORIGINS).toEqual(['https://app.example.com']);
+    expect(parseEnv({ ...production }).WEB_ORIGINS).toEqual([]);
+    expect(() => parseEnv({ ...production, WEB_ORIGINS: 'http://localhost:5173' })).toThrow(/WEB_ORIGINS/);
+    expect(() => parseEnv({ ...production, WEB_ORIGINS: 'https://app.example.com,http://app.example.com' })).toThrow(/WEB_ORIGINS/);
+    expect(parseEnv({ ...valid, WEB_ORIGINS: 'http://localhost:5173' }).WEB_ORIGINS).toEqual(['http://localhost:5173']);
+  });
+
+  it('INVITE_LINK_BASE defaults to the local invite page and must be a URL', () => {
+    expect(parseEnv(valid).INVITE_LINK_BASE).toBe('http://localhost:3000/invite');
+    expect(parseEnv({ ...valid, INVITE_LINK_BASE: 'https://app.example.com/invite' }).INVITE_LINK_BASE).toBe('https://app.example.com/invite');
+    expect(() => parseEnv({ ...valid, INVITE_LINK_BASE: 'nope' })).toThrow(/INVITE_LINK_BASE/);
+  });
+
   it('names the bad field without echoing its value', () => {
     expect(() => parseEnv({ ...valid, DATABASE_URL: 'not-a-url-secret' })).toThrow(/DATABASE_URL/);
     expect(() => parseEnv({ ...valid, DATABASE_URL: 'not-a-url-secret' })).not.toThrow(/secret/);

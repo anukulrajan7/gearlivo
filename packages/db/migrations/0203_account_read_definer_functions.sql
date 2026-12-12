@@ -7,7 +7,9 @@
 --   identity.invite_preview(token_hash): organization name, role and inviter name for one valid invite (not expired, revoked or used).
 --     No row for any other case, so the caller answers identically for unknown, expired, revoked and used tokens (WSP-012).
 -- All three are owned by migrator, pin search_path, are revoked from PUBLIC and granted EXECUTE to app_user only. They only SELECT.
--- Each opens its own narrow migrator policy through its own app.definer_scope value, set only in the function header.
+-- account_user(p_user_id) and account_pending_invites(p_user_id) trust the caller-supplied user id, the same model as 0202
+--   find_active_memberships: the API passes claims.sub. Later hardening could bind the id to current_setting('app.user_id').
+-- Each of account_pending_invites and invite_preview opens its own narrow migrator policy through its own app.definer_scope value, set only in the function header. account_user needs no scope: it reads identity."user" only.
 -- app_user policies are unchanged.
 
 GRANT SELECT (email_verified) ON identity."user" TO migrator;
@@ -30,7 +32,6 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp
-SET app.definer_scope = 'account_read'
 SET app.auth_layer = 'on'
 AS $$
   SELECT u.id, u.email, u.name, u.email_verified FROM identity."user" u WHERE u.id = p_user_id;

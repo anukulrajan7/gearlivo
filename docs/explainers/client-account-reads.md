@@ -50,6 +50,17 @@ Three small reads let a client decide what to show before it has an organization
 
 `docker compose -f infra/docker-compose.yml --env-file .env up -d mailpit`, set `MAIL_SINK=mailpit` and `SMTP_PORT=11025`, open http://localhost:18025 for the sign-in email. Tests: `pnpm --filter @gearlivo/api test` (Docker needed).
 
-## 7. Official docs used
+## 7. Web cookie design: Origin on issuance, sliding Max-Age
 
-Hono cookie helper and CORS middleware (hono 4 source in `node_modules/hono/dist/middleware/cors`): `cors` returns a new Response whose headers merge with `c.res`, so credentials are removed from both. SMTP basic flow per RFC 5321 (EHLO, MAIL, RCPT, DATA, QUIT).
+- **Origin check on issuance (login CSRF).** A web sign-in sets a cookie, so an attacker page could otherwise sign a victim's browser into the attacker's account by posting the attacker's code. `/auth/code/verify` and `/auth/magic-link/verify` with `platform=web` need an `Origin` listed in `WEB_ORIGINS`, else 403 and no `Set-Cookie`. A missing or `null` Origin is refused too. Both routes also need `Content-Type: application/json` (415 otherwise), so a plain HTML form post cannot reach them. The check runs before the code is used, so a refused request does not burn the code.
+- **Sliding Max-Age (WSP-029).** The server session slides on every use, but a cookie with a fixed Max-Age would still vanish 7 days after sign-in. A successful cookie-authenticated `/auth/token` therefore sends the cookie again with a fresh Max-Age equal to the web inactivity setting. An active user keeps the cookie; an idle one lets the server session expire and gets 401.
+
+## 8. Official docs used
+
+Installed Hono: 4.13.23 (`apps/api/package.json`).
+
+- Hono cookie helper: https://hono.dev/docs/helpers/cookie
+- Hono CORS middleware (it returns a new Response whose headers merge with `c.res`, so credentials are removed from both): https://hono.dev/docs/middleware/builtin/cors
+- RFC 5321, the SMTP flow (EHLO, MAIL, RCPT, DATA, QUIT): https://www.rfc-editor.org/rfc/rfc5321
+- MDN, `SameSite` on `Set-Cookie`: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#samesitesamesite-value
+- Mailpit: https://mailpit.axllent.org/docs/
