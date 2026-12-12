@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import pg from 'pg';
 import { mintToken, openDevice } from '../src/device.ts';
 import type { Device } from '../src/device.ts';
-import { expectedCounts, markers, orgA, orgB, roles, userIdFor } from '../src/fixtures.ts';
+import { expectedCounts, inviteHashFor, markers, orgA, orgB, roles, userIdFor } from '../src/fixtures.ts';
 import type { Role } from '../src/fixtures.ts';
 import { findStrings, foreignOrgRows, orgACostStrings, orgBStrings } from '../src/scan.ts';
 
-const inviteTokenHash = 'f'.repeat(32) + 'c0ffee'.repeat(5) + 'ab';
+const inviteTokenHash = inviteHashFor('orga');
 
 let admin: pg.Pool;
 const devices: Device[] = [];
@@ -29,13 +29,8 @@ async function settled(device: Device, role: Role): Promise<void> {
   await device.db.waitForFirstSync();
 }
 
-beforeAll(async () => {
+beforeAll(() => {
   admin = new pg.Pool({ connectionString: inject('adminUrl'), max: 2 });
-  await admin.query(
-    `INSERT INTO identity.invite (org_id, email, role, token_hash, invited_by, expires_at)
-     VALUES ($1, 'invitee-orga@marker.test', 'warehouse', $2, $3, now() + interval '7 days')`,
-    [orgA, inviteTokenHash, userIdFor(orgA, 'owner')],
-  );
 });
 
 afterAll(async () => {
@@ -58,7 +53,8 @@ describe.each(roles)('role %s', (role) => {
 
       const raw = device.rawBytes();
       expect(findStrings(raw, [other.serial, other.model, other.email, org === orgA ? orgB : orgA])).toEqual([]);
-      expect(findStrings(raw, [inviteTokenHash, 'invitee-orga@marker.test'])).toEqual([]);
+      expect(findStrings(raw, [inviteTokenHash, 'token_hash'])).toEqual([]);
+      expect(findStrings(raw, ['invitee-orga@marker.test']).length > 0).toBe(role === 'owner' && org === orgA);
 
       const hasCatalog = role !== 'technician';
       expect(findStrings(raw, [own.serial]).length > 0).toBe(hasCatalog);
@@ -90,7 +86,7 @@ describe('team list and org state', () => {
       await settled(device, role);
       const members = await device.rows('member');
       expect(members.map((m) => m['role']).sort()).toEqual(['operations', 'owner', 'technician', 'warehouse']);
-      expect(findStrings(device.rawBytes(), [inviteTokenHash, 'invitee-orga@marker.test', 'token_hash'])).toEqual([]);
+      expect(findStrings(device.rawBytes(), [inviteTokenHash, 'token_hash'])).toEqual([]);
     }
   });
 
