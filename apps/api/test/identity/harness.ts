@@ -12,6 +12,7 @@ import type { CaptureEmail } from '../../src/modules/identity/auth/adapters/capt
 import { createInMemoryMemberships } from '../../src/modules/identity/auth/adapters/in-memory-memberships.ts';
 import type { InMemoryMemberships } from '../../src/modules/identity/auth/adapters/in-memory-memberships.ts';
 import { createAuthModule } from '../../src/modules/identity/auth/index.ts';
+import { sessionTokenFrom, webOrigin } from '../support/session-cookie.ts';
 import type { AuthModule } from '../../src/modules/identity/auth/index.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 240_000 });
@@ -41,7 +42,7 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function createHarness(infra: Infra, overrides: Partial<AuthConfig> = {}, options: { trustProxyHops?: number } = {}): Promise<Harness> {
+export async function createHarness(infra: Infra, overrides: Partial<AuthConfig> = {}, options: { trustProxyHops?: number; webOrigins?: readonly string[]; cookieSecure?: boolean } = {}): Promise<Harness> {
   const db = await createTestDatabase(infra.postgres.adminUrl, { appPassword: infra.postgres.appPassword });
   const appUrl = new URL(db.adminUrl);
   appUrl.username = 'app_user';
@@ -65,7 +66,7 @@ export async function createHarness(infra: Infra, overrides: Partial<AuthConfig>
   });
   const email = createCaptureEmail();
   const memberships = createInMemoryMemberships();
-  const module = createAuthModule({ databaseUrl: appUrl.toString(), valkey, email, memberships, config, clock, trustProxyHops: options.trustProxyHops ?? 0 });
+  const module = createAuthModule({ databaseUrl: appUrl.toString(), valkey, email, memberships, config, clock, trustProxyHops: options.trustProxyHops ?? 0, web: { origins: options.webOrigins ?? [webOrigin], cookieSecure: options.cookieSecure ?? true } });
   const app = new Hono();
   app.onError((error) => {
     process.stderr.write(`${JSON.stringify(Object.entries(error))} ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
@@ -108,8 +109,8 @@ export async function signIn(h: Harness, email: string, platform: 'web' | 'mobil
   const sent = h.email.lastTo(email);
   const verified = await post(h, '/code/verify', { email, code: sent.code, platform, deviceId });
   if (verified.status !== 200) throw new Error(`code verify failed: ${String(verified.status)}`);
-  const body = (await verified.json()) as { sessionToken: string; user: { id: string }; session: { id: string } };
-  return { sessionToken: body.sessionToken, userId: body.user.id, sessionId: body.session.id };
+  const body = (await verified.clone().json()) as { user: { id: string }; session: { id: string } };
+  return { sessionToken: await sessionTokenFrom(verified), userId: body.user.id, sessionId: body.session.id };
 }
 
 export async function getJwt(h: Harness, sessionToken: string): Promise<Response> {

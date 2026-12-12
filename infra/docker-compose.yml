@@ -28,6 +28,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # Dev and e2e mail sink only. Never part of infra/deploy/. SMTP on 1025, web inbox on 8025.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - '127.0.0.1:11025:1025'
+      - '127.0.0.1:18025:8025'
+
   powersync:
     image: journeyapps/powersync-service:1.29.1
     depends_on:

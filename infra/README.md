@@ -1,6 +1,6 @@
 # infra: How it works
 
-Local services for development: Postgres 17 (`wal_level=logical`), Valkey 8 and PowerSync 1.29.1.
+Local services for development: Postgres 17 (`wal_level=logical`), Valkey 8, PowerSync 1.29.1 and Mailpit (dev and e2e mail sink, SMTP 11025, inbox 18025; never in `deploy/`).
 
 - `docker-compose.yml` binds every port to 127.0.0.1 (Postgres 15432, Valkey 16379, PowerSync 18080).
 - `powersync/powersync.yaml` points PowerSync at `packages/db/sync/sync-config.yaml` (mount it at `/config/sync-config.yaml`) and at the API's `/auth/jwks`. The sync-leak tests start the same image with an inline test key.

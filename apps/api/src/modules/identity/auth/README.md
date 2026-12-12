@@ -10,7 +10,7 @@ Requirements: WSP-001..005, WSP-028, WSP-029, CMD-028 (token side), CMD-056 (ser
 POST /auth/code/request  -> limiter (5/h/email) -> Better Auth issues code + link -> one EmailPort email
 POST /auth/code/verify   -> Better Auth checks code -> session row (platform, device) -> sessionToken
 POST /auth/magic-link/verify (same, with the link token)
-POST /auth/token         -> Bearer sessionToken -> slide expiry -> ES256 JWT {sub, sid, org_id, role}
+POST /auth/token         -> Bearer sessionToken, or the web cookie (Origin must be in WEB_ORIGINS) -> slide expiry -> ES256 JWT {sub, sid, org_id, role}
 GET  /auth/jwks          -> public keys only
 POST /auth/sign-out      -> revoke session
 authenticate(request)    -> verify JWT -> session alive? (Valkey, then Postgres) -> {userId, orgId, role}
@@ -30,6 +30,8 @@ authenticate(request)    -> verify JWT -> session alive? (Valkey, then Postgres)
 | `ports.ts`, `adapters/` | `EmailPort`, `MembershipLookup`, capture and in-memory test adapters |
 
 ## Things to know
+
+- Web (`platform=web`): the credential is the `gearlivo_session` cookie, never in the JSON body. SameSite=Strict because only fetch calls to `/auth` use it. A bearer header wins over the cookie; a cookie request needs an allowed `Origin` (403 otherwise).
 
 - Better Auth tables live in schema `identity`, with no `org_id`. Policies need `app.auth_layer = 'on'`, which only this module's pool sets at connection start. Other code on `app_user` sees no rows.
 - We do not use Better Auth's organization plugin. `MembershipLookup` supplies org and role; a user with no membership gets a token without `org_id`, and `authenticate` rejects it (`authenticateUser` accepts it).

@@ -10,6 +10,7 @@ import { createAuthConfig, createCaptureEmail, createInMemoryMemberships } from 
 import type { CaptureEmail, InMemoryMemberships } from '../src/modules/identity/auth/index.ts';
 import { createCommandBook } from '../src/pipeline/command-book.ts';
 import { createEffectTable, fixtureRegistry, orgA } from './support/harness.ts';
+import { sessionTokenFrom } from './support/session-cookie.ts';
 import { fixtureCommands } from './support/fixture-commands.ts';
 import { connectTestValkey } from './support/valkey.ts';
 import type { Valkey } from 'iovalkey';
@@ -58,8 +59,8 @@ async function signInAndMintJwt(address: string): Promise<{ userId: string; sess
     body: JSON.stringify({ email: address, code: email.lastTo(address).code, platform: 'web', deviceId: 'device-1' }),
   });
   expect(verified.status).toBe(200);
-  const session = (await verified.json()) as { sessionToken: string; user: { id: string } };
-  return { userId: session.user.id, sessionToken: session.sessionToken };
+  const session = (await verified.clone().json()) as { user: { id: string } };
+  return { userId: session.user.id, sessionToken: await sessionTokenFrom(verified) };
 }
 
 async function mintJwt(sessionToken: string): Promise<string> {

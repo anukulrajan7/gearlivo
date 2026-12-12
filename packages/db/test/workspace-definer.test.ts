@@ -112,13 +112,50 @@ describe('workspace SECURITY DEFINER functions (founder review item)', () => {
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'identity' AND p.prosecdef`,
     );
-    expect(rows.map((r) => r.proname).sort()).toEqual(['accept_invite', 'create_org_owner_member', 'find_active_memberships']);
+    expect(rows.map((r) => r.proname).sort()).toEqual(['accept_invite', 'account_pending_invites', 'account_user', 'create_org_owner_member', 'find_active_memberships', 'invite_preview']);
     for (const row of rows) {
       expect(row.owner).toBe('migrator');
       expect(row.config).toContain('search_path=pg_catalog, pg_temp');
       expect(row.acl).toMatch(/app_user=X\/migrator/);
       expect(row.acl).not.toMatch(/(^\{|,)=X/);
     }
+  });
+
+  async function organization(org: string, name: string): Promise<void> {
+    await db.admin.query(
+      `INSERT INTO identity.organization (org_id, name, lifecycle_state, timezone, business_contact_email, created_by) VALUES ($1, $2, 'trial', 'Asia/Kolkata', 'ops@x.test', $3) ON CONFLICT DO NOTHING`,
+      [org, name, owner],
+    );
+  }
+
+  it('WSP-056: account_pending_invites lists only invites for the verified email of that user, and never a token or another email', async () => {
+    const acme = randomUUID();
+    const beta = randomUUID();
+    await organization(acme, 'Acme');
+    await organization(beta, 'Beta');
+    const id = await user('card@acme.test');
+    const other = await user('card-other@acme.test');
+    await invite(acme, 'card@acme.test', 'tok-card');
+    await invite(beta, 'card-other@acme.test', 'tok-card-other');
+    await db.admin.query(`UPDATE identity."user" SET email_verified = true WHERE id = ANY($1)`, [[id, other]]);
+    const { rows } = await db.app.query<Record<string, unknown>>('SELECT * FROM identity.account_pending_invites($1)', [id]);
+    expect(rows).toHaveLength(1);
+    expect(Object.keys(rows[0] ?? {}).sort()).toEqual(['result_expires_at', 'result_invite_id', 'result_inviter_name', 'result_org_name', 'result_role']);
+    expect(JSON.stringify(rows)).not.toContain('tok-card');
+    await db.admin.query(`UPDATE identity."user" SET email_verified = false WHERE id = $1`, [id]);
+    expect((await db.app.query('SELECT * FROM identity.account_pending_invites($1)', [id])).rows).toEqual([]);
+  });
+
+  it('WSP-012: invite_preview answers only for a live invite and exposes no email', async () => {
+    const acme = randomUUID();
+    await organization(acme, 'Acme');
+    await invite(acme, 'prev@acme.test', 'tok-prev');
+    await invite(acme, 'prev-dead@acme.test', 'tok-prev-dead', 'revoked_at = now()');
+    const live = await db.app.query<Record<string, unknown>>('SELECT * FROM identity.invite_preview($1)', [hashOf('tok-prev')]);
+    expect(live.rows).toHaveLength(1);
+    expect(Object.keys(live.rows[0] ?? {}).sort()).toEqual(['result_inviter_name', 'result_org_name', 'result_role']);
+    expect((await db.app.query('SELECT * FROM identity.invite_preview($1)', [hashOf('tok-prev-dead')])).rows).toEqual([]);
+    expect((await db.app.query('SELECT * FROM identity.invite_preview($1)', [hashOf('nope')])).rows).toEqual([]);
   });
 
   it('WSP-004: find_active_memberships returns only the one user memberships, three columns, and marks the bound session', async () => {

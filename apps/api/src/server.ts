@@ -6,7 +6,7 @@ import { buildServerApp } from './compose.ts';
 import { parseEnv } from './env.ts';
 import { createLogger } from './logger.ts';
 import { createCatalogCommands } from './modules/catalog/index.ts';
-import { createCaptureEmail, parseAuthConfig } from './modules/identity/auth/index.ts';
+import { createCaptureEmail, createMailpitEmail, parseAuthConfig } from './modules/identity/auth/index.ts';
 import { createPostgresMemberships } from './modules/identity/auth/adapters/postgres-memberships.ts';
 import { createUnlimitedLimits, newInviteToken } from './modules/workspace/index.ts';
 
@@ -20,14 +20,22 @@ pool.on('error', (error) => {
   logger.error({ error }, 'idle postgres client error');
 });
 
-logger.warn({}, 'Sign-in email is captured in memory and never sent: no real EmailPort adapter is wired yet');
+const email =
+  env.MAIL_SINK === 'mailpit'
+    ? createMailpitEmail({ host: env.SMTP_HOST, port: env.SMTP_PORT, from: env.MAIL_FROM })
+    : createCaptureEmail();
+if (env.MAIL_SINK === 'mailpit') logger.warn({}, 'Sign-in email goes to the Mailpit dev sink: development and e2e only');
+else logger.warn({}, 'Sign-in email is captured in memory and never sent: no real EmailPort adapter is wired yet');
 
 const server = buildServerApp({
   pool,
   valkey,
   databaseUrl: env.DATABASE_URL,
   authConfig,
-  email: createCaptureEmail(),
+  email,
+  corsOrigins: env.WEB_ORIGINS,
+  webCookieSecure: env.WEB_COOKIE_SECURE,
+  clientConfig: { min_app_version: { android: env.MIN_APP_VERSION_ANDROID, ios: env.MIN_APP_VERSION_IOS, web: env.MIN_APP_VERSION_WEB } },
   trustProxyHops: env.TRUST_PROXY ? env.TRUST_PROXY_HOPS : 0,
   extraCommands: createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }),
   memberships: createPostgresMemberships(pool),

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { Clock } from '@gearlivo/domain';
 import { problemResponse } from '../../../problem.ts';
@@ -20,7 +21,17 @@ export interface AuthRouteDeps {
   email: EmailPort;
   config: AuthConfig;
   clock: Clock;
+  web: WebSessionConfig;
 }
+
+export interface WebSessionConfig {
+  origins: readonly string[];
+  cookieSecure: boolean;
+}
+
+export const sessionCookieName = 'gearlivo_session';
+// Only the auth routes ever read the cookie, so the browser sends it nowhere else.
+const sessionCookiePath = '/auth';
 
 const emailField = z.string().trim().toLowerCase().pipe(z.email().max(254));
 const deviceFields = {
@@ -51,7 +62,7 @@ function problem(c: Context, status: number, code: string, title: string, header
 }
 
 export function createAuthRoutes(deps: AuthRouteDeps): Hono {
-  const { authLayer, sessions, limiter, verifyLimiter, trustProxyHops, email, config, clock } = deps;
+  const { authLayer, sessions, limiter, verifyLimiter, trustProxyHops, email, config, clock, web } = deps;
   const { auth } = authLayer;
   const routes = new Hono();
 
@@ -64,6 +75,7 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
 
   const invalidCode = (c: Context) => problem(c, 422, 'OTP_INVALID', 'That code or link did not work. Request a new one.');
   const unauthenticated = (c: Context) => problem(c, 401, 'UNAUTHENTICATED', 'Authentication required');
+  const forbidden = (c: Context) => problem(c, 403, 'FORBIDDEN', 'Forbidden');
   const badRequest = (c: Context) => problem(c, 400, 'BAD_REQUEST', 'The request is not valid');
 
   async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T> | undefined> {
@@ -134,14 +146,21 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
     );
     const session = rows[0];
     if (!session) throw new Error('The new session row was not found');
-    return c.json(
-      {
-        sessionToken,
-        user: { id: result.response.user.id, email: result.response.user.email },
-        session: { id: session.id, expiresAt: session.expires_at.toISOString() },
-      },
-      200,
-    );
+    const profile = {
+      user: { id: result.response.user.id, email: result.response.user.email },
+      session: { id: session.id, expiresAt: session.expires_at.toISOString() },
+    };
+    if (device.platform === 'mobile') return c.json({ sessionToken, ...profile }, 200);
+    // CMD-055: on web the credential lives only in an HttpOnly cookie. SameSite=Strict: the cookie is used by fetch calls to
+    // /auth only, never by a top-level navigation, so Strict costs nothing and blocks every cross-site send.
+    setCookie(c, sessionCookieName, sessionToken, {
+      httpOnly: true,
+      secure: web.cookieSecure,
+      sameSite: 'Strict',
+      path: sessionCookiePath,
+      maxAge: config.sessionInactivitySeconds.web,
+    });
+    return c.json(profile, 200);
   }
 
   routes.post('/code/verify', async (c) => {
@@ -164,9 +183,23 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
     return finishSignIn(c, body, () => auth.api.magicLinkVerify({ query: { token: body.token }, headers, returnHeaders: true }));
   });
 
-  async function currentSession(c: Context) {
+  // A bearer credential wins. Otherwise the web cookie is turned into the same bearer header, after the origin check (CSRF).
+  type Credential = { headers: Headers; viaCookie: boolean } | { rejected: Response } | undefined;
+  function credentialHeaders(c: Context): Credential {
+    const headers = new Headers(c.req.raw.headers);
+    if (headers.has('authorization')) return { headers, viaCookie: false };
+    const cookie = getCookie(c, sessionCookieName);
+    if (cookie === undefined || cookie === '') return undefined;
+    const origin = c.req.header('origin');
+    if (origin === undefined || !web.origins.includes(origin)) return { rejected: forbidden(c) };
+    headers.delete('cookie');
+    headers.set('authorization', `Bearer ${cookie}`);
+    return { headers, viaCookie: true };
+  }
+
+  async function currentSession(headers: Headers) {
     try {
-      return await auth.api.getSession({ headers: c.req.raw.headers });
+      return await auth.api.getSession({ headers });
     } catch (error) {
       if (authLayer.isAPIError(error) && error.statusCode < 500) return null;
       throw error;
@@ -174,17 +207,23 @@ export function createAuthRoutes(deps: AuthRouteDeps): Hono {
   }
 
   routes.post('/token', async (c) => {
-    const current = await currentSession(c);
+    const credential = credentialHeaders(c);
+    if (credential && 'rejected' in credential) return credential.rejected;
+    const headers = credential?.headers ?? c.req.raw.headers;
+    const current = await currentSession(headers);
     if (!current) return unauthenticated(c);
     await sessions.touch(current.session.id);
-    const { token } = await auth.api.getToken({ headers: c.req.raw.headers });
+    const { token } = await auth.api.getToken({ headers });
     return c.json({ token, expiresIn: config.jwtLifetimeSeconds }, 200);
   });
 
   routes.post('/sign-out', async (c) => {
-    const current = await currentSession(c);
+    const credential = credentialHeaders(c);
+    if (credential && 'rejected' in credential) return credential.rejected;
+    const current = await currentSession(credential?.headers ?? c.req.raw.headers);
     if (!current) return unauthenticated(c);
     await sessions.revoke(current.session.id);
+    if (credential?.viaCookie) deleteCookie(c, sessionCookieName, { path: sessionCookiePath, secure: web.cookieSecure, httpOnly: true, sameSite: 'Strict' });
     return c.json({ status: 'signed_out' }, 200);
   });
 
