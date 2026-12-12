@@ -124,3 +124,7 @@ New: `packages/ui-web`, `packages/ui-native` (presentational composites; may imp
 - The declared contrast pairs (design-system DS-058, Appendix A.6) are gated in CI, including a failing negative fixture.
 - Directions B (Sand + Jade) and C (Graphite + Iris) stay documented alternatives (DS-057).
 - Fonts: add the per-script Noto families from the ADR-0016 amendment of the same date.
+
+## Amendment 2026-12-12: mobile half chosen
+
+The founder accepted the spike verdict in [`spikes/rn-reusables-cli/RESULT.md`](../../../spikes/rn-reusables-cli/RESULT.md) ("Founder verdict") on Android emulator evidence: the mobile half is **React Native Reusables + NativeWind v4 (Tailwind 3) on bare RN CLI**. The written fallback is not used. The six workarounds listed in that verdict are build rules. iOS is still parked and gets its own check before the first iOS release.

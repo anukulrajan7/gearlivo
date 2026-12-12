@@ -1,7 +1,7 @@
 # App shell — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-12). Its ADRs are Accepted (0006, 0007, 0008, 0015, 0016).
 - **Date:** 2026-10-27
 - **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1 and 9): bottom Scan button slot (SHL-004), compact offline banner on mobile (SHL-025), open-on-phone link and web handover route (SHL-055…057, SHL-S14). Also 2026-10-29 (Wave 7 integration): the link-shell footer of SHL-036 now names its privacy target (LGL-S06, LGL-008) and its badge rules (secure-links LNK-051, LNK-052). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones carry a tag `v1` or `v1.x`.
 - **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SHC-01…SHC-10 and the mobile rows SHL-C1…SHL-C10 (founder decisions H-31 and H-33, and the founder rulings of 2026-10-30, notably ruling 1 on the Scan button). Changed requirements are marked "(amended 2026-10-30, design)"; new requirements SHL-058…SHL-067 carry a tag `v1` or `v1.x`; new tests are SHT-069…SHT-083; the new screen is SHL-S15. No new command, error code or permission key. Status stays Draft.
@@ -12,7 +12,7 @@
 - **PRD IDs contributed:** §3.1 (information architecture: navigation, role-based views); FND-05 (the search entry point only; behaviour is owned by `search-and-history`)
 - **§5.2 scenarios tested:** none directly. SHT-017 and SHT-018 support "Offline handover submitted twice" and "Vendor link forwarded" by guaranteeing the shell never submits or consumes anything on its own.
 - **Research:** [`docs/research/app-shell.md`](../../research/app-shell.md), non-overlap verdict CLEAR
-- **ADRs:** [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) · [0007 clients and SDK](../../architecture/adr/0007-clients-and-sdk.md) · [0008 realtime and Valkey](../../architecture/adr/0008-realtime-and-valkey.md) · [0015 UI stack and tokens](../../architecture/adr/0015-ui-stack-and-tokens.md) (Proposed) · [0016 i18n and content](../../architecture/adr/0016-i18n-and-content.md) (Proposed)
+- **ADRs:** [0006 identity, authorization, tenancy](../../architecture/adr/0006-identity-authorization-tenancy.md) · [0007 clients and SDK](../../architecture/adr/0007-clients-and-sdk.md) · [0008 realtime and Valkey](../../architecture/adr/0008-realtime-and-valkey.md) · [0015 UI stack and tokens](../../architecture/adr/0015-ui-stack-and-tokens.md) (Accepted) · [0016 i18n and content](../../architecture/adr/0016-i18n-and-content.md) (Accepted)
 - **Depends on specs:** [design-system](../design-system/spec.md), [commands-and-sync](../commands-and-sync/spec.md)
 - **Platforms:** Mobile (RN CLI) / Web admin / External link page
 - **Prefixes:** requirements `SHL-` · tests `SHT-` · screens `SHL-S` · open questions `SHL-OQ-` · copy namespace `shl.`
