@@ -3,6 +3,9 @@
   "include": [
     "src",
     "test",
+    "polyfills",
+    "scripts",
+    "locales",
     "vitest.config.ts"
   ]
 }

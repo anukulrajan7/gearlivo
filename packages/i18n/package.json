@@ -4,14 +4,24 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./polyfills/hermes": "./polyfills/hermes.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run"
+    "test": "vitest run && TZ=UTC vitest run test/format-date.test.ts test/format-money.test.ts && TZ=Pacific/Kiritimati vitest run test/format-date.test.ts test/format-money.test.ts",
+    "check:catalogues": "tsx scripts/check-catalogues.ts"
   },
   "devDependencies": {
     "@gearlivo/config": "workspace:*"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "3.5.23",
+    "@formatjs/intl-pluralrules": "7.2.1",
+    "@formatjs/intl-relativetimeformat": "13.0.6",
+    "i18next": "27.2.12",
+    "i18next-icu": "2.7.1",
+    "intl-messageformat": "12.2.1"
   }
 }

@@ -1,0 +1,16 @@
+{
+  "common.action.save": "सेव करें",
+  "common.action.cancel": "रद्द करें",
+  "common.action.confirm": "पक्का करें",
+  "common.action.retry": "फिर कोशिश करें",
+  "common.action.close": "बंद करें",
+  "common.action.back": "पीछे",
+  "common.action.next": "आगे",
+  "common.action.done": "हो गया",
+  "common.loading.label": "लोड हो रहा है",
+  "common.offline.needsConnection": "कनेक्शन चाहिए",
+  "common.state.command.pending": "{verb, select, reserve {बुक हो रहा है…} other {सेव हो रहा है…}}",
+  "common.state.command.queued": "इस फ़ोन में सेव है",
+  "common.state.command.synced": "सिंक हो गया",
+  "common.state.command.rejected": "स्वीकार नहीं हुआ: {reason}"
+}
