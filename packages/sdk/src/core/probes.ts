@@ -1,7 +1,7 @@
 import type { CommandType } from '@gearlivo/contracts';
 
 // Table names of the local replica. The adapters (T7, T8) build their schema from the same names.
-export const replicaTables = ['organization', 'member', 'model', 'asset_unit', 'asset_event', 'movement', 'asset_financial'] as const;
+export const replicaTables = ['organization', 'member', 'model', 'asset_unit', 'asset_event', 'movement', 'asset_financial', 'org_basics', 'me', 'invite'] as const;
 
 export type ReplicaTable = (typeof replicaTables)[number];
 

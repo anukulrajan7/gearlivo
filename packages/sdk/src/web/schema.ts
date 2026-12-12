@@ -83,6 +83,11 @@ const replica = {
     client_created_at: text,
   }),
   asset_financial: new Table({ org_id: text, asset_id: text, purchase_cost_paise: int, updated_at: text }),
+  // T4b streams. Read the org from org_basics only (every role gets it); me.role is display-only, the server's can() decides.
+  org_basics: new Table({ org_id: text, name: text, timezone: text, lifecycle_state: text }),
+  me: new Table({ org_id: text, user_id: text, display_name: text, preferred_locale: text, role: text }),
+  // Owner only. Expired-but-pending invites still sync: filter on expires_at for display and resend.
+  invite: new Table({ org_id: text, email: text, role: text, invited_by: text, expires_at: text, resend_count: int, created_at: text }),
 };
 
 // CMD-002: the only local write target. Local-only, so PowerSync never uploads it; our own uploader does. `id` holds command_id.

@@ -9,13 +9,14 @@ const syncConfig = readFileSync(new URL('../../../db/sync/sync-config.yaml', imp
 // Every SELECT in the stream file: its output table (the source table name) and its output columns (alias or plain name).
 function streamSelects(): { table: string; columns: string[] }[] {
   const found: { table: string; columns: string[] }[] = [];
-  for (const match of syncConfig.matchAll(/SELECT\s+([\s\S]*?)\s+FROM\s+\w+\.(\w+)/g)) {
+  // `FROM schema.table AS alias` names the device table after the alias (T4b streams org_basics, me, invite).
+  for (const match of syncConfig.matchAll(/SELECT\s+([\s\S]*?)\s+FROM\s+\w+\.(\w+)(?:\s+AS\s+(\w+))?/g)) {
     const columns = (match[1] ?? '').split(',').map((part) => {
       const piece = part.trim();
       const alias = /\s+AS\s+(\w+)$/i.exec(piece);
       return alias?.[1] ?? piece;
     });
-    found.push({ table: match[2] ?? '', columns });
+    found.push({ table: match[3] ?? match[2] ?? '', columns });
   }
   return found;
 }
