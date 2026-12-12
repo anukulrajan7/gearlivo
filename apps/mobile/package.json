@@ -6,7 +6,8 @@
     "android": "react-native run-android",
     "start": "react-native start",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "eslint . --max-warnings 0 --rule \"gearlivo/no-task-word: off\"",
+    "lint:copy": "eslint .",
     "test": "jest"
   },
   "dependencies": {

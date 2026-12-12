@@ -36,6 +36,16 @@ describe('spacing lint', () => {
     expect(ids(messages)).not.toContain('gearlivo/spacing-grid');
   });
 
+  it('DST-009: gap-x-1 and gap-y-1 pass on a marked element', async () => {
+    const messages = await lint(designLintRules, 'export const Sample = () => <span data-inline-gap className="gap-x-1 md:gap-y-1">x</span>;');
+    expect(ids(messages)).not.toContain('gearlivo/spacing-grid');
+  });
+
+  it('DST-009: p-1, m-1 and space-x-1 fail even on a marked element', async () => {
+    const messages = await lint(designLintRules, 'export const Sample = () => <span data-inline-gap className="p-1 mx-1 space-x-1">x</span>;');
+    expect(messages.filter((m) => m.ruleId === 'gearlivo/spacing-grid')).toHaveLength(3);
+  });
+
   it('DST-009: a marked element still rejects an off-grid value', async () => {
     const messages = await lint(designLintRules, 'export const Sample = () => <span data-inline-gap className="gap-3">x</span>;');
     expect(ids(messages)).toContain('gearlivo/spacing-grid');

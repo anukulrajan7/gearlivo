@@ -7,7 +7,7 @@ State of this app: a blank root view that proves the toolchain (client slice 1, 
 - Application id and namespace: `com.gearlivo.app` (founder point 11). App name: Gearlivo.
 - `android/gradle.properties`: `newArchEnabled=true`, `hermesEnabled=true`.
 - `metro.config.js`: pnpm and monorepo setup. Metro watches the repo root and resolves from this app's and the root `node_modules`. The `@rn-primitives/portal` CommonJS override (spike build rule 2) is added with `ui-native` in T6.
-- `android/app/debug.keystore` is the public React Native template debug key, not a secret. A release key does not exist yet.
+- `android/app/debug.keystore` is the public React Native template debug key, not a secret. It signs debug builds only.
 - Tests run on Jest with the `react-native` preset and React Native Testing Library (founder point 14), not Vitest.
 - Boundaries: imports packages only, never another app, never the sync engine directly (CMT-033). Lint bans `fetch`, `XMLHttpRequest` and `WebSocket`, and turns on the design lints and the "task" copy warning (DS-074).
 
@@ -23,3 +23,9 @@ Build and run (debug, Android emulator `Pixel_9_Pro_XL`):
 Check Hermes and Fabric are loaded: `adb logcat --pid=$(adb shell pidof com.gearlivo.app) | grep -E "libhermes|libfabricjni"`.
 
 Test it: `pnpm --filter @gearlivo/mobile test`.
+
+Release signing: the `release` build type is signed with an upload key that is never committed. Set these in untracked `~/.gradle/gradle.properties` or as environment variables: `GEARLIVO_UPLOAD_STORE_FILE`, `GEARLIVO_UPLOAD_STORE_PASSWORD`, `GEARLIVO_UPLOAD_KEY_ALIAS`, `GEARLIVO_UPLOAD_KEY_PASSWORD`. When any is missing, every `*Release*` Gradle task fails at once with a message naming the missing ones. The later `e2e` variant (release JS, debuggable, plan section 7) can be added as its own build type signed with the debug key. Its name does not contain "Release", so it is not blocked.
+
+One React: the repo pins `react` and `react-dom` to 19.3.0 (the `overrides` block in `pnpm-workspace.yaml`), and `metro.config.js` resolves `react` and `react-native` to this app's single copy.
+
+Copy lint: `pnpm --filter @gearlivo/mobile lint:copy` reports the DS-074 "task" warning. It does not fail `lint`.

@@ -12,6 +12,12 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@gearlivo/config": "workspace:*"
+    "@gearlivo/config": "workspace:*",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }

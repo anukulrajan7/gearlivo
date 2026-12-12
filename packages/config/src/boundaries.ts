@@ -1,5 +1,6 @@
 import type { IForbiddenRuleType, ICruiseOptions } from 'dependency-cruiser';
 
+const toolingConfig = '(^|/)(eslint|vitest)\\.config\\.[cm]?[jt]s$';
 const adr = 'ADR-0003 / ARCHITECTURE section 3';
 
 export const boundaryRules: IForbiddenRuleType[] = [
@@ -27,8 +28,8 @@ export const boundaryRules: IForbiddenRuleType[] = [
   {
     name: 'sdk-never-db',
     severity: 'error',
-    comment: `STD-TS-06, ${adr}: sdk never imports db. It may import contracts and domain.`,
-    from: { path: '^packages/sdk/src/' },
+    comment: `STD-TS-06, ${adr}: sdk never imports db. It may import contracts and domain. Only eslint and vitest config files are exempt: they import @gearlivo/config.`,
+    from: { path: '^packages/sdk/', pathNot: toolingConfig },
     to: { path: '^(packages|apps)/', pathNot: '^packages/(sdk|contracts|domain)/' },
   },
   {
@@ -41,9 +42,51 @@ export const boundaryRules: IForbiddenRuleType[] = [
   {
     name: 'i18n-imports-no-gearlivo-package',
     severity: 'error',
-    comment: `ADR-0015 amendment 2026-12-12: packages/i18n imports no other @gearlivo package.`,
-    from: { path: '^packages/i18n/src/' },
+    comment: `ADR-0015 amendment 2026-12-12: packages/i18n imports no other @gearlivo package. Only eslint and vitest config files are exempt: they import @gearlivo/config.`,
+    from: { path: '^packages/i18n/', pathNot: toolingConfig },
     to: { path: '^(packages|apps)/', pathNot: '^packages/i18n/' },
+  },
+  {
+    name: 'apps-never-db',
+    severity: 'error',
+    comment: `STD-TS-06, ${adr}: web, mobile and workbench never import packages/db. Data reaches them through the sdk.`,
+    from: { path: '^apps/(web|mobile|workbench)/' },
+    to: { path: '^packages/db/' },
+  },
+  {
+    name: 'mobile-never-web-only-code',
+    severity: 'error',
+    comment: `Plan section 2, STD-SDK-01: apps/mobile never imports ui-web or sdk/src/web (the OPFS and wa-sqlite adapter).`,
+    from: { path: '^apps/mobile/' },
+    to: { path: '^packages/(ui-web/|sdk/src/web/)' },
+  },
+  {
+    name: 'web-never-native-only-code',
+    severity: 'error',
+    comment: `Plan section 2, STD-SDK-01: apps/web and apps/workbench never import ui-native or sdk/src/native (the op-sqlite adapter).`,
+    from: { path: '^apps/(web|workbench)/' },
+    to: { path: '^packages/(ui-native/|sdk/src/native/)' },
+  },
+  {
+    name: 'ui-web-never-ui-native',
+    severity: 'error',
+    comment: `Plan section 2: ui-web and ui-native are separate platform packages and share only tokens, i18n and contracts types.`,
+    from: { path: '^packages/ui-web/' },
+    to: { path: '^packages/ui-native/' },
+  },
+  {
+    name: 'ui-native-never-ui-web',
+    severity: 'error',
+    comment: `Plan section 2: ui-web and ui-native are separate platform packages and share only tokens, i18n and contracts types.`,
+    from: { path: '^packages/ui-native/' },
+    to: { path: '^packages/ui-web/' },
+  },
+  {
+    name: 'tokens-imports-no-gearlivo-package',
+    severity: 'error',
+    comment: `STD-TS-06, plan section 2: packages/tokens is a leaf. It imports no other @gearlivo package. Only eslint and vitest config files are exempt: they import @gearlivo/config.`,
+    from: { path: '^packages/tokens/', pathNot: toolingConfig },
+    to: { path: '^(packages|apps)/', pathNot: '^packages/tokens/' },
   },
   {
     name: 'web-never-react-native',

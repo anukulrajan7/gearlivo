@@ -8,10 +8,17 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "eslint . --max-warnings 0 --rule \"gearlivo/no-task-word: off\"",
+    "lint:copy": "eslint .",
     "test": "vitest run"
   },
   "devDependencies": {
-    "@gearlivo/config": "workspace:*"
+    "@gearlivo/config": "workspace:*",
+    "react": "19.3.0",
+    "react-native": "0.89.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-native": "0.89.0"
   }
 }

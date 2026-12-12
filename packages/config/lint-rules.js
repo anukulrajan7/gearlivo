@@ -38,6 +38,11 @@ export function spacingProblem(token) {
   return px === 4 ? 'half-step' : 'off-grid';
 }
 
+export function isInlineGapToken(token) {
+  const base = token.split(':').pop().replace(/^!/, '');
+  return /^gap(?:-x|-y)?-1$/.test(base);
+}
+
 export function findThirdPartyFontHosts(text) {
   const found = [];
   for (const match of text.matchAll(/(?:https?:)?\/\/([a-z0-9.-]+\.[a-z]{2,})([^\s"'()<>]*)/gi)) {
@@ -118,7 +123,7 @@ const spacingGrid = {
         for (const token of value.split(/\s+/).filter(Boolean)) {
           const problem = spacingProblem(token);
           if (problem === 'off-grid') context.report({ node, messageId: 'offGrid', data: { token } });
-          if (problem === 'half-step' && !allowHalfStep) context.report({ node, messageId: 'halfStep', data: { token } });
+          if (problem === 'half-step' && !(allowHalfStep && isInlineGapToken(token))) context.report({ node, messageId: 'halfStep', data: { token } });
         }
       }
     }

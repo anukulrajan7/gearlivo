@@ -19,6 +19,20 @@
     "@gearlivo/domain": "workspace:*"
   },
   "devDependencies": {
-    "@gearlivo/config": "workspace:*"
+    "@gearlivo/config": "workspace:*",
+    "react": "19.3.0",
+    "react-native": "0.89.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-native": "0.89.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
   }
 }

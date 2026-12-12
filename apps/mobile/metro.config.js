@@ -18,6 +18,11 @@ const config = {
   resolver: {
     nodeModulesPaths: [path.resolve(__dirname, 'node_modules'), path.resolve(repoRoot, 'node_modules')],
     unstable_enableSymlinks: true,
+    // One copy of react and react-native: shared packages must not bundle their own.
+    extraNodeModules: {
+      react: path.dirname(require.resolve('react/package.json')),
+      'react-native': path.dirname(require.resolve('react-native/package.json')),
+    },
   },
 };
 

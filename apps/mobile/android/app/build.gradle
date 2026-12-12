@@ -92,15 +92,22 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            def prop = { String name -> project.findProperty(name) ?: System.getenv(name) }
+            if (prop('GEARLIVO_UPLOAD_STORE_FILE')) {
+                storeFile file(prop('GEARLIVO_UPLOAD_STORE_FILE'))
+                storePassword prop('GEARLIVO_UPLOAD_STORE_PASSWORD')
+                keyAlias prop('GEARLIVO_UPLOAD_KEY_ALIAS')
+                keyPassword prop('GEARLIVO_UPLOAD_KEY_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
@@ -115,5 +122,14 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+def releaseSigningVars = ['GEARLIVO_UPLOAD_STORE_FILE', 'GEARLIVO_UPLOAD_STORE_PASSWORD', 'GEARLIVO_UPLOAD_KEY_ALIAS', 'GEARLIVO_UPLOAD_KEY_PASSWORD']
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.project == project && it.name.contains('Release') }
+    def missing = releaseSigningVars.findAll { !(project.findProperty(it) ?: System.getenv(it)) }
+    if (wantsRelease && !missing.isEmpty()) {
+        throw new GradleException("Release signing is not configured. Missing: ${missing.join(', ')}. Set them in ~/.gradle/gradle.properties or as environment variables. Release builds never use the debug keystore.")
     }
 }
