@@ -1,0 +1,9 @@
+{
+  "composite": "DataTable",
+  "platforms": ["web"],
+  "slots": ["Toolbar", "Header", "Row", "Cell", "Pagination", "Empty", "RowActions"],
+  "variants": {
+    "density": ["comfortable", "dense"],
+    "state": ["ready", "loading", "error"]
+  }
+}

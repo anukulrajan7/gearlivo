@@ -16,6 +16,7 @@ export interface RateLimits {
   credentialPerMinute: number;
   actorPerMinute: number;
   orgPerMinute: number;
+  invitePreviewPerMinute: number;
 }
 
 // Numbers live here once and cite their OPS Appendix B row (OPS-032). Both rows are still "Proposed".
@@ -23,6 +24,7 @@ export const defaultRateLimits: RateLimits = {
   credentialPerMinute: 240,
   actorPerMinute: 120, // RB-17
   orgPerMinute: 600, // RB-18
+  invitePreviewPerMinute: 30, // per client address, anonymous route (STD-SEC-18); no OPS row yet, so Proposed
 };
 
 interface EvalClient {

@@ -5,14 +5,14 @@ import type { JWK } from 'jose';
 import pg from 'pg';
 import { mintToken, openDevice } from '../src/device.ts';
 import type { Device } from '../src/device.ts';
-import { insertAsset, markers, orgA, orgB, seedOrg, userIdFor } from '../src/fixtures.ts';
+import { insertAsset, markers, orgA, orgB, scratchOrgs, seedOrg, userIdFor } from '../src/fixtures.ts';
 import { findStrings, foreignOrgRows, orgBStrings } from '../src/scan.ts';
 import { keyId } from '../src/stack.ts';
 
 const devices: Device[] = [];
 let admin: pg.Pool;
 
-const noRows = { organization: 0, member: 0, model: 0, asset_unit: 0, asset_event: 0, movement: 0, asset_financial: 0 };
+const noRows = { organization: 0, member: 0, model: 0, asset_unit: 0, asset_event: 0, movement: 0, asset_financial: 0, org_basics: 0, me: 0, invite: 0 };
 
 function track(device: Device): Device {
   devices.push(device);
@@ -71,19 +71,19 @@ describe('widening attempts', () => {
         connectionParams: { org_id: orgB, role: 'owner' },
       }),
     );
-    for (const stream of ['catalog', 'asset_cost', 'team', 'org_state']) {
+    for (const stream of ['catalog', 'asset_cost', 'team', 'org_state', 'org_basics', 'me', 'invites_owner']) {
       await device.db.syncStream(stream, { org_id: orgB, role: 'owner' }).subscribe();
     }
     await device.waitFor(async () => (await device.counts()).asset_unit === 2);
     await new Promise((resolve) => setTimeout(resolve, 3000));
-    expect(await device.counts()).toEqual({ organization: 1, member: 0, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0 });
+    expect(await device.counts()).toEqual({ organization: 1, member: 0, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0 });
     expect(await foreignOrgRows(device, orgA)).toEqual([]);
     expect(findStrings(device.rawBytes(), [...orgBStrings.filter((needle) => needle !== orgB), String(markers.orgA.costPaise)])).toEqual([]);
   });
 });
 
 describe('scope change within the token lifetime', () => {
-  const orgC = '00000000-0000-4000-8000-0000000000c3';
+  const orgC = scratchOrgs.tokens;
   const marker = { serial: 'SERIAL-ORGC-9WM', model: 'ModelOrgC-Marker', email: 'user-orgc@marker.test', costPaise: 5550001 };
   let modelC: string;
   let role: string | undefined = 'warehouse';
@@ -125,11 +125,12 @@ describe('scope change within the token lifetime', () => {
 
     role = 'technician';
     await device.reconnect();
-    await device.waitFor(async () => Object.values(await device.counts()).every((n) => n === 0));
+    const technicianRows = { ...noRows, org_basics: 1, me: 1 };
+    await device.waitFor(async () => JSON.stringify(await device.counts()) === JSON.stringify(technicianRows));
 
     await addAsset();
     await new Promise((resolve) => setTimeout(resolve, 3000));
-    expect(await device.counts()).toEqual(noRows);
+    expect(await device.counts()).toEqual(technicianRows);
   });
 
   it('CMT-028: after the membership is removed the token has no org_id, sync stops and the rows are gone', async () => {
@@ -188,12 +189,12 @@ describe('owner downgraded to operations', () => {
   }
 
   it('WSP-036: an owner downgraded to operations loses every member email from the table and the raw SQLite/WAL bytes', async () => {
-    const { after } = await downgradeOwner('00000000-0000-4000-8000-0000000000d4', 'orgd', 'D', true);
+    const { after } = await downgradeOwner(scratchOrgs.ownerDowngrade, 'orgd', 'D', true);
     expect(after).toEqual([]);
   });
 
   it('WSP-036: without secure_delete the downgraded emails stay in freed pages (why the SDK must set it)', async () => {
-    const { after } = await downgradeOwner('00000000-0000-4000-8000-0000000000e6', 'orge', 'E', false);
+    const { after } = await downgradeOwner(scratchOrgs.ownerStays, 'orge', 'E', false);
     expect(after.length).toBeGreaterThan(0);
   });
 });

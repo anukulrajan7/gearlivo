@@ -1,0 +1,23 @@
+{
+  "wsp.signin.title": "Gearlivo में साइन इन करें",
+  "wsp.signin.emailLabel": "काम का ईमेल",
+  "wsp.signin.send": "कोड भेजें",
+  "wsp.signin.sendLink": "साइन-इन लिंक भेजें",
+  "wsp.signin.note": "हम आपको 6 अंकों का कोड ईमेल करेंगे। पासवर्ड की ज़रूरत नहीं।",
+  "wsp.signin.needsInternet": "पहली बार साइन इन के लिए इंटरनेट चाहिए।",
+  "wsp.signin.tooMany": "बहुत ज़्यादा कोशिशें। {minutes, plural, one {# मिनट} other {# मिनट}} बाद फिर कोशिश करें।",
+  "wsp.code.title": "कोड डालें",
+  "wsp.code.checkEmail": "अपना ईमेल देखें",
+  "wsp.code.sentTo": "{email} पर भेजा गया",
+  "wsp.code.sentLinkTo": "हमने {email} पर साइन-इन लिंक और कोड भेजा है",
+  "wsp.code.openMail": "ईमेल ऐप खोलें",
+  "wsp.code.orType": "या कोड टाइप करें:",
+  "wsp.code.change": "बदलें",
+  "wsp.code.verify": "जाँचें",
+  "wsp.code.resendIn": "{seconds} सेकंड में फिर भेजें",
+  "wsp.code.resend": "कोड फिर भेजें",
+  "wsp.code.otherEmail": "दूसरा ईमेल इस्तेमाल करें",
+  "wsp.error.codeInvalid": "यह कोड सही नहीं है। ताज़ा ईमेल देखें या नया कोड मँगाएँ।",
+  "wsp.noWorkspace.body": "{email} के लिए कोई वर्कस्पेस नहीं है। अपने owner से इस ईमेल को invite करने को कहें।",
+  "wsp.profile.title": "प्रोफ़ाइल और सेशन"
+}

@@ -14,9 +14,19 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/utils@8.75.0'
   - '@typescript-eslint/visitor-keys@8.75.0'
   - typescript-eslint@8.75.0
+  - '@babel/core@7.29.19'
+  - '@babel/generator@7.29.19'
+  - '@babel/helpers@7.29.19'
+  - '@babel/parser@7.29.19'
+  - '@babel/runtime@7.29.19'
 
 allowBuilds:
   esbuild: true
   cpu-features: false
   protobufjs: false
   ssh2: false
+
+overrides:
+  react: 19.3.0
+  react-dom: 19.3.0
+  react-test-renderer: 19.3.0

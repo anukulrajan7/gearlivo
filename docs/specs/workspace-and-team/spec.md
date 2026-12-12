@@ -595,6 +595,15 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | `wsp.invite.invalid` | This invite is no longer valid. Ask your admin for a new one. | Neutral (WSP-012) | 80 | — |
 | `wsp.error.inviteEmailMismatch` | This invite was sent to {maskedEmail}. Sign in with that email to join. | Mismatch | 90 | `maskedEmail` |
 | `wsp.team.title` | Team | S06 | 15 | — |
+| `wsp.role.owner` | Owner | Role label (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.role.operations` | Operations | Role label (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.role.warehouse` | Warehouse | Role label (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.role.technician` | Technician | Role label (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.team.column.member` | Member | Table column header (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.team.column.role` | Role | Table column header (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.team.column.status` | Status | Table column header (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.team.status.active` | Active | Member status label (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.team.status.invited` | Invited | Member status label (added 2026-12-12, build: client slice 1) | 20 | — |
 | `wsp.team.invite` | Invite member | Primary | 20 | — |
 | `wsp.team.inviteHint` | Invite your warehouse, delivery and repair staff. Each sees only what their role needs. | First run | 110 | — |
 | `wsp.team.noMatch` | No members match these filters | Filtered empty | 40 | — |

@@ -1,0 +1,6 @@
+{
+  "composite": "OtpInput",
+  "platforms": ["mobile"],
+  "slots": ["Cell", "Error"],
+  "variants": {}
+}

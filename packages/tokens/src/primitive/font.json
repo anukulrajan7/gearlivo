@@ -1,0 +1,151 @@
+{
+  "scale": {
+    "font": {
+      "family": {
+        "$type": "fontFamily",
+        "sans": {
+          "$type": "fontFamily",
+          "$value": [
+            "Inter",
+            "Noto Sans Devanagari",
+            "Noto Sans Telugu",
+            "Noto Sans Tamil",
+            "Noto Sans Kannada",
+            "Noto Sans Bengali",
+            "system-ui",
+            "sans-serif"
+          ]
+        },
+        "mono": {
+          "$type": "fontFamily",
+          "$value": [
+            "JetBrains Mono",
+            "ui-monospace",
+            "monospace"
+          ]
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "regular": {
+          "$type": "fontWeight",
+          "$value": 400
+        },
+        "medium": {
+          "$type": "fontWeight",
+          "$value": 500
+        },
+        "semibold": {
+          "$type": "fontWeight",
+          "$value": 600
+        }
+      },
+      "size": {
+        "12": {
+          "$type": "dimension",
+          "$value": "12px"
+        },
+        "13": {
+          "$type": "dimension",
+          "$value": "13px"
+        },
+        "14": {
+          "$type": "dimension",
+          "$value": "14px"
+        },
+        "15": {
+          "$type": "dimension",
+          "$value": "15px"
+        },
+        "16": {
+          "$type": "dimension",
+          "$value": "16px"
+        },
+        "17": {
+          "$type": "dimension",
+          "$value": "17px"
+        },
+        "18": {
+          "$type": "dimension",
+          "$value": "18px"
+        },
+        "22": {
+          "$type": "dimension",
+          "$value": "22px"
+        },
+        "24": {
+          "$type": "dimension",
+          "$value": "24px"
+        },
+        "28": {
+          "$type": "dimension",
+          "$value": "28px"
+        },
+        "32": {
+          "$type": "dimension",
+          "$value": "32px"
+        },
+        "$type": "dimension"
+      },
+      "leading": {
+        "16": {
+          "$type": "dimension",
+          "$value": "16px"
+        },
+        "20": {
+          "$type": "dimension",
+          "$value": "20px"
+        },
+        "24": {
+          "$type": "dimension",
+          "$value": "24px"
+        },
+        "28": {
+          "$type": "dimension",
+          "$value": "28px"
+        },
+        "32": {
+          "$type": "dimension",
+          "$value": "32px"
+        },
+        "36": {
+          "$type": "dimension",
+          "$value": "36px"
+        },
+        "40": {
+          "$type": "dimension",
+          "$value": "40px"
+        },
+        "$type": "dimension"
+      },
+      "script": {
+        "$type": "number",
+        "$description": "Line-height multipliers per script, rounded up to a multiple of 4 (DS-040)",
+        "latin": {
+          "$type": "number",
+          "$value": 1.5
+        },
+        "devanagari": {
+          "$type": "number",
+          "$value": 1.6
+        },
+        "bengali": {
+          "$type": "number",
+          "$value": 1.6
+        },
+        "tamil": {
+          "$type": "number",
+          "$value": 1.6
+        },
+        "telugu": {
+          "$type": "number",
+          "$value": 1.7
+        },
+        "kannada": {
+          "$type": "number",
+          "$value": 1.7
+        }
+      }
+    }
+  }
+}

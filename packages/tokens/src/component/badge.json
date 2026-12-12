@@ -1,0 +1,12 @@
+{
+  "badge": {
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.xs}"
+    },
+    "icon-gap": {
+      "$type": "dimension",
+      "$value": "{space.half}"
+    }
+  }
+}

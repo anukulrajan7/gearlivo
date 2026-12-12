@@ -2,10 +2,25 @@
 
 - **Date:** 2026-10-30 (from file timestamps: app scaffold 15:35, last screenshot 16:12). Screenshots show device clock 4:05 to 4:11. Only this one session has evidence.
 - **Time spent:** unknown. The files span about 37 minutes (15:35 to 16:12), but that is not a measure of effort, and no time log exists.
-- **Overall:** NOT YET DECIDED (evidence incomplete). No iOS build or screenshot (iOS parked by the founder), no camera scan (the emulator has no usable camera), no real phone. Android release was run on an emulator on 2026-12-03, in two sessions.
+- **Overall:** DECIDED by the founder on 2026-12-12 on the Android emulator evidence below: **React Native Reusables + NativeWind on bare RN CLI** ships (see "Founder verdict"). Before that it read: NOT YET DECIDED (evidence incomplete). No iOS build or screenshot (iOS parked by the founder), no camera scan (the emulator has no usable camera), no real phone. Android release was run on an emulator on 2026-12-03, in two sessions.
 - **Done by:** unknown (no author recorded in the folder).
 
 The first version of this file came from existing evidence only. On 2026-12-03 the Android release APK was run on the emulator (AVD Pixel_9_Pro, Android 17 / API 37, 1280x2856) and the Android cells below were updated; those are marked **emulator**. In the first session the emulator was closed from outside twice. In the second session (same day, later) it stayed up for the whole run and was shut down by `adb emu kill` at the end. Code in the app is not counted as proof that it ran. iOS was parked by the founder: every iOS cell stays "Not tested". Second-session evidence: `evidence/25` to `evidence/47` (`NN-release-*.png`, `NN-debug-*.png`).
+
+## Founder verdict (2026-12-12)
+
+The founder accepted the Android-only evidence and chose the ADR-0015 mobile half: **React Native Reusables + NativeWind v4 (Tailwind 3) on bare RN CLI.** iOS stays parked. The fallback (NativeWind + thin wrappers over `@rn-primitives`) is not started.
+
+Workarounds from this spike that become build rules:
+
+1. Portals inside a native `Modal`: a nested `PortalHost`, with the host name passed to every portal component by React context (not by hand).
+2. Keep the `@rn-primitives/portal` CommonJS override in `metro.config.js`, with a comment saying why (without it every portal draws nothing).
+3. `darkMode: 'class'` in the NativeWind Tailwind config, and the React Navigation theme linked to the colour scheme.
+4. Back key: composites that open portal content inside a Modal handle `BackHandler` / `onRequestClose` so Back closes the open layer first.
+5. `Intl.PluralRules` and `Intl.RelativeTimeFormat` are polyfilled on Hermes (ADR-0016).
+6. The scan screen checks `useCameraDevice()` and shows the manual path when there is no camera.
+
+Not proven, carried as build-time checks (each is checked when the first composite that needs it is built, on the emulator, and recorded in that PR): verify-in-spike items 1 (components not added), 2 (oklch), 3 (NativeWind v5), 7 (toast), 8 (Storybook), 10 (Style Dictionary DTCG); S-7 camera scan and S-10 on a real 4 GB phone; all of iOS.
 
 ## Versions
 

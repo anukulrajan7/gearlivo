@@ -1,0 +1,8 @@
+{
+  "composite": "ScanSheet",
+  "platforms": ["mobile"],
+  "slots": ["Viewfinder", "Result", "Feedback", "Manual", "ManualReason", "Close"],
+  "variants": {
+    "mode": ["lookup", "single"]
+  }
+}

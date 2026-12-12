@@ -12,6 +12,7 @@ import type { CaptureEmail } from '../../src/modules/identity/auth/index.ts';
 import { createPostgresMemberships } from '../../src/modules/identity/auth/adapters/postgres-memberships.ts';
 import { createUnlimitedLimits, newInviteToken } from '../../src/modules/workspace/index.ts';
 import type { LimitsPort } from '../../src/modules/workspace/index.ts';
+import { sessionTokenFrom, webOrigin } from './session-cookie.ts';
 import { connectTestValkey } from './valkey.ts';
 
 export interface TestUser {
@@ -81,6 +82,7 @@ export async function createWorkspaceHarness(options: WorkspaceHarnessOptions = 
     authConfig: createAuthConfig({ secret: randomBytes(32).toString('hex'), baseUrl: 'http://localhost:3000', linkBaseUrl: 'https://app.example.test/auth/link' }),
     email,
     rateLimits: options.rateLimits,
+    corsOrigins: [webOrigin],
     memberships: createPostgresMemberships(db.app),
     workspace: { limits: options.limits ?? createUnlimitedLimits(), ids: { next: () => randomUUID() }, newInviteToken, inviteLinkBase: 'https://app.example.test/invite' },
   });
@@ -95,12 +97,12 @@ export async function createWorkspaceHarness(options: WorkspaceHarnessOptions = 
       expect(requested.status).toBe(200);
       const verified = await server.app.request('/auth/code/verify', {
         method: 'POST',
-        headers: json,
+        headers: { ...json, origin: webOrigin },
         body: JSON.stringify({ email: address, code: email.lastTo(address).code, platform: 'web', deviceId }),
       });
       expect(verified.status).toBe(200);
-      const session = (await verified.json()) as { sessionToken: string; user: { id: string } };
-      return { email: address, userId: session.user.id, sessionToken: session.sessionToken };
+      const session = (await verified.clone().json()) as { user: { id: string } };
+      return { email: address, userId: session.user.id, sessionToken: await sessionTokenFrom(verified) };
     },
     async mint(user) {
       const res = await server.app.request('/auth/token', { method: 'POST', headers: { authorization: `Bearer ${user.sessionToken}` } });

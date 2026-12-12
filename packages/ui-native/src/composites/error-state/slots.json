@@ -1,0 +1,8 @@
+{
+  "composite": "ErrorState",
+  "platforms": ["mobile"],
+  "slots": ["Icon", "Title", "Body", "Action", "Code"],
+  "variants": {
+    "variant": ["page", "inline"]
+  }
+}

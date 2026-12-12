@@ -7,13 +7,18 @@ import { createAuth } from './create-auth.ts';
 import type { AuthenticatedActor, AuthenticatedUser, EmailPort, MembershipLookup } from './ports.ts';
 import { createCodeRequestLimiter, createVerifyLimiter } from './rate-limit.ts';
 import { createAuthRoutes } from './routes.ts';
+import type { WebSessionConfig } from './routes.ts';
 import { createSessionStore } from './session-store.ts';
 import { createTokenVerifier } from './token-verifier.ts';
 
 export { authDefaults, createAuthConfig, parseAuthConfig } from './config.ts';
 export type { AuthConfig, SessionPlatform } from './config.ts';
+export type { WebSessionConfig } from './routes.ts';
+export { resolveClientIp } from './client-ip.ts';
 export { createCaptureEmail } from './adapters/capture-email.ts';
 export type { CaptureEmail } from './adapters/capture-email.ts';
+export { createMailpitEmail } from './adapters/mailpit-email.ts';
+export type { MailpitEmailOptions } from './adapters/mailpit-email.ts';
 export { createInMemoryMemberships } from './adapters/in-memory-memberships.ts';
 export type { InMemoryMemberships } from './adapters/in-memory-memberships.ts';
 export type { ActiveMembership, AuthenticatedActor, AuthenticatedUser, EmailPort, MembershipLookup, SignInEmail } from './ports.ts';
@@ -27,6 +32,8 @@ export interface AuthModuleDeps {
   clock?: Clock;
   /** Proxies we run in front of the API; 0 means x-forwarded-for is never trusted. */
   trustProxyHops?: number;
+  /** WEB_ORIGINS for the CSRF origin check and whether the web cookie is Secure (off only for local development). */
+  web?: WebSessionConfig;
 }
 
 export interface AuthModule {
@@ -70,7 +77,7 @@ export function createAuthModule(deps: AuthModuleDeps): AuthModule {
   }
 
   return {
-    routes: createAuthRoutes({ authLayer, sessions, limiter, verifyLimiter, trustProxyHops: deps.trustProxyHops ?? 0, email: deps.email, config: deps.config, clock }),
+    routes: createAuthRoutes({ authLayer, sessions, limiter, verifyLimiter, trustProxyHops: deps.trustProxyHops ?? 0, email: deps.email, config: deps.config, clock, web: deps.web ?? { origins: [], cookieSecure: true } }),
     async authenticate(request) {
       const claims = await verifiedClaims(request);
       if (!claims?.org_id || !claims.role) return null;

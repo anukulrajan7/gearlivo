@@ -12,7 +12,7 @@ WSP-006, 007, 009 to 016, 019, 020 to 026, 028 to 032, 038 to 041, 043, 045 to 0
 
 Screen (later) -> SDK (later) -> `POST /v1/commands/batch` (or `/account/commands` for `org.create` and `member.acceptInvite`) -> `defineCommand` rules -> `identity.*` tables -> `platform.outbox` (invite email) and `platform.audit_log` -> `platform.command_log`.
 
-Invite link token: 32 random bytes in the URL, SHA-256 hash in `identity.invite.token_hash`. Accepting calls the SECURITY DEFINER function `identity.accept_invite`.
+Invite link token: 32 random bytes in the URL, SHA-256 hash in `identity.invite_token.token_hash` (moved out of `identity.invite` by migration 0402 so the replicated invite table holds no secret; only the two SECURITY DEFINER functions read it). Accepting calls the SECURITY DEFINER function `identity.accept_invite`.
 
 ## 4. Where data lives
 

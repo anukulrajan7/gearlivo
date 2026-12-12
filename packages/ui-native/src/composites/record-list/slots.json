@@ -1,0 +1,15 @@
+{
+  "composite": "RecordList",
+  "platforms": ["mobile"],
+  "slots": ["Item", "Header", "Footer", "Empty", "SectionHeader"],
+  "slotProps": {
+    "Item": "renderItem",
+    "Header": "header",
+    "Footer": "footer",
+    "Empty": "empty",
+    "SectionHeader": "rows with kind header"
+  },
+  "variants": {
+    "variant": ["plain", "grouped"]
+  }
+}

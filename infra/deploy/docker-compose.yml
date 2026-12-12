@@ -1,0 +1,232 @@
+# Production stack for the single Mumbai VPS (ADR-0011, Amendment 1, founder decision H-27).
+# Only Caddy is exposed. Postgres, Valkey, PowerSync and the API live on the internal network.
+# Every container has a memory limit so Postgres keeps its share. The numbers assume an 8 GB host.
+#
+# First deploy: ./bootstrap.sh (migrates, sets role passwords, starts everything). See README.md.
+# Later deploys: IMAGE_TAG=<commit sha> docker compose build && docker compose up -d
+# The project name differs from the local dev stack (../docker-compose.yml, "gearlivo") so the two never share volumes.
+name: gearlivo-prod
+
+x-api: &api
+  # api-1 carries the build; api-2 reuses the tagged image so one `build` makes one image.
+  image: gearlivo/api:${IMAGE_TAG:-local}
+  pull_policy: never
+  restart: unless-stopped
+  # Explicit list, not env_file: the API never sees the Postgres superuser or replication passwords.
+  environment:
+    NODE_ENV: production
+    PORT: '3000'
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    # app_user only (STD-DB-10). TLS to Postgres is verified against the self-signed cert pg-certs-init wrote.
+    DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD:?set APP_USER_PASSWORD in .env}@postgres:5432/gearlivo?sslmode=verify-full&sslrootcert=/certs/server.crt
+    VALKEY_URL: redis://valkey:6379
+    # Caddy is the one proxy in front of the API, so x-forwarded-for is trusted one hop deep.
+    # Behind Cloudflare (or any second proxy) raise TRUST_PROXY_HOPS to 2.
+    TRUST_PROXY: 'true'
+    TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+    AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+    AUTH_BASE_URL: https://${DOMAIN_API:?set DOMAIN_API in .env}
+    AUTH_LINK_BASE_URL: ${AUTH_LINK_BASE_URL:?set AUTH_LINK_BASE_URL in .env}
+    INVITE_LINK_BASE: ${INVITE_LINK_BASE:?set INVITE_LINK_BASE in .env}
+    AUTH_JWT_LIFETIME_SECONDS: ${AUTH_JWT_LIFETIME_SECONDS:-300}
+    AUTH_CODE_LIFETIME_SECONDS: ${AUTH_CODE_LIFETIME_SECONDS:-600}
+    AUTH_CODE_REQUESTS_PER_HOUR: ${AUTH_CODE_REQUESTS_PER_HOUR:-5}
+    AUTH_WRONG_CODE_ATTEMPTS: ${AUTH_WRONG_CODE_ATTEMPTS:-5}
+    AUTH_SESSION_INACTIVITY_WEB_SECONDS: ${AUTH_SESSION_INACTIVITY_WEB_SECONDS:-604800}
+    AUTH_SESSION_INACTIVITY_MOBILE_SECONDS: ${AUTH_SESSION_INACTIVITY_MOBILE_SECONDS:-2592000}
+    AUTH_SESSION_CACHE_SECONDS: ${AUTH_SESSION_CACHE_SECONDS:-60}
+  volumes:
+    - pg-certs:/certs:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+    valkey:
+      condition: service_healthy
+  networks: [internal]
+  deploy:
+    resources:
+      limits:
+        memory: 512m
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: '20m'
+      max-file: '7'
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN_API: ${DOMAIN_API:?set DOMAIN_API in .env}
+      DOMAIN_SYNC: ${DOMAIN_SYNC:?set DOMAIN_SYNC in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api-1
+      - api-2
+    networks:
+      internal:
+        # PowerSync fetches the JWKS from the public API URL; the alias keeps that call on the internal network.
+        aliases:
+          - ${DOMAIN_API}
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    logging: *logging
+
+  api-1:
+    <<: *api
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+      target: api
+
+  api-2:
+    <<: *api
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    # Sessions cache and rate-limit counters, all with TTLs: evict only expiring keys when full.
+    command: ['valkey-server', '--maxmemory', '192mb', '--maxmemory-policy', 'volatile-lru', '--save', '']
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    logging: *logging
+
+  pg-certs-init:
+    # Writes a self-signed server certificate for Postgres once; later runs leave it alone.
+    # CN and SAN are the service name so clients can use sslmode=verify-full.
+    image: alpine:3.21
+    command:
+      - sh
+      - -ec
+      - |
+        if [ ! -f /certs/server.key ]; then
+          apk add --no-cache openssl > /dev/null
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
+            -subj /CN=postgres -addext subjectAltName=DNS:postgres \
+            -keyout /certs/server.key -out /certs/server.crt
+        fi
+        chown 999:999 /certs/server.key /certs/server.crt
+        chmod 600 /certs/server.key
+        chmod 644 /certs/server.crt
+    volumes:
+      - pg-certs:/certs
+    restart: 'no'
+    networks: [internal]
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/certs/server.crt
+      - -c
+      - ssl_key_file=/certs/server.key
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: gearlivo
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - pg-certs:/certs:ro
+    shm_size: 256m
+    depends_on:
+      pg-certs-init:
+        condition: service_completed_successfully
+    healthcheck:
+      # Over TCP on purpose: during first-boot initdb the image runs a socket-only server that pg_isready
+      # would otherwise report as ready before the real server listens.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d gearlivo']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+    logging: *logging
+
+  powersync:
+    image: journeyapps/powersync-service:1.29.1
+    restart: unless-stopped
+    command: ['start', '-r', 'unified']
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/powersync.yaml
+      # PowerSync substitutes only PS_* variables into its config (the !env tags in powersync.yaml).
+      PS_REPL_URI: postgresql://powersync_repl:${POWERSYNC_REPL_PASSWORD:?set POWERSYNC_REPL_PASSWORD in .env}@postgres:5432/gearlivo
+      PS_STORAGE_URI: postgresql://powersync_repl:${POWERSYNC_REPL_PASSWORD}@postgres:5432/gearlivo_powersync
+      PS_JWKS_URI: https://${DOMAIN_API}/auth/jwks
+      PS_AUDIENCE: https://${DOMAIN_API}
+    # PS_PG_CACERT, the PEM text of the Postgres certificate (PowerSync takes content, not a path).
+    # bootstrap.sh writes this file (mode 600); until then PowerSync cannot start, which is expected.
+    env_file:
+      - path: .env.powersync
+        required: false
+    volumes:
+      - ./powersync.yaml:/config/powersync.yaml:ro
+      - ../../packages/db/sync/sync-config.yaml:/config/sync-config.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging: *logging
+
+  migrator:
+    # One-shot: docker compose run --rm migrator. Runs as the Postgres superuser because 0001 creates roles.
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+      target: migrator
+    image: gearlivo/migrator:${IMAGE_TAG:-local}
+    profiles: [tools]
+    environment:
+      MIGRATOR_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/gearlivo?sslmode=verify-full&sslrootcert=/certs/server.crt
+    volumes:
+      - pg-certs:/certs:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks: [internal]
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  pg-certs:
+  caddy-data:
+  caddy-config:

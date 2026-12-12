@@ -20,6 +20,7 @@
   "devDependencies": {
     "@gearlivo/config": "workspace:*",
     "@gearlivo/db": "workspace:*",
+    "@gearlivo/domain": "workspace:*",
     "@types/pg": "8.23.1"
   }
 }

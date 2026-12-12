@@ -28,6 +28,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # Dev and e2e mail sink only. Never part of infra/deploy/. SMTP on 1025, web inbox on 8025.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - '127.0.0.1:11025:1025'
+      - '127.0.0.1:18025:8025'
+
   powersync:
     image: journeyapps/powersync-service:1.29.1
     depends_on:
@@ -36,7 +43,9 @@ services:
     command: ['start', '-r', 'unified']
     environment:
       POWERSYNC_CONFIG_PATH: /config/powersync.yaml
-      POWERSYNC_REPL_PASSWORD: ${POWERSYNC_REPL_PASSWORD:?set POWERSYNC_REPL_PASSWORD in .env}
+      # PowerSync substitutes only whole-value PS_* variables into powersync.yaml.
+      PS_REPL_URI: postgresql://powersync_repl:${POWERSYNC_REPL_PASSWORD:?set POWERSYNC_REPL_PASSWORD in .env}@postgres:5432/gearlivo
+      PS_STORAGE_URI: postgresql://powersync_repl:${POWERSYNC_REPL_PASSWORD}@postgres:5432/gearlivo_powersync
     volumes:
       - ./powersync/powersync.yaml:/config/powersync.yaml:ro
       - ../packages/db/sync/sync-config.yaml:/config/sync-config.yaml:ro

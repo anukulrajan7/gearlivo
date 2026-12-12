@@ -1,0 +1,450 @@
+{
+  "$description": "Declared foreground/background pairs (DS-005, DS-058, DS-061, DS-062, appendix A.6). text needs 4.5:1, ui needs 3:1, in light and dark. nav-marker has no pair on purpose (DS-061).",
+  "pairs": [
+    {
+      "fg": "success-foreground",
+      "bg": "success",
+      "kind": "text"
+    },
+    {
+      "fg": "success-subtle-foreground",
+      "bg": "success-subtle",
+      "kind": "text"
+    },
+    {
+      "fg": "success-icon",
+      "bg": "success-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "success-icon",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "success-icon",
+      "bg": "card",
+      "kind": "ui"
+    },
+    {
+      "fg": "success-icon",
+      "bg": "canvas",
+      "kind": "ui"
+    },
+    {
+      "fg": "success-icon",
+      "bg": "raised",
+      "kind": "ui"
+    },
+    {
+      "fg": "success-border",
+      "bg": "success-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "warning-foreground",
+      "bg": "warning",
+      "kind": "text"
+    },
+    {
+      "fg": "warning-subtle-foreground",
+      "bg": "warning-subtle",
+      "kind": "text"
+    },
+    {
+      "fg": "warning-icon",
+      "bg": "warning-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "warning-icon",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "warning-icon",
+      "bg": "card",
+      "kind": "ui"
+    },
+    {
+      "fg": "warning-icon",
+      "bg": "canvas",
+      "kind": "ui"
+    },
+    {
+      "fg": "warning-icon",
+      "bg": "raised",
+      "kind": "ui"
+    },
+    {
+      "fg": "warning-border",
+      "bg": "warning-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "danger-foreground",
+      "bg": "danger",
+      "kind": "text"
+    },
+    {
+      "fg": "danger-subtle-foreground",
+      "bg": "danger-subtle",
+      "kind": "text"
+    },
+    {
+      "fg": "danger-icon",
+      "bg": "danger-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "danger-icon",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "danger-icon",
+      "bg": "card",
+      "kind": "ui"
+    },
+    {
+      "fg": "danger-icon",
+      "bg": "canvas",
+      "kind": "ui"
+    },
+    {
+      "fg": "danger-icon",
+      "bg": "raised",
+      "kind": "ui"
+    },
+    {
+      "fg": "danger-border",
+      "bg": "danger-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "info-foreground",
+      "bg": "info",
+      "kind": "text"
+    },
+    {
+      "fg": "info-subtle-foreground",
+      "bg": "info-subtle",
+      "kind": "text"
+    },
+    {
+      "fg": "info-icon",
+      "bg": "info-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "info-icon",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "info-icon",
+      "bg": "card",
+      "kind": "ui"
+    },
+    {
+      "fg": "info-icon",
+      "bg": "canvas",
+      "kind": "ui"
+    },
+    {
+      "fg": "info-icon",
+      "bg": "raised",
+      "kind": "ui"
+    },
+    {
+      "fg": "info-border",
+      "bg": "info-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "neutral-foreground",
+      "bg": "neutral",
+      "kind": "text"
+    },
+    {
+      "fg": "neutral-subtle-foreground",
+      "bg": "neutral-subtle",
+      "kind": "text"
+    },
+    {
+      "fg": "neutral-icon",
+      "bg": "neutral-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "neutral-icon",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "neutral-icon",
+      "bg": "card",
+      "kind": "ui"
+    },
+    {
+      "fg": "neutral-icon",
+      "bg": "canvas",
+      "kind": "ui"
+    },
+    {
+      "fg": "neutral-icon",
+      "bg": "raised",
+      "kind": "ui"
+    },
+    {
+      "fg": "neutral-border",
+      "bg": "neutral-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "ai-foreground",
+      "bg": "ai",
+      "kind": "text"
+    },
+    {
+      "fg": "ai-subtle-foreground",
+      "bg": "ai-subtle",
+      "kind": "text"
+    },
+    {
+      "fg": "ai-icon",
+      "bg": "ai-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "ai-icon",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "ai-icon",
+      "bg": "card",
+      "kind": "ui"
+    },
+    {
+      "fg": "ai-icon",
+      "bg": "canvas",
+      "kind": "ui"
+    },
+    {
+      "fg": "ai-icon",
+      "bg": "raised",
+      "kind": "ui"
+    },
+    {
+      "fg": "ai-border",
+      "bg": "ai-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "card-foreground",
+      "bg": "card",
+      "kind": "text"
+    },
+    {
+      "fg": "popover-foreground",
+      "bg": "popover",
+      "kind": "text"
+    },
+    {
+      "fg": "accent-foreground",
+      "bg": "accent",
+      "kind": "text"
+    },
+    {
+      "fg": "secondary-foreground",
+      "bg": "secondary",
+      "kind": "text"
+    },
+    {
+      "fg": "muted-foreground",
+      "bg": "muted",
+      "kind": "text"
+    },
+    {
+      "fg": "primary-foreground",
+      "bg": "primary",
+      "kind": "text"
+    },
+    {
+      "fg": "primary-foreground",
+      "bg": "primary-hover",
+      "kind": "text"
+    },
+    {
+      "fg": "primary-foreground",
+      "bg": "primary-active",
+      "kind": "text"
+    },
+    {
+      "fg": "primary-subtle-foreground",
+      "bg": "primary-subtle",
+      "kind": "text"
+    },
+    {
+      "fg": "destructive-foreground",
+      "bg": "destructive",
+      "kind": "text"
+    },
+    {
+      "fg": "foreground",
+      "bg": "background",
+      "kind": "text"
+    },
+    {
+      "fg": "foreground",
+      "bg": "card",
+      "kind": "text"
+    },
+    {
+      "fg": "muted-foreground",
+      "bg": "background",
+      "kind": "text"
+    },
+    {
+      "fg": "muted-foreground",
+      "bg": "card",
+      "kind": "text"
+    },
+    {
+      "fg": "foreground-subtle",
+      "bg": "background",
+      "kind": "text"
+    },
+    {
+      "fg": "foreground-subtle",
+      "bg": "muted",
+      "kind": "text"
+    },
+    {
+      "fg": "foreground-subtle",
+      "bg": "card",
+      "kind": "text"
+    },
+    {
+      "fg": "link",
+      "bg": "background",
+      "kind": "text"
+    },
+    {
+      "fg": "link",
+      "bg": "card",
+      "kind": "text"
+    },
+    {
+      "fg": "link",
+      "bg": "muted",
+      "kind": "text"
+    },
+    {
+      "fg": "link",
+      "bg": "primary-subtle",
+      "kind": "text"
+    },
+    {
+      "fg": "primary",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "ring",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "ring",
+      "bg": "primary",
+      "kind": "ui"
+    },
+    {
+      "fg": "ring",
+      "bg": "card",
+      "kind": "ui"
+    },
+    {
+      "fg": "ring",
+      "bg": "muted",
+      "kind": "ui"
+    },
+    {
+      "fg": "ring",
+      "bg": "primary-subtle",
+      "kind": "ui"
+    },
+    {
+      "fg": "input",
+      "bg": "background",
+      "kind": "ui"
+    },
+    {
+      "fg": "input",
+      "bg": "card",
+      "kind": "ui"
+    },
+    {
+      "fg": "input",
+      "bg": "muted",
+      "kind": "ui"
+    },
+    {
+      "fg": "ai",
+      "bg": "background",
+      "kind": "text"
+    },
+    {
+      "fg": "foreground",
+      "bg": "canvas",
+      "kind": "text"
+    },
+    {
+      "fg": "muted-foreground",
+      "bg": "canvas",
+      "kind": "text"
+    },
+    {
+      "fg": "foreground",
+      "bg": "sunken",
+      "kind": "text"
+    },
+    {
+      "fg": "muted-foreground",
+      "bg": "sunken",
+      "kind": "text"
+    },
+    {
+      "fg": "foreground",
+      "bg": "raised",
+      "kind": "text"
+    },
+    {
+      "fg": "muted-foreground",
+      "bg": "raised",
+      "kind": "text"
+    },
+    {
+      "fg": "link",
+      "bg": "canvas",
+      "kind": "text"
+    },
+    {
+      "fg": "link",
+      "bg": "raised",
+      "kind": "text"
+    },
+    {
+      "fg": "ring",
+      "bg": "canvas",
+      "kind": "ui"
+    },
+    {
+      "fg": "ring",
+      "bg": "raised",
+      "kind": "ui"
+    }
+  ]
+}
