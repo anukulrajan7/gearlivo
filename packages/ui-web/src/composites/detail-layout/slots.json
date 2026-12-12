@@ -1,0 +1,8 @@
+{
+  "composite": "DetailLayout",
+  "platforms": ["web", "mobile"],
+  "slots": ["Header", "Main", "Side", "History", "Footer"],
+  "variants": {
+    "variant": ["two-pane", "stacked"]
+  }
+}

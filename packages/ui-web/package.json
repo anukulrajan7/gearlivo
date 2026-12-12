@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,11 +14,30 @@
   },
   "devDependencies": {
     "@gearlivo/config": "workspace:*",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
+    "jsdom": "31.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "peerDependencies": {
     "react": "19.3.0",
     "react-dom": "19.3.0"
+  },
+  "dependencies": {
+    "@gearlivo/i18n": "workspace:*",
+    "@gearlivo/tokens": "workspace:*",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "input-otp": "1.5.0",
+    "lucide-react": "1.91.0",
+    "radix-ui": "1.8.4",
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5"
   }
 }

@@ -1,0 +1,8 @@
+{
+  "composite": "EmptyState",
+  "platforms": ["web", "mobile", "link"],
+  "slots": ["Icon", "Title", "Body", "Action"],
+  "variants": {
+    "variant": ["first-run", "filtered", "all-clear", "blocked"]
+  }
+}

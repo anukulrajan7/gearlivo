@@ -1,0 +1,8 @@
+{
+  "composite": "OrgDate",
+  "platforms": ["web", "mobile", "link"],
+  "slots": ["Tz"],
+  "variants": {
+    "kind": ["date", "datetime"]
+  }
+}
