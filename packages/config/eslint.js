@@ -132,7 +132,7 @@ export const copyLintRules = {
     {
       mode: 'jsx-only',
       'jsx-attributes': {
-        exclude: ['className', 'styleName', 'style', 'type', 'key', 'id', 'width', 'height', 'data-.*', 'testID', 'role', 'accessibilityRole', 'href', 'src', 'name', 'htmlFor', 'variant', 'size', 'lang', 'dir', 'autoComplete', 'inputMode', 'keyboardType', 'fill', 'stroke', 'viewBox', 'd', 'to', 'slot', 'slots'],
+        exclude: ['className', 'styleName', 'style', 'type', 'key', 'id', 'width', 'height', 'data-.*', 'testID', 'role', 'accessibilityRole', 'href', 'src', 'name', 'htmlFor', 'variant', 'size', 'lang', 'dir', 'autoComplete', 'inputMode', 'keyboardType', 'fill', 'stroke', 'viewBox', 'd', 'to', 'slot', 'slots', 'copyKey', 'titleKey', 'bodyKey', 'actionKey', 'reasonKey', 'errorKey', 'labelKey'],
       },
     },
   ],

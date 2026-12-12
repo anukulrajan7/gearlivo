@@ -100,6 +100,13 @@ describe('copy lint', () => {
     expect(ids(await lint(copyLintRules, code))).toEqual([]);
   });
 
+  it('DS-039: copy-key props hold a literal key and pass, a plain title prop still fails', async () => {
+    const keyed = 'export const Sample = () => <X copyKey="a.b.c" titleKey="a.b" bodyKey="a.c" actionKey="a.d" reasonKey="a.e" errorKey="a.f" labelKey="a.g" />;';
+    expect(ids(await lint(copyLintRules, keyed))).toEqual([]);
+    const plain = 'export const Sample = () => <X title="Hello" />;';
+    expect(ids(await lint(copyLintRules, plain))).toContain('i18next/no-literal-string');
+  });
+
   it('DST-079: tracking-tight and uppercase on a copy-key element fail', async () => {
     const code = "export const Sample = () => <p className=\"tracking-wide uppercase text-sm\">{t('cat.s02.title')}</p>;";
     expect(ids(await lint(designLintRules, code)).filter((id) => id === 'gearlivo/no-copy-tracking-or-case')).toHaveLength(2);
