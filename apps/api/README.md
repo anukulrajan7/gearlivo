@@ -9,6 +9,8 @@ The Hono HTTP server.
 
 Run: `pnpm --filter @gearlivo/api dev`. Tests: `pnpm --filter @gearlivo/api test`.
 
+Container: `apps/api/Dockerfile` (build context is the repo root) has two targets, `api` (the esbuild bundle, non-root) and `migrator` (packages/db + tsx). The production stack that uses them is [`infra/deploy/`](../../infra/deploy/README.md).
+
 ## Command pipeline (task T1)
 
 Analogy: a post office counter. The clerk checks your ID, looks in the ledger for a parcel with the same number (replay), checks you may send it, checks the label, and only then walks to the back room (one transaction) to ship it and write the ledger line.

@@ -36,7 +36,9 @@ services:
     command: ['start', '-r', 'unified']
     environment:
       POWERSYNC_CONFIG_PATH: /config/powersync.yaml
-      POWERSYNC_REPL_PASSWORD: ${POWERSYNC_REPL_PASSWORD:?set POWERSYNC_REPL_PASSWORD in .env}
+      # PowerSync substitutes only whole-value PS_* variables into powersync.yaml.
+      PS_REPL_URI: postgresql://powersync_repl:${POWERSYNC_REPL_PASSWORD:?set POWERSYNC_REPL_PASSWORD in .env}@postgres:5432/gearlivo
+      PS_STORAGE_URI: postgresql://powersync_repl:${POWERSYNC_REPL_PASSWORD}@postgres:5432/gearlivo_powersync
     volumes:
       - ./powersync/powersync.yaml:/config/powersync.yaml:ro
       - ../packages/db/sync/sync-config.yaml:/config/sync-config.yaml:ro

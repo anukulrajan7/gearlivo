@@ -1,0 +1,19 @@
+# Build context for apps/api/Dockerfile is the repo root. Keep the context small and secret-free.
+.git
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+*.log
+.vitest
+.claude
+.agents
+.codex
+.delta
+docs
+spikes
+infra
+.env
+.env.*
+!.env.example

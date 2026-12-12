@@ -7,5 +7,7 @@ Local services for development: Postgres 17 (`wal_level=logical`), Valkey 8 and 
 - `powersync.yaml` sets `sslmode: disable` for local dev only. It must not ship; staging and production need TLS.
 - Passwords come from `.env` (copy `.env.example`). Never commit real values.
 
+Production (one Mumbai VPS, ADR-0011 Amendment 1): [`deploy/`](deploy/README.md). It has its own compose file, Caddy in front, TLS to Postgres and `TRUST_PROXY=true`; this file stays local-only.
+
 Run: `docker compose -f infra/docker-compose.yml --env-file .env up -d postgres valkey`.
 Then, as a superuser, run `MIGRATOR_DATABASE_URL=... pnpm --filter @gearlivo/db migrate` and set passwords on `app_user` and `powersync_repl` outside migrations.
