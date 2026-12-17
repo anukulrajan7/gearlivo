@@ -28,7 +28,7 @@ function sdkFor(h: ReturnType<typeof createHarness>): Sdk {
     verifyLink: () => Promise.resolve(true),
     signOut: () => Promise.resolve(),
   };
-  return { adapter: h.adapter, session, commands: h.client, statusBook: h.statusBook, uploader: h.uploader, flags: h.flags, clockOffset: h.clockOffset, now: () => h.clock.now().getTime() };
+  return { adapter: h.adapter, session, commands: h.client, statusBook: h.statusBook, uploader: h.uploader, flags: h.flags, clockOffset: h.clockOffset, account: { me: () => Promise.resolve({ kind: 'unavailable' }), invitePreview: () => Promise.resolve({ kind: 'unavailable' }), clientConfig: () => Promise.resolve({ kind: 'unavailable' }) }, now: () => h.clock.now().getTime(), signOut: () => Promise.resolve(), checkClientConfig: () => Promise.resolve() };
 }
 
 function wrapperFor(sdk: Sdk): (props: { children?: ReactNode }) => ReactNode {

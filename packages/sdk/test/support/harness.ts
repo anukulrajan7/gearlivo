@@ -122,7 +122,7 @@ export function stubSession(options: { userId?: string; refreshWorks?: boolean; 
   return session;
 }
 
-export const testRegistry = { 'test.effect.offline': 'offline-capable', 'model.create': 'online-only', 'org.create': 'online-only' } as const;
+export const testRegistry = { 'test.effect.offline': 'offline-capable', 'model.create': 'online-only', 'org.create': 'online-only', 'member.acceptInvite': 'online-only' } as const;
 
 export interface HarnessOptions {
   script?: readonly Scripted[];

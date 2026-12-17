@@ -6,3 +6,5 @@ export { createWebConnector, createWebCredentialPort } from './credentials.ts';
 export type { WebConnector, WebConnectorOptions } from './credentials.ts';
 export { deleteOpfsDatabase } from './opfs.ts';
 export { webSchema } from './schema.ts';
+export { createWebSdk } from './create-web-sdk.ts';
+export type { WebSdk, WebSdkOptions } from './create-web-sdk.ts';

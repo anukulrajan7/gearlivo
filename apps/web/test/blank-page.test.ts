@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { findThirdPartyFontHosts } from '@gearlivo/config/lint-rules';
 import { describe, expect, it } from 'vitest';
 
-const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const indexHtml = readFileSync(join(import.meta.dirname, '..', 'index.html'), 'utf8');
 
 describe('apps/web shell', () => {
   it('T0: index.html mounts the app on #root and shows no copy of its own', () => {

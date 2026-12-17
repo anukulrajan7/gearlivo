@@ -92,5 +92,12 @@
   "common.form.required": "Required",
   "common.form.optional": "Optional",
   "common.brand.logoAlt": "Gearlivo",
-  "common.locale.switcher": "Language"
+  "common.locale.switcher": "Language",
+  "common.form.error.required": "Fill in this field.",
+  "common.form.error.tooLong": "This is too long.",
+  "common.form.error.format": "Check the format of this field.",
+  "common.form.error.invalid": "Check this field.",
+  "common.error.badRequest": "We couldn't read that request. Try again.",
+  "common.error.payloadTooLarge": "That is too large to send.",
+  "common.error.internal": "Something went wrong on our side. Try again."
 }

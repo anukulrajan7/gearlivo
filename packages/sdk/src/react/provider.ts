@@ -1,5 +1,6 @@
 import { createContext, createElement, useContext } from 'react';
 import type { ReactNode } from 'react';
+import type { AccountApi } from '../core/account/account-api.ts';
 import type { AppFlags } from '../core/app-flags.ts';
 import type { Session } from '../core/auth/session.ts';
 import type { ClockOffset } from '../core/clock-offset.ts';
@@ -18,7 +19,12 @@ export interface Sdk {
   readonly uploader: Uploader;
   readonly flags: MutableStore<AppFlags>;
   readonly clockOffset: ClockOffset;
+  readonly account: AccountApi;
   readonly now: () => number;
+  // Ends the server session and deletes the local database (CMD-029). The session store reads signed-out afterwards.
+  signOut(): Promise<void>;
+  // Reads /client-config and raises the update-required flag when this build is below the minimum (SHL-OQ-03).
+  checkClientConfig(): Promise<void>;
 }
 
 const SdkContext = createContext<Sdk | undefined>(undefined);

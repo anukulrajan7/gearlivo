@@ -9,7 +9,7 @@ import { resultProbeFor } from '../probes.ts';
 import type { ProbeFor } from '../probes.ts';
 import type { MutableStore } from '../store.ts';
 import type { SyncAdapter } from '../sync-adapter.ts';
-import { buildEnvelope, problemFor, routeFor } from './envelope.ts';
+import { accountCommandTypes, buildEnvelope, problemFor, routeFor } from './envelope.ts';
 import { awaitRows } from './queue.ts';
 import { responseClass } from './response-class.ts';
 import type { StatusBook } from './status.ts';
@@ -143,7 +143,8 @@ export function createCommandClient(deps: CommandClientDeps): CommandClient {
       const kind = registry[type];
       if (kind !== 'online-only' && kind !== 'offline-capable') return { ok: false, reason: 'unknown-type' };
       // CMD-005: an online-only command is disabled while offline; it is never queued.
-      if (kind === 'online-only' && !deps.adapter.status().getSnapshot().connected) return { ok: false, reason: 'needs-connection' };
+      // org.create and member.acceptInvite run before the replica can connect (no organization yet), so replica connectivity says nothing about them; a dead network answers `network-error`.
+      if (kind === 'online-only' && !accountCommandTypes.includes(type) && !deps.adapter.status().getSnapshot().connected) return { ok: false, reason: 'needs-connection' };
       return { ok: true };
     },
     async submit(type, payload, options = {}) {
