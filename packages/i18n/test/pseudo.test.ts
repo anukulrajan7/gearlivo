@@ -48,4 +48,11 @@ describe('pseudoLocalise', () => {
   it('DST-052: apostrophes in English text do not break ICU parsing', () => {
     expect(() => parse(pseudoLocalise("That code isn't right."))).not.toThrow();
   });
+
+  it('DST-053: the padding can wrap, so a long message breaks across lines like real text', () => {
+    const longestRun = Object.values(english)
+      .flatMap((text) => pseudoLocalise(text).match(/~+/g) ?? [])
+      .reduce((max, run) => Math.max(max, run.length), 0);
+    expect(longestRun).toBeLessThanOrEqual(12);
+  });
 });

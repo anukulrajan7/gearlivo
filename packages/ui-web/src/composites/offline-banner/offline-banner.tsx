@@ -34,7 +34,7 @@ function OfflineBannerAction({ className, ...props }: ComponentProps<'button'>) 
   return (
     <button
       type="button"
-      className={cn('min-h-8 rounded-sm px-2 text-label underline outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', className)}
+      className={cn('min-h-8 rounded-sm px-2 text-label underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', className)}
       {...props}
     />
   );

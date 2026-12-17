@@ -94,7 +94,7 @@ export function StatusChip(props: StatusChipProps) {
       <span
         data-status-chip=""
         data-variant={variant}
-        className={cn('inline-flex w-fit items-center gap-2 rounded-xs px-2 min-h-8 text-label whitespace-nowrap', view.tone)}
+        className={cn('inline-flex w-fit max-w-full items-center gap-2 rounded-xs px-2 min-h-8 text-label', view.tone)}
       >
         <StatusChipIcon />
         <StatusChipLabel />
@@ -136,7 +136,7 @@ function StatusChipAction({ className, ...props }: ComponentProps<'button'>) {
   return (
     <button
       type="button"
-      className={cn('min-h-8 rounded-xs px-2 text-label underline outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', className)}
+      className={cn('min-h-8 rounded-xs px-2 text-label underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', className)}
       {...props}
     />
   );

@@ -20,6 +20,11 @@
       "dependsOn": ["^build"],
       "cache": false,
       "outputs": []
+    },
+    "test:gates": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "outputs": []
     }
   }
 }

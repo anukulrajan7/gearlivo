@@ -1,0 +1,30 @@
+{
+  "$comment": "DST-090 parity allowlist. Every entry names why the two platforms differ. An entry that no longer matches reality fails the check (stale allowlist).",
+  "webOnly": {
+    "DataTable": "Plan T5: manual DataTable is a web-only composite (DS-021); the phone uses RecordList.",
+    "DetailLayout": "Plan T5 builds it for web. The mobile version is not in T6's list (slice 1 has no mobile detail screen that needs it; the unit card is AssetCard).",
+    "RecordHeader": "Plan T5 builds it for web. T6 has no RecordHeader; the phone shows AssetCard (variant unit). Parity of Proof, Presence and Breadcrumb applies once a native RecordHeader exists (DST-090).",
+    "StaleLabel": "Plan T5 builds it for web. T6 has no StaleLabel in this slice; the phone sync pill and OfflineBanner carry staleness.",
+    "ActionTimeline": "Plan T5 builds the read-only timeline for web (DS-020, DS-071). T6 lists no mobile timeline in this slice."
+  },
+  "nativeOnly": {
+    "AssetCard": "Plan T6: unit card and row for the phone (CAT-S07). Web lists use DataTable.",
+    "LocaleSwitcher": "Plan T6: M only; office web is English (DS-051, H-33 3).",
+    "RecordList": "Plan T6: FlashList-based list for the phone. Web lists use DataTable.",
+    "ScanSheet": "Plan T6: camera scan is a phone feature (DS-075)."
+  },
+  "variantDifferences": [
+    {
+      "composite": "OfflineBanner",
+      "axis": "variant",
+      "nativeOnly": ["compact"],
+      "reason": "Plan T6: the phone banner is compact (SHL-S01); web OfflineBanner has app and inline."
+    },
+    {
+      "composite": "PrimaryActionBar",
+      "axis": "variant",
+      "webOnly": ["inline-top"],
+      "reason": "Plan T5: web has an inline-top bar for desktop; the phone bar is always sticky-bottom."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+@import '@gearlivo/ui-web/styles.css';
+@import './fonts.css';
+
+@source '../src';
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+}

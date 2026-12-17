@@ -12,13 +12,20 @@ const ACCENTS: Record<string, string> = {
 const GROWTH = 1.4;
 const PAD_RATIO = 0.45;
 const PAD = '~';
+const BREAK = '\u200b';
+const BREAK_EVERY = 6;
+
+// A zero-width space after every few pad characters lets the padding wrap like real words (DST-053).
+function padding(count: number): string {
+  return Array.from({ length: count }, (_, index) => (index % BREAK_EVERY === BREAK_EVERY - 1 ? PAD + BREAK : PAD)).join('');
+}
 
 function accent(text: string): string {
   return text.replace(/[A-Za-z]/g, (char) => ACCENTS[char] ?? char);
 }
 
 function expandLiteral(text: string): string {
-  return accent(text) + PAD.repeat(Math.ceil(text.length * PAD_RATIO));
+  return accent(text) + padding(Math.ceil(text.length * PAD_RATIO));
 }
 
 function transformOptions<K extends string>(options: Record<K, PluralOrSelectOption>): Record<K, PluralOrSelectOption> {
@@ -58,7 +65,7 @@ export function pseudoLocalise(message: string): string {
   const body = printAST(transform(parse(message)));
   const wrapped = `[${body}]`;
   const missing = Math.ceil(message.length * GROWTH) - wrapped.length;
-  return missing > 0 ? `[${body}${PAD.repeat(missing)}]` : wrapped;
+  return missing > 0 ? `[${body}${padding(missing)}]` : wrapped;
 }
 
 export function pseudoCatalogue(catalogue: Record<string, string>): Record<string, string> {

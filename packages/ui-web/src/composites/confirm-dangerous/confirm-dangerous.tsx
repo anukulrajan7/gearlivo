@@ -1,4 +1,4 @@
-import { createContext, use, useId } from 'react';
+import { createContext, use, useId, useRef } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../../lib/cn.ts';
 import { useT } from '../../lib/ui-context.tsx';
@@ -36,10 +36,23 @@ export interface ConfirmDangerousProps {
 // DS-029: Radix AlertDialog gives role=alertdialog, a focus trap, Esc to cancel and focus on Cancel first.
 function ConfirmDangerousRoot({ open, onOpenChange, onConfirm, needsConnection = false, children }: ConfirmDangerousProps) {
   const reasonId = useId();
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <ConfirmContext value={{ onConfirm, needsConnection, reasonId }}>
       <AlertDialog open={open} onOpenChange={onOpenChange}>
-        <AlertDialogContent className="flex flex-wrap items-center justify-end gap-2">{children}</AlertDialogContent>
+        <AlertDialogContent
+          className="flex flex-wrap items-center justify-end gap-2"
+          onOpenAutoFocus={() => {
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            if (opener.current === null) return;
+            event.preventDefault();
+            opener.current.focus();
+          }}
+        >
+          {children}
+        </AlertDialogContent>
       </AlertDialog>
     </ConfirmContext>
   );
