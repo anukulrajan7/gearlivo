@@ -9,12 +9,17 @@ import { AppProviders } from './app/providers.tsx';
 import { createAppRouter } from './app/router.ts';
 import './styles.css';
 
+// DST-077: a dev server (never a production build) renders the pseudo-locale when the page URL has ?lng=en-XA.
+function startLocale(): 'en-IN' | 'en-XA' {
+  return import.meta.env.DEV && new URLSearchParams(window.location.search).get('lng') === 'en-XA' ? 'en-XA' : 'en-IN';
+}
+
 // Plan section 7, point 13 (SHL-059): office web is English only, so the Hindi flag stays off.
 async function bootstrap(): Promise<void> {
   const container = document.getElementById('root');
   if (!container) throw new Error('index.html has no #root element');
   const env = readEnv();
-  const i18n = await createI18n({ locale: 'en-IN', hindiEnabled: false });
+  const i18n = await createI18n({ locale: startLocale(), hindiEnabled: false });
   const sdk = await createWebSdk({
     apiBaseUrl: env.apiBaseUrl,
     powerSyncUrl: env.powerSyncUrl,

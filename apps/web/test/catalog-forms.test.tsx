@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { availableId, modelId, newAssetId, newModelId, seedCatalog } from './catalog-seed.ts';
 import { axeViolations, createWorld, expectNoMissingKeys, stubOnline } from './harness.tsx';
 import type { World } from './harness.tsx';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   stubOnline(true);
   expectNoMissingKeys();
 });
@@ -160,6 +161,74 @@ describe('add and edit asset (CAT-S03)', () => {
     seedCatalog(world);
     world.open('/assets/30000000-0000-4000-8000-0000000000ff/edit');
     expect(await screen.findByRole('heading', { level: 1, name: "We can't find that." })).toBeInTheDocument();
+  });
+});
+
+describe('unsaved changes guard (CAT-S03)', () => {
+  const unsaved = 'You have unsaved changes. Leave this page?';
+
+  it('CTT-045: leaving a dirty form asks first and stays put when the person declines', async () => {
+    const user = userEvent.setup();
+    const world = await createWorld();
+    seedCatalog(world);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    world.open('/assets/new');
+    await screen.findByRole('heading', { level: 1, name: 'Add asset' });
+    await user.type(screen.getByRole('textbox', { name: /Serial number/ }), 'DIRTY-1');
+    void world.router?.navigate({ to: '/assets' });
+    await waitFor(() => {
+      expect(confirm).toHaveBeenCalledWith(unsaved);
+    });
+    expect(world.router?.state.location.pathname).toBe('/assets/new');
+  });
+
+  it('CTT-045: leaving a dirty form goes ahead when the person accepts', async () => {
+    const user = userEvent.setup();
+    const world = await createWorld();
+    seedCatalog(world);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    world.open('/assets/new');
+    await screen.findByRole('heading', { level: 1, name: 'Add asset' });
+    await user.type(screen.getByRole('textbox', { name: /Serial number/ }), 'DIRTY-2');
+    await world.router?.navigate({ to: '/assets' });
+    expect(confirm).toHaveBeenCalledWith(unsaved);
+    await waitFor(() => {
+      expect(world.router?.state.location.pathname).toBe('/assets');
+    });
+  });
+
+  it('CTT-045: a clean form leaves without a prompt', async () => {
+    const world = await createWorld();
+    seedCatalog(world);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    world.open('/assets/new');
+    await screen.findByRole('heading', { level: 1, name: 'Add asset' });
+    await world.router?.navigate({ to: '/assets' });
+    await waitFor(() => {
+      expect(world.router?.state.location.pathname).toBe('/assets');
+    });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('CTT-045: after a successful save the form opens the new asset without a prompt', async () => {
+    const user = userEvent.setup();
+    const world = await createWorld();
+    seedCatalog(world);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    world.server.commandResults['asset.create'] = { asset_id: newAssetId, row_version: 1 };
+    world.open('/assets/new');
+    await screen.findByRole('heading', { level: 1, name: 'Add asset' });
+    await pickModel(user);
+    await user.type(screen.getByRole('textbox', { name: /Serial number/ }), 'SAVED-1');
+    await user.click(screen.getByRole('button', { name: 'Save asset' }));
+    await waitFor(() => {
+      expect(sent(world)).toHaveLength(1);
+    });
+    world.adapter.upsertRow('asset_unit', { id: newAssetId, row_version: 1 });
+    await waitFor(() => {
+      expect(world.router?.state.location.pathname).toBe(`/assets/${newAssetId}`);
+    });
+    expect(confirm).not.toHaveBeenCalled();
   });
 });
 
