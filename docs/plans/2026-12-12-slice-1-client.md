@@ -1,5 +1,7 @@
 # Plan: first build slice, client side (Approved specs only)
 
+> **Status 2026-12-17:** T0 to T7, T9, T10, T11 and T14 are merged (PRs #10 to #14). The web half of T15 is done: the end-to-end web proof, the en-XA screen checks (DST-077 start), the `useBlocker` test (CTT-045) and the traceability check (`tests/e2e-web/traceability/`, deferred IDs listed with reasons). T8, T12 and T13 and the Maestro half of T15 are parked by founder decision. See [web-app explainer](../explainers/web-app.md).
+
 - **Date:** 2026-12-12
 - **Status:** Working plan. Written by a planning agent (opus). It is not a spec: requirement text lives in the specs.
 - **Specs in scope (Approved):** [app-shell](../specs/app-shell/spec.md) and [design-system](../specs/design-system/spec.md) (both 2026-12-12), plus the client halves of [commands-and-sync](../specs/commands-and-sync/spec.md), [workspace-and-team](../specs/workspace-and-team/spec.md) and [asset-catalog](../specs/asset-catalog/spec.md).

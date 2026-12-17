@@ -23,6 +23,8 @@ State of this app (client slice 1, T11): frame, guards, auth routes, the account
 - Copy is keys only (`t('shl.nav.home')`); the catalogues are in `packages/i18n/locales/en-IN`.
 - It imports packages only, never another app, never `react-native` and never the sync engine.
 
+Dev only: `?lng=en-XA` on any URL shows the pseudo-locale (text about 40% longer), read once at page load in `src/main.tsx` and ignored by production builds (DST-077).
+
 Pinned versions (2026-12-12): react and react-dom 19.3.0, @tanstack/react-router 1.171.0, @tanstack/router-plugin 1.170.1, vite 8.4.0 (the root pin), @vitejs/plugin-react 6.3.1.
 
 Run it: `pnpm --filter @gearlivo/web dev` (http://localhost:5173; the host must be `localhost` because the session cookie is SameSite=Strict, and the API needs `WEB_ORIGINS=http://localhost:5173`). Test it: `pnpm --filter @gearlivo/web test`. What tests cannot prove (real viewports, zoom, computed styles) is listed per requirement ID in [`DESIGN-REVIEW.md`](DESIGN-REVIEW.md).

@@ -29,8 +29,16 @@ Ports used: 3000 (API), 5173 (web), 3999 (ready), 15432, 16379, 18025, 11025, 18
 | `src/mailpit.ts` | Waits for the next sign-in email to an address and returns its code and magic link (Mailpit HTTP API). |
 | `src/database.ts` | Reads the invite link from `platform.outbox` as the superuser, and expires an invite. No sender relays invite emails yet (NTF-016), so the "emailed link" is the row the command wrote. |
 | `src/fixtures.ts` | `actor` (own browser context and unique email), `workspace` (an owner with a workspace, created through the pages), `joinWorkspace` (invite and accept through the pages), and the page helpers. |
-| `specs/*.e2e.ts` | One file per ID group: WST-074; WST-062, 036, 063; WST-011, 012; WST-037; WST-034; WST-039, 067. |
-| `test/*.test.ts` | Vitest unit tests for the helpers. `pnpm test` (and `turbo run test`) run only these and never start a browser. |
+| `src/overflow.ts` | The in-page check for sideways scroll and clipped text (same technique as `apps/workbench/gates/overflow.spec.ts`). |
+| `specs/*.e2e.ts` | One file per ID group: WST-074; WST-062, 036, 063; WST-011, 012; WST-037; WST-034; WST-039, 067; CTT-046, 047; the slice proof; DST-077. |
+| `traceability/` | `traceability.ts` (prints ID -> test file, design-review row or deferred), `in-ids.json` (the In IDs of the plan, section 1), `deferred.json` (IDs with no proof yet, each with a reason). |
+| `test/*.test.ts` | Vitest unit tests for the helpers and `traceability.test.ts`, which fails when an In ID has no test, no design-review row and no deferral. `pnpm test` (and `turbo run test`) run only these and never start a browser. |
+
+## The slice proof and the en-XA screens
+
+- `specs/slice-1-web-proof.e2e.ts` walks one path on the real stack: sign in, create workspace, add model and asset, list and detail, invite a warehouse member, the member accepts in a second browser context, the owner changes the role and then removes the member, the removed member's next page load lands on sign-in (WSP-015), the owner signs out and the OPFS database is gone (CMD-029, web half; the positive control is that OPFS holds files before sign-out). It uses `getByRole` only, apart from the helpers already in `src/fixtures.ts`.
+- `specs/dst-077-en-xa-screens.e2e.ts` opens each slice-1 screen with `?lng=en-XA` (a switch read in `apps/web/src/main.tsx` that only works on the dev server) at 1280 and 1024 px, fails on sideways page scroll or clipped text, and writes `snapshots/en-XA/<screen>-<width>.png`. These are artefacts to look at, not baselines: the data in them (business name, email, serial) differs per run, so the PNGs are git-ignored. The Hindi (`hi-IN`) snapshots wait for a locale switch on web (office web is English only, SHL-059).
+- `pnpm --filter @gearlivo/e2e-web-tests traceability` prints the requirement table. Add an ID to a test title, or to a row of `apps/web/DESIGN-REVIEW.md`, to prove it; add it to `traceability/deferred.json` with a reason to defer it.
 
 ## What the specs do not prove
 

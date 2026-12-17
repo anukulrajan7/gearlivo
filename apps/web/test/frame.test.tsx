@@ -86,6 +86,15 @@ describe('app frame: landmarks, focus and title (SHL-S03)', () => {
     expect(within(drawer).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
   });
 
+  it('SHT-017: the frame has no bell, inbox, chat, mention or activity-feed control and no such route in the sidebar', async () => {
+    const world = await createWorld();
+    const view = await home(world);
+    const banned = /notification|inbox|chat|mention|activity|\bfeed\b|\bbell\b/i;
+    const names = [...screen.getAllByRole('link'), ...screen.getAllByRole('button')].map((element) => element.getAttribute('aria-label') ?? element.textContent);
+    expect(names.filter((name) => banned.test(name))).toEqual([]);
+    expect(view.container.querySelectorAll('[data-notification], [data-inbox], [data-chat]')).toHaveLength(0);
+  });
+
   it('SHT-078: moving between routes keeps the sidebar and top bar mounted and replaces only the main content', async () => {
     const world = await createWorld();
     await home(world);

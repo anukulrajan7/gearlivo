@@ -13,7 +13,7 @@ Parts of requirement IDs that jsdom cannot prove. Tick each in a real browser (o
 | DST-046 | Measured boxes: every interactive element is at least 32 px high (inline text links excepted) and the primary action of a `PrimaryActionBar` at least 48 px. (Vitest only checks the `h-12` class of the sign-in primary.) |
 | DST-050 | At 200% browser zoom the frame, sign-in, create workspace, invite and account pages show no clipped text and every action stays reachable. |
 | DST-058 | The GSTIN field rule (error on the 15th character) belongs to the first screen with a GSTIN field, not this slice. |
-| DS-073 | The logo is the ink artwork on light and the `-dark` file in dark theme: horizontal 20 px in the expanded sidebar, mark 24 px in the rail and narrow top bar, stacked 48 px above sign-in and create workspace. |
+| DS-073, SHT-077 | The logo is the ink artwork on light and the `-dark` file in dark theme: horizontal 20 px in the expanded sidebar, mark 24 px in the rail and narrow top bar, stacked 48 px above sign-in and create workspace. |
 
 ## Catalog screens (asset list, asset detail, add and edit asset, models)
 

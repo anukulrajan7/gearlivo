@@ -43,3 +43,6 @@ storybook-static/
 # Playwright output
 test-results/
 playwright-report/
+
+# e2e en-XA screenshots (DST-077): artefacts, the data in them differs per run
+tests/e2e-web/snapshots/en-XA/*.png
