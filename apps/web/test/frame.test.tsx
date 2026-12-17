@@ -166,7 +166,7 @@ describe('app frame: guards and not-available pages', () => {
     const world = await createWorld();
     const real = world.i18n.t;
     vi.spyOn(world.i18n, 't').mockImplementation((key, values) => {
-      if (key === 'shl.assets.empty') throw new Error('boom SELECT secret FROM asset');
+      if (key === 'cat.list.search') throw new Error('boom SELECT secret FROM asset');
       return real(key, values);
     });
     const view = world.open('/assets');

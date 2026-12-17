@@ -14,3 +14,17 @@ Parts of requirement IDs that jsdom cannot prove. Tick each in a real browser (o
 | DST-050 | At 200% browser zoom the frame, sign-in, create workspace, invite and account pages show no clipped text and every action stays reachable. |
 | DST-058 | The GSTIN field rule (error on the 15th character) belongs to the first screen with a GSTIN field, not this slice. |
 | DS-073 | The logo is the ink artwork on light and the `-dark` file in dark theme: horizontal 20 px in the expanded sidebar, mark 24 px in the rail and narrow top bar, stacked 48 px above sign-in and create workspace. |
+
+## Catalog screens (asset list, asset detail, add and edit asset, models)
+
+| ID | Check by eye or in Playwright |
+|---|---|
+| CTT-046 | On the list, the detail header and the add form, every state and grade badge shows an icon and words; grayscale screenshots still tell Available, Out, In repair, Lost and Retired apart. The list does not repeat the badge colour as the only cue for a retired row. |
+| CTT-047 | Type a serial that exists: the warning line under the field appears without moving the Save button, the field keeps focus, and a screen reader announces it once (polite, not on every keystroke after the first). |
+| CTT-048 | Keyboard only: Tab reaches search, each filter, Show retired, a table sort button, a row link, paging, then the page action. On detail, Tab reaches Edit, Retire, Mark lost; Escape closes a dialog and focus returns to the button that opened it. |
+| CTT-049 | Sign in as each role and compare to the matrix: owner and operations see Add asset and Models; warehouse sees Models read-only; technician sees the list and detail of assigned units only and no Models link. Operations has no Financial section and no Retire. |
+| CTT-050 | At 1536, 1280 and 1024 px the list and detail are centred at 1440 px; at 800 px the list table scrolls inside its wrapper and the page does not; the detail goes to one column below lg with state, where, next step, financial, details, history in that order (DST-014). |
+| CMD-005 | Turn the network off: Add asset, Save asset, Save model, Retire, Mark lost and Mark found keep their place, stay focusable and say "Needs connection" in words; the list and detail stay readable with "This may be out of date". |
+| CMD-006 | After Retire, Mark lost or Mark found the page says "Saving…" and then the lifecycle line once the row arrives; there is no flash of the old state in between. |
+| DST-014 | At 200% text size the detail header, state badges and action buttons wrap and nothing clips; the primary action stays reachable. |
+| CAT-033, CAT-045 (deferred) | Derived-label filter (`label=`, `reservedWithinDays=`), derived chips and `StaleLabel` wait for the rental-golden-path replica data. Until then a link with `label=` shows the unfiltered list. Added 2026-12-17 (T11 review). |

@@ -8,6 +8,8 @@ import type { Failure } from './errors.ts';
 export interface Action {
   readonly handle: CommandHandle;
   readonly pending: boolean;
+  // CMD-006 and CMD-014: true from submit until the replica holds the result row, not only while the request is in flight.
+  readonly saving: boolean;
   readonly failure: Failure | undefined;
   run(payload: unknown): Promise<SubmitOutcome>;
   clear(): void;
@@ -44,5 +46,5 @@ export function useAction(type: string): Action {
     setFailure(undefined);
   }
 
-  return { handle, pending, failure, run, clear };
+  return { handle, pending, saving: pending || handle.state?.status === 'pending', failure, run, clear };
 }

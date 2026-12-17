@@ -1,4 +1,4 @@
-import { canDo } from '@gearlivo/sdk';
+import { canDo, canSeeEntry } from '@gearlivo/sdk';
 import type { PermissionKey } from '@gearlivo/sdk';
 import type { AppContext } from './app-context.ts';
 import { ForbiddenError } from './errors.ts';
@@ -11,4 +11,9 @@ export function safeRedirect(target: string | undefined): string | undefined {
 // SHL-018: the guard is UX only (ADR-0006); the server stays the authority. It reads the same can() as useCan().
 export function requireCan(context: AppContext, permission: PermissionKey): void {
   if (!canDo(context.sdk.session.store.getSnapshot().role, permission)) throw new ForbiddenError();
+}
+
+// For a screen a scoped role also opens: the technician's `asset.read` is "assigned", so the replica holds only their assets and the screen is scoped by sync.
+export function requireCanSee(context: AppContext, permission: PermissionKey): void {
+  if (!canSeeEntry(context.sdk.session.store.getSnapshot().role, permission)) throw new ForbiddenError();
 }

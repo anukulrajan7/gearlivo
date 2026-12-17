@@ -18,7 +18,8 @@ import { parseRetryAfter } from './uploader.ts';
 
 export type SubmitOutcome =
   | { readonly kind: 'queued'; readonly commandId: string }
-  | { readonly kind: 'committed'; readonly commandId: string }
+  // `result` is what the server returned for the command (for example the new asset_id); the screen still waits for the replica row (CMD-014).
+  | { readonly kind: 'committed'; readonly commandId: string; readonly result?: Readonly<Record<string, unknown>> }
   | { readonly kind: 'rejected'; readonly commandId: string; readonly problem: Problem }
   | { readonly kind: 'needs-connection' }
   | { readonly kind: 'not-signed-in' }
@@ -134,7 +135,7 @@ export function createCommandClient(deps: CommandClientDeps): CommandClient {
       }
       deps.statusBook.apply(commandId, { kind: 'committed' });
       waitForRows(commandId, type, item.result);
-      return { kind: 'committed', commandId };
+      return { kind: 'committed', commandId, result: item.result };
     }
   }
 

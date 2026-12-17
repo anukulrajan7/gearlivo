@@ -1,3 +1,4 @@
+import { normalizeSerial } from '@gearlivo/domain';
 import type { AssetState } from '@gearlivo/domain';
 import { hasAnyKey, parseScanInput } from '../scan-input.ts';
 import type { SqlParam } from '../sync-adapter.ts';
@@ -25,6 +26,8 @@ const sortSql: Record<AssetSortKey, (d: 'ASC' | 'DESC') => string> = {
 
 export interface AssetListFilters {
   readonly states?: readonly AssetState[];
+  // CAT-033: retired units stay hidden unless asked. An explicit `states` filter wins, so a Home tile for retired still works.
+  readonly excludeRetired?: boolean;
   readonly category?: string;
   readonly modelId?: string;
   readonly grade?: string;
@@ -42,12 +45,19 @@ function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
-export function assetListQuery(filters: AssetListFilters): Query {
+interface Clauses {
+  readonly where: readonly string[];
+  readonly params: readonly SqlParam[];
+}
+
+function filterClauses(filters: AssetListFilters): Clauses {
   const where: string[] = [];
   const params: SqlParam[] = [];
   if (filters.states && filters.states.length > 0) {
     where.push(`a.state IN (${filters.states.map(() => '?').join(', ')})`);
     params.push(...filters.states);
+  } else if (filters.excludeRetired) {
+    where.push("a.state <> 'retired'");
   }
   if (filters.category) {
     where.push('m.category = ?');
@@ -84,17 +94,71 @@ export function assetListQuery(filters: AssetListFilters): Query {
     params.push(`%${escaped}%`, `%${escaped}%`);
     where.push(`(${clauses.join(' OR ')})`);
   }
+  return { where, params };
+}
+
+function whereSql(clauses: Clauses): string {
+  return clauses.where.length > 0 ? ` WHERE ${clauses.where.join(' AND ')}` : '';
+}
+
+export function assetListQuery(filters: AssetListFilters): Query {
+  const clauses = filterClauses(filters);
   const orderBy = sortSql[filters.sort ?? 'business_id'](filters.direction === 'desc' ? 'DESC' : 'ASC');
   const limit = Math.max(1, Math.min(filters.limit ?? 50, 500));
-  params.push(limit, Math.max(0, filters.offset ?? 0));
   return {
-    sql: `SELECT ${assetColumns} ${assetFrom}${where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
-    params,
+    sql: `SELECT ${assetColumns} ${assetFrom}${whereSql(clauses)} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
+    params: [...clauses.params, limit, Math.max(0, filters.offset ?? 0)],
   };
 }
 
+// The row total behind a page: the same filters as the list, without sort, limit or offset (CAT-032).
+export function assetCountQuery(filters: AssetListFilters): Query {
+  const clauses = filterClauses(filters);
+  return { sql: `SELECT COUNT(*) AS total ${assetFrom}${whereSql(clauses)}`, params: clauses.params };
+}
+
+// CAT-013: the model's own specs ride along so the detail can flag a unit whose snapshot differs. CAT-035: custody is the latest movement.
 export function assetDetailQuery(assetId: string): Query {
-  return { sql: `SELECT ${assetColumns}, a.specs, a.extra_specs, a.retire_reason, a.lost_note ${assetFrom} WHERE a.id = ? LIMIT 1`, params: [assetId] };
+  return {
+    sql: `SELECT ${assetColumns}, a.specs, a.extra_specs, a.retire_reason, a.lost_note, a.state_before_lost, a.grade_verified_at,
+  (SELECT mv.occurred_at FROM movement mv WHERE mv.asset_id = a.id ORDER BY mv.seq DESC LIMIT 1) AS custody_since,
+  m.specs AS model_specs, m.extra_specs AS model_extra_specs, m.required_accessories AS model_required_accessories
+  ${assetFrom} WHERE a.id = ? LIMIT 1`,
+    params: [assetId],
+  };
+}
+
+// CAT-037: purchase cost is its own table and syncs to the owner only, so the row is simply absent for everyone else.
+export function assetCostQuery(assetId: string): Query {
+  return { sql: 'SELECT id, purchase_cost_paise FROM asset_financial WHERE asset_id = ? LIMIT 1', params: [assetId] };
+}
+
+// CAT-036: typed events and movements in one list, newest first. A movement sorts above the event written in the same instant, so the
+// first custody reads above "Added to the fleet". Actor names come from the synced member rows; a role that does not sync them gets null.
+export function assetHistoryQuery(assetId: string): Query {
+  return {
+    sql: `SELECT 'event' AS source, e.id AS id, e.seq AS seq, e.kind AS kind, e.occurred_at AS occurred_at, e.before AS before, e.after AS after,
+  NULL AS custody_type, NULL AS method,
+  (SELECT mb.display_name FROM member mb WHERE mb.user_id = e.actor_id ORDER BY (mb.status = 'active') DESC LIMIT 1) AS actor_name
+  FROM asset_event e
+  WHERE e.subject_type = 'asset' AND e.subject_id = ?
+UNION ALL
+SELECT 'movement' AS source, v.id AS id, v.seq AS seq, NULL AS kind, v.occurred_at AS occurred_at, NULL AS before, NULL AS after,
+  v.to_custody_type AS custody_type, v.method AS method,
+  (SELECT mb.display_name FROM member mb WHERE mb.user_id = v.actor_id ORDER BY (mb.status = 'active') DESC LIMIT 1) AS actor_name
+  FROM movement v
+  WHERE v.asset_id = ?
+ORDER BY occurred_at DESC, source DESC, seq DESC`,
+    params: [assetId, assetId],
+  };
+}
+
+// CAT-046: the typed serial is normalised the same way the server does it (CAT-009), then looked up among the units that are not retired.
+// A value that cannot be a serial yet (under 3 characters) gets a query that finds nothing.
+export function serialClashQuery(serial: string): Query {
+  const normalized = normalizeSerial(serial);
+  if (!normalized.ok) return { sql: 'SELECT id, business_id FROM asset_unit WHERE 0 LIMIT 1', params: [] };
+  return { sql: "SELECT id, business_id FROM asset_unit WHERE serial_key = ? AND state <> 'retired' LIMIT 1", params: [normalized.value.key] };
 }
 
 // CAT-028: every interpretation of the input in one query. selectAssetByScanInput picks by precedence.

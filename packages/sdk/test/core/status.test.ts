@@ -31,6 +31,7 @@ describe('commands: status machine', () => {
     const outcome = await h.client.submit('model.create', { name: 'x' });
     expect(outcome.kind).toBe('committed');
     if (outcome.kind !== 'committed') return;
+    expect(outcome.result).toEqual({ model_id: 'm1', row_version: 1 });
     expect(h.statusBook.get(outcome.commandId)?.status).toBe('pending');
     h.adapter.upsertRow('model', { id: 'm1' });
     await h.client.idle();
