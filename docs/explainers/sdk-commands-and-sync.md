@@ -141,3 +141,10 @@ Tests: unit `packages/sdk/test/web/*.test.ts` (fake database, node). Real browse
 
 Docs: PowerSync web SDK https://docs.powersync.com/client-sdk-references/javascript-web **[unverified: page not fetched; VFS names and open options read from `@powersync/web` 2.7.2 `lib/db/adapters/options.d.ts` and `wa-sqlite/vfs.d.ts`]**. Vite settings (`optimizeDeps.exclude`, ES workers) follow the package README's Vite pointer. Versions: `@powersync/web` 2.7.2, `@powersync/common` 2.5.1, `@journeyapps/wa-sqlite` 2.0.11 (npm `latest` on 2026-12-12), `@playwright/test` 1.66.0, `vite` 8.4.0.
 
+## 9. Client-sync harness, asset search and replica indexes (T9)
+
+`tests/client-sync` runs the SDK core against the real stack with no browser: Testcontainers start Postgres, Valkey, Mailpit and the PowerSync service; the API runs in the test process; a node adapter (`@powersync/node`, test-only, never in `packages/`) implements `SyncAdapter` over the shipping replica schema. Every simulated device gets its own SQLite file, because PowerSync locks sync per file name inside one process. Details and the test table are in `tests/client-sync/README.md`.
+
+- **Search (CAT-033):** `assetListQuery` matches the business ID by prefix, the serial by prefix, the serial by suffix only when the trimmed search is 3 or more characters, and the model name and make by substring. Tags are not searched here; scan input resolves them (CTT-029). SQLite `LIKE` is case-insensitive. `%`, `_` and `\` in the text are escaped.
+- **Replica indexes** (`packages/sdk/src/web/schema.ts`: model, business ID, state, public code, serial key, tag key, event by subject and seq, movement by asset and seq): they speed up equality filters, scan lookups and the "latest movement" custody sub-query. They do not speed up search: `LIKE` with a leading `%`, or on a case-insensitive match, cannot use a BINARY index, so search is a scan of the replica.
+- **Timing:** the p95 assertions (scan under 300 ms, first page under 100 ms) run only with `PERF=1`; without it the results are still checked and only the two timing assertions are skipped.

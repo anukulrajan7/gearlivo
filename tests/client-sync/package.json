@@ -8,7 +8,22 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@gearlivo/contracts": "workspace:*",
+    "@gearlivo/db": "workspace:*",
+    "@gearlivo/domain": "workspace:*",
+    "@gearlivo/sdk": "workspace:*",
+    "@hono/node-server": "2.1.11",
+    "@powersync/common": "2.5.1",
+    "@powersync/node": "1.4.1",
+    "@testcontainers/postgresql": "12.2.2",
+    "better-sqlite3": "13.2.0",
+    "iovalkey": "0.4.0",
+    "pg": "8.23.1",
+    "testcontainers": "12.2.2"
+  },
   "devDependencies": {
-    "@gearlivo/config": "workspace:*"
+    "@gearlivo/config": "workspace:*",
+    "@types/pg": "8.23.1"
   }
 }

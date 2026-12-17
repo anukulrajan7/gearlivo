@@ -71,9 +71,18 @@ export function assetListQuery(filters: AssetListFilters): Query {
   }
   const search = filters.search?.trim();
   if (search) {
-    const like = `%${escapeLike(search)}%`;
-    where.push("(a.business_id LIKE ? ESCAPE '\\' OR a.serial LIKE ? ESCAPE '\\' OR a.asset_tag LIKE ? ESCAPE '\\' OR m.name LIKE ? ESCAPE '\\' OR m.make LIKE ? ESCAPE '\\')");
-    params.push(like, like, like, like, like);
+    const escaped = escapeLike(search);
+    // CAT-033: business ID by prefix, serial by prefix, or by suffix when the search is 3+ characters, make and model by substring.
+    // SQLite LIKE is case-insensitive and cannot use the BINARY indexes, so search is a scan; the equality filters above use the indexes.
+    const clauses = ["a.business_id LIKE ? ESCAPE '\\'", "a.serial LIKE ? ESCAPE '\\'"];
+    params.push(`${escaped}%`, `${escaped}%`);
+    if (Array.from(search).length >= 3) {
+      clauses.push("a.serial LIKE ? ESCAPE '\\'");
+      params.push(`%${escaped}`);
+    }
+    clauses.push("m.name LIKE ? ESCAPE '\\'", "m.make LIKE ? ESCAPE '\\'");
+    params.push(`%${escaped}%`, `%${escaped}%`);
+    where.push(`(${clauses.join(' OR ')})`);
   }
   const orderBy = sortSql[filters.sort ?? 'business_id'](filters.direction === 'desc' ? 'DESC' : 'ASC');
   const limit = Math.max(1, Math.min(filters.limit ?? 50, 500));
