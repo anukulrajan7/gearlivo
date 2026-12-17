@@ -34,9 +34,14 @@ const seeds: Record<string, (org: string, n: number) => { sql: string; values: u
     values: [org, `seed-${String(n)}@example.test`],
   }),
   'identity.invite': (org, n) => ({
-    sql: `INSERT INTO identity.invite (org_id, email, role, token_hash, invited_by, expires_at)
-          VALUES ($1::uuid, $2, 'technician', encode(sha256(convert_to($1::uuid::text || $3::text, 'UTF8')), 'hex'), $4, now() + interval '7 days')`,
-    values: [org, `invitee-${String(n)}@example.test`, String(n), actor],
+    sql: `INSERT INTO identity.invite (org_id, id, email, role, invited_by, expires_at)
+          VALUES ($1::uuid, md5($1::text || $4::text)::uuid, $2, 'technician', $3, now() + interval '7 days')`,
+    values: [org, `invitee-${String(n)}@example.test`, actor, String(n)],
+  }),
+  'identity.invite_token': (org, n) => ({
+    sql: `INSERT INTO identity.invite_token (org_id, invite_id, token_hash)
+          VALUES ($1::uuid, md5($1::text || $2::text)::uuid, encode(sha256(convert_to($1::text || $2::text, 'UTF8')), 'hex'))`,
+    values: [org, String(n)],
   }),
   'identity.approval_policy': (org, n) => ({
     sql: `INSERT INTO identity.approval_policy (org_id, version, points, created_by) VALUES ($1, $2, '{}'::jsonb, $3)`,

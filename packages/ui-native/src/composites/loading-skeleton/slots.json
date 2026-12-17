@@ -1,0 +1,8 @@
+{
+  "composite": "LoadingSkeleton",
+  "platforms": ["mobile"],
+  "slots": [],
+  "variants": {
+    "shape": ["line", "card", "row", "badge"]
+  }
+}

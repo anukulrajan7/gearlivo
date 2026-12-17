@@ -1,0 +1,8 @@
+{
+  "composite": "ActionTimeline",
+  "platforms": ["web", "mobile", "link"],
+  "slots": ["Event", "Empty", "LoadMore"],
+  "variants": {
+    "variant": ["full", "compact", "custody"]
+  }
+}

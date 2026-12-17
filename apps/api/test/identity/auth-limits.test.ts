@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createHarness, post, sharedInfra } from './harness.ts';
+import { webOrigin } from '../support/session-cookie.ts';
+import { createHarness, post as postJson, sharedInfra } from './harness.ts';
 import type { Harness } from './harness.ts';
 import type { Problem } from '../../src/problem.ts';
 
 let h: Harness | undefined;
+
+const post = (harness: Harness, path: string, body: unknown, headers: Record<string, string> = {}) => postJson(harness, path, body, { origin: webOrigin, ...headers });
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -57,7 +60,7 @@ describe('client address for the session row (TEL-011, STD-API-25)', () => {
     const { code } = harness.email.lastTo('a@example.com');
     const res = await harness.app.request(
       '/auth/code/verify',
-      { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ email: 'a@example.com', code, ...platform }) },
+      { method: 'POST', headers: { 'content-type': 'application/json', origin: webOrigin, ...headers }, body: JSON.stringify({ email: 'a@example.com', code, ...platform }) },
       env,
     );
     expect(res.status).toBe(200);

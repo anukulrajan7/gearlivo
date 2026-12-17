@@ -1,0 +1,8 @@
+{
+  "composite": "RecordHeader",
+  "platforms": ["web", "mobile"],
+  "slots": ["Title", "Identifier", "State", "Custodian", "Meta", "Queued", "Actions", "Breadcrumb", "Proof", "Presence"],
+  "variants": {
+    "variant": ["asset", "rental", "action", "customer"]
+  }
+}

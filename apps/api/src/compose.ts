@@ -3,12 +3,13 @@ import type pg from 'pg';
 import { can, payloadHash } from '@gearlivo/domain';
 import type { Clock } from '@gearlivo/domain';
 import { commandRegistry } from '@gearlivo/contracts';
+import type { ClientConfig } from '@gearlivo/contracts';
 import { createApp } from './app.ts';
 import { createLogger } from './logger.ts';
 import type { Logger } from './logger.ts';
-import { createAuthModule } from './modules/identity/auth/index.ts';
+import { createAuthModule, resolveClientIp } from './modules/identity/auth/index.ts';
 import type { AuthConfig, AuthModule, EmailPort, MembershipLookup } from './modules/identity/auth/index.ts';
-import { createLiveRoleAuthenticator, createWorkspaceCommands, loadOrgSettings, registerUserCommandRoute } from './modules/workspace/index.ts';
+import { createLiveRoleAuthenticator, createWorkspaceCommands, loadOrgSettings, registerAccountReadRoutes, registerUserCommandRoute } from './modules/workspace/index.ts';
 import type { WorkspaceDeps } from './modules/workspace/index.ts';
 import { createCommandBook } from './pipeline/command-book.ts';
 import type { CommandBook } from './pipeline/command-book.ts';
@@ -33,6 +34,9 @@ export interface ServerDeps {
   rateLimits?: PipelineDeps['rateLimits'];
   /** Proxies we run in front of the API (TRUST_PROXY). 0 or absent: x-forwarded-for is never trusted (TEL-011). */
   trustProxyHops?: number;
+  /** Whether the web session cookie carries Secure. Off only for local development (WEB_COOKIE_SECURE). */
+  webCookieSecure?: boolean;
+  clientConfig?: ClientConfig;
 }
 
 export interface ServerApp {
@@ -45,7 +49,7 @@ export interface ServerApp {
 export function buildServerApp(deps: ServerDeps): ServerApp {
   const clock = deps.clock ?? { now: () => new Date() };
   const logger = deps.logger ?? createLogger();
-  const auth = createAuthModule({ databaseUrl: deps.databaseUrl, valkey: deps.valkey, email: deps.email, memberships: deps.memberships, config: deps.authConfig, clock, trustProxyHops: deps.trustProxyHops ?? 0 });
+  const auth = createAuthModule({ databaseUrl: deps.databaseUrl, valkey: deps.valkey, email: deps.email, memberships: deps.memberships, config: deps.authConfig, clock, trustProxyHops: deps.trustProxyHops ?? 0, web: { origins: deps.corsOrigins ?? [], cookieSecure: deps.webCookieSecure ?? true } });
   const workspace = deps.workspace ? createWorkspaceCommands({ ...deps.workspace, sessions: auth }) : undefined;
   const book = deps.book ?? createCommandBook(commandRegistry, [...(workspace?.staff ?? []), ...(deps.extraCommands ?? [])]);
   const baseAuthenticator = { authenticate: (request: Request) => auth.authenticate(request) };
@@ -61,7 +65,7 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
     rateLimits: deps.rateLimits,
     corsOrigins: deps.corsOrigins,
   };
-  const app = createApp({ logger, pipeline, authRoutes: auth.routes });
+  const app = createApp({ logger, pipeline, authRoutes: auth.routes, ...(deps.clientConfig ? { clientConfig: deps.clientConfig } : {}) });
   if (workspace && deps.workspace) {
     registerUserCommandRoute(app, {
       pool: deps.pool,
@@ -70,6 +74,14 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
       ids: deps.workspace.ids,
       commands: workspace.user,
       authenticateUser: (request) => auth.authenticateUser(request),
+      rateLimiter: pipeline.rateLimiter,
+      rateLimits: deps.rateLimits,
+      logger,
+    });
+    registerAccountReadRoutes(app, {
+      pool: deps.pool,
+      authenticateUser: (request) => auth.authenticateUser(request),
+      clientIp: (c) => resolveClientIp(c, deps.trustProxyHops ?? 0),
       rateLimiter: pipeline.rateLimiter,
       rateLimits: deps.rateLimits,
       logger,

@@ -1,5 +1,10 @@
 import { defineConfig, globalIgnores } from 'eslint/config';
+import i18nextPlugin from 'eslint-plugin-i18next';
 import tseslint from 'typescript-eslint';
+import { findThirdPartyFontHosts, gearlivoPlugin } from './lint-rules.js';
+
+export { findThirdPartyFontHosts, gearlivoPlugin };
+export const i18nPlugin = i18nextPlugin;
 
 export const domainForbiddenImports = [
   {
@@ -33,12 +38,146 @@ export const domainRules = {
   'no-restricted-syntax': ['error', ...domainRestrictedSyntax],
 };
 
-export function createConfig(tsconfigRootDir, options = {}) {
-  const { domain = false, noConsole = true } = options;
-  return defineConfig(
-    globalIgnores(['**/dist/**', '**/node_modules/**', '**/fixtures/**', '**/.turbo/**', '**/coverage/**']),
+const syncEngineImports = [
+  '@powersync/*',
+  'wa-sqlite',
+  '@journeyapps/wa-sqlite',
+  '@op-engineering/op-sqlite',
+  'react-native-keychain',
+  'expo-secure-store',
+  'hono/client',
+  'drizzle-orm',
+  'drizzle-orm/*',
+  '@gearlivo/db',
+];
+
+const iconLibraryImports = [
+  'react-icons',
+  'react-icons/*',
+  '@heroicons/*',
+  '@radix-ui/react-icons',
+  '@expo/vector-icons',
+  '@expo/vector-icons/*',
+  'react-native-vector-icons',
+  'react-native-vector-icons/*',
+  '@tabler/icons',
+  '@tabler/icons-*',
+  '@fortawesome/*',
+  '@mui/icons-material',
+  '@mui/icons-material/*',
+  '@phosphor-icons/*',
+  'phosphor-react',
+  'phosphor-react-native',
+  'react-feather',
+  'iconoir-react',
+  '@iconify/*',
+];
+
+const noNetworkGlobals = [
+  { name: 'fetch', message: 'STD-SDK-01: UI never calls fetch. Data comes from packages/sdk hooks.' },
+  { name: 'XMLHttpRequest', message: 'STD-SDK-01: UI never calls XMLHttpRequest. Data comes from packages/sdk hooks.' },
+  { name: 'WebSocket', message: 'STD-SDK-01: UI never opens a WebSocket. Data comes from packages/sdk hooks.' },
+];
+
+const noNetworkProperties = ['window', 'globalThis', 'self'].map((object) => ({
+  object,
+  property: 'fetch',
+  message: 'STD-SDK-01: UI never calls fetch. Data comes from packages/sdk hooks.',
+}));
+
+function restrictedImports(extra) {
+  return [
+    'error',
     {
-      files: ['**/*.ts'],
+      patterns: [
+        { group: syncEngineImports, message: 'STD-SDK-01 / CMT-033: only packages/sdk/src/{web,native} import the sync engine, SQL or the Hono client.' },
+        ...extra,
+      ],
+    },
+  ];
+}
+
+export const appRules = {
+  'no-restricted-globals': ['error', ...noNetworkGlobals],
+  'no-restricted-properties': ['error', ...noNetworkProperties],
+  'no-restricted-imports': restrictedImports([]),
+};
+
+export const uiPackageRules = {
+  'no-restricted-globals': ['error', ...noNetworkGlobals],
+  'no-restricted-properties': ['error', ...noNetworkProperties],
+  'no-restricted-imports': restrictedImports([
+    { group: ['@gearlivo/sdk', '@gearlivo/sdk/*', '@gearlivo/domain', '@gearlivo/domain/*'], message: 'DST-060 / STD-WEB-17 / STD-RN-16: composites are presentational. Only tokens, i18n and contracts types.' },
+  ]),
+};
+
+const iconImportRestriction = {
+  group: iconLibraryImports,
+  message: 'DS-041 / DST-055: icons come from lucide-react or lucide-react-native only.',
+};
+
+export const designLintRules = {
+  'gearlivo/spacing-grid': 'error',
+  'gearlivo/no-raw-colour': 'error',
+  'gearlivo/lucide-icon-a11y': 'error',
+  'gearlivo/no-overlap-names': 'error',
+  'gearlivo/no-copy-tracking-or-case': 'error',
+  'gearlivo/no-third-party-font-host': 'error',
+  'no-restricted-imports': ['error', { patterns: [iconImportRestriction] }],
+};
+
+export const copyLintRules = {
+  'i18next/no-literal-string': [
+    'error',
+    {
+      mode: 'jsx-only',
+      'jsx-attributes': {
+        exclude: ['className', 'styleName', 'style', 'type', 'key', 'id', 'width', 'height', 'data-.*', 'testID', 'role', 'accessibilityRole', 'href', 'src', 'name', 'htmlFor', 'variant', 'size', 'lang', 'dir', 'autoComplete', 'inputMode', 'keyboardType', 'fill', 'stroke', 'viewBox', 'd', 'to', 'slot', 'slots', 'copyKey', 'titleKey', 'bodyKey', 'actionKey', 'reasonKey', 'errorKey', 'labelKey'],
+      },
+    },
+  ],
+};
+
+export const fieldCopyRules = { 'gearlivo/no-task-word': 'warn' };
+
+function mergeRestrictedImports(...entries) {
+  return ['error', { patterns: entries.flatMap((entry) => entry[1].patterns) }];
+}
+
+function layerConfig(layer, field) {
+  if (!layer) return [];
+  const boundary = layer === 'ui' ? uiPackageRules : appRules;
+  const designFiles = ['src/**/*.{ts,tsx}'];
+  const designIgnores = ['**/*.test.{ts,tsx}', '**/test/**'];
+  return [
+    {
+      files: designFiles,
+      ignores: designIgnores,
+      plugins: { gearlivo: gearlivoPlugin },
+      rules: {
+        ...boundary,
+        ...designLintRules,
+        'no-restricted-imports': mergeRestrictedImports(boundary['no-restricted-imports'], designLintRules['no-restricted-imports']),
+      },
+    },
+    {
+      files: designFiles,
+      ignores: ['**/*.test.{ts,tsx}', '**/test/**', '**/*.stories.{ts,tsx}'],
+      plugins: { i18next: i18nextPlugin },
+      rules: copyLintRules,
+    },
+    ...(field
+      ? [{ files: designFiles, ignores: ['**/*.test.{ts,tsx}', '**/test/**'], plugins: { gearlivo: gearlivoPlugin }, rules: fieldCopyRules }]
+      : []),
+  ];
+}
+
+export function createConfig(tsconfigRootDir, options = {}) {
+  const { domain = false, noConsole = true, layer = undefined, field = false } = options;
+  return defineConfig(
+    globalIgnores(['**/dist/**', '**/node_modules/**', '**/fixtures/**', '**/.turbo/**', '**/coverage/**', '**/*.gen.ts', '**/storybook-static/**']),
+    {
+      files: ['**/*.{ts,tsx}'],
       extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
       languageOptions: {
         parserOptions: { projectService: true, tsconfigRootDir },
@@ -54,6 +193,7 @@ export function createConfig(tsconfigRootDir, options = {}) {
         ...(domain ? domainRules : {}),
       },
     },
+    ...layerConfig(layer, field),
     {
       files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
       extends: [tseslint.configs.disableTypeChecked],

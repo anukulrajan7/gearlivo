@@ -1,0 +1,8 @@
+{
+  "composite": "DisabledReason",
+  "platforms": ["web", "mobile", "link"],
+  "slots": ["Target", "Text"],
+  "variants": {
+    "variant": ["inline", "summary"]
+  }
+}

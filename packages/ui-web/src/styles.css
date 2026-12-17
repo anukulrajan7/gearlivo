@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@gearlivo/tokens/css/tokens.css';
+@import '@gearlivo/tokens/tailwind/theme.css';
+
+@source '.';

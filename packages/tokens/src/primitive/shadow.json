@@ -1,0 +1,19 @@
+{
+  "scale": {
+    "shadow": {
+      "$type": "shadow",
+      "none": {
+        "$type": "string",
+        "$value": "none"
+      },
+      "popover": {
+        "$type": "string",
+        "$value": "0 4px 16px rgb(0 0 0 / 0.08)"
+      },
+      "dialog": {
+        "$type": "string",
+        "$value": "0 16px 48px rgb(0 0 0 / 0.16)"
+      }
+    }
+  }
+}

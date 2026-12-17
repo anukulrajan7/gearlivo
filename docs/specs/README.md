@@ -30,8 +30,8 @@ Status values: `Planned` (not written yet) · `Outline` · `Draft` · `Reviewed`
 | # | Spec | Req / test prefix | Wave | Status |
 |---|---|---|---|---|
 | 1 | [commands-and-sync](commands-and-sync/spec.md) | `CMD` / `CMT` | 1 ✓ | **Approved** (2026-10-30) |
-| 2 | [design-system](design-system/spec.md) | `DS` / `DST` | 1 ✓ | Draft (blocked only by the spike `spikes/rn-reusables-cli/`; ADR-0015 and ADR-0016 are Accepted, 2026-12-01) |
-| 3 | [app-shell](app-shell/spec.md) | `SHL` / `SHT` | 1 ✓ | Draft |
+| 2 | [design-system](design-system/spec.md) | `DS` / `DST` | 1 ✓ | Approved (founder, 2026-12-12; spike verdict RNR + NativeWind, Android) |
+| 3 | [app-shell](app-shell/spec.md) | `SHL` / `SHT` | 1 ✓ | Approved (founder, 2026-12-12) |
 | 4 | [workspace-and-team](workspace-and-team/spec.md) | `WSP` / `WST` | 2 ✓ | **Approved** (2026-10-30) |
 | 5 | [asset-catalog](asset-catalog/spec.md) | `CAT` / `CTT` | 2 ✓ | **Approved** (2026-10-30) |
 | 6 | [customers](customers/spec.md) | `CUR` / `CUT` | 2 ✓ | Draft |

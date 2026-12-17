@@ -14,6 +14,8 @@ export { transitionOrgLifecycle } from './lifecycle.ts';
 export { loadOrgSettings } from './org-settings.ts';
 export type { LimitCheck, LimitKey, LimitsPort, LimitVerdict, SessionRevoker, WorkspaceDeps } from './ports.ts';
 export { gateClasses } from './shared.ts';
+export { registerAccountReadRoutes } from './account-reads.ts';
+export type { AccountReadDeps } from './account-reads.ts';
 export { registerUserCommandRoute } from './user-commands.ts';
 export type { UserCommandDeps } from './user-commands.ts';
 

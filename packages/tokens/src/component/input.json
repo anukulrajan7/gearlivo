@@ -1,0 +1,18 @@
+{
+  "input": {
+    "height": {
+      "md": {
+        "$type": "dimension",
+        "$value": "{size.control.md}"
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": "{size.control.lg}"
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.sm}"
+    }
+  }
+}

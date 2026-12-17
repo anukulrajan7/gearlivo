@@ -1,0 +1,6 @@
+{
+  "extends": "@gearlivo/config/tsconfig.base.json",
+  "include": [
+    "src"
+  ]
+}

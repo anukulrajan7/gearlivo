@@ -1,0 +1,30 @@
+# PowerSync Service config for production (infra/deploy/docker-compose.yml).
+# Values come from PS_* environment variables set by compose. PowerSync resolves a `!env` tag only as a
+# whole value and only for variables prefixed PS_ (docs.powersync.com, self-hosting/installation/powersync-service-setup).
+# Allowed sslmode values are verify-full, verify-ca and disable; `cacert` is the PEM text, not a path, so
+# bootstrap.sh copies the self-signed Postgres certificate from the pg-certs volume into .env as PS_PG_CACERT.
+replication:
+  connections:
+    - type: postgresql
+      uri: !env PS_REPL_URI
+      sslmode: verify-full
+      cacert: !env PS_PG_CACERT
+
+storage:
+  type: postgresql
+  uri: !env PS_STORAGE_URI
+  sslmode: verify-full
+  cacert: !env PS_PG_CACERT
+
+port: 8080
+
+sync_config:
+  path: /config/sync-config.yaml
+
+client_auth:
+  jwks_uri: !env PS_JWKS_URI
+  audience:
+    - !env PS_AUDIENCE
+
+telemetry:
+  disable_telemetry_sharing: true

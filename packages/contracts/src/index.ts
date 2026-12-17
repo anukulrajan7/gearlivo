@@ -49,3 +49,5 @@ export {
   workingHoursSchema,
 } from './workspace.ts';
 export type { ApprovalPolicyPoints, OrgCreateInput } from './workspace.ts';
+export { accountMeSchema, clientConfigSchema, invitePreviewSchema } from './account.ts';
+export type { AccountMe, ClientConfig, InvitePreview } from './account.ts';

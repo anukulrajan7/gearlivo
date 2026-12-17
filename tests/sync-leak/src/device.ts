@@ -7,7 +7,7 @@ import { importJWK, SignJWT } from 'jose';
 import type { JWK } from 'jose';
 import { issuer, keyId } from './stack.ts';
 
-export const syncedTables = ['organization', 'member', 'model', 'asset_unit', 'asset_event', 'movement', 'asset_financial'] as const;
+export const syncedTables = ['organization', 'member', 'model', 'asset_unit', 'asset_event', 'movement', 'asset_financial', 'org_basics', 'me', 'invite'] as const;
 export type SyncedTable = (typeof syncedTables)[number];
 
 const columns: Record<SyncedTable, string[]> = {
@@ -18,6 +18,9 @@ const columns: Record<SyncedTable, string[]> = {
   asset_event: ['org_id', 'seq', 'subject_type', 'subject_id', 'kind', 'actor_id', 'command_id', 'occurred_at', 'before', 'after'],
   movement: ['org_id', 'seq', 'asset_id', 'from_custody_type', 'to_custody_type', 'method', 'actor_id', 'command_id', 'occurred_at'],
   asset_financial: ['org_id', 'asset_id', 'purchase_cost_paise', 'updated_at'],
+  org_basics: ['org_id', 'name', 'timezone', 'lifecycle_state'],
+  me: ['org_id', 'user_id', 'display_name', 'preferred_locale', 'role'],
+  invite: ['org_id', 'email', 'role', 'invited_by', 'expires_at', 'resend_count', 'created_at'],
 };
 
 const schema = new Schema({

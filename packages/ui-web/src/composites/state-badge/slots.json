@@ -1,0 +1,10 @@
+{
+  "composite": "StateBadge",
+  "platforms": ["web", "mobile", "link"],
+  "slots": ["Icon", "Label"],
+  "variants": {
+    "appearance": ["quiet", "subtle", "solid", "outline"],
+    "context": ["row", "header"],
+    "size": ["sm", "md"]
+  }
+}

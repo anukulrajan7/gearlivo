@@ -1,4 +1,4 @@
-import { orgB, markers } from './fixtures.ts';
+import { orgB, markers, inviteEmailFor, inviteHashFor } from './fixtures.ts';
 import type { Device } from './device.ts';
 import { syncedTables } from './device.ts';
 
@@ -9,7 +9,19 @@ export const orgBStrings = [
   orgB,
   String(markers.orgB.costPaise),
   String(markers.orgB.costPaise + 1),
+  inviteEmailFor('orgb'),
+  inviteHashFor('orgb'),
+  inviteEmailFor('orgb', 'expired'),
+  inviteHashFor('orgb', 'expired'),
 ];
+
+export function inviteSecrets(name: string): string[] {
+  return [inviteHashFor(name), inviteHashFor(name, 'revoked'), inviteHashFor(name, 'accepted'), inviteHashFor(name, 'expired'), 'token_hash'];
+}
+
+export function inviteNonPending(name: string): string[] {
+  return [inviteEmailFor(name, 'revoked'), inviteEmailFor(name, 'accepted')];
+}
 
 export const orgACostStrings = [String(markers.orgA.costPaise), String(markers.orgA.costPaise + 1)];
 

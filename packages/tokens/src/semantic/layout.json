@@ -1,0 +1,198 @@
+{
+  "space": {
+    "1": {
+      "$type": "dimension",
+      "$value": "{scale.space.1}"
+    },
+    "2": {
+      "$type": "dimension",
+      "$value": "{scale.space.2}"
+    },
+    "3": {
+      "$type": "dimension",
+      "$value": "{scale.space.3}"
+    },
+    "4": {
+      "$type": "dimension",
+      "$value": "{scale.space.4}"
+    },
+    "5": {
+      "$type": "dimension",
+      "$value": "{scale.space.5}"
+    },
+    "6": {
+      "$type": "dimension",
+      "$value": "{scale.space.6}"
+    },
+    "8": {
+      "$type": "dimension",
+      "$value": "{scale.space.8}"
+    },
+    "$type": "dimension",
+    "half": {
+      "$type": "dimension",
+      "$value": "{scale.space.half}"
+    }
+  },
+  "layout": {
+    "page-gutter": {
+      "$description": "Side padding of the main area (DS-063). web is the base below md; md, lg and xl are the min-width steps.",
+      "web": {
+        "$type": "dimension",
+        "$value": "{scale.space.2}"
+      },
+      "md": {
+        "$type": "dimension",
+        "$value": "{scale.space.3}"
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": "{scale.space.4}"
+      },
+      "xl": {
+        "$type": "dimension",
+        "$value": "{scale.space.5}"
+      },
+      "mobile": {
+        "$type": "dimension",
+        "$value": "{scale.space.2}"
+      }
+    },
+    "section-gap": {
+      "web": {
+        "$type": "dimension",
+        "$value": "{scale.space.4}"
+      },
+      "mobile": {
+        "$type": "dimension",
+        "$value": "{scale.space.3}"
+      }
+    },
+    "card-padding": {
+      "web": {
+        "$type": "dimension",
+        "$value": "{scale.space.3}"
+      },
+      "mobile": {
+        "$type": "dimension",
+        "$value": "{scale.space.2}"
+      }
+    },
+    "field-gap": {
+      "$type": "dimension",
+      "$value": "{scale.space.2}"
+    },
+    "form-max": {
+      "$type": "dimension",
+      "$value": "720px"
+    },
+    "read-max": {
+      "$type": "dimension",
+      "$value": "640px"
+    },
+    "detail-max": {
+      "$type": "dimension",
+      "$value": "1280px"
+    },
+    "list-max": {
+      "$type": "dimension",
+      "$value": "1440px"
+    }
+  },
+  "size": {
+    "control": {
+      "sm": {
+        "$type": "dimension",
+        "$value": "32px"
+      },
+      "md": {
+        "$type": "dimension",
+        "$value": "40px"
+      },
+      "lg": {
+        "$type": "dimension",
+        "$value": "48px"
+      },
+      "xl": {
+        "$type": "dimension",
+        "$value": "56px"
+      }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "xs": {
+      "$type": "dimension",
+      "$value": "{scale.radius.4}"
+    },
+    "sm": {
+      "$type": "dimension",
+      "$value": "{scale.radius.6}"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "{scale.radius.8}"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "{scale.radius.12}"
+    },
+    "full": {
+      "$type": "dimension",
+      "$value": "{scale.radius.full}"
+    }
+  },
+  "breakpoint": {
+    "$type": "dimension",
+    "sm": {
+      "$type": "dimension",
+      "$value": "{scale.breakpoint.sm}"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "{scale.breakpoint.md}"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "{scale.breakpoint.lg}"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "{scale.breakpoint.xl}"
+    },
+    "2xl": {
+      "$type": "dimension",
+      "$value": "{scale.breakpoint.2xl}"
+    }
+  },
+  "size-class": {
+    "regular": {
+      "$type": "dimension",
+      "$value": "380px",
+      "$description": "Mobile compact is below this, regular is at or above (dp)"
+    }
+  },
+  "z": {
+    "$type": "number",
+    "base": {
+      "$type": "number",
+      "$value": 0
+    },
+    "sticky": {
+      "$type": "number",
+      "$value": 10
+    },
+    "overlay": {
+      "$type": "number",
+      "$value": 20
+    },
+    "modal": {
+      "$type": "number",
+      "$value": 30
+    },
+    "toast": {
+      "$type": "number",
+      "$value": 40
+    }
+  }
+}

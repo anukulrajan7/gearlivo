@@ -1,0 +1,9 @@
+{
+  "composite": "StaleLabel",
+  "platforms": ["web", "mobile"],
+  "slots": ["Time", "Hint"],
+  "variants": {
+    "tone": ["subtle", "warning"],
+    "state": ["fresh", "stale", "unknown"]
+  }
+}

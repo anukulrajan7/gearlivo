@@ -1,0 +1,1259 @@
+{
+  "$description": "Domain state map, design-system spec Appendix B (DS-013). One entry per enum value; unmapped values use unknown (DS-018).",
+  "unknown": {
+    "role": "neutral",
+    "icon": "circle-help",
+    "label": "Unknown status",
+    "copyKey": "common.state.unknown"
+  },
+  "entries": [
+    {
+      "group": "asset",
+      "value": "available",
+      "role": "success",
+      "icon": "circle-check",
+      "label": "Available",
+      "copyKey": "common.state.asset.available"
+    },
+    {
+      "group": "asset",
+      "value": "out",
+      "role": "info",
+      "icon": "package-open",
+      "label": "Out",
+      "copyKey": "common.state.asset.out"
+    },
+    {
+      "group": "asset",
+      "value": "inspection",
+      "role": "warning",
+      "icon": "scan-search",
+      "label": "In inspection",
+      "copyKey": "common.state.asset.inspection"
+    },
+    {
+      "group": "asset",
+      "value": "repair",
+      "role": "warning",
+      "icon": "wrench",
+      "label": "In repair",
+      "copyKey": "common.state.asset.repair"
+    },
+    {
+      "group": "asset",
+      "value": "retired",
+      "role": "neutral",
+      "icon": "archive",
+      "label": "Retired",
+      "copyKey": "common.state.asset.retired"
+    },
+    {
+      "group": "asset",
+      "value": "lost",
+      "role": "danger",
+      "icon": "map-pin-off",
+      "label": "Lost",
+      "copyKey": "common.state.asset.lost"
+    },
+    {
+      "group": "assetDerived",
+      "value": "reserved",
+      "role": "info",
+      "icon": "calendar-clock",
+      "label": "Reserved",
+      "copyKey": "common.state.assetDerived.reserved"
+    },
+    {
+      "group": "assetDerived",
+      "value": "returning",
+      "role": "info",
+      "icon": "corner-down-left",
+      "label": "Returning",
+      "copyKey": "common.state.assetDerived.returning"
+    },
+    {
+      "group": "assetDerived",
+      "value": "overdue",
+      "role": "danger",
+      "icon": "calendar-x",
+      "label": "Overdue",
+      "copyKey": "common.state.assetDerived.overdue"
+    },
+    {
+      "group": "assetDerived",
+      "value": "awaitingAcknowledgement",
+      "role": "warning",
+      "icon": "pen-line",
+      "label": "Awaiting acknowledgement",
+      "copyKey": "common.state.assetDerived.awaitingAcknowledgement"
+    },
+    {
+      "group": "grade",
+      "value": "A",
+      "role": "success",
+      "icon": "badge-check",
+      "label": "Grade A: as new",
+      "copyKey": "common.state.grade.A"
+    },
+    {
+      "group": "grade",
+      "value": "B",
+      "role": "success",
+      "icon": "circle-check",
+      "label": "Grade B: minor wear",
+      "copyKey": "common.state.grade.B"
+    },
+    {
+      "group": "grade",
+      "value": "C",
+      "role": "warning",
+      "icon": "circle-alert",
+      "label": "Grade C: visible wear",
+      "copyKey": "common.state.grade.C"
+    },
+    {
+      "group": "grade",
+      "value": "D",
+      "role": "danger",
+      "icon": "triangle-alert",
+      "label": "Grade D: functional defect",
+      "copyKey": "common.state.grade.D"
+    },
+    {
+      "group": "custodian",
+      "value": "stock_location",
+      "role": "neutral",
+      "icon": "warehouse",
+      "label": "At stock location",
+      "copyKey": "common.state.custodian.stockLocation"
+    },
+    {
+      "group": "custodian",
+      "value": "staff",
+      "role": "info",
+      "icon": "user-round",
+      "label": "With staff",
+      "copyKey": "common.state.custodian.staff"
+    },
+    {
+      "group": "custodian",
+      "value": "recipient",
+      "role": "info",
+      "icon": "user-round-check",
+      "label": "With recipient",
+      "copyKey": "common.state.custodian.recipient"
+    },
+    {
+      "group": "custodian",
+      "value": "vendor",
+      "role": "info",
+      "icon": "store",
+      "label": "With vendor",
+      "copyKey": "common.state.custodian.vendor"
+    },
+    {
+      "group": "movement",
+      "value": "scan",
+      "role": "neutral",
+      "icon": "scan-line",
+      "label": "Scanned",
+      "copyKey": "common.state.movement.scan"
+    },
+    {
+      "group": "movement",
+      "value": "manual",
+      "role": "warning",
+      "icon": "keyboard",
+      "label": "Entered manually",
+      "copyKey": "common.state.movement.manual"
+    },
+    {
+      "group": "movement",
+      "value": "link_ack",
+      "role": "neutral",
+      "icon": "link",
+      "label": "Link acknowledgement",
+      "copyKey": "common.state.movement.linkAck"
+    },
+    {
+      "group": "movement",
+      "value": "signature",
+      "role": "neutral",
+      "icon": "pen-tool",
+      "label": "Signature",
+      "copyKey": "common.state.movement.signature"
+    },
+    {
+      "group": "movement",
+      "value": "opening_balance",
+      "role": "neutral",
+      "icon": "history",
+      "label": "Opening handover",
+      "copyKey": "common.state.movement.openingBalance"
+    },
+    {
+      "group": "movement",
+      "value": "system",
+      "role": "neutral",
+      "icon": "cpu",
+      "label": "System",
+      "copyKey": "common.state.movement.system"
+    },
+    {
+      "group": "rental",
+      "value": "draft",
+      "role": "neutral",
+      "icon": "file-pen",
+      "label": "Draft",
+      "copyKey": "common.state.rental.draft"
+    },
+    {
+      "group": "rental",
+      "value": "reserved",
+      "role": "info",
+      "icon": "calendar-check",
+      "label": "Reserved",
+      "copyKey": "common.state.rental.reserved"
+    },
+    {
+      "group": "rental",
+      "value": "active",
+      "role": "success",
+      "icon": "circle-play",
+      "label": "Active",
+      "copyKey": "common.state.rental.active"
+    },
+    {
+      "group": "rental",
+      "value": "partially_returned",
+      "role": "warning",
+      "icon": "package-minus",
+      "label": "Partly returned",
+      "copyKey": "common.state.rental.partiallyReturned"
+    },
+    {
+      "group": "rental",
+      "value": "completed",
+      "role": "success",
+      "icon": "circle-check-big",
+      "label": "Completed",
+      "copyKey": "common.state.rental.completed"
+    },
+    {
+      "group": "rental",
+      "value": "cancelled",
+      "role": "neutral",
+      "icon": "ban",
+      "label": "Cancelled",
+      "copyKey": "common.state.rental.cancelled"
+    },
+    {
+      "group": "rentalLine",
+      "value": "reserved",
+      "role": "info",
+      "icon": "calendar-check",
+      "label": "Reserved",
+      "copyKey": "common.state.rentalLine.reserved"
+    },
+    {
+      "group": "rentalLine",
+      "value": "out",
+      "role": "info",
+      "icon": "package-open",
+      "label": "Out",
+      "copyKey": "common.state.rentalLine.out"
+    },
+    {
+      "group": "rentalLine",
+      "value": "returned",
+      "role": "success",
+      "icon": "package-check",
+      "label": "Returned",
+      "copyKey": "common.state.rentalLine.returned"
+    },
+    {
+      "group": "rentalLine",
+      "value": "released",
+      "role": "neutral",
+      "icon": "circle-slash",
+      "label": "Released",
+      "copyKey": "common.state.rentalLine.released"
+    },
+    {
+      "group": "reservation",
+      "value": "held",
+      "role": "info",
+      "icon": "hourglass",
+      "label": "Held",
+      "copyKey": "common.state.reservation.held"
+    },
+    {
+      "group": "reservation",
+      "value": "active",
+      "role": "success",
+      "icon": "calendar-check",
+      "label": "Active",
+      "copyKey": "common.state.reservation.active"
+    },
+    {
+      "group": "reservation",
+      "value": "ended",
+      "role": "neutral",
+      "icon": "check",
+      "label": "Ended",
+      "copyKey": "common.state.reservation.ended"
+    },
+    {
+      "group": "reservation",
+      "value": "released",
+      "role": "neutral",
+      "icon": "lock-open",
+      "label": "Released",
+      "copyKey": "common.state.reservation.released"
+    },
+    {
+      "group": "rateBasis",
+      "value": "daily",
+      "role": "neutral",
+      "icon": "calendar",
+      "label": "Daily",
+      "copyKey": "common.state.rateBasis.daily"
+    },
+    {
+      "group": "rateBasis",
+      "value": "weekly",
+      "role": "neutral",
+      "icon": "calendar-range",
+      "label": "Weekly",
+      "copyKey": "common.state.rateBasis.weekly"
+    },
+    {
+      "group": "rateBasis",
+      "value": "monthly",
+      "role": "neutral",
+      "icon": "calendar-days",
+      "label": "Monthly",
+      "copyKey": "common.state.rateBasis.monthly"
+    },
+    {
+      "group": "actionType",
+      "value": "DELIVER",
+      "role": "neutral",
+      "icon": "truck",
+      "label": "Deliver",
+      "copyKey": "common.state.actionType.DELIVER"
+    },
+    {
+      "group": "actionType",
+      "value": "COLLECT",
+      "role": "neutral",
+      "icon": "arrow-down-to-line",
+      "label": "Collect",
+      "copyKey": "common.state.actionType.COLLECT"
+    },
+    {
+      "group": "actionType",
+      "value": "RETURN",
+      "role": "neutral",
+      "icon": "corner-down-left",
+      "label": "Return",
+      "copyKey": "common.state.actionType.RETURN"
+    },
+    {
+      "group": "actionType",
+      "value": "INSPECT",
+      "role": "neutral",
+      "icon": "scan-search",
+      "label": "Inspect",
+      "copyKey": "common.state.actionType.INSPECT"
+    },
+    {
+      "group": "actionType",
+      "value": "REPAIR",
+      "role": "neutral",
+      "icon": "wrench",
+      "label": "Repair",
+      "copyKey": "common.state.actionType.REPAIR"
+    },
+    {
+      "group": "actionType",
+      "value": "REPLACE",
+      "role": "neutral",
+      "icon": "replace",
+      "label": "Replace",
+      "copyKey": "common.state.actionType.REPLACE"
+    },
+    {
+      "group": "actionType",
+      "value": "EXTEND",
+      "role": "neutral",
+      "icon": "calendar-plus",
+      "label": "Extend",
+      "copyKey": "common.state.actionType.EXTEND"
+    },
+    {
+      "group": "action",
+      "value": "requested",
+      "role": "neutral",
+      "icon": "circle-dashed",
+      "label": "Requested",
+      "copyKey": "common.state.action.requested"
+    },
+    {
+      "group": "action",
+      "value": "proposed",
+      "role": "info",
+      "icon": "lightbulb",
+      "label": "Proposed",
+      "copyKey": "common.state.action.proposed"
+    },
+    {
+      "group": "action",
+      "value": "approved",
+      "role": "success",
+      "icon": "badge-check",
+      "label": "Approved",
+      "copyKey": "common.state.action.approved"
+    },
+    {
+      "group": "action",
+      "value": "assigned",
+      "role": "info",
+      "icon": "user-round-check",
+      "label": "Assigned",
+      "copyKey": "common.state.action.assigned"
+    },
+    {
+      "group": "action",
+      "value": "executing",
+      "role": "info",
+      "icon": "play",
+      "label": "In progress",
+      "copyKey": "common.state.action.executing"
+    },
+    {
+      "group": "action",
+      "value": "verified",
+      "role": "success",
+      "icon": "shield-check",
+      "label": "Verified",
+      "copyKey": "common.state.action.verified"
+    },
+    {
+      "group": "action",
+      "value": "completed",
+      "role": "success",
+      "icon": "circle-check-big",
+      "label": "Completed",
+      "copyKey": "common.state.action.completed"
+    },
+    {
+      "group": "action",
+      "value": "blocked",
+      "role": "warning",
+      "icon": "octagon-alert",
+      "label": "Blocked",
+      "copyKey": "common.state.action.blocked"
+    },
+    {
+      "group": "action",
+      "value": "cancelled",
+      "role": "neutral",
+      "icon": "ban",
+      "label": "Cancelled",
+      "copyKey": "common.state.action.cancelled"
+    },
+    {
+      "group": "blockedReason",
+      "value": "awaiting_stock",
+      "role": "warning",
+      "icon": "package-x",
+      "label": "Waiting for stock",
+      "copyKey": "common.state.blockedReason.awaitingStock"
+    },
+    {
+      "group": "blockedReason",
+      "value": "awaiting_vendor",
+      "role": "warning",
+      "icon": "store",
+      "label": "Waiting for vendor",
+      "copyKey": "common.state.blockedReason.awaitingVendor"
+    },
+    {
+      "group": "blockedReason",
+      "value": "awaiting_customer",
+      "role": "warning",
+      "icon": "user-round",
+      "label": "Waiting for customer",
+      "copyKey": "common.state.blockedReason.awaitingCustomer"
+    },
+    {
+      "group": "blockedReason",
+      "value": "awaiting_approval",
+      "role": "warning",
+      "icon": "stamp",
+      "label": "Waiting for approval",
+      "copyKey": "common.state.blockedReason.awaitingApproval"
+    },
+    {
+      "group": "blockedReason",
+      "value": "awaiting_parts",
+      "role": "warning",
+      "icon": "cog",
+      "label": "Waiting for parts",
+      "copyKey": "common.state.blockedReason.awaitingParts"
+    },
+    {
+      "group": "origin",
+      "value": "operator",
+      "role": "neutral",
+      "icon": "user-round",
+      "label": "Created by staff",
+      "copyKey": "common.state.origin.operator"
+    },
+    {
+      "group": "origin",
+      "value": "ai_proposal",
+      "role": "neutral",
+      "icon": "sparkles",
+      "label": "AI suggestion",
+      "copyKey": "common.state.origin.aiProposal"
+    },
+    {
+      "group": "origin",
+      "value": "link_request",
+      "role": "neutral",
+      "icon": "link",
+      "label": "From a link request",
+      "copyKey": "common.state.origin.linkRequest"
+    },
+    {
+      "group": "origin",
+      "value": "system",
+      "role": "neutral",
+      "icon": "cpu",
+      "label": "Created by system",
+      "copyKey": "common.state.origin.system"
+    },
+    {
+      "group": "command",
+      "value": "pending",
+      "role": "info",
+      "icon": "loader-circle",
+      "label": "{verb, select, reserve {Reserving…} other {Saving…}}",
+      "copyKey": "common.state.command.pending"
+    },
+    {
+      "group": "command",
+      "value": "queued",
+      "role": "warning",
+      "icon": "clock",
+      "label": "Saved on this phone",
+      "copyKey": "common.state.command.queued"
+    },
+    {
+      "group": "command",
+      "value": "synced",
+      "role": "success",
+      "icon": "circle-check",
+      "label": "Synced",
+      "copyKey": "common.state.command.synced"
+    },
+    {
+      "group": "command",
+      "value": "rejected",
+      "role": "danger",
+      "icon": "circle-x",
+      "label": "Not accepted: {reason}",
+      "copyKey": "common.state.command.rejected"
+    },
+    {
+      "group": "commandPath",
+      "value": "online-only",
+      "role": "neutral",
+      "icon": "wifi",
+      "label": "Needs connection",
+      "copyKey": "common.state.commandPath.onlineOnly"
+    },
+    {
+      "group": "commandPath",
+      "value": "offline-capable",
+      "role": "neutral",
+      "icon": "wifi-off",
+      "label": "Works offline",
+      "copyKey": "common.state.commandPath.offlineCapable"
+    },
+    {
+      "group": "commandPath",
+      "value": "link-api",
+      "role": "neutral",
+      "icon": "link",
+      "label": "Link",
+      "copyKey": "common.state.commandPath.linkApi"
+    },
+    {
+      "group": "evidence",
+      "value": "captured",
+      "role": "warning",
+      "icon": "hard-drive",
+      "label": "Saved on this phone",
+      "copyKey": "common.state.evidence.captured"
+    },
+    {
+      "group": "evidence",
+      "value": "uploading",
+      "role": "info",
+      "icon": "cloud-upload",
+      "label": "Uploading",
+      "copyKey": "common.state.evidence.uploading"
+    },
+    {
+      "group": "evidence",
+      "value": "stored",
+      "role": "success",
+      "icon": "cloud-check",
+      "label": "Uploaded",
+      "copyKey": "common.state.evidence.stored"
+    },
+    {
+      "group": "evidence",
+      "value": "integrity_failed",
+      "role": "danger",
+      "icon": "shield-alert",
+      "label": "Integrity check failed",
+      "copyKey": "common.state.evidence.integrityFailed"
+    },
+    {
+      "group": "evidence",
+      "value": "invalid_media",
+      "role": "danger",
+      "icon": "file-warning",
+      "label": "Invalid media",
+      "copyKey": "common.state.evidence.invalidMedia"
+    },
+    {
+      "group": "evidence",
+      "value": "upload_expired",
+      "role": "danger",
+      "icon": "timer-off",
+      "label": "Upload expired",
+      "copyKey": "common.state.evidence.uploadExpired"
+    },
+    {
+      "group": "evidence",
+      "value": "superseded",
+      "role": "neutral",
+      "icon": "layers",
+      "label": "Replaced",
+      "copyKey": "common.state.evidence.superseded"
+    },
+    {
+      "group": "evidenceKind",
+      "value": "photo",
+      "role": "neutral",
+      "icon": "camera",
+      "label": "Photo",
+      "copyKey": "common.state.evidenceKind.photo"
+    },
+    {
+      "group": "evidenceKind",
+      "value": "video",
+      "role": "neutral",
+      "icon": "video",
+      "label": "Video",
+      "copyKey": "common.state.evidenceKind.video"
+    },
+    {
+      "group": "evidenceKind",
+      "value": "document",
+      "role": "neutral",
+      "icon": "file-text",
+      "label": "Document",
+      "copyKey": "common.state.evidenceKind.document"
+    },
+    {
+      "group": "evidenceKind",
+      "value": "signature",
+      "role": "neutral",
+      "icon": "pen-tool",
+      "label": "Signature",
+      "copyKey": "common.state.evidenceKind.signature"
+    },
+    {
+      "group": "evidenceStep",
+      "value": "dispatch",
+      "role": "neutral",
+      "icon": "truck",
+      "label": "Dispatch",
+      "copyKey": "common.state.evidenceStep.dispatch"
+    },
+    {
+      "group": "evidenceStep",
+      "value": "handover",
+      "role": "neutral",
+      "icon": "handshake",
+      "label": "Handover",
+      "copyKey": "common.state.evidenceStep.handover"
+    },
+    {
+      "group": "evidenceStep",
+      "value": "return",
+      "role": "neutral",
+      "icon": "corner-down-left",
+      "label": "Return",
+      "copyKey": "common.state.evidenceStep.return"
+    },
+    {
+      "group": "evidenceStep",
+      "value": "inspection",
+      "role": "neutral",
+      "icon": "scan-search",
+      "label": "Inspection",
+      "copyKey": "common.state.evidenceStep.inspection"
+    },
+    {
+      "group": "evidenceStep",
+      "value": "repair",
+      "role": "neutral",
+      "icon": "wrench",
+      "label": "Repair",
+      "copyKey": "common.state.evidenceStep.repair"
+    },
+    {
+      "group": "evidenceStep",
+      "value": "vendor_pickup",
+      "role": "neutral",
+      "icon": "package-open",
+      "label": "Vendor pickup",
+      "copyKey": "common.state.evidenceStep.vendorPickup"
+    },
+    {
+      "group": "evidenceStep",
+      "value": "vendor_completion",
+      "role": "neutral",
+      "icon": "package-check",
+      "label": "Vendor completion",
+      "copyKey": "common.state.evidenceStep.vendorCompletion"
+    },
+    {
+      "group": "evidenceStep",
+      "value": "issue_report",
+      "role": "neutral",
+      "icon": "flag",
+      "label": "Issue report",
+      "copyKey": "common.state.evidenceStep.issueReport"
+    },
+    {
+      "group": "findingType",
+      "value": "missing_angle",
+      "role": "warning",
+      "icon": "camera-off",
+      "label": "Missing angle",
+      "copyKey": "common.state.findingType.missingAngle"
+    },
+    {
+      "group": "findingType",
+      "value": "wrong_device",
+      "role": "danger",
+      "icon": "monitor-x",
+      "label": "Wrong device",
+      "copyKey": "common.state.findingType.wrongDevice"
+    },
+    {
+      "group": "findingType",
+      "value": "serial_unreadable",
+      "role": "warning",
+      "icon": "eye-off",
+      "label": "Serial unreadable",
+      "copyKey": "common.state.findingType.serialUnreadable"
+    },
+    {
+      "group": "findingType",
+      "value": "poor_quality",
+      "role": "warning",
+      "icon": "image-off",
+      "label": "Poor quality",
+      "copyKey": "common.state.findingType.poorQuality"
+    },
+    {
+      "group": "findingType",
+      "value": "new_damage",
+      "role": "danger",
+      "icon": "triangle-alert",
+      "label": "New damage",
+      "copyKey": "common.state.findingType.newDamage"
+    },
+    {
+      "group": "findingType",
+      "value": "missing_item",
+      "role": "danger",
+      "icon": "package-x",
+      "label": "Missing item",
+      "copyKey": "common.state.findingType.missingItem"
+    },
+    {
+      "group": "finding",
+      "value": "undecided",
+      "role": "warning",
+      "icon": "circle-help",
+      "label": "Needs review",
+      "copyKey": "common.state.finding.undecided"
+    },
+    {
+      "group": "finding",
+      "value": "confirmed",
+      "role": "info",
+      "icon": "circle-check",
+      "label": "Confirmed",
+      "copyKey": "common.state.finding.confirmed"
+    },
+    {
+      "group": "finding",
+      "value": "dismissed",
+      "role": "neutral",
+      "icon": "circle-slash",
+      "label": "Dismissed",
+      "copyKey": "common.state.finding.dismissed"
+    },
+    {
+      "group": "proposal",
+      "value": "draft",
+      "role": "warning",
+      "icon": "sparkles",
+      "label": "Draft: needs your review",
+      "copyKey": "common.state.proposal.draft"
+    },
+    {
+      "group": "proposal",
+      "value": "accepted",
+      "role": "success",
+      "icon": "circle-check",
+      "label": "Accepted",
+      "copyKey": "common.state.proposal.accepted"
+    },
+    {
+      "group": "proposal",
+      "value": "edited_and_accepted",
+      "role": "success",
+      "icon": "file-check",
+      "label": "Edited and accepted",
+      "copyKey": "common.state.proposal.editedAndAccepted"
+    },
+    {
+      "group": "proposal",
+      "value": "rejected",
+      "role": "neutral",
+      "icon": "ban",
+      "label": "Rejected",
+      "copyKey": "common.state.proposal.rejected"
+    },
+    {
+      "group": "proposal",
+      "value": "expired",
+      "role": "neutral",
+      "icon": "timer-off",
+      "label": "Expired",
+      "copyKey": "common.state.proposal.expired"
+    },
+    {
+      "group": "linkPurpose",
+      "value": "handover_ack",
+      "role": "neutral",
+      "icon": "pen-line",
+      "label": "Handover acknowledgement",
+      "copyKey": "common.state.linkPurpose.handoverAck"
+    },
+    {
+      "group": "linkPurpose",
+      "value": "recipient_device_page",
+      "role": "neutral",
+      "icon": "smartphone",
+      "label": "Device page",
+      "copyKey": "common.state.linkPurpose.recipientDevicePage"
+    },
+    {
+      "group": "linkPurpose",
+      "value": "issue_report",
+      "role": "neutral",
+      "icon": "flag",
+      "label": "Report an issue",
+      "copyKey": "common.state.linkPurpose.issueReport"
+    },
+    {
+      "group": "linkPurpose",
+      "value": "extension_request",
+      "role": "neutral",
+      "icon": "calendar-plus",
+      "label": "Extension request",
+      "copyKey": "common.state.linkPurpose.extensionRequest"
+    },
+    {
+      "group": "linkPurpose",
+      "value": "vendor_assignment",
+      "role": "neutral",
+      "icon": "store",
+      "label": "Vendor assignment",
+      "copyKey": "common.state.linkPurpose.vendorAssignment"
+    },
+    {
+      "group": "linkPurpose",
+      "value": "vendor_upload",
+      "role": "neutral",
+      "icon": "cloud-upload",
+      "label": "Vendor upload",
+      "copyKey": "common.state.linkPurpose.vendorUpload"
+    },
+    {
+      "group": "linkPurpose",
+      "value": "preference_opt_out",
+      "role": "neutral",
+      "icon": "mail-minus",
+      "label": "Email preferences",
+      "copyKey": "common.state.linkPurpose.preferenceOptOut"
+    },
+    {
+      "group": "link",
+      "value": "active",
+      "role": "success",
+      "icon": "link",
+      "label": "Active",
+      "copyKey": "common.state.link.active"
+    },
+    {
+      "group": "link",
+      "value": "used",
+      "role": "neutral",
+      "icon": "circle-check",
+      "label": "Used",
+      "copyKey": "common.state.link.used"
+    },
+    {
+      "group": "link",
+      "value": "expired",
+      "role": "neutral",
+      "icon": "timer-off",
+      "label": "Expired",
+      "copyKey": "common.state.link.expired"
+    },
+    {
+      "group": "link",
+      "value": "revoked",
+      "role": "danger",
+      "icon": "link-2-off",
+      "label": "Revoked",
+      "copyKey": "common.state.link.revoked"
+    },
+    {
+      "group": "discrepancyType",
+      "value": "accessory_missing",
+      "role": "warning",
+      "icon": "cable",
+      "label": "Accessory missing",
+      "copyKey": "common.state.discrepancyType.accessoryMissing"
+    },
+    {
+      "group": "discrepancyType",
+      "value": "custody_fact_rejected",
+      "role": "danger",
+      "icon": "shield-alert",
+      "label": "Custody record rejected",
+      "copyKey": "common.state.discrepancyType.custodyFactRejected"
+    },
+    {
+      "group": "discrepancyType",
+      "value": "wrong_unit_returned",
+      "role": "danger",
+      "icon": "arrow-left-right",
+      "label": "Wrong unit returned",
+      "copyKey": "common.state.discrepancyType.wrongUnitReturned"
+    },
+    {
+      "group": "discrepancyType",
+      "value": "serial_mismatch_override",
+      "role": "warning",
+      "icon": "triangle-alert",
+      "label": "Serial mismatch overridden",
+      "copyKey": "common.state.discrepancyType.serialMismatchOverride"
+    },
+    {
+      "group": "discrepancy",
+      "value": "open",
+      "role": "warning",
+      "icon": "circle-alert",
+      "label": "Open",
+      "copyKey": "common.state.discrepancy.open"
+    },
+    {
+      "group": "discrepancy",
+      "value": "resolved",
+      "role": "success",
+      "icon": "circle-check",
+      "label": "Resolved",
+      "copyKey": "common.state.discrepancy.resolved"
+    },
+    {
+      "group": "resolution",
+      "value": "found",
+      "role": "success",
+      "icon": "search-check",
+      "label": "Found",
+      "copyKey": "common.state.resolution.found"
+    },
+    {
+      "group": "resolution",
+      "value": "charged_via_deposit",
+      "role": "info",
+      "icon": "indian-rupee",
+      "label": "Charged to deposit",
+      "copyKey": "common.state.resolution.chargedViaDeposit"
+    },
+    {
+      "group": "resolution",
+      "value": "written_off",
+      "role": "neutral",
+      "icon": "file-x",
+      "label": "Written off",
+      "copyKey": "common.state.resolution.writtenOff"
+    },
+    {
+      "group": "resolution",
+      "value": "data_corrected",
+      "role": "neutral",
+      "icon": "pencil-line",
+      "label": "Data corrected",
+      "copyKey": "common.state.resolution.dataCorrected"
+    },
+    {
+      "group": "ledger",
+      "value": "deposit_held",
+      "role": "info",
+      "icon": "lock",
+      "label": "Deposit held",
+      "copyKey": "common.state.ledger.depositHeld"
+    },
+    {
+      "group": "ledger",
+      "value": "deposit_released",
+      "role": "success",
+      "icon": "lock-open",
+      "label": "Deposit released",
+      "copyKey": "common.state.ledger.depositReleased"
+    },
+    {
+      "group": "ledger",
+      "value": "deposit_adjusted",
+      "role": "warning",
+      "icon": "sliders-horizontal",
+      "label": "Deposit adjusted",
+      "copyKey": "common.state.ledger.depositAdjusted"
+    },
+    {
+      "group": "ledger",
+      "value": "charge_posted",
+      "role": "neutral",
+      "icon": "receipt-text",
+      "label": "Charge posted",
+      "copyKey": "common.state.ledger.chargePosted"
+    },
+    {
+      "group": "ledger",
+      "value": "payment_recorded",
+      "role": "success",
+      "icon": "indian-rupee",
+      "label": "Payment recorded",
+      "copyKey": "common.state.ledger.paymentRecorded"
+    },
+    {
+      "group": "ledger",
+      "value": "reversal",
+      "role": "warning",
+      "icon": "undo-2",
+      "label": "Reversal",
+      "copyKey": "common.state.ledger.reversal"
+    },
+    {
+      "group": "qualifier",
+      "value": "estimated",
+      "role": "warning",
+      "icon": "calculator",
+      "label": "Estimated",
+      "copyKey": "common.state.qualifier.estimated"
+    },
+    {
+      "group": "qualifier",
+      "value": "billed",
+      "role": "info",
+      "icon": "receipt-text",
+      "label": "Billed",
+      "copyKey": "common.state.qualifier.billed"
+    },
+    {
+      "group": "qualifier",
+      "value": "collected",
+      "role": "success",
+      "icon": "circle-check",
+      "label": "Collected",
+      "copyKey": "common.state.qualifier.collected"
+    },
+    {
+      "group": "notice",
+      "value": "rental_reserved",
+      "role": "neutral",
+      "icon": "calendar-check",
+      "label": "Rental reserved",
+      "copyKey": "common.state.notice.rentalReserved"
+    },
+    {
+      "group": "notice",
+      "value": "handover_acknowledged",
+      "role": "neutral",
+      "icon": "pen-line",
+      "label": "Handover acknowledged",
+      "copyKey": "common.state.notice.handoverAcknowledged"
+    },
+    {
+      "group": "notice",
+      "value": "line_returned",
+      "role": "neutral",
+      "icon": "package-check",
+      "label": "Line returned",
+      "copyKey": "common.state.notice.lineReturned"
+    },
+    {
+      "group": "notice",
+      "value": "return_due_soon",
+      "role": "warning",
+      "icon": "calendar-clock",
+      "label": "Return due soon",
+      "copyKey": "common.state.notice.returnDueSoon"
+    },
+    {
+      "group": "notice",
+      "value": "return_overdue",
+      "role": "danger",
+      "icon": "calendar-x",
+      "label": "Return overdue",
+      "copyKey": "common.state.notice.returnOverdue"
+    },
+    {
+      "group": "notice",
+      "value": "action_status_changed",
+      "role": "neutral",
+      "icon": "refresh-cw",
+      "label": "Action status changed",
+      "copyKey": "common.state.notice.actionStatusChanged"
+    },
+    {
+      "group": "notice",
+      "value": "otp",
+      "role": "neutral",
+      "icon": "key-round",
+      "label": "One-time code",
+      "copyKey": "common.state.notice.otp"
+    },
+    {
+      "group": "delivery",
+      "value": "queued",
+      "role": "neutral",
+      "icon": "clock",
+      "label": "Queued",
+      "copyKey": "common.state.delivery.queued"
+    },
+    {
+      "group": "delivery",
+      "value": "sent",
+      "role": "info",
+      "icon": "send",
+      "label": "Sent",
+      "copyKey": "common.state.delivery.sent"
+    },
+    {
+      "group": "delivery",
+      "value": "delivered",
+      "role": "success",
+      "icon": "mail-check",
+      "label": "Delivered",
+      "copyKey": "common.state.delivery.delivered"
+    },
+    {
+      "group": "delivery",
+      "value": "bounced",
+      "role": "danger",
+      "icon": "mail-x",
+      "label": "Bounced",
+      "copyKey": "common.state.delivery.bounced"
+    },
+    {
+      "group": "delivery",
+      "value": "failed",
+      "role": "danger",
+      "icon": "circle-x",
+      "label": "Failed",
+      "copyKey": "common.state.delivery.failed"
+    },
+    {
+      "group": "channel",
+      "value": "email",
+      "role": "neutral",
+      "icon": "mail",
+      "label": "Email",
+      "copyKey": "common.state.channel.email"
+    },
+    {
+      "group": "homeSeverity",
+      "value": "attention",
+      "role": "danger",
+      "icon": "circle-alert",
+      "label": "Needs attention",
+      "copyKey": "common.state.homeSeverity.attention"
+    },
+    {
+      "group": "homeSeverity",
+      "value": "warning",
+      "role": "warning",
+      "icon": "triangle-alert",
+      "label": "Warning",
+      "copyKey": "common.state.homeSeverity.warning"
+    },
+    {
+      "group": "homeSeverity",
+      "value": "info",
+      "role": "info",
+      "icon": "info",
+      "label": "For information",
+      "copyKey": "common.state.homeSeverity.info"
+    },
+    {
+      "group": "metricStatus",
+      "value": "final",
+      "role": "success",
+      "icon": "circle-check",
+      "label": "Final",
+      "copyKey": "common.state.metricStatus.final"
+    },
+    {
+      "group": "metricStatus",
+      "value": "maturing",
+      "role": "info",
+      "icon": "hourglass",
+      "label": "Maturing",
+      "copyKey": "common.state.metricStatus.maturing"
+    },
+    {
+      "group": "metricStatus",
+      "value": "provisional",
+      "role": "info",
+      "icon": "circle-dashed",
+      "label": "Provisional",
+      "copyKey": "common.state.metricStatus.provisional"
+    },
+    {
+      "group": "approvalFlag",
+      "value": "selfApproved",
+      "role": "warning",
+      "icon": "user-check",
+      "label": "Self-approved (only approver)",
+      "copyKey": "common.state.approvalFlag.selfApproved"
+    }
+  ]
+}

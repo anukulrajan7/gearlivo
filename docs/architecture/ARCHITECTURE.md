@@ -67,15 +67,24 @@
 apps/
   api/         Hono HTTP + WebSocket server. Command handlers, auth, link API, PowerSync upload endpoint
   worker/      pg-boss consumers: outbox relay, email, PDFs, reminders, AI intake
-  web/         React 19 + Vite admin app and /l/:token external link pages
-  mobile/      React Native CLI staff app (scan, handover, inspection, actions)
+  web/         React 19 + Vite + TanStack Router admin app and /l/:token external link pages
+  mobile/      React Native CLI staff app, Android only for now (scan, handover, inspection, actions)
+  workbench/   Storybook (React + Vite) for ui-web: accessibility, contrast, visual and parity gates
 packages/
   domain/      Pure TS: entities, state machines, invariants, permission catalog, can()
   contracts/   zod schemas for commands, results, link API. Source of OpenAPI + client types
   db/          Drizzle schema + raw SQL migrations (constraints, RLS, grants, publications)
   sdk/         Client SDK: core · /react · /native · /web
-  tokens/      Design tokens shared by web + native (semantic, 8px grid, WCAG 2.1 AA)
-  config/      Shared tsconfig, eslint, prettier
+  tokens/      Design tokens shared by web + native (semantic, 8px grid, WCAG 2.1 AA) and the state map
+  i18n/        Message catalogues, i18next factory, locale resolver, money and org-date formatters, Hermes polyfills
+  ui-web/      shadcn primitives + web composites (presentational)
+  ui-native/   React Native Reusables primitives + native composites (presentational)
+  config/      Shared tsconfig, eslint (incl. design lints), boundary rules
+tests/
+  sync-leak/   Sync stream leak tests
+  client-sync/ SDK core against the real stack (Node)
+  e2e-web/     Playwright
+  e2e-mobile/  Maestro flows + adb scripts
 ```
 
 **Dependency rules**, enforced by lint:
@@ -83,8 +92,10 @@ packages/
 - `domain` → nothing.
 - `contracts` → `domain`.
 - `db` → `domain`.
-- `sdk` → `contracts`, `domain`. Never `db`.
-- `apps/*` → packages. Apps never import from each other.
+- `sdk` → `contracts`, `domain` only: never `db`, `ui-*` or `i18n`. Only `sdk/src/web` and `sdk/src/native` import `@powersync/*`, wa-sqlite, op-sqlite or secure storage.
+- `ui-web`, `ui-native` → `tokens`, `i18n`, `contracts` (types). Never `sdk`, `db` or `domain`.
+- `i18n` → no other `@gearlivo` package.
+- `apps/*` → packages. Apps never import from each other. `apps/web` never imports `react-native`.
 - UI code never calls `fetch` or SQL directly. It only uses `sdk` hooks.
 
 ---

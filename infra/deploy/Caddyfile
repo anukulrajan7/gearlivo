@@ -1,0 +1,35 @@
+# Caddy is the only exposed service (ADR-0011 Amendment 1). It terminates TLS and sets x-forwarded-for.
+# Caddy replaces any x-forwarded-for a client sends, so the API trusts exactly one hop (TRUST_PROXY_HOPS=1).
+{
+	email {$ACME_EMAIL}
+}
+
+(hardening) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
+
+{$DOMAIN_API} {
+	import hardening
+	encode zstd gzip
+	reverse_proxy api-1:3000 api-2:3000 {
+		lb_policy round_robin
+		lb_try_duration 5s
+		health_uri /health
+		health_interval 10s
+		health_timeout 3s
+		fail_duration 30s
+	}
+}
+
+{$DOMAIN_SYNC} {
+	import hardening
+	# No encode here: PowerSync streams and compresses on its own; an encoder would buffer the stream.
+	reverse_proxy powersync:8080 {
+		flush_interval -1
+	}
+}

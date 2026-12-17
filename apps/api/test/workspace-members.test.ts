@@ -48,7 +48,8 @@ describe('workspace: invites', () => {
     expect(token).toBeDefined();
     expect(token?.length).toBeGreaterThanOrEqual(43);
     const { rows } = await h.db.admin.query<{ token_hash: string; days: number; role: string }>(
-      `SELECT token_hash, role, extract(epoch FROM (expires_at - created_at)) / 86400 AS days FROM identity.invite WHERE org_id = $1 AND email = 'sana@acme.test'`,
+      `SELECT t.token_hash, i.role, extract(epoch FROM (i.expires_at - i.created_at)) / 86400 AS days
+         FROM identity.invite i JOIN identity.invite_token t ON t.org_id = i.org_id AND t.invite_id = i.id WHERE i.org_id = $1 AND i.email = 'sana@acme.test'`,
       [orgA],
     );
     expect(rows).toHaveLength(1);
@@ -92,7 +93,7 @@ describe('workspace: invites', () => {
     const revoked = await h.invite(owner, orgA, 'revoked@acme.test', 'technician');
     await h.db.admin.query(`UPDATE identity.invite SET revoked_at = now() WHERE email = 'revoked@acme.test'`);
     const used = await h.join(owner, orgA, 'used@acme.test', 'technician');
-    const usedToken = (await h.db.admin.query<{ token_hash: string }>(`SELECT token_hash FROM identity.invite WHERE email = 'used@acme.test'`)).rows[0]?.token_hash;
+    const usedToken = (await h.db.admin.query<{ token_hash: string }>(`SELECT t.token_hash FROM identity.invite i JOIN identity.invite_token t ON t.org_id = i.org_id AND t.invite_id = i.id WHERE i.email = 'used@acme.test'`)).rows[0]?.token_hash;
     expect(usedToken).toBeDefined();
 
     for (const [email, token] of [['expired@acme.test', expired.token], ['revoked@acme.test', revoked.token]] as const) {
@@ -118,6 +119,8 @@ describe('workspace: invites', () => {
 
     const { rows } = await h.db.admin.query<{ url: string }>(`SELECT payload->>'inviteUrl' AS url FROM platform.outbox WHERE payload->>'to' = 'resend@acme.test' ORDER BY created_at DESC LIMIT 1`);
     const latest = rows[0]?.url.split('/').pop();
+    const stored = await h.db.admin.query<{ token_hash: string }>('SELECT token_hash FROM identity.invite_token WHERE invite_id = $1', [inviteId]);
+    expect(stored.rows).toEqual([{ token_hash: sha256(latest ?? '') }]);
     expect((await asOwner('member.revokeInvite', { inviteId })).status).toBe('synced');
     expect(problemCode(await acceptAs(user, latest))).toBe('INVITE_INVALID');
     expect(problemCode(await asOwner('member.revokeInvite', { inviteId }))).toBe('INVITE_INVALID');

@@ -1,0 +1,8 @@
+{
+  "composite": "ConfirmDangerous",
+  "platforms": ["mobile"],
+  "slots": ["Title", "Consequence", "Confirm", "Cancel"],
+  "variants": {
+    "variant": ["standard"]
+  }
+}

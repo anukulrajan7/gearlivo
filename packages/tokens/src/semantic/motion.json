@@ -1,0 +1,36 @@
+{
+  "duration": {
+    "$type": "duration",
+    "instant": {
+      "$type": "duration",
+      "$value": "{scale.duration.instant}"
+    },
+    "fast": {
+      "$type": "duration",
+      "$value": "{scale.duration.fast}"
+    },
+    "base": {
+      "$type": "duration",
+      "$value": "{scale.duration.base}"
+    },
+    "slow": {
+      "$type": "duration",
+      "$value": "{scale.duration.slow}"
+    },
+    "settle": {
+      "$type": "duration",
+      "$value": "{scale.duration.settle}"
+    }
+  },
+  "ease": {
+    "$type": "cubicBezier",
+    "standard": {
+      "$type": "cubicBezier",
+      "$value": "{scale.ease.standard}"
+    },
+    "exit": {
+      "$type": "cubicBezier",
+      "$value": "{scale.ease.exit}"
+    }
+  }
+}

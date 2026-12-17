@@ -1,0 +1,18 @@
+{
+  "cmd.status.pending.reserving": "बुक हो रहा है…",
+  "cmd.status.pending.saving": "सेव हो रहा है…",
+  "cmd.status.queued": "इस फ़ोन में सेव है",
+  "cmd.status.synced": "सिंक हो गया",
+  "cmd.status.rejected": "स्वीकार नहीं हुआ: {reason}",
+  "cmd.disabled.needsConnection": "कनेक्शन चाहिए",
+  "cmd.banner.offline": "ऑफ़लाइन: आप स्कैन, हैंडओवर, वापसी और जाँच कर सकते हैं, और फ़ोटो सेव होती हैं। बुकिंग, मंज़ूरी और भुगतान के लिए कनेक्शन चाहिए।",
+  "cmd.banner.backOnline": "फिर ऑनलाइन। {count, plural, one {# बदलाव} other {# बदलाव}} सिंक हो रहे हैं…",
+  "cmd.banner.synced": "सारे बदलाव सिंक हो गए",
+  "cmd.outbox.title": "भेजने के लिए रुके",
+  "cmd.outbox.needsAttention": "स्वीकार नहीं हुए",
+  "cmd.outbox.waiting": "सिंक का इंतज़ार",
+  "cmd.outbox.justNow": "अभी-अभी",
+  "cmd.outbox.empty.title": "सब कुछ सिंक है",
+  "cmd.rejected.action.discard": "फ़ोन से हटाएँ",
+  "cmd.discard.confirm": "फ़ोन से हटाएँ"
+}

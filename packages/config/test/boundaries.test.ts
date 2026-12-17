@@ -1,29 +1,11 @@
-import { cruise } from 'dependency-cruiser';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { boundaryOptions, boundaryRules } from '../src/boundaries.ts';
+import { fixtureRoot, repoRoot, violationsFor } from './helpers.ts';
 import { domainRules } from '../eslint.js';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '../../..');
-const fixtureRoot = path.resolve(here, '../fixtures/boundaries');
-
-async function violationsFor(baseDir: string, roots: string[]) {
-  const original = process.cwd();
-  process.chdir(baseDir);
-  try {
-    const result = await cruise(roots, { ...boundaryOptions, validate: true, ruleSet: { forbidden: boundaryRules } });
-    if (typeof result.output === 'string') throw new Error('expected object output');
-    return result.output.summary.violations.map((v) => `${v.rule.name}: ${v.from} -> ${v.to}`);
-  } finally {
-    process.chdir(original);
-  }
-}
 
 describe('boundaries', () => {
   it('STD-TS-06: the real tree has no boundary violations', async () => {
@@ -108,6 +90,10 @@ describe('package edges', () => {
     db: ['domain'],
     sdk: ['contracts', 'domain'],
     config: [],
+    tokens: [],
+    i18n: [],
+    'ui-web': ['tokens', 'i18n', 'contracts'],
+    'ui-native': ['tokens', 'i18n', 'contracts'],
   };
 
   function workspaceDeps(dir: string): string[] {

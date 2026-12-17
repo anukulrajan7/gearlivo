@@ -1,0 +1,915 @@
+{
+  "color": {
+    "$description": "Radix Colors v3 12-step scales (hex). Dark scales are named <ramp>Dark. brand and neutral are the only ramps semantic tokens may name for brand and neutral hues (DS-007).",
+    "white": {
+      "$type": "color",
+      "$value": "#ffffff"
+    },
+    "black": {
+      "$type": "color",
+      "$value": "#000000"
+    },
+    "sand": {
+      "1": {
+        "$type": "color",
+        "$value": "#fdfdfc"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#f9f9f8"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#f1f0ef"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#e9e8e6"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#e2e1de"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#dad9d6"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#cfceca"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#bcbbb5"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#8d8d86"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#82827c"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#63635e"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#21201c"
+      }
+    },
+    "sandDark": {
+      "1": {
+        "$type": "color",
+        "$value": "#111110"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#191918"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#222221"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#2a2a28"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#31312e"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#3b3a37"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#494844"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#62605b"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#6f6d66"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#7c7b74"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#b5b3ad"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#eeeeec"
+      }
+    },
+    "indigo": {
+      "1": {
+        "$type": "color",
+        "$value": "#fdfdfe"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#f7f9ff"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#edf2fe"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#e1e9ff"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#d2deff"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#c1d0ff"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#abbdf9"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#8da4ef"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#3e63dd"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#3358d4"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#3a5bc7"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#1f2d5c"
+      }
+    },
+    "indigoDark": {
+      "1": {
+        "$type": "color",
+        "$value": "#11131f"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#141726"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#182449"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#1d2e62"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#253974"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#304384"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#3a4f97"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#435db1"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#3e63dd"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#5472e4"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#9eb1ff"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#d6e1ff"
+      }
+    },
+    "grass": {
+      "1": {
+        "$type": "color",
+        "$value": "#fbfefb"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#f5fbf5"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#e9f6e9"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#daf1db"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#c9e8ca"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#b2ddb5"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#94ce9a"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#65ba74"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#46a758"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#3e9b4f"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#2a7e3b"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#203c25"
+      }
+    },
+    "grassDark": {
+      "1": {
+        "$type": "color",
+        "$value": "#0e1511"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#141a15"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#1b2a1e"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#1d3a24"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#25482d"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#2d5736"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#366740"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#3e7949"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#46a758"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#53b365"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#71d083"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#c2f0c2"
+      }
+    },
+    "amber": {
+      "1": {
+        "$type": "color",
+        "$value": "#fefdfb"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#fefbe9"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#fff7c2"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#ffee9c"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#fbe577"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#f3d673"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#e9c162"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#e2a336"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#ffc53d"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#ffba18"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#ab6400"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#4f3422"
+      }
+    },
+    "amberDark": {
+      "1": {
+        "$type": "color",
+        "$value": "#16120c"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#1d180f"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#302008"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#3f2700"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#4d3000"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#5c3d05"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#714f19"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#8f6424"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#ffc53d"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#ffd60a"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#ffca16"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#ffe7b3"
+      }
+    },
+    "tomato": {
+      "1": {
+        "$type": "color",
+        "$value": "#fffcfc"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#fff8f7"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#feebe7"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#ffdcd3"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#ffcdc2"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#fdbdaf"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#f5a898"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#ec8e7b"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#e54d2e"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#dd4425"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#d13415"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#5c271f"
+      }
+    },
+    "tomatoDark": {
+      "1": {
+        "$type": "color",
+        "$value": "#181111"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#1f1513"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#391714"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#4e1511"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#5e1c16"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#6e2920"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#853a2d"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#ac4d39"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#e54d2e"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#ec6142"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#ff977d"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#fbd3cb"
+      }
+    },
+    "blue": {
+      "1": {
+        "$type": "color",
+        "$value": "#fbfdff"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#f4faff"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#e6f4fe"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#d5efff"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#c2e5ff"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#acd8fc"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#8ec8f6"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#5eb1ef"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#0090ff"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#0588f0"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#0d74ce"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#113264"
+      }
+    },
+    "blueDark": {
+      "1": {
+        "$type": "color",
+        "$value": "#0d1520"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#111927"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#0d2847"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#003362"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#004074"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#104d87"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#205d9e"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#2870bd"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#0090ff"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#3b9eff"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#70b8ff"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#c2e6ff"
+      }
+    },
+    "violet": {
+      "1": {
+        "$type": "color",
+        "$value": "#fdfcfe"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#faf8ff"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#f4f0fe"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#ebe4ff"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#e1d9ff"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#d4cafe"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#c2b5f5"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#aa99ec"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#6e56cf"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#654dc4"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#6550b9"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#2f265f"
+      }
+    },
+    "violetDark": {
+      "1": {
+        "$type": "color",
+        "$value": "#14121f"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "#1b1525"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "#291f43"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "#33255b"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "#3c2e69"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "#473876"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "#56468b"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "#6958ad"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "#6e56cf"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "#7d66d9"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "#baa7ff"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "#e2ddfe"
+      }
+    },
+    "brand": {
+      "1": {
+        "$type": "color",
+        "$value": "{color.indigo.1}"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "{color.indigo.2}"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "{color.indigo.3}"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "{color.indigo.4}"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "{color.indigo.5}"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "{color.indigo.6}"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "{color.indigo.7}"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "{color.indigo.8}"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "{color.indigo.9}"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "{color.indigo.10}"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "{color.indigo.11}"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "{color.indigo.12}"
+      },
+      "$description": "Default accent: Radix indigo (DS-057, decided D-10, H-31)"
+    },
+    "brandDark": {
+      "1": {
+        "$type": "color",
+        "$value": "{color.indigoDark.1}"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "{color.indigoDark.2}"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "{color.indigoDark.3}"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "{color.indigoDark.4}"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "{color.indigoDark.5}"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "{color.indigoDark.6}"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "{color.indigoDark.7}"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "{color.indigoDark.8}"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "{color.indigoDark.9}"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "{color.indigoDark.10}"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "{color.indigoDark.11}"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "{color.indigoDark.12}"
+      }
+    },
+    "neutral": {
+      "1": {
+        "$type": "color",
+        "$value": "{color.sand.1}"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "{color.sand.2}"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "{color.sand.3}"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "{color.sand.4}"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "{color.sand.5}"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "{color.sand.6}"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "{color.sand.7}"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "{color.sand.8}"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "{color.sand.9}"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "{color.sand.10}"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "{color.sand.11}"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "{color.sand.12}"
+      },
+      "$description": "Default neutral: Radix sand (DS-057, decided D-10, H-31)"
+    },
+    "neutralDark": {
+      "1": {
+        "$type": "color",
+        "$value": "{color.sandDark.1}"
+      },
+      "2": {
+        "$type": "color",
+        "$value": "{color.sandDark.2}"
+      },
+      "3": {
+        "$type": "color",
+        "$value": "{color.sandDark.3}"
+      },
+      "4": {
+        "$type": "color",
+        "$value": "{color.sandDark.4}"
+      },
+      "5": {
+        "$type": "color",
+        "$value": "{color.sandDark.5}"
+      },
+      "6": {
+        "$type": "color",
+        "$value": "{color.sandDark.6}"
+      },
+      "7": {
+        "$type": "color",
+        "$value": "{color.sandDark.7}"
+      },
+      "8": {
+        "$type": "color",
+        "$value": "{color.sandDark.8}"
+      },
+      "9": {
+        "$type": "color",
+        "$value": "{color.sandDark.9}"
+      },
+      "10": {
+        "$type": "color",
+        "$value": "{color.sandDark.10}"
+      },
+      "11": {
+        "$type": "color",
+        "$value": "{color.sandDark.11}"
+      },
+      "12": {
+        "$type": "color",
+        "$value": "{color.sandDark.12}"
+      }
+    }
+  }
+}

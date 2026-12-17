@@ -1,0 +1,8 @@
+{
+  "composite": "PrimaryActionBar",
+  "platforms": ["mobile"],
+  "slots": ["Primary", "Secondary", "Overflow", "Reason", "Status"],
+  "variants": {
+    "variant": ["sticky-bottom"]
+  }
+}

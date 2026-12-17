@@ -1,0 +1,16 @@
+{
+  "card": {
+    "radius": {
+      "$type": "dimension",
+      "$value": "{radius.md}"
+    },
+    "padding-web": {
+      "$type": "dimension",
+      "$value": "{layout.card-padding.web}"
+    },
+    "padding-mobile": {
+      "$type": "dimension",
+      "$value": "{layout.card-padding.mobile}"
+    }
+  }
+}

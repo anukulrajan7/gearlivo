@@ -40,8 +40,25 @@ export function secureHeadersMiddleware(): Middleware {
   return named('secure-headers', secureHeaders());
 }
 
+// Credentials are allowed only for the listed web origins (WEB_ORIGINS). Never a wildcard: an origin that is not listed gets no CORS headers at all.
 export function corsMiddleware(origins: readonly string[]): Middleware {
-  return named('cors', cors({ origin: [...origins] }));
+  const inner = cors({
+    origin: (origin) => (origins.includes(origin) ? origin : undefined),
+    credentials: true,
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    allowHeaders: ['authorization', 'content-type', 'x-request-id'],
+    // CMD-038: a browser reads the Date header (clock offset) and Retry-After only when they are exposed.
+    exposeHeaders: ['date', 'retry-after', 'x-request-id'],
+    maxAge: 600,
+  });
+  return named('cors', async (c, next) => {
+    const response = await inner(c, next);
+    // Hono merges c.res headers into a returned response, so both places are cleaned.
+    for (const headers of [c.res.headers, response?.headers]) {
+      if (headers && !headers.has('access-control-allow-origin')) headers.delete('access-control-allow-credentials');
+    }
+    return response;
+  });
 }
 
 export function bodyLimitMiddleware(maxSize: number): Middleware {

@@ -1,0 +1,12 @@
+{
+  "extends": "@gearlivo/config/tsconfig.base.json",
+  "include": [
+    "src",
+    "test",
+    "nativewind-env.d.ts"
+  ],
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["node", "jest"]
+  }
+}
