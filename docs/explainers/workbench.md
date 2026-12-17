@@ -41,7 +41,7 @@ No tables. Files: `gates/baselines/*.png` (committed, one per story, theme, size
 | Focus ring missing in the browser, jsdom tests pass | `outline-none` or `outline-hidden` beside `focus-visible:outline-2` sets outline-style none in Tailwind 4 | `packages/ui-web/test/css.test.ts` (DS-036 guard) | n/a |
 | en-XA page scrolls sideways | Padding or a nowrap chip cannot wrap | `packages/i18n/src/pseudo.ts` (breakable padding), the composite's `whitespace-nowrap` | overflow spec offender list |
 | `Story ... failed to render` | Story threw, or an i18n key is missing | Storybook error display text in the message | story id |
-| axe `aria-hidden-focus` on an open Select or DropdownMenu | Radix modal hides the page, trigger stays focusable | `gates/axe-allowlist.json` (two entries, with reason) | story id |
+| axe `aria-hidden-focus` on an open Select or DropdownMenu | Radix modal hides the page, trigger stays focusable | `gates/axe-allowlist.json` (two entries, with reason; decision pending in DS-OQ-19) | story id |
 | ConfirmDangerous loses focus after Escape | No Radix Trigger, so Radix has nothing to return to | `confirm-dangerous.tsx` `opener` ref | n/a |
 | Parity fails with "stale" | An allowlist entry no longer matches | `parity/allowlist.json` | composite name |
 

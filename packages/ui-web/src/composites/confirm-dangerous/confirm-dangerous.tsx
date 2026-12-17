@@ -46,9 +46,10 @@ function ConfirmDangerousRoot({ open, onOpenChange, onConfirm, needsConnection =
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           }}
           onCloseAutoFocus={(event) => {
-            if (opener.current === null) return;
+            const target = opener.current;
+            if (target === null || !target.isConnected || target === document.body) return;
             event.preventDefault();
-            opener.current.focus();
+            target.focus();
           }}
         >
           {children}

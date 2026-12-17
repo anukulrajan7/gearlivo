@@ -50,11 +50,11 @@ describe('built CSS', () => {
     expect(css).not.toMatch(/backdrop-filter|blur\(/);
   });
 
-  it('DS-036: no class list pairs focus-visible:outline-2 with outline-none or outline-hidden, which sets outline-style none in Tailwind 4 and hides the ring', () => {
+  it('DS-036: no class list pairs focus-visible:outline-2 or data-[highlighted]:outline-2 with outline-none or outline-hidden, which sets outline-style none in Tailwind 4 and hides the ring', () => {
     const offenders: string[] = [];
     for (const file of sources(join(root, 'src'))) {
       for (const literal of readFileSync(file, 'utf8').match(/'[^'\n]*'|"[^"\n]*"|`[^`\n]*`/g) ?? []) {
-        if (literal.includes('focus-visible:outline-2') && /(^|[\s'"`])outline-(none|hidden)([\s'"`]|$)/.test(literal)) offenders.push(`${file}: ${literal.slice(0, 80)}`);
+        if (/(focus-visible|data-\[highlighted\]):outline-2/.test(literal) && /(^|[\s'"`])outline-(none|hidden)([\s'"`]|$)/.test(literal)) offenders.push(`${file}: ${literal.slice(0, 80)}`);
       }
     }
     expect(offenders).toEqual([]);

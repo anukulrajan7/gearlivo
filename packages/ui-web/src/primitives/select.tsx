@@ -46,7 +46,7 @@ export function SelectItem({ className, children, ...props }: ComponentProps<typ
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
-      className={cn('relative flex min-h-8 w-full cursor-default items-center gap-2 rounded-sm px-2 text-body outline-none select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:text-muted-foreground', className)}
+      className={cn('relative flex min-h-8 w-full cursor-default items-center gap-2 rounded-sm px-2 text-body select-none outline-0 data-[highlighted]:outline-2 data-[highlighted]:-outline-offset-2 data-[highlighted]:outline-ring focus:bg-accent focus:text-accent-foreground data-[disabled]:text-muted-foreground', className)}
       {...props}
     >
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

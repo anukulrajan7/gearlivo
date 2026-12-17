@@ -97,6 +97,7 @@ for (const theme of THEMES) {
       const menu = page.getByRole('menu');
       await expect(menu).toBeVisible();
       await expectFocused(menu.getByRole('menuitem', { name: 'Edit' }));
+      await expectRing(page);
       await page.keyboard.press('ArrowDown');
       await expectFocused(menu.getByRole('menuitem', { name: 'Duplicate' }));
       await page.keyboard.press('End');
@@ -121,6 +122,7 @@ for (const theme of THEMES) {
       const list = page.getByRole('listbox');
       await expect(list).toBeVisible();
       await expectFocused(list.getByRole('option', { name: 'A' }));
+      await expectRing(page);
       await page.keyboard.press('ArrowDown');
       await expectFocused(list.getByRole('option', { name: 'B' }));
       await page.keyboard.press('ArrowDown');

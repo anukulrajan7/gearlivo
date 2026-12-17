@@ -64,7 +64,7 @@ export function pseudoLocalise(message: string): string {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-assignment
   const body = printAST(transform(parse(message)));
   const wrapped = `[${body}]`;
-  const missing = Math.ceil(message.length * GROWTH) - wrapped.length;
+  const missing = Math.ceil(message.length * GROWTH) - wrapped.replaceAll(BREAK, '').length;
   return missing > 0 ? `[${body}${padding(missing)}]` : wrapped;
 }
 
