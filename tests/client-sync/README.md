@@ -20,6 +20,8 @@ test (src/client.ts)
 - `src/world.ts`, `src/fleet.ts`: create orgs, invite and join members through the real commands; seed 5,000 units straight into Postgres.
 - `src/scan.ts`, `src/measure.ts`: raw-bytes scan helper, p95 and a reporter (stderr and `$TMPDIR/client-sync-measurements.log`).
 
+The harness imports `apps/api/src` and `packages/sdk/src/web/schema.ts` by relative path, because the API is not a package and the replica schema must be the shipping one; a refactor that moves or renames those files must update `src/stack.ts` and `src/node-adapter.ts`.
+
 Every client gets its own SQLite file name. `@powersync/node` locks sync per file name inside one process, so two devices with the same name never finish their first sync.
 
 ## Tests

@@ -150,15 +150,47 @@ describe.skipIf(stack === null)('5,000-unit replica: scan and list queries (CTT-
     for (const id of retired.slice(0, 20)) expect(hidden).not.toContain(id);
   });
 
-  it('CTT-034: each search form returns the expected set', async () => {
-    expect(await listed({ search: 'GL-0001' })).toEqual(await expectedIds(`a.business_id LIKE 'GL-0001%'`));
-    expect(await listed({ search: 'SN0012' })).toEqual(await expectedIds(`a.serial LIKE 'SN0012%'`));
-    expect(await listed({ search: '999' })).toEqual(await expectedIds(`(a.serial LIKE '%999' OR a.serial LIKE '999%' OR a.business_id LIKE '999%')`));
-    const middle = await expectedIds(`(a.serial LIKE '%499' OR a.serial LIKE '499%' OR a.business_id LIKE '499%')`);
-    expect(middle.length).toBeGreaterThan(0);
-    expect(await listed({ search: '499' })).toEqual(middle);
-    expect(await listed({ search: 'thinkpad' })).toEqual(await expectedIds(`(m.name ILIKE '%thinkpad%' OR m.make ILIKE '%thinkpad%')`));
-    expect(await listed({ search: 'lenovo' })).toEqual(await expectedIds(`(m.name ILIKE '%lenovo%' OR m.make ILIKE '%lenovo%')`));
+  interface SearchRow {
+    business_id: string;
+    serial: string | null;
+    name: string;
+    make: string;
+  }
+
+  async function expectedSearch(text: string): Promise<string[]> {
+    const { rows } = await admin.query<SearchRow>(
+      `SELECT a.business_id, a.serial, m.name, m.make FROM catalog.asset_unit a JOIN catalog.model m ON m.org_id = a.org_id AND m.id = a.model_id WHERE a.org_id = $1 ORDER BY a.business_id`,
+      [orgId],
+    );
+    const needle = text.trim().toLowerCase();
+    const suffixAllowed = Array.from(needle).length >= 3;
+    return rows
+      .filter((row) => {
+        const serial = (row.serial ?? '').toLowerCase();
+        return (
+          row.business_id.toLowerCase().startsWith(needle) ||
+          serial.startsWith(needle) ||
+          (suffixAllowed && serial.endsWith(needle)) ||
+          row.name.toLowerCase().includes(needle) ||
+          row.make.toLowerCase().includes(needle)
+        );
+      })
+      .map((row) => row.business_id)
+      .slice(0, 500);
+  }
+
+  it.each(['GL-0001', 'SN0012', '999', '499', 'thinkpad', 'lenovo', 'elitedesk 800', 'Latitude 7440'])('CTT-034: search %s returns the expected set', async (text) => {
+    const expected = await expectedSearch(text);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(await listed({ search: text })).toEqual(expected);
+  });
+
+  it('CTT-034: a 2-character search returns no serial suffix hits', async () => {
+    const suffixOnly = await expectedIds(`a.serial LIKE '%99' AND a.serial NOT LIKE '99%' AND a.business_id NOT LIKE '99%' AND m.name NOT ILIKE '%99%' AND m.make NOT ILIKE '%99%'`);
+    expect(suffixOnly.length).toBeGreaterThan(0);
+    const found = await listed({ search: '99' });
+    for (const id of suffixOnly) expect(found).not.toContain(id);
+    expect(found).toEqual(await expectedSearch('99'));
   });
 
   const sorts: readonly (readonly [string, AssetListFilters, string])[] = [
