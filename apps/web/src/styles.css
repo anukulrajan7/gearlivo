@@ -1,0 +1,15 @@
+@import '@gearlivo/ui-web/styles.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/noto-sans-devanagari/400.css';
+@import '@fontsource/noto-sans-devanagari/600.css';
+
+/* Self-hosted fonts (DS-009, SHL-037): the files come from the OFL-licensed @fontsource packages, never a font host. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@source '.';
