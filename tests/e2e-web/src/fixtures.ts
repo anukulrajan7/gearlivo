@@ -54,6 +54,28 @@ export async function createWorkspace(page: Page, orgName: string): Promise<void
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
 }
 
+export async function addModel(page: Page, make: string, name: string): Promise<void> {
+  await page.goto('/assets/models/new');
+  await page.getByRole('textbox', { name: /Make/ }).fill(make);
+  await page.getByRole('textbox', { name: /Model name/ }).fill(name);
+  await page.getByRole('combobox', { name: /Category/ }).click();
+  await page.getByRole('option', { name: 'Laptop' }).click();
+  await page.getByRole('button', { name: 'Save model' }).click();
+  await expect(page).toHaveURL(/\/assets\/models\/[0-9a-f-]{36}$/, { timeout: 45_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit model' })).toBeVisible();
+}
+
+// Returns the detail page URL of the new asset.
+export async function addAsset(page: Page, modelName: string, serial: string): Promise<string> {
+  await page.goto('/assets/new');
+  await page.getByRole('combobox', { name: /Model/ }).click();
+  await page.getByRole('option', { name: new RegExp(modelName) }).click();
+  await page.getByRole('textbox', { name: /Serial number/ }).fill(serial);
+  await page.getByRole('button', { name: 'Save asset' }).click();
+  await expect(page).toHaveURL(/\/assets\/[0-9a-f-]{36}$/, { timeout: 45_000 });
+  return page.url();
+}
+
 export async function inviteMember(owner: Page, email: string, role: Role): Promise<void> {
   await owner.goto('/settings/team');
   await owner.getByRole('button', { name: 'Invite member' }).click();
