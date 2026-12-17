@@ -1,5 +1,6 @@
 import { useT } from '@gearlivo/ui-web';
-import type { ReactNode, Ref } from 'react';
+import { useEffect } from 'react';
+import type { ReactNode, Ref, RefObject } from 'react';
 
 export interface SummaryItem {
   readonly id: string;
@@ -24,6 +25,13 @@ export function FieldError({ fieldId, messageKey }: { readonly fieldId: string; 
 
 export function FieldBlock({ children }: { readonly children: ReactNode }) {
   return <div className="flex flex-col gap-2">{children}</div>;
+}
+
+// DST-058: focus moves to the summary once it is on the page. An effect runs after the commit; a frame callback can fire before React renders it.
+export function useFocusErrorSummary(items: readonly SummaryItem[], summaryRef: RefObject<HTMLDivElement | null>): void {
+  useEffect(() => {
+    if (items.length > 0) summaryRef.current?.focus();
+  }, [items, summaryRef]);
 }
 
 // DST-058: after a failed submit, focus moves here; each line jumps to its field.

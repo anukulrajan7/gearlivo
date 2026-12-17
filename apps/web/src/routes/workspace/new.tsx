@@ -22,7 +22,7 @@ import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { Controller } from 'react-hook-form';
 import { z } from 'zod';
-import { ErrorSummary, FieldBlock, FieldError, errorIdOf } from '../../app/form-field.tsx';
+import { ErrorSummary, FieldBlock, FieldError, errorIdOf, useFocusErrorSummary } from '../../app/form-field.tsx';
 import type { SummaryItem } from '../../app/form-field.tsx';
 import { GatedPrimary } from '../../app/gated-primary.tsx';
 import { PublicShell } from '../../app/public-shell.tsx';
@@ -74,6 +74,7 @@ function WorkspaceNewPage() {
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [summary, setSummary] = useState<readonly SummaryItem[]>([]);
   const summaryRef = useRef<HTMLDivElement>(null);
+  useFocusErrorSummary(summary, summaryRef);
   const form = useContractForm(formSchema, {
     name: '',
     timezone: 'Asia/Kolkata',
@@ -111,9 +112,6 @@ function WorkspaceNewPage() {
       if (invalid.businessContactEmail) items.push({ id: 'businessContactEmail', label: t('wsp.create.contactEmail'), messageKey: fieldErrorKey(invalid.businessContactEmail.type) });
       if (invalid.businessPhone) items.push({ id: 'businessPhone', label: t('wsp.create.phone'), messageKey: fieldErrorKey(invalid.businessPhone.type) });
       setSummary(items);
-      requestAnimationFrame(() => {
-        summaryRef.current?.focus();
-      });
     },
   );
 

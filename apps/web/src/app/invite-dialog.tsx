@@ -2,7 +2,7 @@ import { memberInviteSchema, memberRoles } from '@gearlivo/contracts';
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, RadioGroup, RadioGroupItem, useT } from '@gearlivo/ui-web';
 import { useRef, useState } from 'react';
 import { Controller } from 'react-hook-form';
-import { ErrorSummary, FieldBlock, FieldError, errorIdOf } from './form-field.tsx';
+import { ErrorSummary, FieldBlock, FieldError, errorIdOf, useFocusErrorSummary } from './form-field.tsx';
 import type { SummaryItem } from './form-field.tsx';
 import { GatedPrimary } from './gated-primary.tsx';
 import { useAction } from './use-action.ts';
@@ -31,6 +31,7 @@ export function InviteDialog({ open, onOpenChange, onSent }: InviteDialogProps) 
   const gate = useCommandGate(action.handle, 'member.manage');
   const [summary, setSummary] = useState<readonly SummaryItem[]>([]);
   const summaryRef = useRef<HTMLDivElement>(null);
+  useFocusErrorSummary(summary, summaryRef);
   const form = useContractForm(memberInviteSchema, { email: '', role: 'technician' });
   const emailError = form.formState.errors.email;
 
@@ -54,9 +55,6 @@ export function InviteDialog({ open, onOpenChange, onSent }: InviteDialogProps) 
     },
     (invalid) => {
       setSummary(invalid.email ? [{ id: fieldIds.email, label: t('wsp.invite.email'), messageKey: fieldErrorKey(invalid.email.type) }] : []);
-      requestAnimationFrame(() => {
-        summaryRef.current?.focus();
-      });
     },
   );
 
