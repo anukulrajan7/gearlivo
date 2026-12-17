@@ -16,7 +16,7 @@ function opfsFileCount(page: Page): Promise<number> {
   });
 }
 
-test('slice 1 on web: sign in, workspace, model, asset, invite, accept, change role, remove, sign out wipes the local database (WST-074, WST-062, WST-011, WST-034, CTT-046, SHL-032, CMD-029, CMT-029)', async ({ workspace, actor }) => {
+test('slice 1 on web: sign in, workspace, model, asset, invite, accept, change role, remove, sign out wipes the local database (WST-074, WST-062, WST-011, WST-034, CTT-046, SHL-032, CMD-029, CMT-029, WSP-015, CMD-028)', async ({ workspace, actor }) => {
   const { owner, orgName } = await workspace();
   const page = owner.page;
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
