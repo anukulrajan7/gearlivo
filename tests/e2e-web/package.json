@@ -8,7 +8,8 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "e2e": "playwright test",
-    "stack": "tsx src/run-stack.ts"
+    "stack": "tsx src/run-stack.ts",
+    "traceability": "tsx traceability/traceability.ts"
   },
   "dependencies": {
     "pg": "8.23.1"

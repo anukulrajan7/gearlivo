@@ -1,4 +1,4 @@
 {
   "extends": "@gearlivo/config/tsconfig.base.json",
-  "include": ["src", "specs", "test", "playwright.config.ts", "vitest.config.ts"]
+  "include": ["src", "specs", "test", "traceability", "playwright.config.ts", "vitest.config.ts"]
 }
