@@ -1,0 +1,126 @@
+import { House, Laptop, Menu, Settings } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import {
+  Button,
+  Icon,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useT,
+} from '@gearlivo/ui-web';
+import { createCanSee, selectSidebar } from '@gearlivo/sdk';
+import type { SidebarItem, SidebarItemId } from '@gearlivo/sdk';
+import { useSession } from '@gearlivo/sdk/react';
+import { Link, useRouterState } from '@tanstack/react-router';
+import { Logo } from './logo.tsx';
+
+// Plan section 7, point 3: only the entries whose screens are approved and built are registered.
+const registered: ReadonlySet<SidebarItemId> = new Set<SidebarItemId>(['home', 'assets', 'settings']);
+
+interface Target {
+  readonly to: '/' | '/assets' | '/settings/team';
+  readonly icon: LucideIcon;
+}
+
+function targetOf(id: SidebarItemId): Target {
+  if (id === 'assets') return { to: '/assets', icon: Laptop };
+  if (id === 'settings') return { to: '/settings/team', icon: Settings };
+  return { to: '/', icon: House };
+}
+
+function isActive(to: string, pathname: string): boolean {
+  return to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`) || (to === '/settings/team' && pathname.startsWith('/settings'));
+}
+
+function NavItem({ item, pathname, rail }: { readonly item: SidebarItem; readonly pathname: string; readonly rail: boolean }) {
+  const t = useT();
+  const { to, icon } = targetOf(item.id);
+  const label = t(item.labelKey);
+  const link = (
+    <SidebarMenuButton asChild isActive={isActive(to, pathname)}>
+      <Link to={to} aria-label={label}>
+        <Icon as={icon} size={20} />
+        <span className={rail ? 'hidden lg:inline' : undefined}>{label}</span>
+      </Link>
+    </SidebarMenuButton>
+  );
+  if (!rail) return <SidebarMenuItem>{link}</SidebarMenuItem>;
+  return (
+    <SidebarMenuItem>
+      <Tooltip>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right" className="lg:hidden">
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    </SidebarMenuItem>
+  );
+}
+
+function NavGroups({ rail }: { readonly rail: boolean }) {
+  const { role } = useSession();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const sidebar = selectSidebar(createCanSee(role), registered);
+  return (
+    <SidebarContent>
+      {sidebar.groups.map((group) => (
+        <SidebarMenu key={group.map((item) => item.id).join()} className="border-b border-border pb-2">
+          {group.map((item) => (
+            <NavItem key={item.id} item={item} pathname={pathname} rail={rail} />
+          ))}
+        </SidebarMenu>
+      ))}
+      <SidebarMenu className="mt-auto">
+        {sidebar.pinned.map((item) => (
+          <NavItem key={item.id} item={item} pathname={pathname} rail={rail} />
+        ))}
+      </SidebarMenu>
+    </SidebarContent>
+  );
+}
+
+// SHL-015 and SHL-065: 240 px from lg, a 56 px icon rail from md with a named, tooltipped item each, and a drawer below md.
+export function SidebarNav({ orgName }: { readonly orgName: string }) {
+  const t = useT();
+  return (
+    <Sidebar aria-label={t('shl.nav.primary')} className="hidden md:flex md:w-14 lg:w-60">
+      <SidebarHeader>
+        <Logo variant="horizontal" className="hidden h-5 w-auto lg:block" />
+        <Logo variant="mark" className="h-6 w-auto lg:hidden" decorative />
+        <p className="hidden truncate text-caption text-muted-foreground lg:block">{orgName}</p>
+      </SidebarHeader>
+      <NavGroups rail />
+    </Sidebar>
+  );
+}
+
+export function NavDrawer({ orgName }: { readonly orgName: string }) {
+  const t = useT();
+  return (
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" className="md:hidden" aria-label={t('shl.nav.menu')}>
+          <Icon as={Menu} size={20} />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left">
+        <SheetTitle>{t('shl.nav.primary')}</SheetTitle>
+        <SheetDescription>{orgName}</SheetDescription>
+        <nav aria-label={t('shl.nav.primary')}>
+          <NavGroups rail={false} />
+        </nav>
+      </SheetContent>
+    </Sheet>
+  );
+}

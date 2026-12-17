@@ -37,4 +37,10 @@ describe('commands: envelope and client', () => {
     const sent = (h.http.requests[0]?.body as { commands: Record<string, unknown>[] }).commands[0];
     expect(sent).not.toHaveProperty('org_id');
   });
+  it('CMD-005: org.create is allowed while the replica is not connected, other online-only commands are not', () => {
+    const h = createHarness();
+    h.adapter.setStatus({ connected: false });
+    expect(h.client.canSubmit('org.create')).toEqual({ ok: true });
+    expect(h.client.canSubmit('model.create')).toEqual({ ok: false, reason: 'needs-connection' });
+  });
 });

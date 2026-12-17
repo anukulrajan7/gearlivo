@@ -1,4 +1,4 @@
-import { errorEntry } from '@gearlivo/contracts';
+import { errorRegistry } from '@gearlivo/contracts';
 import type { Problem } from '@gearlivo/contracts';
 import type { SubmitOutcome } from '@gearlivo/sdk';
 
@@ -16,10 +16,12 @@ export function isForbidden(error: unknown): error is ForbiddenError {
 
 const copyKeys: Readonly<Record<string, string>> = {
   'common.notAvailable': 'shl.notAvailable.404',
+  // The server names no email, so the web invite page never shows a masked address (fact 2 of the T10 handover).
+  'wsp.error.inviteEmailMismatch': 'wsp.error.inviteEmailMismatchGeneric',
 };
 
 export function copyKeyForProblem(problem: Problem): string {
-  const key = errorEntry(problem.code).copyKey;
+  const key = errorRegistry.find((entry) => entry.code === problem.code)?.copyKey ?? 'wsp.error.generic';
   return copyKeys[key] ?? key;
 }
 

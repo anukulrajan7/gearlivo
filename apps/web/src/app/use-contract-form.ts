@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import type { UseFormReturn } from 'react-hook-form';
+import type { DefaultValues, FieldValues, UseFormReturn } from 'react-hook-form';
 import type { z } from 'zod';
 
 // STD-WEB-10 and STD-WEB-11: the form uses the zod schema from packages/contracts, every field has a default, rules live in the schema.
-export function useContractForm<S extends z.ZodType>(schema: S, defaultValues: z.input<S>): UseFormReturn<z.input<S>, unknown, z.output<S>> {
+export function useContractForm<S extends z.ZodType<FieldValues, FieldValues>>(schema: S, defaultValues: DefaultValues<z.input<S>>): UseFormReturn<z.input<S>, unknown, z.output<S>> {
   return useForm<z.input<S>, unknown, z.output<S>>({ resolver: zodResolver(schema), defaultValues, mode: 'onTouched' });
 }
 

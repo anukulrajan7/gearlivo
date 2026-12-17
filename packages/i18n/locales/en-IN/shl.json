@@ -79,5 +79,16 @@
   "shl.phone.vibrationHelp": "A short buzz when a scan is read.",
   "shl.locale.label": "Language",
   "shl.locale.en": "English",
-  "shl.locale.hi": "हिन्दी"
+  "shl.locale.hi": "हिन्दी",
+  "shl.title.page": "{page} · Gearlivo",
+  "shl.error.copyReference": "Copy reference",
+  "shl.userMenu.label": "Account menu for {name}",
+  "shl.nav.menu": "Open menu",
+  "shl.update.webBody": "Reload to use the latest version. Your work on this device is kept.",
+  "shl.home.empty.title": "Your workspace is ready",
+  "shl.home.empty.body": "Add your first laptop models and assets to start tracking your fleet.",
+  "shl.home.empty.models": "Add a model",
+  "shl.home.empty.addAsset": "Add an asset",
+  "shl.assets.empty": "No assets yet.",
+  "shl.signIn.verifying": "Signing you in…"
 }
