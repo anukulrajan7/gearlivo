@@ -12,6 +12,8 @@ export { isBelowMinVersion, updateRequiredFor } from './client-config.ts';
 export { ageFrom, createClockOffset } from './clock-offset.ts';
 export type { Age, ClockOffset } from './clock-offset.ts';
 export { canDo, canSeeEntry, createCanSee } from './can.ts';
+export { ASSET_STATES, specAttributesFor } from '@gearlivo/domain';
+export type { AssetState, AttributeRule, Category } from '@gearlivo/domain';
 export type { CanContext, CanSee, PermissionKey, Role } from './can.ts';
 export { createCommandClient } from './commands/client.ts';
 export type { CommandClient, CommandClientDeps, SubmitOptions, SubmitOutcome } from './commands/client.ts';
@@ -30,9 +32,10 @@ export type { FetchTransportOptions, HttpHeaders, HttpRequest, HttpResult, HttpT
 export { memoizeByKey, memoizeLast } from './memoize.ts';
 export { commandQueueTable, replicaTables, resultProbeFor } from './probes.ts';
 export type { ProbeFor, ReplicaTable, RowProbe } from './probes.ts';
-export { assetDetailQuery, assetListQuery, assetManualQuery, assetScanQuery, assetSortKeys } from './queries/assets.sql.ts';
+export { assetCostQuery, assetCountQuery, assetDetailQuery, assetHistoryQuery, assetListQuery, assetManualQuery, assetScanQuery, assetSortKeys, serialClashQuery } from './queries/assets.sql.ts';
 export type { AssetListFilters, AssetSortKey } from './queries/assets.sql.ts';
-export { modelListQuery } from './queries/models.sql.ts';
+export { modelDetailQuery, modelListQuery, modelStateCountsQuery } from './queries/models.sql.ts';
+export type { ModelListOptions } from './queries/models.sql.ts';
 export { memberDetailQuery, memberListQuery, meQuery, orgBasicsQuery, ownerCountQuery, pendingInviteQuery } from './queries/team.sql.ts';
 export type { MemberListFilters } from './queries/team.sql.ts';
 export { rowProbeQuery } from './queries/probe.sql.ts';
@@ -40,8 +43,20 @@ export type { Query } from './queries/probe.sql.ts';
 export { commandQueueColumns, queueQuery } from './queries/queue.sql.ts';
 export { parseScanInput } from './scan-input.ts';
 export type { ScanKeys } from './scan-input.ts';
-export { selectAssetByScanInput, selectAssetDetail, selectAssetList, selectManualMatches, toAssetItem } from './selectors/assets.selector.ts';
-export type { AssetListItem, ScanResult } from './selectors/assets.selector.ts';
+export {
+  selectAssetActions,
+  selectAssetByScanInput,
+  selectAssetDetail,
+  selectAssetHistory,
+  selectAssetList,
+  selectManualMatches,
+  selectPurchaseCost,
+  selectRowTotal,
+  toAssetItem,
+} from './selectors/assets.selector.ts';
+export type { AssetActions, AssetDetail, AssetHistoryEntry, AssetListItem, ScanResult } from './selectors/assets.selector.ts';
+export { selectModelDetail, selectModelList, selectModelStateCounts } from './selectors/models.selector.ts';
+export type { ExtraSpec, ModelDetail, ModelListItem, RequiredAccessory, StateCount } from './selectors/models.selector.ts';
 export { selectBanner } from './selectors/banner.selector.ts';
 export type { Banner, BannerInput, BannerKind } from './selectors/banner.selector.ts';
 export { selectMoreBadge } from './selectors/more-badge.selector.ts';

@@ -9,7 +9,7 @@ export interface FieldError {
   readonly code: 'VALIDATION_FAILED';
 }
 
-type AttributeRule =
+export type AttributeRule =
   | { readonly type: 'text'; readonly max: number }
   | { readonly type: 'integer'; readonly min: number; readonly max: number }
   | { readonly type: 'decimal'; readonly min: number; readonly max: number }
@@ -32,6 +32,11 @@ const ATTRIBUTES: Record<Category, Readonly<Record<string, AttributeRule>>> = {
     description: { type: 'text', max: 60 },
   },
 };
+
+// The attribute names of a category in table order, with the rule each value must meet. Forms read this, so UI and server validate one table.
+export function specAttributesFor(category: Category): readonly { readonly name: string; readonly rule: AttributeRule }[] {
+  return Object.entries(ATTRIBUTES[category]).map(([name, rule]) => ({ name, rule }));
+}
 
 export const MAX_EXTRA_SPECS = 10;
 
