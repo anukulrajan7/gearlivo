@@ -182,13 +182,13 @@ describe('accept invite (WSP-S05)', () => {
     expect(link.getAttribute('href')).toContain(encodeURIComponent(`/invite/${token}`));
   });
 
-  it('WSP-012: an unknown token shows the neutral invalid page', async () => {
+  it('WST-012: an unknown token shows the neutral invalid page', async () => {
     const world = await createWorld({ signedIn: false });
     world.open('/invite/unknown-token');
     expect(await screen.findByText('This invite is no longer valid. Ask your admin for a new one.')).toBeInTheDocument();
   });
 
-  it('WSP-S05: a signed-in user ticks the Terms and joins through member.acceptInvite, then lands on Home', async () => {
+  it('WST-011: a signed-in user ticks the Terms and joins through member.acceptInvite, then lands on Home', async () => {
     const user = userEvent.setup();
     const world = await createWorld({ withOrg: false });
     world.server.invitePreviews[token] = { valid: true, orgName: 'Northwind Hire', role: 'warehouse', inviterName: 'Anil' };
@@ -204,7 +204,7 @@ describe('accept invite (WSP-S05)', () => {
     expect(envelope).toMatchObject({ type: 'member.acceptInvite', payload: { token, termsAccepted: true } });
   });
 
-  it('WSP-S05: an email mismatch shows the generic message and offers to sign in with the other email', async () => {
+  it('WST-011: an email mismatch shows the generic message and offers to sign in with the other email', async () => {
     const user = userEvent.setup();
     const world = await createWorld({ withOrg: false });
     world.server.invitePreviews[token] = { valid: true, orgName: 'Northwind Hire', role: 'warehouse', inviterName: null };

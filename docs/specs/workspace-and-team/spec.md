@@ -604,6 +604,29 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | `wsp.team.column.status` | Status | Table column header (added 2026-12-12, build: client slice 1) | 20 | — |
 | `wsp.team.status.active` | Active | Member status label (added 2026-12-12, build: client slice 1) | 20 | — |
 | `wsp.team.status.invited` | Invited | Member status label (added 2026-12-12, build: client slice 1) | 20 | — |
+| `wsp.team.column.email` | Email | Table column header (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.team.column.joined` | Joined | Table column header (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.team.caption` | Team members | Table caption (screen readers) (added 2026-12-17, build: client slice 1, T10c) | 22 | — |
+| `wsp.team.members` | Members | Section heading (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.team.invite.expires` | Expires | Pending invite line, before the date (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.team.invite.resend` | Resend | Pending invite action (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.team.invite.revoke` | Revoke | Pending invite action (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.team.invite.resendLabel` | Resend invite to {email} | Accessible name of Resend (added 2026-12-17, build: client slice 1, T10c) | 34 | `email` |
+| `wsp.team.invite.revokeLabel` | Revoke invite to {email} | Accessible name of Revoke (added 2026-12-17, build: client slice 1, T10c) | 34 | `email` |
+| `wsp.team.invite.resendLimit` | Resent 3 times already. Revoke it and invite again. | DisabledReason on Resend (WSP-013) (added 2026-12-17, build: client slice 1, T10c) | 61 | — |
+| `wsp.team.invite.resent` | Invite resent to {email} | Status line (added 2026-12-17, build: client slice 1, T10c) | 34 | `email` |
+| `wsp.team.invite.revoked` | Invite to {email} revoked | Status line (added 2026-12-17, build: client slice 1, T10c) | 35 | `email` |
+| `wsp.invite.email` | Email | S07 field (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.invite.role` | Role | S07 field group (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.invite.send` | Send invite | S07 primary (added 2026-12-17, build: client slice 1, T10c) | 21 | — |
+| `wsp.invite.sending` | Sending… | S07 pending label (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.member.role` | Role | S08 field (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.member.email` | Email | S08 detail line (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.member.status` | Status | S08 detail line (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.member.joined` | Joined | S08 detail line (added 2026-12-17, build: client slice 1, T10c) | 20 | — |
+| `wsp.member.dangerZone` | Danger zone | S08 section (added 2026-12-17, build: client slice 1, T10c) | 21 | — |
+| `wsp.member.demoteTitle` | Change owner role? | ConfirmDangerous title when an owner is demoted (WSP-033) (added 2026-12-17, build: client slice 1, T10c) | 28 | — |
+| `wsp.member.demoteConfirm` | Make {name} {role} instead of Owner? They lose access to money, settings and team in {org} from their next request. | ConfirmDangerous consequence when an owner is demoted (WSP-033) (added 2026-12-17, build: client slice 1, T10c) | 125 | `name` `org` `role` |
 | `wsp.team.invite` | Invite member | Primary | 20 | — |
 | `wsp.team.inviteHint` | Invite your warehouse, delivery and repair staff. Each sees only what their role needs. | First run | 110 | — |
 | `wsp.team.noMatch` | No members match these filters | Filtered empty | 40 | — |

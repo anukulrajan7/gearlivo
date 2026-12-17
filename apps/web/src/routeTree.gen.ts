@@ -19,6 +19,7 @@ import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as WorkspaceNewRouteImport } from './routes/workspace/new'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppSettingsTeamIndexRouteImport } from './routes/_app/settings/team/index'
+import { Route as AppSettingsTeamMemberIdRouteImport } from './routes/_app/settings/team/$memberId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -69,6 +70,11 @@ const AppSettingsTeamIndexRoute = AppSettingsTeamIndexRouteImport.update({
   path: '/settings/team/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsTeamMemberIdRoute = AppSettingsTeamMemberIdRouteImport.update({
+  id: '/settings/team/$memberId',
+  path: '/settings/team/$memberId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
   '/assets/': typeof AppAssetsIndexRoute
+  '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/settings/team/': typeof AppSettingsTeamIndexRoute
 }
 export interface FileRoutesByTo {
@@ -90,6 +97,7 @@ export interface FileRoutesByTo {
   '/workspace/new': typeof WorkspaceNewRoute
   '/': typeof AppIndexRoute
   '/assets': typeof AppAssetsIndexRoute
+  '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/settings/team': typeof AppSettingsTeamIndexRoute
 }
 export interface FileRoutesById {
@@ -103,6 +111,7 @@ export interface FileRoutesById {
   '/workspace/new': typeof WorkspaceNewRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
+  '/_app/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/_app/settings/team/': typeof AppSettingsTeamIndexRoute
 }
 export interface FileRouteTypes {
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/workspace/new'
     | '/assets/'
+    | '/settings/team/$memberId'
     | '/settings/team/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -127,6 +137,7 @@ export interface FileRouteTypes {
     | '/workspace/new'
     | '/'
     | '/assets'
+    | '/settings/team/$memberId'
     | '/settings/team'
   id:
     | '__root__'
@@ -139,6 +150,7 @@ export interface FileRouteTypes {
     | '/workspace/new'
     | '/_app/'
     | '/_app/assets/'
+    | '/_app/settings/team/$memberId'
     | '/_app/settings/team/'
   fileRoutesById: FileRoutesById
 }
@@ -222,6 +234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsTeamIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/team/$memberId': {
+      id: '/_app/settings/team/$memberId'
+      path: '/settings/team/$memberId'
+      fullPath: '/settings/team/$memberId'
+      preLoaderRoute: typeof AppSettingsTeamMemberIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -230,6 +249,7 @@ interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
+  AppSettingsTeamMemberIdRoute: typeof AppSettingsTeamMemberIdRoute
   AppSettingsTeamIndexRoute: typeof AppSettingsTeamIndexRoute
 }
 
@@ -238,6 +258,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
+  AppSettingsTeamMemberIdRoute: AppSettingsTeamMemberIdRoute,
   AppSettingsTeamIndexRoute: AppSettingsTeamIndexRoute,
 }
 
