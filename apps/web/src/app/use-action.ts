@@ -14,21 +14,24 @@ export interface Action {
 }
 
 // STD-SDK-06 and CMD-010: one user action gets one command_id. A retry after a network error, a transient answer or a re-auth
-// sends the first id again; a committed or rejected command ends the action, so the next click is a new one.
+// sends the first id again, but only for the identical payload (the server rejects a reused id with another hash); an edited payload is a new action.
+// A committed or rejected command ends the action, so the next click is a new one.
 export function useAction(type: string): Action {
   const handle = useCommand(type);
-  const retryId = useRef<string | undefined>(undefined);
+  const retry = useRef<{ readonly commandId: string; readonly snapshot: string } | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
 
   async function run(payload: unknown): Promise<SubmitOutcome> {
     setPending(true);
     setFailure(undefined);
+    const snapshot = JSON.stringify(payload);
+    const reuse = retry.current?.snapshot === snapshot ? retry.current.commandId : undefined;
     try {
-      const outcome = await handle.submit(payload, retryId.current === undefined ? undefined : { commandId: retryId.current });
+      const outcome = await handle.submit(payload, reuse === undefined ? undefined : { commandId: reuse });
       const failed = failureOf(outcome);
       const retryable = outcome.kind === 'network-error' || outcome.kind === 'transient' || outcome.kind === 'reauth';
-      retryId.current = retryable ? outcome.commandId : undefined;
+      retry.current = retryable ? { commandId: outcome.commandId, snapshot } : undefined;
       setFailure(failed);
       return outcome;
     } finally {
@@ -37,7 +40,7 @@ export function useAction(type: string): Action {
   }
 
   function clear(): void {
-    retryId.current = undefined;
+    retry.current = undefined;
     setFailure(undefined);
   }
 

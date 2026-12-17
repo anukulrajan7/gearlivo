@@ -43,4 +43,17 @@ describe('commands: envelope and client', () => {
     expect(h.client.canSubmit('org.create')).toEqual({ ok: true });
     expect(h.client.canSubmit('model.create')).toEqual({ ok: false, reason: 'needs-connection' });
   });
+
+  it('CMD-005: member.acceptInvite is allowed without a connected replica', () => {
+    const h = createHarness();
+    h.adapter.setStatus({ connected: false });
+    expect(h.client.canSubmit('member.acceptInvite')).toEqual({ ok: true });
+  });
+
+  it('CMD-005, CMD-010: with a dead network member.acceptInvite answers network-error, not needs-connection', async () => {
+    const h = createHarness({ script: [{ kind: 'network-error' }] });
+    h.adapter.setStatus({ connected: false });
+    const outcome = await h.client.submit('member.acceptInvite', { token: 'abc' });
+    expect(outcome.kind).toBe('network-error');
+  });
 });

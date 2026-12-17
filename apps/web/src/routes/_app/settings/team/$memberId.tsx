@@ -1,5 +1,5 @@
 import { memberChangeRoleSchema, memberRoles, memberRemoveSchema } from '@gearlivo/contracts';
-import { memberDetailQuery, ownerCountQuery, selectOwnerCount, selectTeamMember } from '@gearlivo/sdk';
+import { isLastOwner, memberDetailQuery, ownerCountQuery, selectOwnerCount, selectTeamMember } from '@gearlivo/sdk';
 import { useQuery } from '@gearlivo/sdk/react';
 import {
   Button,
@@ -72,7 +72,7 @@ function MemberPage() {
   const role = selected ?? current.role;
   const dirty = role !== current.role;
   const active = current.status === 'active';
-  const lastOwner = active && current.role === 'owner' && owners.data <= 1;
+  const lastOwner = isLastOwner(current, owners.data);
   const lastOwnerText = t('wsp.member.lastOwnerReason', { org: orgName });
   const saveReason = lastOwner ? lastOwnerText : roleGate.reasonKey === undefined ? undefined : t(roleGate.reasonKey);
   const removeReason = lastOwner ? lastOwnerText : removeGate.reasonKey === undefined ? undefined : t(removeGate.reasonKey);
@@ -95,7 +95,7 @@ function MemberPage() {
 
   function onSave(): void {
     if (saveReason !== undefined || !dirty) return;
-    if (current?.role === 'owner') setConfirm('demote');
+    if (current?.holdsOwnerPermission) setConfirm('demote');
     else void saveRole();
   }
 

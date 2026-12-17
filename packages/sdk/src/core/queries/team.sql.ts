@@ -28,6 +28,7 @@ export function memberDetailQuery(memberId: string): Query {
   return { sql: 'SELECT id, user_id, email, display_name, role, status, joined_at, removed_at FROM member WHERE id = ? LIMIT 1', params: [memberId] };
 }
 
+// The role string below is the contract role value of ROLES in @gearlivo/domain; the UI never repeats it.
 export function ownerCountQuery(): Query {
   return { sql: "SELECT COUNT(*) AS owners FROM member WHERE role = 'owner' AND status = 'active'", params: [] };
 }

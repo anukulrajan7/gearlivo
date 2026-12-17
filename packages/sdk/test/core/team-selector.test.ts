@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memberListQuery } from '../../src/core/queries/team.sql.ts';
-import { selectPendingInvites, selectTeam, selectTeamAccess } from '../../src/core/selectors/team.selector.ts';
+import { isLastOwner, selectPendingInvites, selectTeam, selectTeamAccess } from '../../src/core/selectors/team.selector.ts';
 
 describe('team selectors', () => {
   it('WSP-036: owner manages, operations reads, warehouse and technician see nothing', () => {
@@ -29,5 +29,29 @@ describe('team selectors', () => {
     expect(query.sql).toContain('WHERE role = ? AND status = ?');
     expect(query.params).toEqual(['warehouse', 'active']);
     expect(memberListQuery().params).toEqual([]);
+  });
+
+  it('WSP-033: the owner-demotion confirm flag comes from the permission matrix, not the role name', () => {
+    const [owner, operations, technician] = selectTeam([
+      { id: 'm1', user_id: 'u1', display_name: 'A', role: 'owner', status: 'active' },
+      { id: 'm2', user_id: 'u2', display_name: 'B', role: 'operations', status: 'active' },
+      { id: 'm3', user_id: 'u3', display_name: 'C', role: 'technician', status: 'active' },
+    ]);
+    expect(owner?.holdsOwnerPermission).toBe(true);
+    expect(operations?.holdsOwnerPermission).toBe(false);
+    expect(technician?.holdsOwnerPermission).toBe(false);
+    expect(selectTeam([{ id: 'm4', user_id: 'u4', display_name: 'D', role: 'unknown', status: 'active' }])[0]?.holdsOwnerPermission).toBe(false);
+  });
+
+  it('WSP-016, WSP-033: only an active owner holder is the last owner when the count is one', () => {
+    const [owner, operations] = selectTeam([
+      { id: 'm1', user_id: 'u1', display_name: 'A', role: 'owner', status: 'active' },
+      { id: 'm2', user_id: 'u2', display_name: 'B', role: 'operations', status: 'active' },
+    ]);
+    const [removed] = selectTeam([{ id: 'm5', user_id: 'u5', display_name: 'E', role: 'owner', status: 'removed' }]);
+    expect(owner && isLastOwner(owner, 1)).toBe(true);
+    expect(owner && isLastOwner(owner, 2)).toBe(false);
+    expect(operations && isLastOwner(operations, 1)).toBe(false);
+    expect(removed && isLastOwner(removed, 1)).toBe(false);
   });
 });

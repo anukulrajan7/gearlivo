@@ -50,7 +50,7 @@ export { selectOutbox } from './selectors/outbox.selector.ts';
 export type { Outbox, OutboxContext, OutboxGroup, OutboxItem, OutboxSection } from './selectors/outbox.selector.ts';
 export { selectSidebar } from './selectors/sidebar.selector.ts';
 export type { Sidebar, SidebarItem, SidebarItemId } from './selectors/sidebar.selector.ts';
-export { selectOwnerCount, selectPendingInvites, selectTeam, selectTeamAccess, selectTeamMember, toTeamMember } from './selectors/team.selector.ts';
+export { isLastOwner, selectOwnerCount, selectPendingInvites, selectTeam, selectTeamAccess, selectTeamMember, toTeamMember } from './selectors/team.selector.ts';
 export type { PendingInvite, TeamAccess, TeamMember } from './selectors/team.selector.ts';
 export { selectMobilePill, selectWebIndicator } from './selectors/sync-indicator.selector.ts';
 export type { IndicatorInput, MobilePill, MobilePillState, WebIndicator, WebIndicatorState } from './selectors/sync-indicator.selector.ts';
