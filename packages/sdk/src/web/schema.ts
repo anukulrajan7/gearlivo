@@ -55,7 +55,7 @@ const replica = {
     row_version: int,
     created_at: text,
     updated_at: text,
-  }),
+  }, { indexes: { model: ['model_id'], business: ['business_id'], state: ['state'], code: ['public_code'], serial: ['serial_key'], tag: ['asset_tag_key'] } }),
   asset_event: new Table({
     org_id: text,
     seq: int,
@@ -67,7 +67,7 @@ const replica = {
     occurred_at: text,
     before: text,
     after: text,
-  }),
+  }, { indexes: { subject: ['subject_id', 'seq'] } }),
   movement: new Table({
     org_id: text,
     seq: int,
@@ -81,7 +81,7 @@ const replica = {
     command_id: text,
     occurred_at: text,
     client_created_at: text,
-  }),
+  }, { indexes: { asset: ['asset_id', 'seq'] } }),
   asset_financial: new Table({ org_id: text, asset_id: text, purchase_cost_paise: int, updated_at: text }),
   // T4b streams. Read the org from org_basics only (every role gets it); me.role is display-only, the server's can() decides.
   org_basics: new Table({ org_id: text, name: text, timezone: text, lifecycle_state: text }),

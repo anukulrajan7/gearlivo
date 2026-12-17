@@ -71,9 +71,10 @@ export function assetListQuery(filters: AssetListFilters): Query {
   }
   const search = filters.search?.trim();
   if (search) {
-    const like = `%${escapeLike(search)}%`;
-    where.push("(a.business_id LIKE ? ESCAPE '\\' OR a.serial LIKE ? ESCAPE '\\' OR a.asset_tag LIKE ? ESCAPE '\\' OR m.name LIKE ? ESCAPE '\\' OR m.make LIKE ? ESCAPE '\\')");
-    params.push(like, like, like, like, like);
+    const escaped = escapeLike(search);
+    // CAT-033: business ID and tag by prefix, serial by prefix or suffix, make and model by word (anywhere).
+    where.push("(a.business_id LIKE ? ESCAPE '\\' OR a.serial LIKE ? ESCAPE '\\' OR a.serial LIKE ? ESCAPE '\\' OR a.asset_tag LIKE ? ESCAPE '\\' OR m.name LIKE ? ESCAPE '\\' OR m.make LIKE ? ESCAPE '\\')");
+    params.push(`${escaped}%`, `${escaped}%`, `%${escaped}`, `${escaped}%`, `%${escaped}%`, `%${escaped}%`);
   }
   const orderBy = sortSql[filters.sort ?? 'business_id'](filters.direction === 'desc' ? 'DESC' : 'ASC');
   const limit = Math.max(1, Math.min(filters.limit ?? 50, 500));
