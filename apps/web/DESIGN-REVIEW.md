@@ -27,3 +27,4 @@ Parts of requirement IDs that jsdom cannot prove. Tick each in a real browser (o
 | CMD-005 | Turn the network off: Add asset, Save asset, Save model, Retire, Mark lost and Mark found keep their place, stay focusable and say "Needs connection" in words; the list and detail stay readable with "This may be out of date". |
 | CMD-006 | After Retire, Mark lost or Mark found the page says "Saving…" and then the lifecycle line once the row arrives; there is no flash of the old state in between. |
 | DST-014 | At 200% text size the detail header, state badges and action buttons wrap and nothing clips; the primary action stays reachable. |
+| CAT-033, CAT-045 (deferred) | Derived-label filter (`label=`, `reservedWithinDays=`), derived chips and `StaleLabel` wait for the rental-golden-path replica data. Until then a link with `label=` shows the unfiltered list. Added 2026-12-17 (T11 review). |

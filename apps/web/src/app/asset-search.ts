@@ -14,6 +14,8 @@ export const searchText = z.union([z.string(), z.number()]).transform(String).op
 const text = searchText;
 
 // CAT-032 and the plan: the URL is the source of truth for filter, sort and page. Home tiles link here with `state=inspection,repair` (CAT-049).
+// Deferred on purpose: `label=` and `reservedWithinDays=` (CAT-033 derived labels, CAT-045 chips) need rental data that
+// slice 1 does not sync. Unknown keys are dropped by this schema, so such a link shows the unfiltered list. See DESIGN-REVIEW.md.
 export const assetSearchSchema = z.object({
   q: text,
   state: text,
