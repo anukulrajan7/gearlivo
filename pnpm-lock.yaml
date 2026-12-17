@@ -809,10 +809,32 @@ importers:
         version: link:../../packages/config
 
   tests/e2e-web:
+    dependencies:
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
     devDependencies:
+      '@axe-core/playwright':
+        specifier: 4.14.1
+        version: 4.14.1(playwright-core@1.66.0)
+      '@gearlivo/api':
+        specifier: workspace:*
+        version: link:../../apps/api
       '@gearlivo/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@gearlivo/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@gearlivo/web':
+        specifier: workspace:*
+        version: link:../../apps/web
+      '@playwright/test':
+        specifier: 1.66.0
+        version: 1.66.0
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
 
   tests/sync-leak:
     dependencies:
@@ -864,6 +886,12 @@ packages:
     resolution: {integrity: sha512-pLMeRgRYS7/vZIgAAkOe2P6+XGTifR1MT9pqDoxZ11EmcJJ+DPmdPqLN8ZZF4U8R9KHCCQCS9c2wtuE8wSrfkw==}
     peerDependencies:
       zod: ^4.0.0
+
+  '@axe-core/playwright@4.14.1':
+    resolution: {integrity: sha512-cSN1ijrWLnlOof22sPN4RtWGSoPpt7GzOVyOKomyhnPsy1fPNoRdBiJAUziuCRs8KoK50kKufiMUFt7itAuwOg==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      playwright-core: '>= 1.0.0'
 
   '@babel/code-frame@7.29.17':
     resolution: {integrity: sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA==}
@@ -7642,6 +7670,11 @@ snapshots:
     dependencies:
       openapi3-ts: 4.6.3
       zod: 4.6.7
+
+  '@axe-core/playwright@4.14.1(playwright-core@1.66.0)':
+    dependencies:
+      axe-core: 4.14.1
+      playwright-core: 1.66.0
 
   '@babel/code-frame@7.29.17':
     dependencies:

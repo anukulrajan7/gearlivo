@@ -1,0 +1,33 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+export const repoRoot = path.resolve(here, '../../..');
+export const composeFile = path.join(repoRoot, 'infra/docker-compose.yml');
+
+// The compose project name keeps the e2e containers and volume apart from a developer's own `gearlivo` stack.
+export const composeProject = 'gearlivo-e2e';
+
+export const ports = { api: 3000, web: 5173, postgres: 15432, valkey: 16379, powersync: 18080, mailpit: 18025, smtp: 11025, ready: 3999 } as const;
+
+// Local-only values for a throwaway stack that is removed at the end of the run. Never use them anywhere else.
+export const passwords = {
+  postgres: process.env['E2E_POSTGRES_PASSWORD'] ?? 'e2e-postgres-password',
+  appUser: process.env['E2E_APP_PASSWORD'] ?? 'e2e-app-user-password',
+  powersyncRepl: process.env['E2E_POWERSYNC_PASSWORD'] ?? 'e2e-powersync-password',
+  authSecret: 'e2e-only-auth-secret-0123456789abcdef0123456789',
+} as const;
+
+export const urls = {
+  web: `http://localhost:${String(ports.web)}`,
+  api: `http://localhost:${String(ports.api)}`,
+  mailpit: `http://localhost:${String(ports.mailpit)}`,
+  powersync: `http://localhost:${String(ports.powersync)}`,
+  ready: `http://localhost:${String(ports.ready)}`,
+  adminDatabase: `postgres://postgres:${passwords.postgres}@localhost:${String(ports.postgres)}/gearlivo`,
+  appDatabase: `postgres://app_user:${passwords.appUser}@localhost:${String(ports.postgres)}/gearlivo`,
+  valkey: `redis://localhost:${String(ports.valkey)}`,
+} as const;
+
+export const dockerDownMessage = 'Docker is not running, so the web e2e suite is skipped. Start Docker Desktop and run `pnpm --filter @gearlivo/e2e-web-tests e2e` again.';

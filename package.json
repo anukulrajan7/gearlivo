@@ -12,7 +12,8 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "check": "turbo run build typecheck lint test"
+    "check": "turbo run build typecheck lint test",
+    "e2e:web": "turbo run e2e --filter=@gearlivo/e2e-web-tests"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
