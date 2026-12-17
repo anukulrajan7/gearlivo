@@ -45,6 +45,10 @@ export interface ServerState {
   pendingInvites: { inviteId: string; orgName: string; role: Role; inviterName: string | null; expiresAt: string }[];
   invitePreviews: Record<string, { valid: true; orgName: string; role: Role; inviterName: string | null } | { valid: false }>;
   commandRejection: string | undefined;
+  // The detail text of a rejection, for codes whose copy reads it (SERIAL_DUPLICATE names the unit that has the serial).
+  commandRejectionDetail: string | undefined;
+  // What the server returns for a command type that succeeds (for example the new asset_id). Types not listed return {}.
+  commandResults: Record<string, Record<string, unknown>>;
   minWebVersion: string;
 }
 
@@ -80,8 +84,8 @@ function ok(body: unknown, status = 200): HttpResult {
   return { kind: 'response', status, headers: {}, body };
 }
 
-function problemBody(code: string, status: number): unknown {
-  return { type: `https://gearlivo.com/problems/${code.toLowerCase()}`, title: code, status, detail: code, instance: '/account/commands', code, request_id: 'req-test' };
+function problemBody(code: string, status: number, detail: string = code): unknown {
+  return { type: `https://gearlivo.com/problems/${code.toLowerCase()}`, title: code, status, detail, instance: '/account/commands', code, request_id: 'req-test' };
 }
 
 function handle(server: ServerState, request: HttpRequest): HttpResult {
@@ -132,13 +136,13 @@ function handle(server: ServerState, request: HttpRequest): HttpResult {
     if (command === undefined) return ok({}, 400);
     if (server.commandRejection !== undefined) {
       const status = server.commandRejection === 'INVITE_EMAIL_MISMATCH' ? 403 : 409;
-      return ok({ results: [{ index: 0, command_id: command.command_id, status: 'rejected', problem: problemBody(server.commandRejection, status) }] });
+      return ok({ results: [{ index: 0, command_id: command.command_id, status: 'rejected', problem: problemBody(server.commandRejection, status, server.commandRejectionDetail) }] });
     }
     if (command.type === 'org.create' || command.type === 'member.acceptInvite') {
       server.orgId = orgId;
       server.role = command.type === 'org.create' ? 'owner' : 'warehouse';
     }
-    return ok({ results: [{ index: 0, command_id: command.command_id, status: 'synced', result: {} }] });
+    return ok({ results: [{ index: 0, command_id: command.command_id, status: 'synced', result: server.commandResults[command.type] ?? {} }] });
   }
   return ok({}, 404);
 }
@@ -167,6 +171,8 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     pendingInvites: [],
     invitePreviews: {},
     commandRejection: undefined,
+    commandRejectionDetail: undefined,
+    commandResults: {},
     minWebVersion: options.minWebVersion ?? '0.0.0',
   };
   const requests: HttpRequest[] = [];

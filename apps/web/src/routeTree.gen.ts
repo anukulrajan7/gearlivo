@@ -18,6 +18,12 @@ import { Route as AuthLinkRouteImport } from './routes/auth/link'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as WorkspaceNewRouteImport } from './routes/workspace/new'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
+import { Route as AppAssetsNewRouteImport } from './routes/_app/assets/new'
+import { Route as AppAssetsAssetIdIndexRouteImport } from './routes/_app/assets/$assetId/index'
+import { Route as AppAssetsAssetIdEditRouteImport } from './routes/_app/assets/$assetId/edit'
+import { Route as AppAssetsModelsIndexRouteImport } from './routes/_app/assets/models/index'
+import { Route as AppAssetsModelsModelIdRouteImport } from './routes/_app/assets/models/$modelId'
+import { Route as AppAssetsModelsNewRouteImport } from './routes/_app/assets/models/new'
 import { Route as AppSettingsTeamIndexRouteImport } from './routes/_app/settings/team/index'
 import { Route as AppSettingsTeamMemberIdRouteImport } from './routes/_app/settings/team/$memberId'
 
@@ -65,6 +71,36 @@ const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
   path: '/assets/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAssetsNewRoute = AppAssetsNewRouteImport.update({
+  id: '/assets/new',
+  path: '/assets/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssetsAssetIdIndexRoute = AppAssetsAssetIdIndexRouteImport.update({
+  id: '/assets/$assetId/',
+  path: '/assets/$assetId/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssetsAssetIdEditRoute = AppAssetsAssetIdEditRouteImport.update({
+  id: '/assets/$assetId/edit',
+  path: '/assets/$assetId/edit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssetsModelsIndexRoute = AppAssetsModelsIndexRouteImport.update({
+  id: '/assets/models/',
+  path: '/assets/models/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssetsModelsModelIdRoute = AppAssetsModelsModelIdRouteImport.update({
+  id: '/assets/models/$modelId',
+  path: '/assets/models/$modelId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssetsModelsNewRoute = AppAssetsModelsNewRouteImport.update({
+  id: '/assets/models/new',
+  path: '/assets/models/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsTeamIndexRoute = AppSettingsTeamIndexRouteImport.update({
   id: '/settings/team/',
   path: '/settings/team/',
@@ -84,8 +120,14 @@ export interface FileRoutesByFullPath {
   '/auth/link': typeof AuthLinkRoute
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
+  '/assets/new': typeof AppAssetsNewRoute
   '/assets/': typeof AppAssetsIndexRoute
+  '/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
+  '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
+  '/assets/models/new': typeof AppAssetsModelsNewRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
+  '/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
+  '/assets/models/': typeof AppAssetsModelsIndexRoute
   '/settings/team/': typeof AppSettingsTeamIndexRoute
 }
 export interface FileRoutesByTo {
@@ -96,8 +138,14 @@ export interface FileRoutesByTo {
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
   '/': typeof AppIndexRoute
+  '/assets/new': typeof AppAssetsNewRoute
   '/assets': typeof AppAssetsIndexRoute
+  '/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
+  '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
+  '/assets/models/new': typeof AppAssetsModelsNewRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
+  '/assets/$assetId': typeof AppAssetsAssetIdIndexRoute
+  '/assets/models': typeof AppAssetsModelsIndexRoute
   '/settings/team': typeof AppSettingsTeamIndexRoute
 }
 export interface FileRoutesById {
@@ -110,8 +158,14 @@ export interface FileRoutesById {
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/assets/new': typeof AppAssetsNewRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
+  '/_app/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
+  '/_app/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
+  '/_app/assets/models/new': typeof AppAssetsModelsNewRoute
   '/_app/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
+  '/_app/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
+  '/_app/assets/models/': typeof AppAssetsModelsIndexRoute
   '/_app/settings/team/': typeof AppSettingsTeamIndexRoute
 }
 export interface FileRouteTypes {
@@ -124,8 +178,14 @@ export interface FileRouteTypes {
     | '/auth/link'
     | '/invite/$token'
     | '/workspace/new'
+    | '/assets/new'
     | '/assets/'
+    | '/assets/$assetId/edit'
+    | '/assets/models/$modelId'
+    | '/assets/models/new'
     | '/settings/team/$memberId'
+    | '/assets/$assetId/'
+    | '/assets/models/'
     | '/settings/team/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -136,8 +196,14 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/workspace/new'
     | '/'
+    | '/assets/new'
     | '/assets'
+    | '/assets/$assetId/edit'
+    | '/assets/models/$modelId'
+    | '/assets/models/new'
     | '/settings/team/$memberId'
+    | '/assets/$assetId'
+    | '/assets/models'
     | '/settings/team'
   id:
     | '__root__'
@@ -149,8 +215,14 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/workspace/new'
     | '/_app/'
+    | '/_app/assets/new'
     | '/_app/assets/'
+    | '/_app/assets/$assetId/edit'
+    | '/_app/assets/models/$modelId'
+    | '/_app/assets/models/new'
     | '/_app/settings/team/$memberId'
+    | '/_app/assets/$assetId/'
+    | '/_app/assets/models/'
     | '/_app/settings/team/'
   fileRoutesById: FileRoutesById
 }
@@ -227,6 +299,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssetsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/assets/new': {
+      id: '/_app/assets/new'
+      path: '/assets/new'
+      fullPath: '/assets/new'
+      preLoaderRoute: typeof AppAssetsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assets/$assetId/': {
+      id: '/_app/assets/$assetId/'
+      path: '/assets/$assetId'
+      fullPath: '/assets/$assetId/'
+      preLoaderRoute: typeof AppAssetsAssetIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assets/$assetId/edit': {
+      id: '/_app/assets/$assetId/edit'
+      path: '/assets/$assetId/edit'
+      fullPath: '/assets/$assetId/edit'
+      preLoaderRoute: typeof AppAssetsAssetIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assets/models/': {
+      id: '/_app/assets/models/'
+      path: '/assets/models'
+      fullPath: '/assets/models/'
+      preLoaderRoute: typeof AppAssetsModelsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assets/models/$modelId': {
+      id: '/_app/assets/models/$modelId'
+      path: '/assets/models/$modelId'
+      fullPath: '/assets/models/$modelId'
+      preLoaderRoute: typeof AppAssetsModelsModelIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assets/models/new': {
+      id: '/_app/assets/models/new'
+      path: '/assets/models/new'
+      fullPath: '/assets/models/new'
+      preLoaderRoute: typeof AppAssetsModelsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/team/': {
       id: '/_app/settings/team/'
       path: '/settings/team'
@@ -248,8 +362,14 @@ interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppAssetsNewRoute: typeof AppAssetsNewRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
+  AppAssetsAssetIdEditRoute: typeof AppAssetsAssetIdEditRoute
+  AppAssetsModelsModelIdRoute: typeof AppAssetsModelsModelIdRoute
+  AppAssetsModelsNewRoute: typeof AppAssetsModelsNewRoute
   AppSettingsTeamMemberIdRoute: typeof AppSettingsTeamMemberIdRoute
+  AppAssetsAssetIdIndexRoute: typeof AppAssetsAssetIdIndexRoute
+  AppAssetsModelsIndexRoute: typeof AppAssetsModelsIndexRoute
   AppSettingsTeamIndexRoute: typeof AppSettingsTeamIndexRoute
 }
 
@@ -257,8 +377,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
+  AppAssetsNewRoute: AppAssetsNewRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
+  AppAssetsAssetIdEditRoute: AppAssetsAssetIdEditRoute,
+  AppAssetsModelsModelIdRoute: AppAssetsModelsModelIdRoute,
+  AppAssetsModelsNewRoute: AppAssetsModelsNewRoute,
   AppSettingsTeamMemberIdRoute: AppSettingsTeamMemberIdRoute,
+  AppAssetsAssetIdIndexRoute: AppAssetsAssetIdIndexRoute,
+  AppAssetsModelsIndexRoute: AppAssetsModelsIndexRoute,
   AppSettingsTeamIndexRoute: AppSettingsTeamIndexRoute,
 }
 

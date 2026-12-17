@@ -1,11 +1,10 @@
 import { Button, EmptyState, useT } from '@gearlivo/ui-web';
-import { createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute } from '@tanstack/react-router';
 import { PageHeader } from '../../app/page-header.tsx';
 
 export const Route = createFileRoute('/_app/')({ component: HomePage });
 
 // SHL-021: the Home slot belongs to home-and-reports. Until it is approved, WSP-058 (default, plan section 7 point 4) lands here.
-// Models and Add asset are plain anchors until T11 registers those routes.
 function HomePage() {
   const t = useT();
   return (
@@ -17,10 +16,10 @@ function HomePage() {
         <EmptyState.Action>
           <div className="flex flex-wrap justify-center gap-2">
             <Button asChild>
-              <a href="/assets/models">{t('shl.home.empty.models')}</a>
+              <Link to="/assets/models">{t('shl.home.empty.models')}</Link>
             </Button>
             <Button variant="outline" asChild>
-              <a href="/assets/new">{t('shl.home.empty.addAsset')}</a>
+              <Link to="/assets/new">{t('shl.home.empty.addAsset')}</Link>
             </Button>
           </div>
         </EmptyState.Action>
