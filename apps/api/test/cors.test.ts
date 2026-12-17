@@ -36,6 +36,15 @@ describe('CORS for the web client', () => {
     expect(bad.headers.get('access-control-allow-credentials')).toBeNull();
   });
 
+  it('CMT-055: the preflight allows x-app-version, which the web SDK sends on every request', async () => {
+    const res = await app([origin]).request('/client-config', {
+      method: 'OPTIONS',
+      headers: { origin, 'access-control-request-method': 'GET', 'access-control-request-headers': 'x-app-version,authorization,content-type' },
+    });
+    const allowed = (res.headers.get('access-control-allow-headers') ?? '').toLowerCase().split(',').map((name) => name.trim());
+    expect(allowed).toEqual(expect.arrayContaining(['x-app-version', 'authorization', 'content-type']));
+  });
+
   it('CMT-038: a cross-origin response exposes Date and Retry-After so the browser SDK can read the clock offset and backoff', async () => {
     const res = await app([origin]).request('/health', { headers: { origin } });
     const exposed = (res.headers.get('access-control-expose-headers') ?? '').toLowerCase().split(',').map((name) => name.trim());
