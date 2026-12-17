@@ -6,17 +6,21 @@ import { readCatalogue } from '../src/catalogue-files.ts';
 import { PREFIXES } from '../src/locales.ts';
 import { pseudoLocalise } from '../src/pseudo.ts';
 
+function visibleLength(text: string): number {
+  return text.replaceAll('\u200b', '').length;
+}
+
 const english = Object.assign({}, ...PREFIXES.map((prefix) => readCatalogue('en-IN', prefix))) as Record<string, string>;
 
 describe('pseudoLocalise', () => {
   it('DST-052: every en-XA message is at least 40% longer than the English one', () => {
-    const tooShort = Object.entries(english).filter(([, text]) => pseudoLocalise(text).length < text.length * 1.4);
+    const tooShort = Object.entries(english).filter(([, text]) => visibleLength(pseudoLocalise(text)) < text.length * 1.4);
     expect(tooShort).toEqual([]);
   });
 
   it('DST-052: the whole catalogue grows by at least 40%', () => {
     const before = Object.values(english).reduce((sum, text) => sum + text.length, 0);
-    const after = Object.values(english).reduce((sum, text) => sum + pseudoLocalise(text).length, 0);
+    const after = Object.values(english).reduce((sum, text) => sum + visibleLength(pseudoLocalise(text)), 0);
     expect(after / before).toBeGreaterThanOrEqual(1.4);
   });
 
@@ -41,11 +45,18 @@ describe('pseudoLocalise', () => {
 
   it('DST-052: a message that is only a placeholder still grows 40%', () => {
     const out = pseudoLocalise('{name}');
-    expect(out.length).toBeGreaterThanOrEqual(6 * 1.4);
+    expect(visibleLength(out)).toBeGreaterThanOrEqual(6 * 1.4);
     expect(out).toContain('{name}');
   });
 
   it('DST-052: apostrophes in English text do not break ICU parsing', () => {
     expect(() => parse(pseudoLocalise("That code isn't right."))).not.toThrow();
+  });
+
+  it('DST-053: the padding can wrap, so a long message breaks across lines like real text', () => {
+    const longestRun = Object.values(english)
+      .flatMap((text) => pseudoLocalise(text).match(/~+/g) ?? [])
+      .reduce((max, run) => Math.max(max, run.length), 0);
+    expect(longestRun).toBeLessThanOrEqual(12);
   });
 });

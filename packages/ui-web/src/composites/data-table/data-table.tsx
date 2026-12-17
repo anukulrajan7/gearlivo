@@ -195,7 +195,7 @@ function DataTableHeader({ label, sortable, direction, onSort }: HeaderProps) {
         <button
           type="button"
           onClick={onSort}
-          className="inline-flex min-h-8 items-center gap-2 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex min-h-8 items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {label}
           <Icon as={glyph} size={16} />

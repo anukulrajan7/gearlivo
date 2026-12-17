@@ -75,7 +75,7 @@ export function SidebarMenuButton({
       data-active={isActive}
       aria-current={isActive ? 'page' : undefined}
       className={cn(
-        'flex min-h-8 w-full items-center gap-2 rounded-sm px-2 text-body text-foreground outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[active=true]:border-l-2 data-[active=true]:border-nav-marker data-[active=true]:bg-accent',
+        'flex min-h-8 w-full items-center gap-2 rounded-sm px-2 text-body text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[active=true]:border-l-2 data-[active=true]:border-nav-marker data-[active=true]:bg-accent',
         className,
       )}
       {...props}

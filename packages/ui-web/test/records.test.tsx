@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { I18n } from '@gearlivo/i18n';
 import {
@@ -274,6 +275,84 @@ describe('ConfirmDangerous', () => {
     expect(within(alert).getByRole('button', { name: 'Retire asset' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('DST-048: closing it returns focus to the control that opened it', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => { setOpen(true); }}>
+            Retire
+          </button>
+          <ConfirmDangerous open={open} onOpenChange={setOpen} onConfirm={vi.fn()}>
+            <ConfirmDangerous.Title>Retire this asset?</ConfirmDangerous.Title>
+            <ConfirmDangerous.Consequence>It cannot be undone.</ConfirmDangerous.Consequence>
+            <ConfirmDangerous.Cancel />
+            <ConfirmDangerous.Confirm>Retire asset</ConfirmDangerous.Confirm>
+          </ConfirmDangerous>
+        </>
+      );
+    }
+    renderUi(<Harness />, i18n);
+    await user.click(screen.getByRole('button', { name: 'Retire' }));
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Retire' })).toHaveFocus();
+  });
+
+  it('DST-048: if the opener left the page before close, the Radix default runs and focus is never put on a detached node', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      const [showOpener, setShowOpener] = useState(true);
+      return (
+        <>
+          {showOpener ? (
+            <button type="button" onClick={() => { setOpen(true); }}>
+              Retire
+            </button>
+          ) : null}
+          <ConfirmDangerous open={open} onOpenChange={setOpen} onConfirm={() => { setShowOpener(false); }}>
+            <ConfirmDangerous.Title>Retire this asset?</ConfirmDangerous.Title>
+            <ConfirmDangerous.Consequence>It cannot be undone.</ConfirmDangerous.Consequence>
+            <ConfirmDangerous.Cancel />
+            <ConfirmDangerous.Confirm>Retire asset</ConfirmDangerous.Confirm>
+          </ConfirmDangerous>
+        </>
+      );
+    }
+    renderUi(<Harness />, i18n);
+    await user.click(screen.getByRole('button', { name: 'Retire' }));
+    await user.click(screen.getByRole('button', { name: 'Retire asset' }));
+    const opener = screen.queryByRole('button', { name: 'Retire' });
+    expect(opener).toBeNull();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement?.isConnected).toBe(true);
+  });
+
+  it('DST-048: a dialog that mounts already open closes cleanly: no remembered opener, so the Radix default runs', async () => {
+    const user = userEvent.setup();
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button">Elsewhere</button>
+          <ConfirmDangerous open={open} onOpenChange={setOpen} onConfirm={vi.fn()}>
+            <ConfirmDangerous.Title>Retire this asset?</ConfirmDangerous.Title>
+            <ConfirmDangerous.Consequence>It cannot be undone.</ConfirmDangerous.Consequence>
+            <ConfirmDangerous.Cancel />
+            <ConfirmDangerous.Confirm>Retire asset</ConfirmDangerous.Confirm>
+          </ConfirmDangerous>
+        </>
+      );
+    }
+    renderUi(<Harness />, i18n);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement?.isConnected).toBe(true);
   });
 
   it('DST-037: confirming calls onConfirm', async () => {

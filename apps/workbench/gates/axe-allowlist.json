@@ -1,0 +1,15 @@
+{
+  "$comment": "DST-048, DST-049: stories and rules the axe gate may ignore. An entry needs the story id, the axe rule id and a reason. An entry that no longer matches a violation fails the gate, so the list cannot rot.",
+  "entries": [
+    {
+      "story": "primitives-overlays--select-open",
+      "rule": "aria-hidden-focus",
+      "reason": "Radix modal Select hides the page behind it with aria-hidden while its trigger stays in the DOM as a focusable button. Focus is trapped in the listbox, so no user can reach it. Upstream Radix behaviour; axe skips the same pattern for dialogs only (focusable-modal-open). Revisit on a Radix upgrade. Tracked as DS-OQ-19."
+    },
+    {
+      "story": "primitives-overlays--dropdown-menu-open",
+      "rule": "aria-hidden-focus",
+      "reason": "Same as the open Select: the modal Radix DropdownMenu hides the page and traps focus in the menu, and axe still sees the trigger as focusable. Revisit on a Radix upgrade. Tracked as DS-OQ-19."
+    }
+  ]
+}

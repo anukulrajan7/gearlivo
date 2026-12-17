@@ -24,7 +24,7 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
   return (
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
-      className={cn('flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 text-body outline-none select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:text-muted-foreground', className)}
+      className={cn('flex min-h-8 cursor-default items-center gap-2 rounded-sm px-2 text-body select-none outline-0 data-[highlighted]:outline-2 data-[highlighted]:-outline-offset-2 data-[highlighted]:outline-ring focus:bg-accent focus:text-accent-foreground data-[disabled]:text-muted-foreground', className)}
       {...props}
     />
   );

@@ -14,7 +14,10 @@
   "include": [
     "src",
     "test",
+    "parity",
+    "gates",
     ".storybook/**/*.ts",
+    ".storybook/**/*.tsx",
     "vitest.config.ts"
   ]
 }
