@@ -99,3 +99,22 @@ export type {
   RentLine,
   ReversalRefusal,
 } from './ledger.ts';
+export {
+  GST_STATES,
+  OTP_MAX_RESENDS,
+  OTP_MAX_WRONG,
+  OTP_TTL_MS,
+  PROPOSAL_TTL_MS,
+  contactVersionStatus,
+  generateOtp,
+  gstinStateCode,
+  hashOtp,
+  isPin,
+  legalNameKey,
+  normalizeGstin,
+  normalizePhone,
+  otpMatches,
+  otpSalt,
+  resolveGstState,
+} from './customer-rules.ts';
+export type { ContactVersionStatus } from './customer-rules.ts';

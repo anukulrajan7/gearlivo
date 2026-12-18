@@ -129,6 +129,12 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
     sql: `INSERT INTO customers.contact_event (org_id, contact_version_id, kind) VALUES ($1, $2, $3)`,
     values: [org, w.contactVersion, ['proposed', 'verified', 'superseded', 'cancelled', 'expired', 'erased'][n % 6]],
   }),
+  // --- customers (S2-T1) ---
+  'customers.verification_code': (org, n, w) => ({
+    sql: `INSERT INTO customers.verification_code (org_id, contact_version_id, salt, code_hash, issued_at, expires_at, used_at, command_id)
+          VALUES ($1, $2, 'salt', md5($3) || md5($3), now(), now() + interval '10 minutes', now(), gen_random_uuid())`,
+    values: [org, w.contactVersion, `code-${String(n)}`],
+  }),
   'rental.rental': (org, _n, w) => ({
     sql: `INSERT INTO rental.rental (org_id, customer_id, rate_basis, start_on, end_on, created_by) VALUES ($1, $2, 'daily', '2029-02-01', '2029-02-03', $3)`,
     values: [org, w.customer, actor],

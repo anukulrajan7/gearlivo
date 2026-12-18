@@ -55,7 +55,7 @@ export function replayOutcome(logged: Logged, envelope: CommandEnvelope, actorId
   return same ? logged.outcome : { status: 'rejected', code: 'IDEMPOTENCY_KEY_REUSED', detail: 'This command_id was already used for a different command.' };
 }
 
-export async function insertLogged(tx: Tx, envelope: CommandEnvelope, outcome: StoredOutcome): Promise<void> {
+export async function insertLogged(tx: Tx, envelope: CommandEnvelope, outcome: StoredOutcome, redact?: (payload: unknown) => unknown): Promise<void> {
   const result = outcome.status === 'synced' ? outcome.result : { ...(outcome.detail ? { detail: outcome.detail } : {}), ...(outcome.fieldErrors ? { field_errors: outcome.fieldErrors } : {}) };
   await tx.query(
     `INSERT INTO platform.command_log (org_id, command_id, actor_id, device_id, type, schema_version, payload_hash, payload, client_created_at, status, result, error_code)
@@ -68,7 +68,7 @@ export async function insertLogged(tx: Tx, envelope: CommandEnvelope, outcome: S
       envelope.type,
       envelope.schema_version,
       envelope.payload_hash,
-      JSON.stringify(envelope.payload ?? null),
+      JSON.stringify((redact ? redact(envelope.payload) : envelope.payload) ?? null),
       envelope.client_created_at,
       outcome.status,
       JSON.stringify(result),

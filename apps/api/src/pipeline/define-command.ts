@@ -47,6 +47,8 @@ export interface AnyCommand {
   /** Scope rules the pipeline treats as met at the can() step because only the handler can read the record. The handler must call context.requireScope; the pipeline rolls back and answers SCOPE_CHECK_MISSING if it did not. */
   readonly deferredScopes?: readonly ScopeRule[] | undefined;
   prepare(raw: unknown): Result<PreparedCommand, FieldError[]>;
+  /** Strips personal values from the payload copy kept in command_log. The payload hash is still computed over the real payload. */
+  readonly redact?: ((payload: unknown) => unknown) | undefined;
 }
 
 export interface CommandSpec<S extends z.ZodType> {
@@ -56,6 +58,7 @@ export interface CommandSpec<S extends z.ZodType> {
   deferredScopes?: readonly ScopeRule[] | undefined;
   schema: S;
   rules: (context: CommandContext<z.output<S>>) => Promise<RuleResult>;
+  redact?: ((payload: unknown) => unknown) | undefined;
 }
 
 // The only way to build a write handler (STD-API-10). The pipeline order is fixed in process-command.ts.
@@ -67,6 +70,7 @@ export function defineCommand<S extends z.ZodType>(spec: CommandSpec<S>): AnyCom
     permission: spec.permission,
     schemaVersion: spec.schemaVersion,
     deferredScopes: spec.deferredScopes,
+    redact: spec.redact,
     prepare: (raw) => {
       const parsed = spec.schema.safeParse(raw);
       if (!parsed.success) {

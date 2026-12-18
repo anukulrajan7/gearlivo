@@ -177,7 +177,7 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
         if (command.deferredScopes !== undefined && command.deferredScopes.length > 0 && !guard.passed()) throw new ScopeCheckMissing(command.type);
         deps.trace?.('tx:command-log');
         const outcome: StoredOutcome = { status: 'synced', result: result.value };
-        await insertLogged(tx, envelope, outcome);
+        await insertLogged(tx, envelope, outcome, command.redact);
         return { outcome, replayed: false };
       }),
     );
@@ -196,7 +196,7 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
         await lockCommand(tx, actor.orgId, envelope.command_id);
         const again = await findLogged(tx, envelope.command_id);
         if (again) return { outcome: replayOutcome(again, envelope, actor.userId), replayed: true };
-        await insertLogged(tx, envelope, rejection);
+        await insertLogged(tx, envelope, rejection, command.redact);
         return { outcome: rejection, replayed: false };
       }),
     );
