@@ -4,7 +4,6 @@
   "lnk.error.contactUnavailable": "हम कोड नहीं भेज पाए। {org} से नया लिंक माँगें।",
   "lnk.error.contactUnverified": "{name} का ईमेल अभी सत्यापित नहीं है। पहले संपर्क सत्यापित करें।",
   "lnk.error.tooMany": "बहुत ज़्यादा कोशिशें। {minutes, plural, one {# मिनट} other {# मिनट}} बाद फिर कोशिश करें।",
-  "lnk.error.actionNotAvailable": "यह कार्रवाई अभी उपलब्ध नहीं है।",
   "lnk.otp.instruction": "हमने {maskedEmail} पर 6 अंकों का कोड भेजा है।",
   "lnk.otp.continue": "आगे बढ़ें",
   "lnk.otp.resend": "नया कोड भेजें",

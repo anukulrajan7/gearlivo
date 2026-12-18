@@ -4,7 +4,6 @@
   "lnk.error.contactUnavailable": "We couldn't send a code. Ask {org} for a new link.",
   "lnk.error.contactUnverified": "{name} has no verified email yet. Verify the contact first.",
   "lnk.error.tooMany": "Too many attempts. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-  "lnk.error.actionNotAvailable": "This action is not available yet.",
   "lnk.otp.instruction": "We sent a 6-digit code to {maskedEmail}.",
   "lnk.otp.continue": "Continue",
   "lnk.otp.resend": "Send a new code",

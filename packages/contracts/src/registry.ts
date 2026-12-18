@@ -61,6 +61,12 @@ export const commandTypes = [
   'rental.reserve',
   'rental.cancel',
   'rental.cancel.approve',
+  // --- handover (S2-T7) ---
+  'handover.scanOut',
+  'handover.removeScan',
+  'handover.recordAccessories',
+  'handover.waive',
+  'handover.acknowledgeOnDevice',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -130,6 +136,12 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'rental.reserve': 'online-only',
   'rental.cancel': 'online-only',
   'rental.cancel.approve': 'online-only',
+  // --- handover (S2-T7) ---
+  'handover.scanOut': 'offline-capable',
+  'handover.removeScan': 'online-only',
+  'handover.recordAccessories': 'offline-capable',
+  'handover.waive': 'online-only',
+  'handover.acknowledgeOnDevice': 'offline-capable',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

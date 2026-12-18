@@ -115,3 +115,22 @@ export type { LinkActionEnvelope, LinkIssue, LinkOtpVerify, LinkRevoke } from '.
 // --- rentals (S2-T6) ---
 export { maxRentalLines, rentalCancelApproveSchema, rentalCancelSchema, rentalCreateDraftSchema, rentalReserveSchema } from './rental-commands.ts';
 export type { RentalCancel, RentalCancelApprove, RentalCreateDraft, RentalReserve } from './rental-commands.ts';
+// --- handover (S2-T7) ---
+export {
+  accessoryAnswers,
+  handoverAcknowledgeLinkSchema,
+  handoverAcknowledgeOnDeviceSchema,
+  handoverManualReasons,
+  handoverRecordAccessoriesSchema,
+  handoverRemoveScanSchema,
+  handoverScanOutSchema,
+  handoverWaiveSchema,
+} from './handover-commands.ts';
+export type {
+  HandoverAcknowledgeLink,
+  HandoverAcknowledgeOnDevice,
+  HandoverRecordAccessories,
+  HandoverRemoveScan,
+  HandoverScanOut,
+  HandoverWaive,
+} from './handover-commands.ts';
