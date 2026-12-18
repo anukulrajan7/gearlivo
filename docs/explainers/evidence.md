@@ -28,7 +28,7 @@ Downloads work the same way in reverse: the API checks who you are and that the 
 
 ## 3. The step-by-step flow
 
-1. **Screen / SDK:** not built yet (S2 client lane). The client makes the `evidence_id` and the `command_id`, hashes the file, and sends `evidence.createUpload`.
+1. **Screen / SDK:** the counter and action screens call `useEvidenceUpload` (`packages/sdk/src/core/evidence/upload.ts`, S2-T18). The client makes the `evidence_id` and the `command_id`, hashes the file, and sends `evidence.createUpload`.
 2. **API `evidence.createUpload`:** `commands/create-upload.ts`. Order: size cap, assigned-scope check (`requireScope('evidence.capture')` against the linked action's assignee; an item with no action link cannot satisfy it, so only owner and operations may capture it), linked record exists, per-step cap (advisory lock so parallel calls cannot pass 12; counts `stored` rows and `uploading` rows younger than the 15 minute PUT URL), insert `evidence_item` as `uploading`, sign the PUT with `s3-storage.ts`. The result holds the URL and the headers the client must send (`content-type`, `content-length`, `if-none-match: *`). It never holds credentials.
 3. **Client to store:** a plain `PUT` straight to RustFS or R2. A wrong size or type fails the signature (403); a second PUT to the key gets 412.
 4. **API `evidence.completeUpload`:** `commands/complete-upload.ts`. `HEAD` the object (missing is `UPLOAD_INCOMPLETE object_missing`, a different size is `size_mismatch`), then add the outbox row `evidence.upload_completed`. The same assigned-scope check runs first.

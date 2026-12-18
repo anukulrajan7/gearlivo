@@ -123,7 +123,7 @@ export async function seedReservedRental(staff: StaffApi, recipientEmail: string
 }
 
 // Staff do the handover through the API up to the point where only the recipient is missing: propose, start, scan, accessories, one stored photo.
-export async function readyForAcknowledgement(staff: StaffApi, rental: ReservedRental): Promise<{ actionId: string }> {
+export async function readyForAcknowledgement(staff: StaffApi, rental: ReservedRental, accessories: readonly string[] = ['Charger']): Promise<{ actionId: string }> {
   const proposed = await staff.send('action.propose', {
     type: 'DELIVER',
     rental_id: rental.rentalId,
@@ -134,7 +134,7 @@ export async function readyForAcknowledgement(staff: StaffApi, rental: ReservedR
   const actionId = String(proposed['action_id']);
   await staff.send('action.start', { action_id: actionId, expected_version: Number(proposed['row_version']) });
   await staff.send('handover.scanOut', { action_id: actionId, rental_line_id: rental.lineId, serial: rental.serial, method: 'scan' });
-  await staff.send('handover.recordAccessories', { action_id: actionId, rental_line_id: rental.lineId, items: [{ name: 'Charger', answer: 'packed' }] });
+  await staff.send('handover.recordAccessories', { action_id: actionId, rental_line_id: rental.lineId, items: accessories.map((name) => ({ name, answer: 'packed' })) });
   await asAdmin(async (client) => {
     const id = randomUUID();
     const hash = Buffer.alloc(32, 7);
@@ -170,5 +170,23 @@ export async function acknowledgementOf(lineId: string): Promise<Acknowledgement
       )
     ).rows[0];
     return row === undefined ? undefined : { method: row.method, signerName: row.signer_name, termsAccepted: row.terms_accepted, lineStatus: row.line_status, actionState: row.action_state };
+  });
+}
+
+export interface RentalLineRow {
+  readonly lineId: string;
+  readonly assetId: string;
+  readonly serial: string;
+  readonly businessId: string;
+}
+
+// The lines of a rental the screens made, in order. The proof needs their ids to drive the one step no screen has (issuing the acknowledgement link).
+export async function rentalLinesOf(rentalId: string): Promise<RentalLineRow[]> {
+  return asAdmin(async (client) => {
+    const found = await client.query<{ line_id: string; asset_id: string; serial: string; business_id: string }>(
+      `SELECT l.id AS line_id, l.asset_id, a.serial, a.business_id FROM rental.rental_line l JOIN catalog.asset_unit a ON a.org_id = l.org_id AND a.id = l.asset_id WHERE l.rental_id = $1 ORDER BY l.line_no`,
+      [rentalId],
+    );
+    return found.rows.map((row) => ({ lineId: row.line_id, assetId: row.asset_id, serial: row.serial, businessId: row.business_id }));
   });
 }

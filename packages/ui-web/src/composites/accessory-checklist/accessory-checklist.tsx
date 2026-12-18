@@ -1,4 +1,5 @@
 import { CircleAlert, CircleCheck } from 'lucide-react';
+import { useId } from 'react';
 import { Icon } from '../../lib/icon.tsx';
 import { StateGate } from '../../lib/state-gate.tsx';
 import type { ViewState } from '../../lib/state-gate.tsx';
@@ -33,10 +34,11 @@ export interface AccessoryChecklistProps {
   onRetry?: () => void;
 }
 
-// GP-072: nothing is pre-selected. Handover asks Packed or Missing, return asks Came back or Missing.
+// GP-072: nothing is pre-selected. Element ids carry a per-checklist prefix, because a return lists one checklist per unit and every unit asks about the same Charger. Handover asks Packed or Missing, return asks Came back or Missing.
 // A required item that is missing at handover needs operations to waive it (GP-S12), and the row says so in words.
 export function AccessoryChecklist({ context, items, onAnswer, canWaive = false, onWaive, offline = false, state = 'ready', onRetry }: AccessoryChecklistProps) {
   const t = useT();
+  const uid = useId();
   const answered = items.filter((item) => item.answer !== undefined || item.waived === true).length;
   const presentLabel = t(context === 'handover' ? 'gp.acc.packed' : 'gp.acc.cameBack');
   return (
@@ -58,7 +60,7 @@ export function AccessoryChecklist({ context, items, onAnswer, canWaive = false,
               return (
                 <li key={item.id} className="flex flex-col gap-2 rounded-sm border border-border bg-card p-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span id={`acc-${item.id}`} className="text-body">
+                    <span id={`acc-${uid}-${item.id}`} className="text-body">
                       {item.name}
                     </span>
                     {item.required ? <span className="text-caption text-muted-foreground">{t('gp.acc.required')}</span> : null}
@@ -70,7 +72,7 @@ export function AccessoryChecklist({ context, items, onAnswer, canWaive = false,
                     ) : null}
                   </div>
                   <RadioGroup
-                    aria-labelledby={`acc-${item.id}`}
+                    aria-labelledby={`acc-${uid}-${item.id}`}
                     orientation="horizontal"
                     className="flex flex-wrap gap-4"
                     value={waived ? '' : (item.answer ?? '')}
@@ -80,12 +82,12 @@ export function AccessoryChecklist({ context, items, onAnswer, canWaive = false,
                     }}
                   >
                     <div className="flex items-center gap-2">
-                      <RadioGroupItem value={PRESENT} id={`acc-${item.id}-present`} />
-                      <Label htmlFor={`acc-${item.id}-present`}>{presentLabel}</Label>
+                      <RadioGroupItem value={PRESENT} id={`acc-${uid}-${item.id}-present`} />
+                      <Label htmlFor={`acc-${uid}-${item.id}-present`}>{presentLabel}</Label>
                     </div>
                     <div className="flex items-center gap-2">
-                      <RadioGroupItem value={MISSING} id={`acc-${item.id}-missing`} />
-                      <Label htmlFor={`acc-${item.id}-missing`}>{t('gp.acc.missing')}</Label>
+                      <RadioGroupItem value={MISSING} id={`acc-${uid}-${item.id}-missing`} />
+                      <Label htmlFor={`acc-${uid}-${item.id}-missing`}>{t('gp.acc.missing')}</Label>
                     </div>
                   </RadioGroup>
                   {missingRequired ? (

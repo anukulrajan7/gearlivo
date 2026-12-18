@@ -17,7 +17,7 @@ test.afterAll(() => {
 
 // S2-T19: the recipient's side of a handover, on the real stack (API, worker, Mailpit, Vite). Staff get the handover to the link step through the API,
 // the recipient opens the emailed link in a browser with no session, passes the code step, and acknowledges. Controls are found by role.
-test('GP-S10, LNK-S02, LNK-S04, SHL-035, SHL-038: a recipient opens the emailed link, enters the emailed code, and acknowledges receipt', async ({ workspace, actor }) => {
+test('GP-S10, LNK-S02, LNK-S04, LNK-035, LNK-055, SHL-035, SHL-038: a recipient opens the emailed link, enters the emailed code, and acknowledges receipt', async ({ workspace, actor }) => {
   const { owner, orgName } = await workspace();
   const staff = await staffApi(owner.context);
   const recipientEmail = `priya-${randomBytes(4).toString('hex')}@e2e.gearlivo.test`;

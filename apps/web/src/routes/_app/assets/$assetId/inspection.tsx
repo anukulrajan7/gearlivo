@@ -17,5 +17,5 @@ export const Route = createFileRoute('/_app/assets/$assetId/inspection')({
 function InspectionPage() {
   const { assetId } = Route.useParams();
   const { queue } = Route.useSearch();
-  return <InspectionFlow assetId={assetId} queue={queue === undefined ? [] : queue.split(',')} />;
+  return <InspectionFlow key={assetId} assetId={assetId} queue={queue === undefined ? [] : queue.split(',')} />;
 }

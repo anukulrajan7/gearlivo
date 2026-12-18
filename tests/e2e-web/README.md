@@ -42,6 +42,8 @@ Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 1
 - `specs/dst-077-en-xa-screens.e2e.ts` opens each slice-1 screen with `?lng=en-XA` (a switch read in `apps/web/src/main.tsx` that only works on the dev server) at 1280 and 1024 px, fails on sideways page scroll or clipped text, and writes `snapshots/en-XA/<screen>-<width>.png`. These are artefacts to look at, not baselines: the data in them (business name, email, serial) differs per run, so the PNGs are git-ignored. The Hindi (`hi-IN`) snapshots wait for a locale switch on web (office web is English only, SHL-059).
 - `pnpm --filter @gearlivo/e2e-web-tests traceability` prints the requirement table. Add an ID to a test title, or to a row of `apps/web/DESIGN-REVIEW.md`, to prove it; add it to `traceability/deferred.json` with a reason to defer it.
 
+- `specs/slice-2-web-proof.e2e.ts` (S2-T20) walks the rental golden path with one owner session: model with a Charger and two units, customer and recipient with email verification from Mailpit, rate, new-rental wizard for two laptops, reserve, DELIVER proposed and opened from the actions list, counter handover of unit one (scan, accessory, photo through RustFS and the worker, typed signature), unit two acknowledged by the recipient in a second context by emailed link and code, deposit record, RETURN, counter return of both units, inspection of both (checklist, grade, mark ready), rental Completed, deposit released per line, empty actions list, and a second organization's owner getting the "not on this device" page for the rental (tenant boundary). Not made by a screen: unit two's DELIVER and the link issue go through the staff API (no web screen issues a link) and its one stored photo row is written as the superuser. It takes five to eight minutes and two sign-ins (two organizations). Details and findings: `docs/plans/2026-12-18-slice-2-proof.md`.
+
 ## What the specs do not prove
 
 - WST-039 and WST-067 check axe in a real browser and that text at 200% (root font size) causes no sideways scroll. Clipped text and real zoom stay on the manual design review (`apps/web/DESIGN-REVIEW.md`).
@@ -56,3 +58,15 @@ limiter (30 verifies per client IP per hour) is full. All local runs share 127.0
 container, so repeated runs from several worktrees use the budget up. Wait for the key `gearlivo:auth:verify:*`
 to expire (TTL up to one hour) or run fewer suites. The web page renders the 429 as an invalid code, so read the
 HTTP status before trusting the UI. Never run `docker compose down -v` to clear it while another run is active.
+
+## Flaky when the machine is busy (and what to do)
+
+The stack is shared by every worktree and agent on the machine (ports 3000, 5173, 3999, one Valkey, one PowerSync). Known causes, with the rule each one led to:
+
+- **A list that fills from the replica.** A radio group, a checkbox list or a line list can have fewer items than the page will have a moment later (a unit's accessories reach the device after PowerSync syncs them, up to a minute under load). `await locator.all()` takes a snapshot of what is there now, so a loop over it silently skips the late items and the next button stays disabled. In the proof, wait for the expected count (`toHaveCount(n, { timeout })`) before the loop. Never retry the whole test instead.
+- **Two runs of the suite at once.** Playwright deletes `test-results/` at the start of a run, so a second run (or a run left over in the background) removes the first run's trace files and fails it with `ENOENT ... .playwright-artifacts-0/traces`. Check `pgrep -fl "playwright test"` before starting, and read the log of the run you started, not an older one.
+- **The sign-in limiter** (section above). Every spec fails at the sign-in step when the 30 verifies per hour are used.
+- **A Vite server started before the packages are built** serves `tokens.css` errors and the sign-in page never renders (the warm-up times out after 90 s). Run `pnpm turbo run build` first, then start Vite.
+- **The "Offline" banner** can show in a headless run while commands still work; the counter buttons carry their own reason when a real connection is missing (`gp.counter.offline`). Read the button's reason before blaming the banner.
+
+The suite has no retries on purpose (`retries: 0`): a retry would hide the cause. Mark the cause here when you find one.
