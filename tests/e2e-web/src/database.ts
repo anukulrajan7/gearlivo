@@ -104,3 +104,21 @@ export async function seedCounterRental(orgName: string, ownerEmail: string): Pr
 export async function seedReturnAction(rental: CounterRental): Promise<string> {
   return withAdmin((client) => startAction(client, { orgId: rental.orgId, ownerId: rental.ownerId, type: 'RETURN', rentalId: rental.rentalId, lineId: rental.lineId }));
 }
+
+// --- rentals (S2-T16) ---
+// No customer screen exists yet in this web build (the customers routes belong to another task), so a test customer and one recipient are written as rows, the way an import would.
+export async function seedCustomer(orgName: string, legalName: string, recipientName: string): Promise<void> {
+  await withAdmin(async (client) => {
+    const org = await client.query<{ id: string }>('SELECT org_id AS id FROM identity.organization WHERE name = $1 ORDER BY created_at DESC LIMIT 1', [orgName]);
+    const orgId = org.rows[0]?.id;
+    if (orgId === undefined) throw new Error(`No organization named ${orgName}`);
+    const actor = await client.query<{ user_id: string }>('SELECT user_id FROM identity.member WHERE org_id = $1 LIMIT 1', [orgId]);
+    const createdBy = actor.rows[0]?.user_id;
+    if (createdBy === undefined) throw new Error(`No member in ${orgName}`);
+    const customer = await client.query<{ id: string }>(
+      'INSERT INTO customers.customer (org_id, legal_name, legal_name_key, created_by) VALUES ($1, $2, lower($2), $3) RETURNING id',
+      [orgId, legalName, createdBy],
+    );
+    await client.query('INSERT INTO customers.recipient (org_id, customer_id, display_name, created_by) VALUES ($1, $2, $3, $4)', [orgId, customer.rows[0]?.id, recipientName, createdBy]);
+  });
+}

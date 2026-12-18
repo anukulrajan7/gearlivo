@@ -6,7 +6,7 @@ import type { RentalLine as TableLine } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Freshness } from '../freshness.tsx';
-import { PageHeader, useHomeCrumb } from '../page-header.tsx';
+import { PageCrumbs, PageHeader, useHomeCrumb } from '../page-header.tsx';
 import { useOnlineGate } from '../use-command-gate.ts';
 import { useRentalAction } from '../use-rental-action.ts';
 import { DepositPanel } from './deposit-panel.tsx';
@@ -188,7 +188,7 @@ export function RentalDetailView({ rentalId }: { readonly rentalId: string }) {
 
   return (
     <>
-      <PageHeader crumbs={crumbs} title={rentalLabel(rentalId)} />
+      <PageCrumbs crumbs={crumbs} />
       <Freshness />
       <RentalHeader
         rentalId={rentalLabel(rentalId)}

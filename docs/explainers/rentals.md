@@ -52,7 +52,7 @@ rental.cancel
   reserved + point off -> release reservations, release lines, reverseRentCharges, cancelled
 ```
 
-- Screen and SDK: none yet (web screens come in S2-T16, SDK in S2-T14).
+- Screen and SDK: the web screens are in `apps/web/src/app/rentals/` and `apps/web/src/app/rates/` (see `rentals-web.md`); the SDK hooks are in `packages/sdk/src/react/slice2-hooks.ts`.
 - API: `modules/rentals/commands/{create-draft,reserve,cancel}.ts`, wired in `server.ts`. All four commands are `online-only`.
 - DB: migrations `0610` (status guard triggers), `0611` (snapshot columns, index), `0612` (cancellation proposal and decision tables, insert-only). Every table has FORCE RLS.
 - Outbox: `rental.draft_created`, `rental.reserved`, `rental.cancelled`. Nothing consumes them yet.

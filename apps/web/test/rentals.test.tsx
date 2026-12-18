@@ -204,7 +204,7 @@ describe('rental detail (GP-S05)', () => {
     const { world, open } = await openAs(`/rentals/${rentalId}`, { role: 'warehouse' });
     seedRentals(world, [rentalRow('reserved')]);
     open();
-    expect(await screen.findByRole('heading', { level: 1, name: 'R-30000000' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /^R-30000000/ })).toBeInTheDocument();
     expect(await screen.findByText('GL-000007')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Deposit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel rental' })).toBeNull();

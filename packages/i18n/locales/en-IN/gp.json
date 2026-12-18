@@ -241,7 +241,6 @@
   "gp.counter.termsUnavailable": "The text of this version is not on this screen. It is printed on the contract.",
   "gp.counter.termsLessor": "The lessor",
   "gp.counter.photosStale": "{count, plural, one {# earlier photo does not count} other {# earlier photos do not count}} because the unit was scanned again.",
-=======
   "gp.rental.status.draft": "Draft",
   "gp.rental.status.reserved": "Reserved",
   "gp.rental.status.active": "Active",

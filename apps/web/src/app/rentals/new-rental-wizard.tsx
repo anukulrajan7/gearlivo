@@ -104,8 +104,8 @@ export function NewRentalWizard() {
   const priced = preview.result?.kind === 'ok' && preview.result.data.kind === 'priced' ? preview.result.data.snapshot : undefined;
   const refused = preview.result?.kind === 'ok' && preview.result.data.kind === 'refused' ? preview.result.data : undefined;
 
-  const dirty = customerId !== undefined && !done.current;
-  const blocker = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: () => dirty, withResolver: true });
+  const hasInput = customerId !== undefined;
+  const blocker = useBlocker({ shouldBlockFn: () => hasInput && !done.current, enableBeforeUnload: () => hasInput && !done.current, withResolver: true });
 
   function validate(target: Step): Errors {
     const next: Record<string, { key: string; values?: Record<string, number> }> = {};
