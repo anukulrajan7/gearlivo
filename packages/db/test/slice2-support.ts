@@ -154,6 +154,17 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
           SELECT $1::uuid, $2::uuid, v, 'org/' || $1::text || '/contracts/' || $2::text || '/' || v || '.pdf', ${hash32(org, n)}, ${hash32(org, n + 1)}, 1000 FROM k`,
     values: [org, w.rental, String(n)],
   }),
+  'rental.cancellation_proposal': (org, _n, w) => ({
+    sql: `INSERT INTO rental.cancellation_proposal (org_id, rental_id, proposed_by, command_id) VALUES ($1, $2, $3, gen_random_uuid())`,
+    values: [org, w.rental, actor],
+  }),
+  'rental.cancellation_decision': (org, _n, w) => ({
+    sql: `WITH p AS (
+            INSERT INTO rental.cancellation_proposal (org_id, rental_id, proposed_by, command_id) VALUES ($1, $2, $3, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO rental.cancellation_decision (org_id, proposal_id, decision, decided_by, command_id) SELECT $1, id, 'approved', $3, gen_random_uuid() FROM p`,
+    values: [org, w.rental, actor],
+  }),
   'actions.smart_action': (org, _n, w) => ({
     sql: `INSERT INTO actions.smart_action (org_id, type, state, origin, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3)`,
     values: [org, w.rental, actor],
@@ -251,6 +262,8 @@ export const appendOnlyTables = [
   'finance.ledger_entry',
   'finance.deposit_adjustment',
   'finance.deposit_adjustment_decision',
+  'rental.cancellation_proposal',
+  'rental.cancellation_decision',
   'links.link_audit',
   'rental.contract_document',
 ] as const;

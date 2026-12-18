@@ -189,7 +189,15 @@ describe('propose, eligibility and duplicates', () => {
 
   it('SA-017: a rental that is not reserved or active, or a line that is not reserved, gives ACTION_TARGET_INELIGIBLE with a reason key', async () => {
     const world = await freshWorld();
-    await h.db.admin.query(`UPDATE rental.rental SET status = 'draft' WHERE id = $1`, [world.rental]);
+    // The rental status guard (migration 0610) refuses reserved -> draft, so the fixture sets it with the trigger skipped.
+    const client = await h.db.admin.connect();
+    try {
+      await client.query('SET session_replication_role = replica');
+      await client.query(`UPDATE rental.rental SET status = 'draft' WHERE id = $1`, [world.rental]);
+      await client.query('RESET session_replication_role');
+    } finally {
+      client.release();
+    }
     const draft = await h.send('action.propose', { type: 'DELIVER', rental_id: world.rental, rental_line_ids: [world.lines[0]] });
     expect(codeOf(draft)).toBe('ACTION_TARGET_INELIGIBLE');
     expect(draft.status === 'rejected' && draft.detail).toContain('sa.eligibility');

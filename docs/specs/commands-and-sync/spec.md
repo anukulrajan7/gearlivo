@@ -696,6 +696,7 @@ Feature specs register new codes in this table before using them. English messag
 - `WEBHOOK_SIGNATURE_INVALID` (401) applies to every `inbound-webhook` entry, not only telephony.
 - `EXPORT_TOO_LARGE` (422) is shared by search-and-history and home-and-reports with two copy keys, because the advice differs.
 - `UPLOAD_EXPIRED` is new (evidence-video-ai) and replaces overloading `UPLOAD_INCOMPLETE` for aborted uploads.
+- A rejection may carry an `extensions` object in its problem body (added with S2-T6, 2026-12-18; stored with the rejection, so a replay returns it). `RESERVATION_CONFLICT`: `conflicts[]` (line, unit, conflicting rental and dates, up to 5 `alternatives` each); `PRICE_CHANGED`: `preview` and `delta_paise`; `APPROVAL_REQUIRED`: `proposal_id`; `FORBIDDEN` for a refused self-approval: `reason` and `solo_eligible`. No new code: rows for these three codes are listed above.
 - `EXTENSION_CONFLICT` is deliberately not a code: the exclusion violation is `RESERVATION_CONFLICT`, with `context: extension` selecting `exn.error.conflict`.
 - `POSSIBLE_DUPLICATE` is a warning in a successful `customer.create` result, not an error.
 - `FORBIDDEN` with detail `reason: separation_of_duties` (smart-actions, rental-finance, extensions, vendors) uses `sa.error.selfApproval`; it is not a separate code.

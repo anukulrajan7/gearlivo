@@ -31,7 +31,7 @@ describe('solo-owner approval', () => {
     expect(
       isSoloApprovalEligible({ proposerId: 'owner-1', key: 'charge.approve', members: [OWNER, OPS], operationsMayApprove: true }),
     ).toBe(true);
-    expect(APPROVE_KEYS).toHaveLength(6);
+    expect(APPROVE_KEYS).toHaveLength(7);
   });
 
   it('WSP-053: soloApproval needs confirmed true and a reason of 10 to 200 characters', () => {

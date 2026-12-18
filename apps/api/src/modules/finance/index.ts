@@ -3,7 +3,7 @@ import { pricePolicyCreate, pricePolicySupersede } from './commands/price-policy
 
 export { postLedgerEntry, postRentCharges, reverseCharge, reverseLedgerEntry, reverseRentCharges } from './ledger.ts';
 export type { EntryMeta, PostedRef, PostingContext, RentOptions, RentPosting, RentPostingReason } from './ledger.ts';
-export { registerFinanceReadRoutes, withReadOnlyOrgTx } from './pricing-read.ts';
+export { computeRentalPreview, registerFinanceReadRoutes, withReadOnlyOrgTx } from './pricing-read.ts';
 export { orgToday } from './shared.ts';
 
 export function createFinanceCommands(): AnyCommand[] {

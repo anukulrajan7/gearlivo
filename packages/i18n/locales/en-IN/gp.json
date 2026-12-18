@@ -1,0 +1,12 @@
+{
+  "gp.reserve.noUnitReserved": "No unit was reserved. Nothing you entered was lost.",
+  "gp.reserve.conflictLine": "{unit} is already reserved for these dates.",
+  "gp.reserve.noAlternative": "No other {model} is free for these dates.",
+  "gp.reserve.useAlternative": "Use this one",
+  "gp.reserve.unitIneligible": "{unit} cannot be rented now: {reason}.",
+  "gp.reserve.saved": "Reserved. Terms version {version} applies.",
+  "gp.cancel.approvalRequired": "Cancelling a reserved rental needs approval. A request was sent.",
+  "gp.cancel.pending": "Cancellation waiting for approval",
+  "gp.cancel.saved": "Rental cancelled. Reserved units are free again.",
+  "gp.cancel.dispatched": "A unit has already left. Return it before cancelling."
+}

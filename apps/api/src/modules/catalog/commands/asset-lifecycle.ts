@@ -1,7 +1,7 @@
 import { assetMarkFoundSchema, assetMarkLostSchema, assetRetireSchema } from '@gearlivo/contracts';
 import { foundTarget, ok, transitionAsset } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import { appendEvent, fail, lockUnit, publish } from '../shared.ts';
+import { appendEvent, fail, liveReservations, lockUnit, publish } from '../shared.ts';
 
 const minLostNote = 10;
 const maxLostNote = 500;
@@ -20,6 +20,11 @@ export const assetRetire = defineCommand({
     const move = transitionAsset(unit.state, 'retired');
     if (!move.ok) return fail('INVALID_TRANSITION', `${unit.state} to retired`);
     if (unit.state === 'lost' && input.reason !== 'written_off') return fail('INVALID_TRANSITION', 'A lost unit retires only with reason written_off');
+
+    const reservations = await liveReservations(context, unit.id);
+    if (reservations.length > 0) {
+      return fail('ASSET_HAS_RESERVATIONS', `${unit.business_id} has ${String(reservations.length)} reservation(s). Release them first.`, { asset_id: unit.id, count: reservations.length, reservations });
+    }
 
     const updated = await tx.query<{ row_version: number }>(
       `UPDATE catalog.asset_unit SET state = 'retired', retire_reason = $3, state_before_lost = NULL WHERE org_id = $1 AND id = $2 RETURNING row_version`,

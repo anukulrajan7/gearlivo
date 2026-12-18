@@ -60,6 +60,7 @@ Choices where the specs have no table list (founder review):
 - `secure_link.token_hash` is unique across organizations, because a link is resolved before the organization is known (LNK-037). S2-T3 must add the narrow lookup function for that.
 - The `pgboss` schema is owned by `app_user` so the worker can run pg-boss without database-level `CREATE`. It holds queue rows only.
 - Added by S2-T5 (`0600`, `0601`; detail in [smart-actions.md](smart-actions.md)): `smart_action` gains `outcome_code` and `reason_code` (typed, no free text), checks that tie the outcome to the type and require an assignee and due time from `assigned` on, the `smart_action_guard` transition trigger and the deferred `smart_action_requires_lines` rule (0600); `smart_action_line` gains `conflict_group` and `is_open`, set by a `BEFORE INSERT` guard and cleared by the `SECURITY DEFINER` trigger `close_action_lines` (app_user has no UPDATE grant on the line), plus two partial unique indexes for Appendix D (0601).
+- Added by S2-T6 (`0610` to `0612`; detail in [rentals.md](rentals.md)): the `rental_guard` and `reservation_guard` triggers with `rental.is_valid_rental_transition` (status moves held in SQL, compared with `packages/domain` by a test); `terms_version`, `total_paise`, `expected_deposit_paise`, `reserved_*`, `cancelled_*` on `rental`, `line_no` on `rental_line`, an availability index; and the insert-only `rental.cancellation_proposal` and `cancellation_decision` tables for amendment A1.
 - Left to their tasks: discrepancy and inspection finding tables (S2-T8), OTP code and grant tables (S2-T3), charge workflow (S2-T2).
 
 ## 5. Known failure modes
@@ -67,6 +68,7 @@ Choices where the specs have no table list (founder review):
 | Symptom | Likely cause | Where to look | Log fields |
 |---|---|---|---|
 | `23P01` exclusion violation on insert into `rental.reservation` | Overlapping `held` or `active` dates for the unit (this is the intended guard). Command maps it to `RESERVATION_CONFLICT` | constraint `reservation_no_overlap` | `request_id`, `org_id`, `command_id` |
+| `INVALID_TRANSITION: rental X to Y` on `rental.rental` or `rental.reservation` | A write skipped the handler and asked for a move the guard forbids (0610) | triggers `rental_guard`, `reservation_guard`; see rentals.md | same |
 | `23P01` on `finance.price_policy` | Window overlaps another for the model and basis | constraint `price_policy_no_window_overlap` | same |
 | `permission denied for table …` on UPDATE or DELETE | Table is append-only, or column not granted | migration header comment | same |
 | `ledger_entry … is not allowed: the table is append-only` | Someone with extra rights tried to change the ledger | trigger `ledger_entry_append_only` | same |

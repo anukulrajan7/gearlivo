@@ -17,6 +17,7 @@ const IMPORTERS: Record<ShippedLocale, Partial<Record<Prefix, Importer>>> = {
     sa: () => import('../locales/en-IN/sa.json'),
     rf: () => import('../locales/en-IN/rf.json'),
     cur: () => import('../locales/en-IN/cur.json'),
+    gp: () => import('../locales/en-IN/gp.json'),
   },
   'hi-IN': {
     common: () => import('../locales/hi-IN/common.json'),

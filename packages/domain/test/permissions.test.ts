@@ -34,6 +34,7 @@ const EXPECTED: readonly (readonly [string, string])[] = [
   ['rental.cancel', 'yynn'],
   ['rental.amendDates.propose', 'yynn'],
   ['rental.amendDates.approve', 'ssnn'],
+  ['rental.cancel.approve', 'ssnn'],
   ['contract.render', 'yynn'],
   ['handover.scanOut', 'yyyn'],
   ['handover.removeScan', 'yyyn'],

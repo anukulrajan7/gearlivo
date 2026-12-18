@@ -45,7 +45,7 @@ function reject(code: ErrorCode, detail?: string, fieldErrors?: FieldError[]): P
 }
 
 function rejected(error: DomainError): StoredOutcome {
-  return { status: 'rejected', code: error.code, ...(error.detail ? { detail: error.detail } : {}) };
+  return { status: 'rejected', code: error.code, ...(error.detail ? { detail: error.detail } : {}), ...(error.extensions ? { extensions: error.extensions } : {}) };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -74,7 +74,7 @@ function makeScopeGuard(deps: PipelineDeps, actor: AuthenticatedActor): { requir
   let passed = false;
   return {
     requireScope: (permission, record) => {
-      const satisfied: readonly ScopeRule[] = record.assigneeId !== null && record.assigneeId === actor.userId ? ['assigned'] : [];
+      const satisfied: readonly ScopeRule[] = [...(record.assigneeId !== null && record.assigneeId === actor.userId ? (['assigned'] as const) : []), ...(record.satisfied ?? [])];
       const allowed = deps.can(actor.role, permission, { satisfied });
       if (allowed) passed = true;
       return allowed;
@@ -252,6 +252,7 @@ export async function processCommand(deps: PipelineDeps, logger: Logger, request
       requestId: request.requestId,
       ...(outcome.detail ? { detail: outcome.detail } : {}),
       ...(outcome.fieldErrors ? { fieldErrors: outcome.fieldErrors } : {}),
+      ...(outcome.extensions ? { extensions: outcome.extensions } : {}),
     }),
   };
 }
