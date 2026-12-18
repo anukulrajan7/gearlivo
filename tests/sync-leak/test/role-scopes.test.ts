@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import pg from 'pg';
 import { mintToken, openDevice } from '../src/device.ts';
 import type { Device } from '../src/device.ts';
-import { expectedCounts, inviteHashFor, markers, orgA, orgB, roles, userIdFor } from '../src/fixtures.ts';
+import { expectedCounts, hoursMarkerFor, inviteHashFor, markers, orgA, orgB, roles, thresholdMarkerFor, userIdFor } from '../src/fixtures.ts';
 import type { Role } from '../src/fixtures.ts';
 import { findStrings, foreignOrgRows, orgACostStrings, orgBStrings } from '../src/scan.ts';
 
@@ -59,6 +59,25 @@ describe.each(roles)('role %s', (role) => {
 
       const hasCatalog = role !== 'technician';
       expect(findStrings(raw, [own.serial]).length > 0).toBe(hasCatalog);
+    });
+
+    it(`WSP-020, WSP-023: working hours and the approval policy of ${label} reach ${role === 'owner' ? 'the owner replica' : 'no replica of a ' + role}, and never those of the other org`, async () => {
+      const device = await deviceFor(role, org);
+      await settled(device, role);
+
+      const raw = device.rawBytes();
+      const ownMarkers = [hoursMarkerFor(org), String(thresholdMarkerFor(org))];
+      const otherOrg = org === orgA ? orgB : orgA;
+      if (role === 'owner') {
+        expect((await device.rows('org_settings')).map((row) => row['org_id'])).toEqual([org]);
+        expect((await device.rows('approval_policy')).map((row) => Number(row['version'])).sort()).toEqual([1, 2]);
+        expect(findStrings(raw, ownMarkers)).toEqual(ownMarkers);
+      } else {
+        expect(await device.rows('org_settings')).toEqual([]);
+        expect(await device.rows('approval_policy')).toEqual([]);
+        expect(findStrings(raw, ownMarkers)).toEqual([]);
+      }
+      expect(findStrings(raw, [hoursMarkerFor(otherOrg), String(thresholdMarkerFor(otherOrg))])).toEqual([]);
     });
 
     it(`CTT-038: purchase cost of ${label} reaches ${role === 'owner' ? 'the owner replica' : 'no replica of a ' + role}`, async () => {

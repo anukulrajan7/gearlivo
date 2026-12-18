@@ -662,6 +662,10 @@ Namespace `shl.`. Rules: sentence case; state only verified facts; no concatenat
 | shl.nav.finance | Finance | Sidebar (owner) | 16 | |
 | shl.nav.reports | Reports | Sidebar | 16 | |
 | shl.nav.settings | Settings | Sidebar | 16 | |
+| shl.nav.settingsGeneral | General | Sidebar section under Settings (added 2026-12-18, WSP-S09) | 7 | |
+| shl.nav.settingsApprovals | Approvals | Sidebar section under Settings (added 2026-12-18, WSP-S10) | 9 | |
+| shl.nav.settingsTeam | Team | Sidebar section under Settings (added 2026-12-18, WSP-S06) | 4 | |
+| shl.nav.settingsSections | Settings sections | Sidebar list label (added 2026-12-18) | 17 | |
 | shl.nav.primary | Primary | aria-label of main navigation | 16 | |
 | shl.nav.breadcrumb | Breadcrumb | aria-label | 16 | |
 | shl.nav.skip | Skip to main content | Skip link | 30 | |

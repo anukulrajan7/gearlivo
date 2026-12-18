@@ -86,3 +86,21 @@ streams:
         FROM catalog.asset_financial
        WHERE org_id = auth.parameter('org_id')
          AND auth.parameter('role') = 'owner'
+
+  # working_hours is not personal data but WSP-S09 is owner-only, so it has its own owner stream instead of widening org_basics (open to all four roles, SHL-042).
+  org_settings_owner:
+    auto_subscribe: true
+    query: |
+      SELECT org_id AS id, org_id, working_hours
+        FROM identity.organization AS org_settings
+       WHERE org_id = auth.parameter('org_id')
+         AND auth.parameter('role') = 'owner'
+
+  # Every saved version; the screen reads the highest (WSP-025). The id joins org and version because the table has no id column.
+  approval_policy_owner:
+    auto_subscribe: true
+    query: |
+      SELECT org_id || ':' || CAST(version AS text) AS id, org_id, version, points, created_by, created_at
+        FROM identity.approval_policy AS approval_policy
+       WHERE org_id = auth.parameter('org_id')
+         AND auth.parameter('role') = 'owner'

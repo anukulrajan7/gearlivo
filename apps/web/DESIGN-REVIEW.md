@@ -28,3 +28,17 @@ Parts of requirement IDs that jsdom cannot prove. Tick each in a real browser (o
 | CMD-006 | After Retire, Mark lost or Mark found the page says "Saving…" and then the lifecycle line once the row arrives; there is no flash of the old state in between. |
 | DST-014 | At 200% text size the detail header, state badges and action buttons wrap and nothing clips; the primary action stays reachable. |
 | CAT-033, CAT-045 (deferred) | Derived-label filter (`label=`, `reservedWithinDays=`), derived chips and `StaleLabel` wait for the rental-golden-path replica data. Until then a link with `label=` shows the unfiltered list. Added 2026-12-17 (T11 review). |
+
+## Settings screens (General and hours, Approvals)
+
+| ID | Check by eye or in Playwright |
+|---|---|
+| WSP-S09 (720 px form) | At 1536, 1280 and 1024 px the General form stays at most 720 px wide (the build uses `max-w-[45rem]`, 720 px) and left-aligned under the header; at 800 px and below it fills the width and the seven weekday rows wrap (checkbox, day, two times) without clipping. |
+| WSP-S09, DST-046 | The time fields are native `type="time"` inputs (the spec names `Switch` + `Select`; a `WeekHoursEditor` composite is a design-system request, spec section 5.y). Check that the browser's own time picker is keyboard-operable in Chrome, Safari and Firefox and that each field is at least 32 px high. |
+| WSP-S09 | The timezone list is the browser's own list (400+ names in a Radix `Select`). Check that typing a few letters jumps to a zone and that the open list scrolls with the keyboard on a laptop screen. |
+| WSP-S10 (880 px list) | The Approvals list is at most 880 px wide (`max-w-[55rem]`, 880 px); below `lg` a threshold field wraps under its row instead of squeezing the name. |
+| WST-038, DS-044 | With a screen reader, the two locked rows read "Separation of duties: always on, cannot be changed" with the reason text after it, then the solo-owner line, then the count. The lock icon is next to the words "Always on", never alone. |
+| WSP-023 (design-system gap) | Approval points use `Checkbox` with a visible row label where the spec names `Switch`; the primitive does not exist in `packages/ui-web` yet. Confirm the checked state is readable without colour (check mark) and ask DS to add `Switch` before the next settings screen. |
+| WSP-021 | At 200% text size the timezone confirm and the leave-without-saving dialog wrap and both buttons stay reachable; "Stay and keep editing" has focus first. |
+| DST-077 | `?lng=en-XA` on `/settings/general` and `/settings/approvals` at 1280 and 1024 px: no sideways scroll, no clipped label (the long point help text and the weekday labels are the likely offenders). Not added to `dst-077-en-xa-screens.e2e.ts` yet. |
+| WSP-037 | The count "Self-approved this month" is 0 and not a link: no approval history exists to link to. Revisit when the approve commands and history land. |

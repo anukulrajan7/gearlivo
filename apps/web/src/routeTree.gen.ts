@@ -19,6 +19,8 @@ import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as WorkspaceNewRouteImport } from './routes/workspace/new'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets/new'
+import { Route as AppSettingsApprovalsRouteImport } from './routes/_app/settings/approvals'
+import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
 import { Route as AppAssetsAssetIdIndexRouteImport } from './routes/_app/assets/$assetId/index'
 import { Route as AppAssetsAssetIdEditRouteImport } from './routes/_app/assets/$assetId/edit'
 import { Route as AppAssetsModelsIndexRouteImport } from './routes/_app/assets/models/index'
@@ -76,6 +78,16 @@ const AppAssetsNewRoute = AppAssetsNewRouteImport.update({
   path: '/assets/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsApprovalsRoute = AppSettingsApprovalsRouteImport.update({
+  id: '/settings/approvals',
+  path: '/settings/approvals',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsGeneralRoute = AppSettingsGeneralRouteImport.update({
+  id: '/settings/general',
+  path: '/settings/general',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAssetsAssetIdIndexRoute = AppAssetsAssetIdIndexRouteImport.update({
   id: '/assets/$assetId/',
   path: '/assets/$assetId/',
@@ -121,6 +133,8 @@ export interface FileRoutesByFullPath {
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
   '/assets/new': typeof AppAssetsNewRoute
+  '/settings/approvals': typeof AppSettingsApprovalsRoute
+  '/settings/general': typeof AppSettingsGeneralRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
@@ -139,6 +153,8 @@ export interface FileRoutesByTo {
   '/workspace/new': typeof WorkspaceNewRoute
   '/': typeof AppIndexRoute
   '/assets/new': typeof AppAssetsNewRoute
+  '/settings/approvals': typeof AppSettingsApprovalsRoute
+  '/settings/general': typeof AppSettingsGeneralRoute
   '/assets': typeof AppAssetsIndexRoute
   '/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
@@ -159,6 +175,8 @@ export interface FileRoutesById {
   '/workspace/new': typeof WorkspaceNewRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
+  '/_app/settings/approvals': typeof AppSettingsApprovalsRoute
+  '/_app/settings/general': typeof AppSettingsGeneralRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
   '/_app/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
@@ -179,6 +197,8 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/workspace/new'
     | '/assets/new'
+    | '/settings/approvals'
+    | '/settings/general'
     | '/assets/'
     | '/assets/$assetId/edit'
     | '/assets/models/$modelId'
@@ -197,6 +217,8 @@ export interface FileRouteTypes {
     | '/workspace/new'
     | '/'
     | '/assets/new'
+    | '/settings/approvals'
+    | '/settings/general'
     | '/assets'
     | '/assets/$assetId/edit'
     | '/assets/models/$modelId'
@@ -216,6 +238,8 @@ export interface FileRouteTypes {
     | '/workspace/new'
     | '/_app/'
     | '/_app/assets/new'
+    | '/_app/settings/approvals'
+    | '/_app/settings/general'
     | '/_app/assets/'
     | '/_app/assets/$assetId/edit'
     | '/_app/assets/models/$modelId'
@@ -306,6 +330,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssetsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/approvals': {
+      id: '/_app/settings/approvals'
+      path: '/settings/approvals'
+      fullPath: '/settings/approvals'
+      preLoaderRoute: typeof AppSettingsApprovalsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/general': {
+      id: '/_app/settings/general'
+      path: '/settings/general'
+      fullPath: '/settings/general'
+      preLoaderRoute: typeof AppSettingsGeneralRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/assets/$assetId/': {
       id: '/_app/assets/$assetId/'
       path: '/assets/$assetId'
@@ -363,6 +401,8 @@ interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
+  AppSettingsApprovalsRoute: typeof AppSettingsApprovalsRoute
+  AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppAssetsAssetIdEditRoute: typeof AppAssetsAssetIdEditRoute
   AppAssetsModelsModelIdRoute: typeof AppAssetsModelsModelIdRoute
@@ -378,6 +418,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
+  AppSettingsApprovalsRoute: AppSettingsApprovalsRoute,
+  AppSettingsGeneralRoute: AppSettingsGeneralRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppAssetsAssetIdEditRoute: AppAssetsAssetIdEditRoute,
   AppAssetsModelsModelIdRoute: AppAssetsModelsModelIdRoute,

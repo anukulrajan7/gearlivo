@@ -42,7 +42,7 @@ function returnedKeys(): string[] {
     const canSee = (permission: Parameters<typeof canSeeEntry>[1]): boolean => canSeeEntry(role, permission);
     keys.push(...selectMobileTabs(canSee).map((tab) => tab.labelKey));
     const sidebar = selectSidebar(canSee);
-    keys.push(...[...sidebar.groups.flat(), ...sidebar.pinned].map((item) => item.labelKey));
+    keys.push(...[...sidebar.groups.flat(), ...sidebar.pinned].flatMap((item) => [item.labelKey, ...(item.sections ?? []).map((section) => section.labelKey)]));
   }
   for (const banner of [
     selectBanner({ updateRequired: true, reauth: false, offline: false, held: 0 }),

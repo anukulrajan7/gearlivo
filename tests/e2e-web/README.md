@@ -30,7 +30,7 @@ Ports used: 3000 (API), 5173 (web), 3999 (ready), 15432, 16379, 18025, 11025, 18
 | `src/database.ts` | Reads the invite link from `platform.outbox` as the superuser, and expires an invite. No sender relays invite emails yet (NTF-016), so the "emailed link" is the row the command wrote. |
 | `src/fixtures.ts` | `actor` (own browser context and unique email), `workspace` (an owner with a workspace, created through the pages), `joinWorkspace` (invite and accept through the pages), and the page helpers. |
 | `src/overflow.ts` | The in-page check for sideways scroll and clipped text (same technique as `apps/workbench/gates/overflow.spec.ts`). |
-| `specs/*.e2e.ts` | One file per ID group: WST-074; WST-062, 036, 063; WST-011, 012; WST-037; WST-034; WST-039, 067; CTT-046, 047; the slice proof; DST-077. |
+| `specs/*.e2e.ts` | One file per ID group: WST-074; WST-062, 036, 063; WST-011, 012; WST-037; WSP-020..025 (settings); WST-034; WST-039, 067; CTT-046, 047; the slice proof; DST-077. |
 | `traceability/` | `traceability.ts` (prints ID -> test file, design-review row or deferred), `in-ids.json` (the In IDs of the plan, section 1), `deferred.json` (IDs with no proof yet, each with a reason). |
 | `test/*.test.ts` | Vitest unit tests for the helpers and `traceability.test.ts`, which fails when an In ID has no test, no design-review row and no deferral. `pnpm test` (and `turbo run test`) run only these and never start a browser. |
 

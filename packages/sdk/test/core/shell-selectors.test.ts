@@ -42,6 +42,18 @@ describe('shell selectors', () => {
     expect(selectSidebar(canSeeFor('owner')).pinned.map((i) => i.id)).toEqual(['settings']);
   });
 
+  it('WSP-S09, WSP-S10: Settings carries its General, Approvals and Team sections for the owner only, without adding a top-level item', () => {
+    const pinned = selectSidebar(canSeeFor('owner')).pinned[0];
+    expect(pinned?.sections?.map((section) => section.id)).toEqual(['general', 'approvals', 'team']);
+    expect(pinned?.sections?.map((section) => section.labelKey)).toEqual(['shl.nav.settingsGeneral', 'shl.nav.settingsApprovals', 'shl.nav.settingsTeam']);
+    for (const role of ['operations', 'warehouse', 'technician'] as const) expect(selectSidebar(canSeeFor(role)).pinned).toEqual([]);
+  });
+
+  it('WSP-S09, WSP-S10: a section list limits Settings to the sections built in this release', () => {
+    const slice = selectSidebar(canSeeFor('owner'), undefined, new Set(['general']));
+    expect(slice.pinned[0]?.sections?.map((section) => section.id)).toEqual(['general']);
+  });
+
   it('SHT-013: only items whose route exists are shown when a route set is given', () => {
     const slice = selectSidebar(canSeeFor('owner'), new Set(['home', 'assets', 'settings']));
     expect(slice.groups.flat().map((i) => i.id)).toEqual(['home', 'assets']);

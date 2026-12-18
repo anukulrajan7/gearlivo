@@ -661,6 +661,47 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | `wsp.approvals.alwaysOn` | Always on | Locked label | 15 | — |
 | `wsp.approvals.offConfirm` | Turn off approval for {point}? Staff with permission can then do this without a second person. | `ConfirmDangerous` | 130 | `point` |
 | `wsp.approvals.saved` | Approval policy saved as version {n} | Toast | 45 | `n` |
+| `wsp.settings.title` | General and hours | S09 (added 2026-12-18, web build) | 17 | — |
+| `wsp.settings.business` | Business details | S09 (added 2026-12-18, web build) | 16 | — |
+| `wsp.settings.name` | Organization name | S09 (added 2026-12-18, web build) | 17 | — |
+| `wsp.settings.currency` | Default currency | S09 (added 2026-12-18, web build) | 16 | — |
+| `wsp.settings.currencyValue` | {code, select, INR {Indian rupee (₹)} other {{code}}} | S09 (added 2026-12-18, web build) | 53 | `code` |
+| `wsp.settings.currencyFixed` | Set when the workspace was created. It cannot be changed. | S09 (added 2026-12-18, web build) | 57 | — |
+| `wsp.settings.timezone` | Timezone | S09 (added 2026-12-18, web build) | 8 | — |
+| `wsp.settings.timezoneHelp` | Due times and reminders use this timezone. | S09 (added 2026-12-18, web build) | 42 | — |
+| `wsp.settings.timezoneConfirmTitle` | Change timezone? | S09 (added 2026-12-18, web build) | 16 | — |
+| `wsp.settings.timezoneConfirmAction` | Change timezone and save | S09 (added 2026-12-18, web build) | 24 | — |
+| `wsp.settings.hoursHelp` | Used for default due times and reminders. A day that is not open counts as closed. | S09 (added 2026-12-18, web build) | 82 | — |
+| `wsp.settings.day` | {day, select, mon {Monday} tue {Tuesday} wed {Wednesday} thu {Thursday} fri {Friday} sat {Saturday} other {Sunday}} | S09 (added 2026-12-18, web build) | 115 | `Friday`, `Monday`, `Saturday`, `Sunday`, `Thursday`, `Tuesday`, `Wednesday`, `day` |
+| `wsp.settings.openOn` | Open on {day} | S09 (added 2026-12-18, web build) | 13 | `day` |
+| `wsp.settings.opensAt` | {day} opens at | S09 (added 2026-12-18, web build) | 14 | `day` |
+| `wsp.settings.closesAt` | {day} closes at | S09 (added 2026-12-18, web build) | 15 | `day` |
+| `wsp.settings.closed` | Closed | S09 (added 2026-12-18, web build) | 6 | — |
+| `wsp.settings.hoursOrder` | Opening time must be before closing time. | S09 (added 2026-12-18, web build) | 41 | — |
+| `wsp.settings.save` | Save changes | S09 (added 2026-12-18, web build) | 12 | — |
+| `wsp.settings.noChanges` | Change something to save. | S09 (added 2026-12-18, web build) | 25 | — |
+| `wsp.settings.loadFailed` | Settings have not reached this device yet. | S09 (added 2026-12-18, web build) | 42 | — |
+| `wsp.approvals.intro` | Choose what needs a second person to approve. Each saved change becomes a new version. | S10 (added 2026-12-18, web build) | 86 | — |
+| `wsp.approvals.versionAnon` | Version {n} · {date} | S10 (added 2026-12-18, web build) | 20 | `date`, `n` |
+| `wsp.approvals.sodName` | Separation of duties | S10 (added 2026-12-18, web build) | 20 | — |
+| `wsp.approvals.alwaysOnLabel` | {point}: always on, cannot be changed | S10 (added 2026-12-18, web build) | 37 | `point` |
+| `wsp.approvals.pointName` | {point, select, depositAdjustment {Deposit adjustment} chargeFee {Charges and fees} cancellationAfterReservation {Cancel after reserve} replacement {Replacement} extension {Extension} other {Vendor cost over estimate}} | S10 (added 2026-12-18, web build) | 218 | `Extension`, `Replacement`, `point` |
+| `wsp.approvals.pointHelp` | {point, select, depositAdjustment {Deducting from a customer's deposit} chargeFee {Late fees, damage charges} cancellationAfterReservation {Cancelling a reserved rental} replacement {Sending a replacement device} extension {Extending rental dates} other {Repair cost above the vendor's estimate}} | S10 (added 2026-12-18, web build) | 296 | `point` |
+| `wsp.approvals.requireLabel` | Needs a second approver: {point} | S10 (added 2026-12-18, web build) | 32 | `point` |
+| `wsp.approvals.thresholdLabel` | {point}: only from this amount in rupees (optional) | S10 (added 2026-12-18, web build) | 51 | `point` |
+| `wsp.approvals.thresholdPrefix` | From ₹ | S10 (added 2026-12-18, web build) | 6 | — |
+| `wsp.approvals.thresholdInvalid` | Enter an amount in rupees, like 500 or 500.50. | S10 (added 2026-12-18, web build) | 46 | — |
+| `wsp.approvals.offTitle` | Turn off approval? | S10 (added 2026-12-18, web build) | 18 | — |
+| `wsp.approvals.offConfirmAction` | Turn off and save | S10 (added 2026-12-18, web build) | 17 | — |
+| `wsp.approvals.save` | Save policy | S10 (added 2026-12-18, web build) | 11 | — |
+| `wsp.approvals.savedNoVersion` | Approval policy saved | S10 (added 2026-12-18, web build) | 21 | — |
+| `wsp.approvals.noChanges` | Change something to save. | S10 (added 2026-12-18, web build) | 25 | — |
+| `wsp.approvals.soloInactive` | Another person can approve right now, so this exception does not apply. | S10 (added 2026-12-18, web build) | 71 | — |
+| `wsp.approvals.loadFailed` | The approval policy has not reached this device yet. | S10 (added 2026-12-18, web build) | 52 | — |
+| `wsp.settings.leaveTitle` | Leave without saving? | S09 leave dialog (added 2026-12-18, web build) | 21 | — |
+| `wsp.settings.leaveBody` | You have changes that are not saved. They will be lost. | S09 leave dialog (added 2026-12-18, web build) | 55 | — |
+| `wsp.settings.leaveStay` | Stay and keep editing | S09 leave dialog (added 2026-12-18, web build) | 21 | — |
+| `wsp.settings.leaveAction` | Leave and lose changes | S09 leave dialog (added 2026-12-18, web build) | 22 | — |
 | `wsp.profile.title` | Profile & sessions | S11 | 25 | — |
 | `wsp.profile.saved` | Profile saved | Toast | 20 | — |
 | `wsp.sessions.thisDevice` | This device | Session label | 15 | — |
