@@ -24,11 +24,14 @@ export interface AppDeps {
   logger?: Logger;
   pipeline?: PipelineDeps;
   authRoutes?: Hono;
+  /** link-api routes (S2-T3): the static shell GET /l/:token and /link/*. They carry their own limits and answers, not the staff pipeline. */
+  linkRoutes?: Hono<AppEnv>;
   corsOrigins?: readonly string[];
   clientConfig?: ClientConfig;
 }
 
 const defaultMaxBodyBytes = 1_048_576;
+const linkMaxBodyBytes = 16_384; // link bodies are a code or a small typed payload (STD-SEC-05)
 
 export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
   const logger = deps.logger ?? createLogger();
@@ -61,6 +64,7 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
   }
 
   if (deps.authRoutes) app.use('/auth/*', bodyLimitMiddleware(deps.pipeline?.maxBodyBytes ?? defaultMaxBodyBytes));
+  if (deps.linkRoutes) app.use('/link/*', bodyLimitMiddleware(linkMaxBodyBytes));
 
   app.onError(createOnError(logger));
   app.notFound((c) =>
@@ -77,6 +81,7 @@ export function createApp(deps: AppDeps = {}): OpenAPIHono<AppEnv> {
   app.get('/health', (c) => c.json({ status: 'ok' }, 200));
   registerClientConfigRoute(app, deps.clientConfig ?? defaultClientConfig);
   if (deps.authRoutes) app.route('/auth', deps.authRoutes);
+  if (deps.linkRoutes) app.route('/', deps.linkRoutes);
   if (deps.pipeline) registerBatchRoute(app, deps.pipeline, logger);
   return app;
 }

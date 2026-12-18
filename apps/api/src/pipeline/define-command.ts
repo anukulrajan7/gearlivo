@@ -12,6 +12,10 @@ export interface DomainError {
 
 export type RuleResult = Result<Record<string, unknown>, DomainError>;
 
+// A rule result may carry one key that is returned to the caller once and never written to command_log: the full URL of a new secure link
+// (LNK-001, LNK-010). The pipeline strips it before the log row is built, so a replay returns the stored result without it.
+export const transientResultKey = '_transient';
+
 export interface OutboxEvent {
   topic: string;
   payload: Record<string, unknown>;

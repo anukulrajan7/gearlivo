@@ -80,7 +80,7 @@ describe('parseEnv', () => {
   });
 
   it('WEB_ORIGINS in production accepts https origins only, and development may use http', () => {
-    const production = { ...valid, NODE_ENV: 'production', ...s3 };
+    const production = { ...valid, NODE_ENV: 'production', ...s3, LINK_SEAL_KEY: Buffer.alloc(32, 7).toString('base64') };
     expect(parseEnv({ ...production, WEB_ORIGINS: 'https://app.example.com' }).WEB_ORIGINS).toEqual(['https://app.example.com']);
     expect(parseEnv({ ...production }).WEB_ORIGINS).toEqual([]);
     expect(() => parseEnv({ ...production, WEB_ORIGINS: 'http://localhost:5173' })).toThrow(/WEB_ORIGINS/);

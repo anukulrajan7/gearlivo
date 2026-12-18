@@ -25,6 +25,10 @@ const webOrigins = z
     ),
   );
 
+function isSealKey(value: string): boolean {
+  return Buffer.from(value, 'base64').length === 32;
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -53,15 +57,19 @@ const envSchema = z
     S3_SECRET_KEY: z.string().min(1).optional(),
     S3_FORCE_PATH_STYLE: booleanFlag('true'),
     S3_PREPARE_BUCKET: booleanFlag('false'),
+    LINK_SEAL_KEY: z.string().min(1).optional(),
+    LINK_BASE_URL: z.url().default('http://localhost:5173/l'),
   })
   .superRefine((value, context) => {
     const s3 = [value.S3_ENDPOINT, value.S3_BUCKET, value.S3_ACCESS_KEY, value.S3_SECRET_KEY];
     if (s3.some((part) => part !== undefined) && s3.some((part) => part === undefined)) context.addIssue({ code: 'custom', path: ['S3_ENDPOINT'], message: 'Set S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY together' });
+    if (value.LINK_SEAL_KEY !== undefined && !isSealKey(value.LINK_SEAL_KEY)) context.addIssue({ code: 'custom', path: ['LINK_SEAL_KEY'], message: 'Use 32 random bytes, base64 encoded' });
     if (value.NODE_ENV !== 'production') return;
     if (s3.some((part) => part === undefined)) context.addIssue({ code: 'custom', path: ['S3_ENDPOINT'], message: 'Production requires S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY' });
     if (value.S3_PREPARE_BUCKET) context.addIssue({ code: 'custom', path: ['S3_PREPARE_BUCKET'], message: 'Production sets the bucket and its CORS policy once in the R2 dashboard' });
     if (value.MAIL_SINK === 'mailpit') context.addIssue({ code: 'custom', path: ['MAIL_SINK'], message: 'The Mailpit sink is for development and e2e only' });
     if (value.WEB_ORIGINS.some((origin) => !origin.startsWith('https://'))) context.addIssue({ code: 'custom', path: ['WEB_ORIGINS'], message: 'Production origins must use https' });
+    if (value.LINK_SEAL_KEY === undefined) context.addIssue({ code: 'custom', path: ['LINK_SEAL_KEY'], message: 'Secure links need LINK_SEAL_KEY in production' });
     if (!value.WEB_COOKIE_SECURE) context.addIssue({ code: 'custom', path: ['WEB_COOKIE_SECURE'], message: 'The session cookie must be Secure in production' });
   });
 
