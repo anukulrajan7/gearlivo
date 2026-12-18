@@ -55,7 +55,6 @@ export {
   isOutcomeForType,
 } from './action-rules.ts';
 export type { BlockReason, DueBucket, EligibilityTarget, Ineligible, IneligibleReason, InspectReason, OutcomeCode, RentalLineStatus, RentalStatus, UserCancelReason } from './action-rules.ts';
-||||||| parent of d797f18 (feat(domain): pricing, org dates and ledger posting rules)
 // --- rental-finance (S2-T2) ---
 export { addDays, addMonths, daysBetween, isIsoDate, orgDateOf } from './org-date.ts';
 export {
