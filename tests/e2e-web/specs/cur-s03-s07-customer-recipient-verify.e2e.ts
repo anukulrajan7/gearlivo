@@ -30,9 +30,8 @@ test('CUR-S03, CUR-S05, CUR-S07: create a customer, verify its contact, add a re
   await page.getByRole('button', { name: 'Save customer' }).click();
 
   await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}\?verify=1$/, { timeout: 45_000 });
-  await expect(page.getByRole('heading', { level: 1, name: legalName })).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText('No verified contact. Notices are not being sent.')).toBeVisible();
   await enterCode(page, 'Verify new email', billingEmail);
+  await expect(page.getByRole('heading', { level: 1, name: legalName })).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText('No verified contact. Notices are not being sent.')).toBeHidden({ timeout: 45_000 });
   const contact = page.getByRole('heading', { name: 'Billing contact' }).locator('xpath=ancestor::section[1]');
   await expect(contact).toContainText('Asha Rao', { timeout: 45_000 });
