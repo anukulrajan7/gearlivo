@@ -182,5 +182,8 @@
   "wsp.settings.leaveTitle": "Leave without saving?",
   "wsp.settings.leaveBody": "You have changes that are not saved. They will be lost.",
   "wsp.settings.leaveStay": "Stay and keep editing",
-  "wsp.settings.leaveAction": "Leave and lose changes"
+  "wsp.settings.leaveAction": "Leave and lose changes",
+  "wsp.settings.opsRates.label": "Operations can set rates",
+  "wsp.settings.opsRates.hint": "Off by default. When on, people with the Operations role can add and change rates. Owners always can.",
+  "wsp.settings.opsRates.status": "{on, select, true {Operations can set rates} other {Only owners set rates}}"
 }

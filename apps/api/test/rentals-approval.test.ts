@@ -230,3 +230,24 @@ describe('STD-TEST-26 / RF-050: 401, 403, 429, audit and two-org isolation', () 
     }
   });
 });
+
+describe('GP-007, GP-S05: GET /v1/rentals/{rental_id}/cancellation', () => {
+  async function read(path: string, token: string): Promise<{ status: number; body: unknown }> {
+    const res = await h.app.request(path, { headers: { authorization: `Bearer ${token}` } });
+    return { status: res.status, body: await res.json() };
+  }
+
+  it('GP-007: it names the undecided proposal, and null when the rental has none; warehouse is FORBIDDEN and another organization is 404', async () => {
+    await setPoint(true);
+    const rental = await reserved();
+    const clean = await read(`/v1/rentals/${rental}/cancellation`, 'owner-a');
+    expect(clean).toEqual({ status: 200, body: { rental_id: rental, pending_proposal_id: null } });
+    const out = await h.send('rental.cancel', { rental_id: rental }, { token: 'ops-a' });
+    const waiting = await read(`/v1/rentals/${rental}/cancellation`, 'ops-a');
+    expect(waiting).toEqual({ status: 200, body: { rental_id: rental, pending_proposal_id: proposalOf(out) } });
+    expect((await read(`/v1/rentals/${rental}/cancellation`, 'wh-a')).status).toBe(403);
+    expect((await read(`/v1/rentals/${rental}/cancellation`, 'owner-b')).status).toBe(404);
+    expect((await read(`/v1/rentals/${randomUUID()}/cancellation`, 'owner-a')).status).toBe(404);
+    await setPoint(false);
+  });
+});

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { approvalPolicyQuery, orgSettingsQuery } from '../../src/core/queries/settings.sql.ts';
-import { selectApprovalAccess, selectApprovalPolicy, selectOrgSettings, selectSettingsAccess } from '../../src/core/selectors/settings.selector.ts';
+import { approvalPolicyQuery, orgSettingsQuery, ratesSettingQuery } from '../../src/core/queries/settings.sql.ts';
+import { selectApprovalAccess, selectApprovalPolicy, selectOperationsCanSetRates, selectOrgSettings, selectSettingsAccess } from '../../src/core/selectors/settings.selector.ts';
+
+describe('rates setting', () => {
+  it('WSP-064: the switch reads from the organization row; no row yet is undefined, 1 is on, 0 is off', () => {
+    expect(ratesSettingQuery().sql).toContain('operations_can_set_rates FROM organization');
+    expect(selectOperationsCanSetRates([])).toBeUndefined();
+    expect(selectOperationsCanSetRates([{ operations_can_set_rates: 1 }])).toBe(true);
+    expect(selectOperationsCanSetRates([{ operations_can_set_rates: 0 }])).toBe(false);
+    expect(selectOperationsCanSetRates([{ id: 'o1' }])).toBe(false);
+  });
+});
 
 describe('settings selectors', () => {
   it('WSP-S09: only the owner may open or save the settings screens; every other role and no role get none', () => {

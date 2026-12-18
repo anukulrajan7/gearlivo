@@ -1,6 +1,6 @@
 import { proposalIdOf } from '@gearlivo/sdk';
 import type { RentalDetail } from '@gearlivo/sdk';
-import { useCan, useContractUrl, useRental, useRentalDue, useSlice2Abilities, useSlice2Commands, useSyncStatus } from '@gearlivo/sdk/react';
+import { useCan, useContractUrl, useRental, useRentalCancellation, useRentalDue, useSlice2Abilities, useSlice2Commands, useSyncStatus } from '@gearlivo/sdk/react';
 import { Button, ConfirmDangerous, ContractDownloadButton, DisabledReason, EmptyState, LoadingSkeleton, RentalHeader, RentalLineTable, useT } from '@gearlivo/ui-web';
 import type { RentalLine as TableLine } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
@@ -57,7 +57,10 @@ function CancelSection({ rental }: { readonly rental: RentalDetail }) {
   const approve = useRentalAction(cmds.rental.cancelApprove);
   const gate = useOnlineGate(abilities.cancelRental);
   const [confirming, setConfirming] = useState(false);
-  const [proposalId, setProposalId] = useState<string | undefined>(undefined);
+  const [startedProposalId, setProposalId] = useState<string | undefined>(undefined);
+  const waiting = useRentalCancellation(rental.id);
+  const serverProposalId = waiting.result?.kind === 'ok' ? (waiting.result.data.pending_proposal_id ?? undefined) : undefined;
+  const proposalId = startedProposalId ?? serverProposalId;
   const [soloOpen, setSoloOpen] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -80,6 +83,7 @@ function CancelSection({ rental }: { readonly rental: RentalDetail }) {
       setSaved(true);
       setSoloOpen(false);
       setProposalId(undefined);
+      waiting.refresh();
       return;
     }
     if (outcome.kind === 'rejected' && outcome.problem.code === 'FORBIDDEN' && outcome.problem.extensions?.['solo_eligible'] === true) setSoloOpen(true);

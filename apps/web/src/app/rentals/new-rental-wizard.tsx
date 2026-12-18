@@ -1,7 +1,7 @@
 import { formatPaise } from '@gearlivo/i18n';
 import { conflictsOf, modelListQuery, priceChangeOf, selectModelList } from '@gearlivo/sdk';
 import type { ReservationConflictItem } from '@gearlivo/sdk';
-import { useCan, useCustomerOptions, useEligibleUnits, usePricingPreview, useQuery, useRecipientOptions, useSlice2Abilities, useSlice2Commands } from '@gearlivo/sdk/react';
+import { useCustomerOptions, useEligibleUnits, usePricingPreview, useQuery, useRatesAccess, useRecipientOptions, useSdk, useSlice2Abilities, useSlice2Commands } from '@gearlivo/sdk/react';
 import {
   Button,
   Checkbox,
@@ -29,13 +29,18 @@ import { FieldBlock, FieldError, errorIdOf } from '../form-field.tsx';
 import { GatedPrimary } from '../gated-primary.tsx';
 import { useOnlineGate } from '../use-command-gate.ts';
 import { useRentalAction } from '../use-rental-action.ts';
-import { isRateBasis, rentalLabel } from './labels.ts';
+import { isoDayIn } from '../org-date.ts';
+import { rentalLabel } from './labels.ts';
 
 const ids = { customer: 'wizard-customer', recipient: 'wizard-recipient', model: 'wizard-model', count: 'wizard-count' } as const;
 const steps = ['customer', 'laptops', 'dates', 'units', 'review'] as const;
 type Step = (typeof steps)[number];
 const maxLaptops = 100;
 const bases = ['daily', 'weekly'] as const;
+
+function isBasis(value: string): value is (typeof bases)[number] {
+  return value === 'daily' || value === 'weekly';
+}
 
 type Errors = Readonly<Record<string, { readonly key: string; readonly values?: Record<string, number> }>>;
 
@@ -59,10 +64,11 @@ function StepList({ current }: { readonly current: Step }) {
 // GP-S02, GP-S03, GP-S04, GP-069: five steps (customer, laptops, dates, units, review). Nothing is held until Reserve (GP-003). Reserve sends rental.createDraft and then rental.reserve with the shown preview hash (GP-056).
 export function NewRentalWizard() {
   const t = useT();
-  const { locale } = useUi();
+  const { locale, orgTimeZone } = useUi();
+  const sdk = useSdk();
   const navigate = useNavigate();
   const abilities = useSlice2Abilities();
-  const canManageRates = useCan('pricePolicy.manage');
+  const canManageRates = useRatesAccess().allowed;
   const gate = useOnlineGate(abilities.createRental && abilities.reserve);
   const cmds = useSlice2Commands();
   const createDraft = useRentalAction(cmds.rental.createDraft);
@@ -81,8 +87,9 @@ export function NewRentalWizard() {
   const [errors, setErrors] = useState<Errors>({});
   const [conflicts, setConflicts] = useState<readonly ReservationConflictItem[]>([]);
   const [known, setKnown] = useState<Readonly<Record<string, string>>>({});
-  const [priceChanged, setPriceChanged] = useState<number | undefined>(undefined);
-  const draft = useRef<{ readonly key: string; readonly rentalId: string; readonly hash: string } | undefined>(undefined);
+  const [priceChanged, setPriceChanged] = useState<{ readonly oldPaise: number; readonly newPaise: number } | undefined>(undefined);
+  const draft = useRef<{ readonly key: string; readonly rentalId: string; readonly hash: string; readonly totalPaise: number } | undefined>(undefined);
+  const orphans = useRef<string[]>([]);
   const done = useRef(false);
 
   const recipients = useRecipientOptions(customerId);
@@ -118,7 +125,7 @@ export function NewRentalWizard() {
       if (!Number.isInteger(count) || count < 1 || count > maxLaptops) next['count'] = { key: 'gp.wizard.error.count' };
     }
     if (target === 'dates') {
-      if (!hasRange || (range.end ?? '') <= (range.start ?? '')) next['dates'] = { key: hasRange ? 'gp.wizard.endBeforeStart' : 'gp.wizard.error.dates' };
+      if (!hasRange || (range.end ?? '') < (range.start ?? '')) next['dates'] = { key: hasRange ? 'gp.wizard.endBeforeStart' : 'gp.wizard.error.dates' };
       else if (eligible.blocked.some((blocked) => blocked.start <= (range.end ?? '') && (range.start ?? '') <= blocked.end)) next['dates'] = { key: 'gp.wizard.error.datesBlocked' };
     }
     if (target === 'units' && picked.length !== count) next['units'] = { key: 'gp.wizard.error.unitsShort', values: { count } };
@@ -171,20 +178,34 @@ export function NewRentalWizard() {
     if (target === undefined) {
       const created = await createDraft.run(payload);
       if (created.kind !== 'committed') return;
-      const hash = asString((created.result?.['preview'] as { preview_hash?: unknown } | undefined)?.preview_hash);
-      target = { key, rentalId: asString(created.result?.['rental_id']), hash };
+      const draftPreview = created.result?.['preview'] as { preview_hash?: unknown; total_paise?: unknown } | undefined;
+      target = { key, rentalId: asString(created.result?.['rental_id']), hash: asString(draftPreview?.preview_hash), totalPaise: typeof draftPreview?.total_paise === 'number' ? draftPreview.total_paise : priced.total_paise };
       draft.current = target;
     }
-    const outcome = await reserve.run({ rental_id: target.rentalId, preview_hash: target.hash });
+    if (target.hash !== priced.preview_hash) {
+      draft.current = undefined;
+      orphans.current.push(target.rentalId);
+      setPriceChanged({ oldPaise: priced.total_paise, newPaise: target.totalPaise });
+      preview.refresh();
+      return;
+    }
+    const outcome = await reserve.run({ rental_id: target.rentalId, preview_hash: priced.preview_hash });
     if (outcome.kind === 'committed') {
       done.current = true;
+      for (const rentalId of orphans.current) void cmds.rental.cancel({ rental_id: rentalId }).catch(() => undefined);
+      orphans.current = [];
       void navigate({ to: '/rentals/$rentalId', params: { rentalId: target.rentalId } });
       return;
     }
     if (outcome.kind !== 'rejected') return;
     draft.current = undefined;
+    orphans.current.push(target.rentalId);
     if (outcome.problem.code === 'RESERVATION_CONFLICT') setConflicts(conflictsOf(outcome.problem));
-    if (outcome.problem.code === 'PRICE_CHANGED') setPriceChanged(priceChangeOf(outcome.problem)?.deltaPaise ?? 0);
+    if (outcome.problem.code === 'PRICE_CHANGED') {
+      const change = priceChangeOf(outcome.problem);
+      setPriceChanged({ oldPaise: priced.total_paise, newPaise: change?.totalPaise ?? priced.total_paise + (change?.deltaPaise ?? 0) });
+      preview.refresh();
+    }
   }
 
   const conflictItems: readonly ReservationConflict[] = conflicts.map((conflict) => ({
@@ -268,7 +289,7 @@ export function NewRentalWizard() {
           </FieldBlock>
           <FieldBlock>
             <Label htmlFor="wizard-basis">{t('gp.wizard.rateBasis')}</Label>
-            <Select value={basis} onValueChange={(next) => { if (isRateBasis(next) && next !== 'monthly') setBasis(next); }}>
+            <Select value={basis} onValueChange={(next) => { if (isBasis(next)) setBasis(next); }}>
               <SelectTrigger id="wizard-basis">
                 <SelectValue />
               </SelectTrigger>
@@ -286,7 +307,7 @@ export function NewRentalWizard() {
       {step === 'dates' ? (
         <div className="flex flex-col gap-2">
           <h2 className="text-title-card">{t('gp.wizard.dates.title')}</h2>
-          <DateRangePicker value={range} onChange={(value) => { setRange(value); setPicked([]); }} blocked={eligible.blocked} initialMonth={new Date().toISOString().slice(0, 7)} state={eligible.loading ? 'loading' : 'ready'} />
+          <DateRangePicker value={range} onChange={(value) => { setRange(value); setPicked([]); }} blocked={eligible.blocked} initialMonth={isoDayIn(sdk.now(), orgTimeZone).slice(0, 7)} state={eligible.loading ? 'loading' : 'ready'} />
           {errors['dates'] === undefined ? null : (
             <p id={errorIdOf('wizard-dates')} role="alert" className="text-caption text-danger-subtle-foreground">
               {t(errors['dates'].key)}
@@ -422,9 +443,10 @@ export function NewRentalWizard() {
             </>
           )}
           {priceChanged === undefined ? null : (
-            <p role="alert" className="text-body text-danger-subtle-foreground">
-              {t('rf.error.priceChanged')}
-            </p>
+            <div role="alert" className="flex flex-col gap-2 text-body text-danger-subtle-foreground" data-price-changed="">
+              <p>{t('rf.error.priceChanged')}</p>
+              <p>{t('rf.preview.changed', { old: formatPaise(BigInt(priceChanged.oldPaise), locale), new: formatPaise(BigInt(priceChanged.newPaise), locale), delta: formatPaise(BigInt(priceChanged.newPaise - priceChanged.oldPaise), locale) })}</p>
+            </div>
           )}
           {showFailure ? (
             <p role="alert" className="text-caption text-danger-subtle-foreground">

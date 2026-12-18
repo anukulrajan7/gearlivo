@@ -1,10 +1,11 @@
 import { modelListQuery, selectModelList } from '@gearlivo/sdk';
-import { usePricePolicies, useQuery, useSdk } from '@gearlivo/sdk/react';
+import { useCan, usePricePolicies, useQuery, useRatesAccess, useSdk } from '@gearlivo/sdk/react';
 import { Button, EmptyState, ErrorState, LoadingSkeleton, MoneyAmount, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useT, useUi } from '@gearlivo/ui-web';
 import { useMemo, useState } from 'react';
 import { Freshness } from '../freshness.tsx';
 import { addDays, isoDayIn, useOrgDateText } from '../org-date.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
+import { OpsRatesSwitch } from './ops-rates-switch.tsx';
 import { RateDialog } from './rate-dialog.tsx';
 import type { RateRow } from './rate-dialog.tsx';
 
@@ -22,6 +23,8 @@ export function RatesScreen() {
   const sdk = useSdk();
   const dateText = useOrgDateText();
   const policies = usePricePolicies();
+  const access = useRatesAccess();
+  const canSetSwitch = useCan('org.settings.manage');
   const models = useQuery(modelListQuery(), selectModelList);
   const gate = useOnlineGate(true);
   const [dialog, setDialog] = useState<{ readonly mode: 'create' | 'supersede'; readonly row: RateRow | undefined } | undefined>(undefined);
@@ -46,6 +49,7 @@ export function RatesScreen() {
     <>
       <Freshness />
       <p className="max-w-read text-body text-muted-foreground">{t('rf.rates.intro')}</p>
+      {canSetSwitch ? <OpsRatesSwitch on={access.operationsCanSetRates} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           aria-disabled={gate.allowed ? undefined : true}

@@ -36,7 +36,7 @@ export { assetCostQuery, assetCountQuery, assetDetailQuery, assetHistoryQuery, a
 export type { AssetListFilters, AssetSortKey } from './queries/assets.sql.ts';
 export { modelDetailQuery, modelListQuery, modelStateCountsQuery } from './queries/models.sql.ts';
 export type { ModelListOptions } from './queries/models.sql.ts';
-export { approvalPolicyQuery, orgSettingsQuery } from './queries/settings.sql.ts';
+export { approvalPolicyQuery, orgSettingsQuery, ratesSettingQuery } from './queries/settings.sql.ts';
 export { memberDetailQuery, memberListQuery, meQuery, orgBasicsQuery, ownerCountQuery, pendingInviteQuery } from './queries/team.sql.ts';
 export type { MemberListFilters } from './queries/team.sql.ts';
 export { rowProbeQuery } from './queries/probe.sql.ts';
@@ -78,7 +78,7 @@ export { createStore } from './store.ts';
 export type { MutableStore, Store } from './store.ts';
 export type { QueueEntry, QueuePatch, QueueRow, QueueRowStatus, QueueStore, Row, SqlParam, SyncAdapter, SyncAuth, SyncStatus } from './sync-adapter.ts';
 export { createUuidV7Generator } from './uuid7.ts';
-export { selectApprovalAccess, selectApprovalPolicy, selectOrgSettings, selectSettingsAccess } from './selectors/settings.selector.ts';
+export { selectApprovalAccess, selectApprovalPolicy, selectOperationsCanSetRates, selectOrgSettings, selectSettingsAccess } from './selectors/settings.selector.ts';
 export type { ApprovalPointId, ApprovalPolicy, ApprovalPoint, DayHours, OrgSettings, SettingsAccess, Weekday } from './selectors/settings.selector.ts';
 export { createReadApi } from './read/read-api.ts';
 export type { ContractDownload, ReadApi, ReadApiDeps, ReadResult } from './read/read-api.ts';

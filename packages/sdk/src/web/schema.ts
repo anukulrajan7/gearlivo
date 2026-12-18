@@ -6,7 +6,7 @@ const int = column.integer;
 
 // Table and column names follow packages/db/sync/sync-config.yaml. PowerSync adds the text `id` column itself.
 const replica = {
-  organization: new Table({ org_id: text, name: text, kind: text, lifecycle_state: text, currency: text, timezone: text }),
+  organization: new Table({ org_id: text, name: text, kind: text, lifecycle_state: text, currency: text, timezone: text, operations_can_set_rates: int }),
   member: new Table({
     org_id: text,
     user_id: text,

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { DepositPendingAdjustments, PricePolicyList, PricingPreview, RentalDeposit } from '@gearlivo/contracts';
+import type { DepositPendingAdjustments, PricePolicyList, PricingPreview, RentalCancellation, RentalDeposit } from '@gearlivo/contracts';
 import { canDo } from '../core/can.ts';
 import { createSlice2Commands } from '../core/commands/slice2-commands.ts';
 import type { Slice2Commands } from '../core/commands/slice2-commands.ts';
 import { actionEventsQuery, actionEvidenceQuery, actionLinesQuery, actionNotesQuery, actionQuery, assignedActionsQuery, evidenceForLineQuery, proposedActionsQuery } from '../core/queries/actions.sql.ts';
+import { ratesSettingQuery } from '../core/queries/settings.sql.ts';
 import { orgBasicsQuery } from '../core/queries/team.sql.ts';
 import { assetStateQuery, customerPickQuery, dueLinesQuery, inspectionActionsQuery, modelReservationsQuery, modelUnitsQuery, recipientPickQuery, rentalDetailQuery, rentalLineQuery, rentalLinesQuery, rentalListQuery } from '../core/queries/rentals.sql.ts';
 import type { RentalListFilters } from '../core/queries/rentals.sql.ts';
@@ -14,6 +15,7 @@ import { selectInspection, selectReturnLine } from '../core/selectors/return-lin
 import type { InspectionView, ReturnLine } from '../core/selectors/return-line.selector.ts';
 import { selectHandoverLine } from '../core/selectors/handover-line.selector.ts';
 import type { HandoverLine } from '../core/selectors/handover-line.selector.ts';
+import { selectOperationsCanSetRates } from '../core/selectors/settings.selector.ts';
 import { selectProposals } from '../core/selectors/proposal.selector.ts';
 import type { ProposalItem } from '../core/selectors/proposal.selector.ts';
 import { orgToday, selectDueList, selectRentalDetail, selectRentalList } from '../core/selectors/rental.selector.ts';
@@ -222,6 +224,21 @@ export function usePricePolicies(): ServerRead<PricePolicyList> {
   return useServerRead('pricing.policies', () => reads.pricePolicies());
 }
 
+export interface RatesAccess {
+  readonly allowed: boolean;
+  readonly loading: boolean;
+  readonly operationsCanSetRates: boolean;
+}
+
+// RF-063, RF-065, WSP-064: the same can() as the server, fed with the organization setting from the replica. An operations user waits (`loading`) until the organization row has synced.
+export function useRatesAccess(): RatesAccess {
+  const { role } = useSession();
+  const setting = useQuery(ratesSettingQuery(), selectOperationsCanSetRates);
+  const on = setting.data === true;
+  const allowed = canDo(role, 'pricePolicy.manage', { orgSettings: { operationsCanSetRates: on } });
+  return { allowed, loading: setting.data === undefined && !canDo(role, 'pricePolicy.manage'), operationsCanSetRates: on };
+}
+
 // GP-040, RF-007: the preview runs again whenever the inputs change, and not at all while they are incomplete (`undefined`).
 export function usePricingPreview(input: PricingPreview | undefined): ServerRead<PreviewOutcome> {
   const { reads } = useSdk();
@@ -233,6 +250,12 @@ export function usePricingPreview(input: PricingPreview | undefined): ServerRead
 export function useRentalDeposit(rentalId: string): ServerRead<RentalDeposit> {
   const { reads } = useSdk();
   return useServerRead(`deposit.${rentalId}`, () => reads.rentalDeposit(rentalId));
+}
+
+// GP-007: the replica holds no cancellation proposals, so a reload asks the server whether one is still waiting for approval.
+export function useRentalCancellation(rentalId: string): ServerRead<RentalCancellation> {
+  const { reads } = useSdk();
+  return useServerRead(`cancellation.${rentalId}`, () => reads.rentalCancellation(rentalId));
 }
 
 export function useCustomerOptions(): Loaded<readonly PickOption[]> {

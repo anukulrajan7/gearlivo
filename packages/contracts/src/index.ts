@@ -169,4 +169,6 @@ export type { DueList, DueRow, InspectionMarkReady, InspectionRecord, ReturnReco
 export { pricePolicyListSchema } from './finance-commands.ts';
 export type { PricePolicyList } from './finance-commands.ts';
 export { rentalDepositSchema } from './deposit-commands.ts';
+export { rentalCancellationSchema } from './rental-commands.ts';
+export type { RentalCancellation } from './rental-commands.ts';
 export type { RentalDeposit } from './deposit-commands.ts';

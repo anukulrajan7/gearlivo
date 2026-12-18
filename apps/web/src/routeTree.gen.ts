@@ -22,8 +22,13 @@ import { Route as AppActionsApprovalsRouteImport } from './routes/_app/actions/a
 import { Route as AppActionsProposeRouteImport } from './routes/_app/actions/propose'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets/new'
+import { Route as AppRentalsIndexRouteImport } from './routes/_app/rentals/index'
+import { Route as AppRentalsRentalIdRouteImport } from './routes/_app/rentals/$rentalId'
+import { Route as AppRentalsDueRouteImport } from './routes/_app/rentals/due'
+import { Route as AppRentalsNewRouteImport } from './routes/_app/rentals/new'
 import { Route as AppSettingsApprovalsRouteImport } from './routes/_app/settings/approvals'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
+import { Route as AppSettingsRatesRouteImport } from './routes/_app/settings/rates'
 import { Route as AppActionsActionIdIndexRouteImport } from './routes/_app/actions/$actionId/index'
 import { Route as AppActionsActionIdHandoverRouteImport } from './routes/_app/actions/$actionId/handover'
 import { Route as AppActionsActionIdReturnRouteImport } from './routes/_app/actions/$actionId/return'
@@ -100,6 +105,26 @@ const AppAssetsNewRoute = AppAssetsNewRouteImport.update({
   path: '/assets/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRentalsIndexRoute = AppRentalsIndexRouteImport.update({
+  id: '/rentals/',
+  path: '/rentals/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRentalsRentalIdRoute = AppRentalsRentalIdRouteImport.update({
+  id: '/rentals/$rentalId',
+  path: '/rentals/$rentalId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRentalsDueRoute = AppRentalsDueRouteImport.update({
+  id: '/rentals/due',
+  path: '/rentals/due',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRentalsNewRoute = AppRentalsNewRouteImport.update({
+  id: '/rentals/new',
+  path: '/rentals/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsApprovalsRoute = AppSettingsApprovalsRouteImport.update({
   id: '/settings/approvals',
   path: '/settings/approvals',
@@ -108,6 +133,11 @@ const AppSettingsApprovalsRoute = AppSettingsApprovalsRouteImport.update({
 const AppSettingsGeneralRoute = AppSettingsGeneralRouteImport.update({
   id: '/settings/general',
   path: '/settings/general',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRatesRoute = AppSettingsRatesRouteImport.update({
+  id: '/settings/rates',
+  path: '/settings/rates',
   getParentRoute: () => AppRoute,
 } as any)
 const AppActionsActionIdIndexRoute = AppActionsActionIdIndexRouteImport.update({
@@ -180,10 +210,15 @@ export interface FileRoutesByFullPath {
   '/actions/approvals': typeof AppActionsApprovalsRoute
   '/actions/propose': typeof AppActionsProposeRoute
   '/assets/new': typeof AppAssetsNewRoute
+  '/rentals/$rentalId': typeof AppRentalsRentalIdRoute
+  '/rentals/due': typeof AppRentalsDueRoute
+  '/rentals/new': typeof AppRentalsNewRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
+  '/settings/rates': typeof AppSettingsRatesRoute
   '/actions/': typeof AppActionsIndexRoute
   '/assets/': typeof AppAssetsIndexRoute
+  '/rentals/': typeof AppRentalsIndexRoute
   '/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
   '/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
@@ -207,10 +242,15 @@ export interface FileRoutesByTo {
   '/actions/approvals': typeof AppActionsApprovalsRoute
   '/actions/propose': typeof AppActionsProposeRoute
   '/assets/new': typeof AppAssetsNewRoute
+  '/rentals/$rentalId': typeof AppRentalsRentalIdRoute
+  '/rentals/due': typeof AppRentalsDueRoute
+  '/rentals/new': typeof AppRentalsNewRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
+  '/settings/rates': typeof AppSettingsRatesRoute
   '/actions': typeof AppActionsIndexRoute
   '/assets': typeof AppAssetsIndexRoute
+  '/rentals': typeof AppRentalsIndexRoute
   '/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
   '/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
@@ -236,10 +276,15 @@ export interface FileRoutesById {
   '/_app/actions/approvals': typeof AppActionsApprovalsRoute
   '/_app/actions/propose': typeof AppActionsProposeRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
+  '/_app/rentals/$rentalId': typeof AppRentalsRentalIdRoute
+  '/_app/rentals/due': typeof AppRentalsDueRoute
+  '/_app/rentals/new': typeof AppRentalsNewRoute
   '/_app/settings/approvals': typeof AppSettingsApprovalsRoute
   '/_app/settings/general': typeof AppSettingsGeneralRoute
+  '/_app/settings/rates': typeof AppSettingsRatesRoute
   '/_app/actions/': typeof AppActionsIndexRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
+  '/_app/rentals/': typeof AppRentalsIndexRoute
   '/_app/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/_app/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
   '/_app/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
@@ -265,10 +310,15 @@ export interface FileRouteTypes {
     | '/actions/approvals'
     | '/actions/propose'
     | '/assets/new'
+    | '/rentals/$rentalId'
+    | '/rentals/due'
+    | '/rentals/new'
     | '/settings/approvals'
     | '/settings/general'
+    | '/settings/rates'
     | '/actions/'
     | '/assets/'
+    | '/rentals/'
     | '/actions/$actionId/handover'
     | '/actions/$actionId/return'
     | '/assets/$assetId/edit'
@@ -292,10 +342,15 @@ export interface FileRouteTypes {
     | '/actions/approvals'
     | '/actions/propose'
     | '/assets/new'
+    | '/rentals/$rentalId'
+    | '/rentals/due'
+    | '/rentals/new'
     | '/settings/approvals'
     | '/settings/general'
+    | '/settings/rates'
     | '/actions'
     | '/assets'
+    | '/rentals'
     | '/actions/$actionId/handover'
     | '/actions/$actionId/return'
     | '/assets/$assetId/edit'
@@ -320,10 +375,15 @@ export interface FileRouteTypes {
     | '/_app/actions/approvals'
     | '/_app/actions/propose'
     | '/_app/assets/new'
+    | '/_app/rentals/$rentalId'
+    | '/_app/rentals/due'
+    | '/_app/rentals/new'
     | '/_app/settings/approvals'
     | '/_app/settings/general'
+    | '/_app/settings/rates'
     | '/_app/actions/'
     | '/_app/assets/'
+    | '/_app/rentals/'
     | '/_app/actions/$actionId/handover'
     | '/_app/actions/$actionId/return'
     | '/_app/assets/$assetId/edit'
@@ -438,6 +498,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssetsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/rentals/': {
+      id: '/_app/rentals/'
+      path: '/rentals'
+      fullPath: '/rentals/'
+      preLoaderRoute: typeof AppRentalsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rentals/$rentalId': {
+      id: '/_app/rentals/$rentalId'
+      path: '/rentals/$rentalId'
+      fullPath: '/rentals/$rentalId'
+      preLoaderRoute: typeof AppRentalsRentalIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rentals/due': {
+      id: '/_app/rentals/due'
+      path: '/rentals/due'
+      fullPath: '/rentals/due'
+      preLoaderRoute: typeof AppRentalsDueRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rentals/new': {
+      id: '/_app/rentals/new'
+      path: '/rentals/new'
+      fullPath: '/rentals/new'
+      preLoaderRoute: typeof AppRentalsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/approvals': {
       id: '/_app/settings/approvals'
       path: '/settings/approvals'
@@ -450,6 +538,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/general'
       fullPath: '/settings/general'
       preLoaderRoute: typeof AppSettingsGeneralRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/rates': {
+      id: '/_app/settings/rates'
+      path: '/settings/rates'
+      fullPath: '/settings/rates'
+      preLoaderRoute: typeof AppSettingsRatesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/actions/$actionId/': {
@@ -539,10 +634,15 @@ interface AppRouteChildren {
   AppActionsApprovalsRoute: typeof AppActionsApprovalsRoute
   AppActionsProposeRoute: typeof AppActionsProposeRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
+  AppRentalsRentalIdRoute: typeof AppRentalsRentalIdRoute
+  AppRentalsDueRoute: typeof AppRentalsDueRoute
+  AppRentalsNewRoute: typeof AppRentalsNewRoute
   AppSettingsApprovalsRoute: typeof AppSettingsApprovalsRoute
   AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
+  AppSettingsRatesRoute: typeof AppSettingsRatesRoute
   AppActionsIndexRoute: typeof AppActionsIndexRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
+  AppRentalsIndexRoute: typeof AppRentalsIndexRoute
   AppActionsActionIdHandoverRoute: typeof AppActionsActionIdHandoverRoute
   AppActionsActionIdReturnRoute: typeof AppActionsActionIdReturnRoute
   AppAssetsAssetIdEditRoute: typeof AppAssetsAssetIdEditRoute
@@ -563,10 +663,15 @@ const AppRouteChildren: AppRouteChildren = {
   AppActionsApprovalsRoute: AppActionsApprovalsRoute,
   AppActionsProposeRoute: AppActionsProposeRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
+  AppRentalsRentalIdRoute: AppRentalsRentalIdRoute,
+  AppRentalsDueRoute: AppRentalsDueRoute,
+  AppRentalsNewRoute: AppRentalsNewRoute,
   AppSettingsApprovalsRoute: AppSettingsApprovalsRoute,
   AppSettingsGeneralRoute: AppSettingsGeneralRoute,
+  AppSettingsRatesRoute: AppSettingsRatesRoute,
   AppActionsIndexRoute: AppActionsIndexRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
+  AppRentalsIndexRoute: AppRentalsIndexRoute,
   AppActionsActionIdHandoverRoute: AppActionsActionIdHandoverRoute,
   AppActionsActionIdReturnRoute: AppActionsActionIdReturnRoute,
   AppAssetsAssetIdEditRoute: AppAssetsAssetIdEditRoute,

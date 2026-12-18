@@ -11,7 +11,7 @@ import { createLogger } from '../../src/logger.ts';
 import { createCatalogCommands } from '../../src/modules/catalog/index.ts';
 import { createFinanceCommands, registerFinanceReadRoutes } from '../../src/modules/finance/index.ts';
 import { createDepositCommands, registerDepositReadRoutes } from '../../src/modules/deposits/index.ts';
-import { createRentalCommands } from '../../src/modules/rentals/index.ts';
+import { createRentalCommands, registerRentalCancellationRoute } from '../../src/modules/rentals/index.ts';
 import { loadOrgSettings } from '../../src/modules/workspace/org-settings.ts';
 import { createCommandBook } from '../../src/pipeline/command-book.ts';
 import type { AuthenticatedActor } from '../../src/pipeline/authenticator.ts';
@@ -92,6 +92,7 @@ export async function createRentalsHarness(options: RentalsHarnessOptions = {}):
   const app = createApp({ logger, pipeline });
   registerFinanceReadRoutes(app, pipeline, logger);
   registerDepositReadRoutes(app, pipeline, logger);
+  registerRentalCancellationRoute(app, pipeline);
 
   async function send(type: string, payload: unknown, sendOptions: SendOptions = {}): Promise<Outcome> {
     const token = sendOptions.token ?? 'owner-a';

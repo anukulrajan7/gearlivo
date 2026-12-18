@@ -9,6 +9,7 @@ import { createLogger } from './logger.ts';
 import type { Logger } from './logger.ts';
 import { registerFinanceReadRoutes } from './modules/finance/index.ts';
 import { registerDepositReadRoutes } from './modules/deposits/index.ts';
+import { registerRentalCancellationRoute } from './modules/rentals/index.ts';
 import { createAuthModule, resolveClientIp } from './modules/identity/auth/index.ts';
 import type { AuthConfig, AuthModule, EmailPort, MembershipLookup } from './modules/identity/auth/index.ts';
 import { registerEvidenceReadRoute } from './modules/evidence/index.ts';
@@ -86,6 +87,8 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
   registerFinanceReadRoutes(app, pipeline, logger);
   // --- deposits (S2-T9) ---
   registerDepositReadRoutes(app, pipeline, logger);
+  // --- rentals (S2-T16): the pending cancellation of one rental, GP-S05 ---
+  registerRentalCancellationRoute(app, pipeline);
   if (deps.evidenceStorage) registerEvidenceReadRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });
   // --- contract PDF (S2-T10): same object store as evidence ---
   if (deps.evidenceStorage) registerContractReadRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });

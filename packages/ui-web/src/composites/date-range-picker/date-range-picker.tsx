@@ -25,7 +25,7 @@ export function DateRangePicker({ value, onChange, blocked, initialMonth, minDat
   const { start, end } = value;
   const hasRange = start !== undefined && end !== undefined && start !== '' && end !== '';
   let errorKey: string | undefined;
-  if (hasRange && end <= start) errorKey = 'gp.wizard.endBeforeStart';
+  if (hasRange && end < start) errorKey = 'gp.wizard.endBeforeStart';
   else if (hasRange && overlapsRange({ start, end }, blocked)) errorKey = 'gp.calendar.rangeBlocked';
   const errorId = `${base}-error`;
   const helpId = `${base}-help`;

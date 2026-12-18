@@ -1,5 +1,5 @@
-import { contractDownloadSchema, depositPendingAdjustmentsSchema, pricePolicyListSchema, priceSnapshotSchema, problemSchema, rentalDepositSchema } from '@gearlivo/contracts';
-import type { DepositPendingAdjustments, PricePolicyList, PriceSnapshotJson, PricingPreview, RentalDeposit } from '@gearlivo/contracts';
+import { contractDownloadSchema, depositPendingAdjustmentsSchema, pricePolicyListSchema, priceSnapshotSchema, problemSchema, rentalCancellationSchema, rentalDepositSchema } from '@gearlivo/contracts';
+import type { DepositPendingAdjustments, PricePolicyList, PriceSnapshotJson, PricingPreview, RentalCancellation, RentalDeposit } from '@gearlivo/contracts';
 import type { SessionPort } from '../auth/session.ts';
 import type { HttpTransport } from '../http.ts';
 
@@ -32,6 +32,7 @@ export interface ReadApi {
   pricingPreview(input: PricingPreview): Promise<ReadResult<PreviewOutcome>>;
   // --- rentals (S2-T16) ---
   rentalDeposit(rentalId: string): Promise<ReadResult<RentalDeposit>>;
+  rentalCancellation(rentalId: string): Promise<ReadResult<RentalCancellation>>;
 }
 
 export interface ReadApiDeps {
@@ -69,6 +70,7 @@ export function createReadApi(deps: ReadApiDeps): ReadApi {
     pricePolicies: () => get('/v1/pricing/policies', pricePolicyListSchema),
     pricingPreview,
     rentalDeposit: (rentalId) => get(`/v1/rentals/${encodeURIComponent(rentalId)}/deposit`, rentalDepositSchema),
+    rentalCancellation: (rentalId) => get(`/v1/rentals/${encodeURIComponent(rentalId)}/cancellation`, rentalCancellationSchema),
     pendingDepositAdjustments: () => get('/v1/deposits/pending-adjustments', depositPendingAdjustmentsSchema),
     contractDownload: (rentalId) => get(`/v1/rentals/${encodeURIComponent(rentalId)}/contract`, contractDownloadSchema),
   };

@@ -11,7 +11,7 @@ export const syncedTables = ['organization', 'member', 'model', 'asset_unit', 'a
 export type SyncedTable = (typeof syncedTables)[number];
 
 const columns: Record<SyncedTable, string[]> = {
-  organization: ['org_id', 'name', 'kind', 'lifecycle_state', 'currency', 'timezone', 'business_contact_email', 'business_phone'],
+  organization: ['org_id', 'name', 'kind', 'lifecycle_state', 'currency', 'timezone', 'operations_can_set_rates', 'business_contact_email', 'business_phone'],
   member: ['org_id', 'user_id', 'email', 'display_name', 'preferred_locale', 'role', 'status', 'joined_at', 'removed_at'],
   model: ['org_id', 'category', 'make', 'name', 'name_key', 'specs', 'extra_specs', 'required_accessories', 'archived_at', 'row_version'],
   asset_unit: ['org_id', 'model_id', 'business_id', 'public_code', 'serial', 'serial_key', 'asset_tag', 'state', 'condition_grade', 'purchase_date', 'warranty_end', 'row_version'],

@@ -53,6 +53,13 @@ describe('rates and deposit reads (RF-007, RF-063, GP-S11)', () => {
     expect((await api.rentalDeposit(uuid)).kind).toBe('forbidden');
   });
 
+  it('GP-007: the pending cancellation is read for the rental id', async () => {
+    const body = { rental_id: uuid, pending_proposal_id: uuid };
+    const http = scriptedHttp([respond(200, body)]);
+    expect(await createReadApi({ http, session: stubSession() }).rentalCancellation(uuid)).toEqual({ kind: 'ok', data: body });
+    expect(http.requests[0]?.path).toBe(`/v1/rentals/${uuid}/cancellation`);
+  });
+
   it('RF-007, RF-011: a preview posts the input and returns the snapshot; NO_PRICE_POLICY and NOT_FOUND come back as a refused answer, not a failure', async () => {
     const snapshot = {
       snapshot_version: 1,

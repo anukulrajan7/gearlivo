@@ -2,6 +2,7 @@ import type { RentalLine } from '@gearlivo/sdk';
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, RadioGroup, RadioGroupItem, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useT } from '@gearlivo/ui-web';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { z } from 'zod';
 import type { Failure } from '../errors.ts';
 import { FieldBlock, FieldError, errorIdOf } from '../form-field.tsx';
 import { paiseToRupees, rupeesToPaise } from '../money.ts';
@@ -223,9 +224,9 @@ export interface ProposePayload {
   readonly finding_id?: string;
 }
 
-const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const idSchema = z.uuid();
 
-// GP-031: a deduction names the discrepancy or inspection finding it is for. Until a screen lists them (the return screens), the ID is pasted.
+// GP-031: a deduction names the discrepancy or inspection finding it is for. Until a screen lists them (the return screens), the ID is pasted. The same uuid rule as the contract decides, so the error shows on the field and never as a form-level failure.
 export function ProposeDeductionDialog({ lines, onSubmit, ...shell }: CommonProps & { readonly onSubmit: (payload: ProposePayload) => void }) {
   const t = useT();
   const releasable = lines.filter((line) => line.remainingPaise > 0);
@@ -241,7 +242,7 @@ export function ProposeDeductionDialog({ lines, onSubmit, ...shell }: CommonProp
     const paise = rupeesToPaise(amount);
     if (paise === undefined || !Number.isSafeInteger(paise) || paise < 1) found['amount'] = 'gp.deposit.amountInvalid';
     if (reason.trim().length < 3) found['reason'] = 'gp.deposit.reasonShort';
-    if (!idPattern.test(linkedId.trim())) found['id'] = 'gp.deposit.idInvalid';
+    if (!idSchema.safeParse(linkedId.trim()).success) found['id'] = 'gp.deposit.idInvalid';
     setErrors(found);
     if (Object.keys(found).length > 0 || lineId === undefined || paise === undefined) return;
     onSubmit({ rental_line_id: lineId, amount_paise: paise, reason: reason.trim(), ...(kind === 'discrepancy' ? { discrepancy_id: linkedId.trim() } : { finding_id: linkedId.trim() }) });
