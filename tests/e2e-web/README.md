@@ -50,3 +50,11 @@ Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 1
 - WST-067 has no LGL part: the Terms page does not exist yet, so only the checkbox is covered.
 - WST-074 does not send five wrong codes (the lockout and 429 rules are API tests, WST-002, 003, 005).
 - WST-063 checks the join cards the build has (information only, no link to a token; the invite email carries the link).
+
+## When every spec fails at sign-in
+
+If the sign-in code is refused in every spec, check the API: `/auth/code/verify` answering 429 means the RB-04
+limiter (30 verifies per client IP per hour) is full. All local runs share 127.0.0.1 and the persistent Valkey
+container, so repeated runs from several worktrees use the budget up. Wait for the key `gearlivo:auth:verify:*`
+to expire (TTL up to one hour) or run fewer suites. The web page renders the 429 as an invalid code, so read the
+HTTP status before trusting the UI. Never run `docker compose down -v` to clear it while another run is active.
