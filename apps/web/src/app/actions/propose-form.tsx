@@ -13,6 +13,7 @@ import { zonedLocalToIso } from './zoned-time.ts';
 const inspectReasons = ['post_return', 'post_repair', 'fault_check', 'periodic'] as const;
 const noOne = '__none';
 const formId = 'propose';
+const syncWaitMs = 8000;
 const unitlessStates = new Set(['retired', 'lost', 'out']);
 
 export interface ProposeFormProps {
@@ -61,6 +62,16 @@ export function ProposeForm({ assetId, rentalId, onCreated, onCancel }: ProposeF
   useEffect(() => {
     if (created !== undefined && arrived) onCreated(created);
   }, [created, arrived, onCreated]);
+  const [syncing, setSyncing] = useState(false);
+  useEffect(() => {
+    if (created === undefined || arrived) return undefined;
+    const timer = setTimeout(() => {
+      setSyncing(true);
+    }, syncWaitMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [created, arrived]);
 
   if ((targets.asset?.loading ?? false) || (targets.rental?.loading ?? false)) return <LoadingSkeleton shape="line" count={3} />;
   if (assetId === undefined && rentalId === undefined) return <p className="text-body text-muted-foreground">{t('sa.propose.noTarget')}</p>;
@@ -215,9 +226,17 @@ export function ProposeForm({ assetId, rentalId, onCreated, onCancel }: ProposeF
           )}
         </p>
       )}
+      {syncing ? (
+        <p role="status" className="text-caption text-muted-foreground">
+          {t('sa.propose.syncing')}{' '}
+          <Link to="/actions" className="underline">
+            {t('sa.propose.openList')}
+          </Link>
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" aria-disabled={gate.allowed && type !== undefined ? undefined : true} aria-busy={propose.saving ? true : undefined}>
-          {propose.saving ? t('cmd.status.pending.saving') : t('sa.propose.create')}
+        <Button type="submit" aria-disabled={gate.allowed && type !== undefined ? undefined : true} aria-busy={propose.saving && !syncing ? true : undefined}>
+          {propose.saving && !syncing ? t('cmd.status.pending.saving') : t('sa.propose.create')}
         </Button>
         {onCancel === undefined ? null : (
           <Button type="button" variant="outline" onClick={onCancel}>

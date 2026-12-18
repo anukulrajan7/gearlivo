@@ -19,7 +19,7 @@ const outcomeKeys: Readonly<Record<string, string>> = {
 // SA-S08: photos for the action's step by file upload (EVD-004, EVD-005, EVD-009). Online-only; only `stored` photos count (EVD-016).
 export function EvidenceCapture({ action, assigned }: { readonly action: ActionDetail; readonly assigned: boolean }) {
   const t = useT();
-  const upload = useEvidenceUpload();
+  const uploader = useEvidenceUpload();
   const canCapture = useCan('evidence.capture', assigned ? { satisfied: ['assigned'] } : undefined);
   const online = useSyncStatus().input.connected;
   const input = useRef<HTMLInputElement>(null);
@@ -39,7 +39,7 @@ export function EvidenceCapture({ action, assigned }: { readonly action: ActionD
     const chosen = line === whole ? undefined : lines.find((entry) => entry.id === line);
     try {
       // The type check is on the declared MIME type only; the server sniffs the stored bytes (EVD-009).
-      const outcome = await upload.upload(file, { step, actionId: action.id, rentalId: chosen === undefined ? undefined : (action.rentalId ?? undefined), rentalLineId: chosen?.rentalLineId });
+      const outcome = await uploader.upload(file, { step, actionId: action.id, rentalId: chosen === undefined ? undefined : (action.rentalId ?? undefined), rentalLineId: chosen?.rentalLineId });
       setMessage(outcome.kind === 'rejected' ? 'cmd.error.unknown' : (outcomeKeys[outcome.kind] ?? 'sa.evidence.failed'));
     } catch {
       setMessage('sa.evidence.failed');

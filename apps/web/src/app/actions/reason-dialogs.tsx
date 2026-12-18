@@ -135,7 +135,7 @@ export function BlockDialog(props: ReasonProps) {
       reasons={blockReasons}
       reasonKey={(reason) => `sa.blocked.${camel(reason)}`}
       titleKey="sa.reason.blockTitle"
-      bodyKey="sa.reason.blockReason"
+      bodyKey="sa.reason.blockConsequence"
       confirmKey={blockConfirm}
       withReason
     />

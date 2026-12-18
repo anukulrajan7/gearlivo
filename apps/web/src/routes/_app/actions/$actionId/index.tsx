@@ -1,6 +1,6 @@
 import { assetDetailQuery, canDo, completionTarget, memberListQuery, selectActionProgress, selectActionSteps, selectAssetDetail, selectTeam } from '@gearlivo/sdk';
 import type { ActionDetail } from '@gearlivo/sdk';
-import { useAction as useActionDetail, useQuery, useSdk, useSession } from '@gearlivo/sdk/react';
+import { useAction as useActionDetail, useCan, useQuery, useSdk, useSession } from '@gearlivo/sdk/react';
 import { actionStartSchema } from '@gearlivo/contracts';
 import {
   ActionStepList,
@@ -64,6 +64,13 @@ function ActionDetailPage() {
   const start = useAction('action.start');
   const assignee = detail.data?.assigneeId === userId && userId !== undefined;
   const startGate = useActionGate(start.handle, 'action.start', assignee);
+  const scope = assignee ? { satisfied: ['assigned' as const] } : undefined;
+  const canAssign = useCan('action.assign');
+  const canCancel = useCan('action.cancel');
+  const canBlock = useCan('action.block', scope);
+  const canUnblock = useCan('action.unblock', scope);
+  const canNote = useCan('action.addObservation', scope);
+  const canApprove = useCan('action.approve', { satisfied: ['not_proposer_or_solo'] });
   const [dialog, setDialog] = useState<DialogKind | undefined>(undefined);
   const [noteEvent, setNoteEvent] = useState<string | undefined>(undefined);
   const [flash, setFlash] = useState<string | undefined>(undefined);
@@ -80,12 +87,6 @@ function ActionDetailPage() {
   const action = detail.data;
   if (action === undefined) return <NotAvailable variant="404" />;
 
-  const scope = assignee ? { satisfied: ['assigned' as const] } : undefined;
-  const canAssign = canDo(role, 'action.assign');
-  const canCancel = canDo(role, 'action.cancel');
-  const canBlock = canDo(role, 'action.block', scope);
-  const canUnblock = canDo(role, 'action.unblock', scope);
-  const canNote = canDo(role, 'action.addObservation', scope);
   const target = completionTarget(action.type, action.id, action.assetId);
   const stepAllowed = target !== undefined && canDo(role, stepRoute(target.kind).permission, scope);
   const names = new Map(team.data.map((member) => [member.userId, member.displayName]));
@@ -176,7 +177,7 @@ function ActionDetailPage() {
       );
     }
     if (action.state === 'blocked' && canUnblock) return <GatedPrimary reasonKey={undefined} pendingLabel={undefined} onClick={() => { setDialog('unblock'); }}>{t('sa.detail.unblock')}</GatedPrimary>;
-    if (action.state === 'proposed' && canDo(role, 'action.approve', { satisfied: ['not_proposer_or_solo'] })) {
+    if (action.state === 'proposed' && canApprove) {
       return (
         <Button asChild>
           <Link to="/actions/approvals">{t('sa.approvals.title')}</Link>

@@ -50,8 +50,8 @@ The same 20 pairs (plus approved to completed for EXTEND) live in two places tha
 
 ## 3. The step-by-step flow
 
-1. **Screen:** n/a in this task. Web and mobile screens come later (SA-S01 to SA-S09).
-2. **SDK:** n/a yet. The read shape the SDK will build from the local replica is below.
+1. **Screen:** the web screens (SA-S01 to SA-S09) are in section 3.1 below; mobile screens come later.
+2. **SDK:** `useOpenActions`, `useTargetActions`, `useAssignableMembers` and the `action-screens.selector.ts` helpers read the local replica; the read shape is below.
 3. **API:** `apps/api/src/modules/actions/commands/*.ts`. The pipeline runs authenticate, org check, replay lookup, `can()`, validate, then the transaction. Commands whose permission cell is scoped to "assigned" (`action.start`, `action.block`, `action.unblock`, `action.addObservation`) declare `deferredScopes: ['assigned']`. The pipeline lets them through the `can()` step; the handler must then call `context.requireScope(permission, { assigneeId })`. The pipeline, not the handler, owns that method and remembers that it passed. After `rules()` returns ok, a command with `deferredScopes` whose check never passed is rolled back and answered `500 SCOPE_CHECK_MISSING` (fail closed, logged at error level, nothing committed or stored). Handlers read the action unlocked, check scope, and only then take `FOR UPDATE` (`lockActionInScope`), so a technician never locks or waits on another person's row and gets the same `FORBIDDEN` for any action that is not theirs. A handler-level `FORBIDDEN` writes a `command.denied` audit row with reason `scope_denied`, like the pipeline's `can_denied`. Owner and operations pass on role; warehouse and technician only on an action whose `assignee_id` is them. `action.complete` (interim) has no assigned scope: owner and operations only.
 4. **DB:** one transaction per command: `SELECT ... FOR UPDATE` on the action, compare `expected_version` (`STALE_STATE`), check the pair with `transitionAction` (`INVALID_TRANSITION`), write the row, append the `action_event`, add the outbox record. The trigger is the backstop if a handler is bypassed.
 5. **Outbox:** topic `action.state_changed` with action id, type, from, to and assignee. It sends nothing itself; notifications decides (SA-053).
@@ -65,6 +65,23 @@ Read shape for the SDK ("My jobs", SA-047, SA-069): open actions with `assignee_
 Error codes added: `DUPLICATE_OPEN_ACTION`, `ACTION_TARGET_INELIGIBLE` (detail is an `sa.eligibility.*` key), `ASSIGNEE_INELIGIBLE`, `OBSERVATION_EXISTS`, `ACTION_TYPE_DISABLED`, `EVIDENCE_MISSING`, `EFFECT_REF_INVALID` (the effect of `action.complete` is not this org's or not on the action's target), `SCOPE_CHECK_MISSING` (500, a server bug).
 
 Input limits: `rental_line_ids` has no repeats and, for INSPECT, are lines of that asset; the device time on `action.start` (`occurred_at`) must be within 7 days of server time, else `VALIDATION_FAILED`. Copy lives in `packages/i18n/locales/en-IN/sa.json`.
+
+### 3.1 Web screens (S2-T17)
+
+Routes under `apps/web/src/routes/_app/actions/`:
+
+| Route | What it shows |
+|---|---|
+| `/actions` | The typed list, search `view=mine\|all` and `by=due\|type` |
+| `/actions/propose?assetId=` or `?rentalId=` | Propose form (SA-S03); the target is preset and read-only |
+| `/actions/approvals` | Proposals and pending deposit adjustments that need your approval |
+| `/actions/$actionId` | Detail: assignee, due, typed steps, photos, history, and the one primary next step |
+| `/actions/$actionId/handover`, `/return` | The counter flows that complete DELIVER, COLLECT and RETURN (S2-T18) |
+
+- **List grouping.** `groupActions` splits the rows by due bucket (overdue, today, later, not scheduled) or by type. It is a typed list with headings, not a board: no drag, no columns, no free categories.
+- **Typed steps and completion routing.** `selectActionSteps` gives the steps of the action's type, and `completionTarget` names the owning screen: DELIVER opens handover, COLLECT and RETURN open return, INSPECT opens `/assets/$assetId/inspection`. The detail page has no generic Complete button (SA-072); the step link is shown only when the viewer holds that screen's permission. Permission checks use `useCan` with the `assigned` scope when the viewer is the assignee; the server re-checks.
+- **Propose and approvals.** The form lists only the types the target can take (SA-017) and sends `action.propose`; the server decides (SA-023). The four enabled types are created approved. After commit the page waits for the new row to reach the replica, then opens its detail, so the detail never reads "not available" for a record just made. Approvals is a list with approve and reject actions; the proposer cannot approve their own proposal.
+- **Evidence upload (`EvidenceCapture`).** Online-only. The page calls `useEvidenceUpload` (the S2-T18 uploader in `packages/sdk/src/core/evidence/upload.ts`): check the type and size, hash the bytes with `crypto.subtle`, `evidence.createUpload` for a signed slip, PUT the bytes to the store, then `evidence.completeUpload`. Nothing is queued. The item is `uploading` until the worker verifies it; only `stored` photos count (EVD-016). The browser check is on the declared MIME type only: a renamed file passes it, and the server sniffs the stored bytes and rejects a mismatch (EVD-009).
 
 ## 4. Where the data lives
 
@@ -91,6 +108,9 @@ Conflict indexes (migration 0601): `smart_action_line_one_open_per_group` (outbo
 | `VALIDATION_FAILED` on start with `occurred_at` | Device clock more than 7 days from server time | `checkClientTime` in `shared.ts` | same |
 | `EVIDENCE_MISSING` on a handover acknowledgement | No stored photo of the line after the scan (the return and the inspection ask for none in v1) | `evidence.evidence_item` (step handover) | same |
 | `STALE_STATE` right after a propose with an assignee | Client used version 1; the assigned row is version 2. Use the returned `row_version` | command result | same |
+| Propose shows "Saved. Waiting for it to sync." with a link to `/actions` | The command committed but the new `smart_action` row did not reach the replica within 8 seconds (sync stream down or slow) | Sync indicator; `ProposeForm` waits on `useAction(created)`; the row appears in the list once sync recovers | `command_id`, `request_id` |
+| Photo upload fails at once with "could not be sent", no request in the network tab | `crypto.subtle` is missing: the page is served over plain HTTP, and browsers expose it only on HTTPS or localhost | Serve the web app over HTTPS; `sha256Hex` in `packages/sdk/src/core/evidence/upload.ts` | none (client only) |
+| Photo upload says "could not be sent" after the slip was issued | The PUT to the store failed (network, expired slip, store down); no `completeUpload` was sent, so no item reaches `stored` | Browser network tab for the PUT; `evidence.evidence_item` stays `uploading` and the worker expires it | `evidence_id`, `command_id` |
 
 ## 6. How to debug it locally
 

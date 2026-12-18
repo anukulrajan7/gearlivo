@@ -6,7 +6,6 @@ import type { ActionRow, AssignableMember } from '../core/selectors/action-scree
 import { selectTeam } from '../core/selectors/team.selector.ts';
 import { useQuery } from './hooks.ts';
 import type { Loaded } from './slice2-hooks.ts';
-import { useSdk } from './provider.ts';
 
 // --- actions (S2-T17) ---
 export function useOpenActions(): Loaded<readonly ActionRow[]> {

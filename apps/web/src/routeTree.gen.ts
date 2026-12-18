@@ -24,9 +24,9 @@ import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets/new'
 import { Route as AppSettingsApprovalsRouteImport } from './routes/_app/settings/approvals'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
+import { Route as AppActionsActionIdIndexRouteImport } from './routes/_app/actions/$actionId/index'
 import { Route as AppActionsActionIdHandoverRouteImport } from './routes/_app/actions/$actionId/handover'
 import { Route as AppActionsActionIdReturnRouteImport } from './routes/_app/actions/$actionId/return'
-import { Route as AppActionsActionIdIndexRouteImport } from './routes/_app/actions/$actionId/index'
 import { Route as AppAssetsAssetIdIndexRouteImport } from './routes/_app/assets/$assetId/index'
 import { Route as AppAssetsAssetIdEditRouteImport } from './routes/_app/assets/$assetId/edit'
 import { Route as AppAssetsAssetIdInspectionRouteImport } from './routes/_app/assets/$assetId/inspection'
@@ -110,6 +110,11 @@ const AppSettingsGeneralRoute = AppSettingsGeneralRouteImport.update({
   path: '/settings/general',
   getParentRoute: () => AppRoute,
 } as any)
+const AppActionsActionIdIndexRoute = AppActionsActionIdIndexRouteImport.update({
+  id: '/actions/$actionId/',
+  path: '/actions/$actionId/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppActionsActionIdHandoverRoute =
   AppActionsActionIdHandoverRouteImport.update({
     id: '/actions/$actionId/handover',
@@ -122,11 +127,6 @@ const AppActionsActionIdReturnRoute =
     path: '/actions/$actionId/return',
     getParentRoute: () => AppRoute,
   } as any)
-const AppActionsActionIdIndexRoute = AppActionsActionIdIndexRouteImport.update({
-  id: '/actions/$actionId/',
-  path: '/actions/$actionId/',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppAssetsAssetIdIndexRoute = AppAssetsAssetIdIndexRouteImport.update({
   id: '/assets/$assetId/',
   path: '/assets/$assetId/',
@@ -452,6 +452,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsGeneralRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/actions/$actionId/': {
+      id: '/_app/actions/$actionId/'
+      path: '/actions/$actionId'
+      fullPath: '/actions/$actionId/'
+      preLoaderRoute: typeof AppActionsActionIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/actions/$actionId/handover': {
       id: '/_app/actions/$actionId/handover'
       path: '/actions/$actionId/handover'
@@ -464,11 +471,6 @@ declare module '@tanstack/react-router' {
       path: '/actions/$actionId/return'
       fullPath: '/actions/$actionId/return'
       preLoaderRoute: typeof AppActionsActionIdReturnRouteImport
-    '/_app/actions/$actionId/': {
-      id: '/_app/actions/$actionId/'
-      path: '/actions/$actionId'
-      fullPath: '/actions/$actionId/'
-      preLoaderRoute: typeof AppActionsActionIdIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/assets/$assetId/': {

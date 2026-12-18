@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionId, actionRow, colleagueId, lineOne, lineTwo, rentalId, seedActions, unitId } from './actions-seed.ts';
 import { assetRow, seedCatalog } from './catalog-seed.ts';
 import { axeViolations, createWorld, expectNoMissingKeys, stubOnline } from './harness.tsx';
@@ -104,6 +104,30 @@ describe('propose an action (SA-S03)', () => {
     expect(await screen.findByText('Pick a due time when you pick a person.')).toBeInTheDocument();
     expect(sent(world)).toHaveLength(0);
     expect(colleagueId).toBeTruthy();
+  });
+
+  it('CMD-014: when the new row has not reached the replica in 8 seconds the page says it is syncing and links to the list', async () => {
+    const user = userEvent.setup();
+    const { world } = await openAsset();
+    world.server.commandResults['action.propose'] = { action_id: actionId, state: 'approved', row_version: 1 };
+    await user.click(await screen.findByRole('combobox', { name: /Why inspect/ }));
+    await user.click(await screen.findByRole('option', { name: 'Fault check' }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await user.click(screen.getByRole('button', { name: 'Create' }));
+      await waitFor(() => {
+        expect(sent(world)).toHaveLength(1);
+      });
+      expect(screen.queryByText('Saved. Waiting for it to sync.')).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8000);
+      });
+      expect(await screen.findByText(/Saved. Waiting for it to sync./)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open the actions list' })).toHaveAttribute('href', '/actions');
+      expect(screen.getByRole('button', { name: 'Create' })).not.toHaveAttribute('aria-busy');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('SA-019: a duplicate open action says so and links to the one that exists', async () => {
