@@ -47,3 +47,22 @@ export async function nextSignInEmail(address: string, seen = 0, timeoutMs = 20_
 export async function countEmails(address: string): Promise<number> {
   return (await textsFor(address)).length;
 }
+
+// --- link (S2-T19) ---
+// Polls until an email to the address has a text the matcher accepts, and returns what the matcher found. `skip` ignores that many matching emails (the oldest ones).
+export async function waitForEmailMatch<T>(address: string, match: (text: string) => T | undefined, options: { readonly skip?: number; readonly timeoutMs?: number } = {}): Promise<T> {
+  const deadline = Date.now() + (options.timeoutMs ?? 30_000);
+  for (;;) {
+    const found = (await textsFor(address)).flatMap((text) => {
+      const value = match(text);
+      return value === undefined ? [] : [value];
+    });
+    const newest = found[0];
+    if (found.length > (options.skip ?? 0) && newest !== undefined) return newest;
+    if (Date.now() > deadline) throw new Error(`No matching email for ${address} within ${String(options.timeoutMs ?? 30_000)} ms`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+export const linkCodeIn = (text: string): string | undefined => /Your code is (\d{6})\b/.exec(text)?.[1];
+export const linkUrlIn = (text: string): string | undefined => /Open it here: (\S+)/.exec(text)?.[1];

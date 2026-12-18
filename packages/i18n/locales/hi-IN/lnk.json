@@ -43,5 +43,12 @@
   "lnk.revoke.done": "लिंक रद्द हो गया",
   "lnk.locale.switch": "भाषा",
   "lnk.email.issued.subject": "{org}: {purpose} के लिए आपका लिंक",
-  "lnk.email.issued.body": "{org} ने आपको {purpose} के लिए एक सुरक्षित लिंक भेजा है। इसे यहाँ खोलें: {url} यह लिंक {expires} तक काम करेगा। अगर आपको इसकी उम्मीद नहीं थी, तो इस ईमेल को अनदेखा करें।"
+  "lnk.email.issued.body": "{org} ने आपको {purpose} के लिए एक सुरक्षित लिंक भेजा है। इसे यहाँ खोलें: {url} यह लिंक {expires} तक काम करेगा। अगर आपको इसकी उम्मीद नहीं थी, तो इस ईमेल को अनदेखा करें।",
+  "lnk.purpose.handover_ack": "आपके डिवाइस की रसीद",
+  "lnk.page.contact": "किसी और बात के लिए सीधे {org} से संपर्क करें।",
+  "lnk.page.tooManyTitle": "बहुत ज़्यादा कोशिशें",
+  "lnk.otp.title": "अपना कोड डालें",
+  "lnk.otp.send": "कोड भेजें",
+  "lnk.otp.sending": "भेजा जा रहा है…",
+  "lnk.otp.verifying": "जाँच हो रही है…"
 }

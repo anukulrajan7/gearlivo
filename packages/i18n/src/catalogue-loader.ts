@@ -18,12 +18,15 @@ const IMPORTERS: Record<ShippedLocale, Partial<Record<Prefix, Importer>>> = {
     rf: () => import('../locales/en-IN/rf.json'),
     cur: () => import('../locales/en-IN/cur.json'),
     gp: () => import('../locales/en-IN/gp.json'),
+    lnk: () => import('../locales/en-IN/lnk.json'),
   },
   'hi-IN': {
     common: () => import('../locales/hi-IN/common.json'),
     shl: () => import('../locales/hi-IN/shl.json'),
     wsp: () => import('../locales/hi-IN/wsp.json'),
     cmd: () => import('../locales/hi-IN/cmd.json'),
+    gp: () => import('../locales/hi-IN/gp.json'),
+    lnk: () => import('../locales/hi-IN/lnk.json'),
   },
 };
 

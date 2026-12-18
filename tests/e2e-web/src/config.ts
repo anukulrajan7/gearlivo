@@ -17,6 +17,8 @@ export const passwords = {
   appUser: process.env['E2E_APP_PASSWORD'] ?? 'e2e-app-user-password',
   powersyncRepl: process.env['E2E_POWERSYNC_PASSWORD'] ?? 'e2e-powersync-password',
   authSecret: 'e2e-only-auth-secret-0123456789abcdef0123456789',
+  // --- link (S2-T19) --- 32 bytes, base64: the API seals link secrets and the worker opens them with the same key.
+  linkSealKey: 'ZTJlLW9ubHktbGluay1zZWFsLWtleS0zMi1ieXRlcyE=',
 } as const;
 
 // --- counter (S2-T18) --- the object store the evidence photos go to (dev and e2e only).

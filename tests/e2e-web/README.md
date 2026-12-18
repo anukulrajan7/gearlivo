@@ -32,7 +32,9 @@ Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 1
 | `src/database.ts` | Reads the invite link from `platform.outbox` as the superuser, and expires an invite. No sender relays invite emails yet (NTF-016), so the "emailed link" is the row the command wrote. |
 | `src/fixtures.ts` | `actor` (own browser context and unique email), `workspace` (an owner with a workspace, created through the pages), `joinWorkspace` (invite and accept through the pages), and the page helpers. |
 | `src/overflow.ts` | The in-page check for sideways scroll and clipped text (same technique as `apps/workbench/gates/overflow.spec.ts`). |
-| `specs/*.e2e.ts` | One file per ID group: WST-074; WST-062, 036, 063; WST-011, 012; WST-037; WSP-020..025 (settings); WST-034; WST-039, 067; CTT-046, 047; the slice proof; DST-077. |
+| `src/handover-world.ts` | The API harness of the link spec: a staff session (cookie to access token) sends commands, and the few rows no web page creates yet (customer, verified recipient email, reserved rental, a stored photo) are written as the superuser. |
+| `src/stack.ts` `startWorker` | Runs the worker from source (shared stack since S2-T18); the link spec calls it too and reuses a worker that is already up, because the code and "Email it" emails ride platform.outbox. |
+| `specs/*.e2e.ts` | One file per ID group: WST-074; WST-062, 036, 063; WST-011, 012; WST-037; WSP-020..025 (settings); WST-034; WST-039, 067; CTT-046, 047; GP-S10 (the recipient acknowledges by link: emailed link, emailed code, no session, staff rows); the slice proof; DST-077. |
 | `traceability/` | `traceability.ts` (prints ID -> test file, design-review row or deferred), `in-ids.json` (the In IDs of the plan, section 1), `deferred.json` (IDs with no proof yet, each with a reason). |
 | `test/*.test.ts` | Vitest unit tests for the helpers and `traceability.test.ts`, which fails when an In ID has no test, no design-review row and no deferral. `pnpm test` (and `turbo run test`) run only these and never start a browser. |
 
@@ -48,3 +50,11 @@ Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 1
 - WST-067 has no LGL part: the Terms page does not exist yet, so only the checkbox is covered.
 - WST-074 does not send five wrong codes (the lockout and 429 rules are API tests, WST-002, 003, 005).
 - WST-063 checks the join cards the build has (information only, no link to a token; the invite email carries the link).
+
+## When every spec fails at sign-in
+
+If the sign-in code is refused in every spec, check the API: `/auth/code/verify` answering 429 means the RB-04
+limiter (30 verifies per client IP per hour) is full. All local runs share 127.0.0.1 and the persistent Valkey
+container, so repeated runs from several worktrees use the budget up. Wait for the key `gearlivo:auth:verify:*`
+to expire (TTL up to one hour) or run fewer suites. The web page renders the 429 as an invalid code, so read the
+HTTP status before trusting the UI. Never run `docker compose down -v` to clear it while another run is active.

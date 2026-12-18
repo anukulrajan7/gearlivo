@@ -43,5 +43,12 @@
   "lnk.revoke.done": "Link revoked",
   "lnk.locale.switch": "Language",
   "lnk.email.issued.subject": "{org}: your link for {purpose}",
-  "lnk.email.issued.body": "{org} sent you a secure link for {purpose}. Open it here: {url} The link works until {expires}. If you did not expect this email, ignore it."
+  "lnk.email.issued.body": "{org} sent you a secure link for {purpose}. Open it here: {url} The link works until {expires}. If you did not expect this email, ignore it.",
+  "lnk.purpose.handover_ack": "Receipt of your device",
+  "lnk.page.contact": "For anything else, contact {org} directly.",
+  "lnk.page.tooManyTitle": "Too many tries",
+  "lnk.otp.title": "Enter your code",
+  "lnk.otp.send": "Send code",
+  "lnk.otp.sending": "Sending…",
+  "lnk.otp.verifying": "Checking…"
 }

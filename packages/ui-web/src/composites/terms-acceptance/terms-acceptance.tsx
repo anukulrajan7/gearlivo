@@ -6,6 +6,7 @@ import type { ViewState } from '../../lib/state-gate.tsx';
 import { useUi } from '../../lib/ui-context.tsx';
 import { Button } from '../../primitives/button.tsx';
 import { Card } from '../../primitives/card.tsx';
+import { Checkbox } from '../../primitives/checkbox.tsx';
 import { Input } from '../../primitives/input.tsx';
 import { Label } from '../../primitives/label.tsx';
 import { DisabledReason } from '../disabled-reason/disabled-reason.tsx';
@@ -20,6 +21,8 @@ export interface TermsUnit {
 export interface TermsAcceptanceProps {
   version: string;
   termsHref?: string;
+  accepted?: boolean;
+  onAcceptedChange?: (accepted: boolean) => void;
   units: readonly TermsUnit[];
   name: string;
   onNameChange: (name: string) => void;
@@ -32,7 +35,7 @@ export interface TermsAcceptanceProps {
 }
 
 // GP-S10: one card per link page. The terms version is always on screen. Confirm stays focusable while it is disabled, and says why in text (DS-028).
-export function TermsAcceptance({ version, termsHref, units, name, onNameChange, nameError = false, onConfirm, status = 'ready', offline = false, viewState = 'ready', onRetry }: TermsAcceptanceProps) {
+export function TermsAcceptance({ version, termsHref, accepted = false, onAcceptedChange, units, name, onNameChange, nameError = false, onConfirm, status = 'ready', offline = false, viewState = 'ready', onRetry }: TermsAcceptanceProps) {
   const { t, locale } = useUi();
   const base = useId();
   const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
@@ -55,7 +58,7 @@ export function TermsAcceptance({ version, termsHref, units, name, onNameChange,
       </Card>
     );
   }
-  const reason = offline ? t('common.offline.needsConnection') : name.trim() === '' ? t('gp.ack.nameRequired') : undefined;
+  const reason = offline ? t('common.offline.needsConnection') : name.trim() === '' ? t('gp.ack.nameRequired') : onAcceptedChange !== undefined && !accepted ? t('gp.ack.acceptRequired') : undefined;
   return (
     <StateGate state={viewState} shape="card" rows={1} onRetry={onRetry}>
       <Card data-terms-acceptance="" data-status={status}>
@@ -74,7 +77,7 @@ export function TermsAcceptance({ version, termsHref, units, name, onNameChange,
         <p className="flex flex-wrap items-center gap-2 text-body">
           <span>{t('gp.ack.terms', { version })}</span>
           {termsHref === undefined ? null : (
-            <a href={termsHref} className="text-link underline">
+            <a href={termsHref} target="_blank" rel="noreferrer" className="text-link underline">
               {t('gp.ack.readTerms')}
             </a>
           )}
@@ -95,6 +98,12 @@ export function TermsAcceptance({ version, termsHref, units, name, onNameChange,
             </p>
           ) : null}
         </div>
+        {onAcceptedChange === undefined ? null : (
+          <div className="flex items-start gap-2">
+            <Checkbox id={`${base}-accept`} checked={accepted} onCheckedChange={(next) => { onAcceptedChange(next === true); }} />
+            <Label htmlFor={`${base}-accept`}>{t('gp.ack.acceptTerms', { version })}</Label>
+          </div>
+        )}
         <p className="text-body text-muted-foreground">{t('gp.ack.statement')}</p>
         <DisabledReason disabled={reason !== undefined || status === 'pending'}>
           <DisabledReason.Target>
