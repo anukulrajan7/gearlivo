@@ -627,3 +627,90 @@ describe('handover tables (S2-T7)', () => {
     await expect(insert('manual', 'label unreadable')).resolves.toBeDefined();
   });
 });
+
+describe('return and inspection tables (S2-T8)', () => {
+  const newReturnedFixture = async () => {
+    const asset = await newUnit(db.admin, orgA, worldA.model);
+    const line = await newLine(db.admin, worldA, asset, '2031-02-01', '2031-02-05');
+    return { asset, line };
+  };
+
+  it('GP-081: returned_on goes from empty to a date once and any later change is refused', async () => {
+    const { line } = await newReturnedFixture();
+    await db.admin.query(`UPDATE rental.rental_line SET status = 'returned', returned_at = now(), returned_on = '2031-02-05' WHERE id = $1`, [line]);
+    await expect(db.admin.query(`UPDATE rental.rental_line SET returned_on = '2031-02-06' WHERE id = $1`, [line])).rejects.toThrow(/set once/);
+    await expect(db.admin.query(`UPDATE rental.rental_line SET returned_on = NULL WHERE id = $1`, [line])).rejects.toThrow(/set once/);
+    await expect(db.admin.query(`UPDATE rental.rental_line SET returned_at = now() + interval '1 day' WHERE id = $1`, [line])).rejects.toThrow(/set once/);
+  });
+
+  it('GP-081: a line that is not returned keeps returned_on empty, and an unrelated update of a returned line is allowed', async () => {
+    const { line } = await newReturnedFixture();
+    await expect(db.admin.query(`UPDATE rental.rental_line SET returned_on = '2031-02-05' WHERE id = $1`, [line])).rejects.toThrow(/check constraint/);
+    await db.admin.query(`UPDATE rental.rental_line SET status = 'returned', returned_at = now(), returned_on = '2031-02-05' WHERE id = $1`, [line]);
+    await expect(db.admin.query(`UPDATE rental.rental_line SET updated_at = now() WHERE id = $1`, [line])).resolves.toBeDefined();
+  });
+
+  it('GP-022: a line has at most one return scan, so two racing returns cannot both insert', async () => {
+    const { asset, line } = await newReturnedFixture();
+    const insert = () =>
+      db.admin.query(
+        `WITH m AS (INSERT INTO catalog.movement (org_id, asset_id, to_custody_type, method, actor_id, command_id) VALUES ($1, $2, 'stock_location', 'scan', $5, gen_random_uuid()) RETURNING id)
+         INSERT INTO rental.return_scan (org_id, action_id, rental_id, rental_line_id, asset_id, movement_id, serial_entered, method, actor_id, command_id, returned_at, returned_on)
+         SELECT $1, $3, $4, $6, $2, m.id, 'S', 'scan', $5, gen_random_uuid(), now() - interval '1 second', '2031-02-05' FROM m`,
+        [orgA, asset, worldA.action, worldA.rental, actor, line],
+      );
+    await expect(insert()).resolves.toBeDefined();
+    await expect(insert()).rejects.toThrow(/duplicate key/);
+  });
+
+  it('GP-081, GP-OQ-25: the return time cannot be later than the server commit time', async () => {
+    const { asset, line } = await newReturnedFixture();
+    await expect(
+      db.admin.query(
+        `WITH m AS (INSERT INTO catalog.movement (org_id, asset_id, to_custody_type, method, actor_id, command_id) VALUES ($1, $2, 'stock_location', 'scan', $5, gen_random_uuid()) RETURNING id)
+         INSERT INTO rental.return_scan (org_id, action_id, rental_id, rental_line_id, asset_id, movement_id, serial_entered, method, actor_id, command_id, returned_at, returned_on)
+         SELECT $1, $3, $4, $6, $2, m.id, 'S', 'scan', $5, gen_random_uuid(), now() + interval '1 hour', '2031-02-05' FROM m`,
+        [orgA, asset, worldA.action, worldA.rental, actor, line],
+      ),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it('GP-026: an inspection check and a finding come from the closed lists, and a finding needs a recorded check', async () => {
+    const asset = await newUnit(db.admin, orgA, worldA.model);
+    const created = await db.admin.query<{ id: string }>(
+      `INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3, $4) RETURNING id`,
+      [orgA, asset, worldA.rental, actor],
+    );
+    const action = created.rows[0]?.id ?? '';
+    const inspection = await db.admin.query<{ id: string }>(
+      `INSERT INTO rental.inspection (org_id, action_id, asset_id, grade, outcome, actor_id, command_id) VALUES ($1, $2, $3, 'A', 'needs_repair', $4, gen_random_uuid()) RETURNING id`,
+      [orgA, action, asset, actor],
+    );
+    const id = inspection.rows[0]?.id;
+    const check = (key: string, result: string) => db.admin.query(`INSERT INTO rental.inspection_check (org_id, inspection_id, check_key, result) VALUES ($1, $2, $3, $4)`, [orgA, id, key, result]);
+    const finding = (key: string, type: string) => db.admin.query(`INSERT INTO rental.inspection_finding (org_id, inspection_id, check_key, finding_type) VALUES ($1, $2, $3, $4)`, [orgA, id, key, type]);
+    await expect(check('smell', 'pass')).rejects.toThrow(/check constraint/);
+    await expect(check('display', 'maybe')).rejects.toThrow(/check constraint/);
+    await expect(finding('display', 'screen_damage')).rejects.toThrow(/foreign key/);
+    await check('display', 'fail');
+    await expect(check('display', 'fail')).rejects.toThrow(/duplicate key/);
+    await expect(finding('display', 'free text')).rejects.toThrow(/check constraint/);
+    await expect(finding('display', 'screen_damage')).resolves.toBeDefined();
+    await expect(db.admin.query(`INSERT INTO rental.inspection (org_id, action_id, asset_id, grade, outcome, actor_id, command_id) VALUES ($1, $2, $3, 'E', 'ready', $4, gen_random_uuid())`, [orgA, action, asset, actor])).rejects.toThrow(/check constraint/);
+  });
+
+  it('GP-023, GP-043: a discrepancy has a closed kind, accessory_missing needs the item, and the same missing item of a line is written once', async () => {
+    const insert = (kind: string, item: string | null, command: string | null = null) =>
+      db.admin.query(
+        `INSERT INTO rental.discrepancy (org_id, kind, rental_id, rental_line_id, asset_id, item_name, source_command_type, actor_id, command_id) VALUES ($1, $2, $3, $4, $5, $6, 'return.recordAccessories', $7, coalesce($8::uuid, gen_random_uuid()))`,
+        [orgA, kind, worldA.rental, worldA.line, worldA.asset, item, actor, command],
+      );
+    await expect(insert('damage', null)).rejects.toThrow(/check constraint/);
+    await expect(insert('accessory_missing', null)).rejects.toThrow(/check constraint/);
+    await expect(insert('custody_fact_rejected', 'charger')).rejects.toThrow(/check constraint/);
+    await expect(insert('accessory_missing', 'bag')).resolves.toBeDefined();
+    await expect(insert('accessory_missing', 'bag')).rejects.toThrow(/duplicate key/);
+    await expect(insert('accessory_missing', 'sleeve')).resolves.toBeDefined();
+  });
+});
+
