@@ -11,8 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 const PASS: CheckResult = 'pass';
 const FAIL: CheckResult = 'fail';
 
-export const inspectionCheckKeys = ['powers_on', 'screen', 'keyboard_trackpad', 'battery', 'ports', 'body'] as const;
-export const inspectionFindingTypes = ['screen_damage', 'keyboard_trackpad_damage', 'battery_issue', 'port_damage', 'body_damage', 'other'] as const;
+export const inspectionCheckKeys = ['powers_on', 'display', 'keyboard_trackpad', 'ports', 'battery', 'body'] as const;
+export const inspectionFindingTypes = ['screen_damage', 'keyboard_trackpad_fault', 'port_damage', 'battery_fault', 'body_damage', 'wont_power_on', 'liquid_damage'] as const;
 export const inspectionGrades = ['A', 'B', 'C', 'D'] as const;
 
 export type InspectionCheckKey = (typeof inspectionCheckKeys)[number];

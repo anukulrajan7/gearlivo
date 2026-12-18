@@ -232,6 +232,20 @@ describe('SignaturePad', () => {
     expect(screen.getByRole('textbox', { name: /Full name/ })).toBeInTheDocument();
   });
 
+  it('GP-047: a stroke reports the canvas data URL through onDrawnChange', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,STUB');
+    const onDrawnChange = vi.fn();
+    renderUi(
+      <SignaturePad method="draw" onMethodChange={() => undefined} name="" onNameChange={() => undefined} confirmed={false} onConfirmedChange={() => undefined} drawn={false} onDrawnChange={onDrawnChange} />,
+      i18n,
+    );
+    const canvas = screen.getByRole('img', { name: 'Signature area, empty' });
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    expect(onDrawnChange).toHaveBeenCalledWith('data:image/png;base64,STUB');
+  });
+
   it('GP-S10: a name error is tied to the name field', () => {
     renderUi(
       <SignaturePad method="typed" onMethodChange={() => undefined} name="" onNameChange={() => undefined} confirmed={false} onConfirmedChange={() => undefined} drawn={false} onDrawnChange={() => undefined} nameError />,

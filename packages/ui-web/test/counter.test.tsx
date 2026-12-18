@@ -91,10 +91,10 @@ describe('InspectionChecklist', () => {
   it('GP-026: a failed check asks for a finding from a closed list and the result becomes failed', async () => {
     const user = userEvent.setup();
     renderUi(<Inspection />, i18n);
-    await user.click(within(screen.getByRole('radiogroup', { name: 'Screen' })).getByRole('radio', { name: 'Fail' }));
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Display' })).getByRole('radio', { name: 'Fail' }));
     await user.click(screen.getByRole('combobox', { name: /What is wrong/ }));
     const options = await screen.findAllByRole('option');
-    expect(options).toHaveLength(6);
+    expect(options).toHaveLength(7);
     await user.click(screen.getByRole('option', { name: 'Screen damage' }));
     expect(screen.getByRole('combobox', { name: /What is wrong/ })).toHaveTextContent('Screen damage');
     expect(screen.getByRole('status')).toHaveTextContent('Result: failed');

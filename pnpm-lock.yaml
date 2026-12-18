@@ -801,6 +801,9 @@ importers:
       '@gearlivo/config':
         specifier: workspace:*
         version: link:../config
+      '@gearlivo/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2

@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { I18n } from '@gearlivo/i18n';
-import { ActionCard, ActionStepList, Button, DiscrepancyList, ProposalCard } from '../src/index.ts';
+import { ActionCard, ActionStepList, Button, DiscrepancyList, ProposalCard, proposalRejectReasons } from '../src/index.ts';
+import type { DiscrepancyItem } from '../src/index.ts';
 import type { ReactElement } from 'react';
 import { Wrap, expectAxeClean, loadI18n, nth, renderUi } from './helpers.tsx';
 
@@ -85,7 +86,7 @@ describe('ActionStepList', () => {
 });
 
 describe('ProposalCard', () => {
-  const reasons = ['wrong_amount', 'not_justified', 'duplicate', 'withdrawn'];
+  const reasons = proposalRejectReasons;
   const base = { title: 'Deposit deduction', proposedBy: 'Asha', reasonCodes: reasons, canDecide: true, onApprove: () => undefined, onReject: () => undefined } as const;
 
   it('GP-S11: approve is one click', async () => {
@@ -112,6 +113,19 @@ describe('ProposalCard', () => {
     expect(onReject).toHaveBeenCalledWith('duplicate');
   });
 
+  it('SA-S04: reject confirm traps focus inside the dialog and Tab never leaves it', async () => {
+    const user = userEvent.setup();
+    renderUi(<ProposalCard {...base}>Body</ProposalCard>, i18n);
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    const dialog = await screen.findByRole('alertdialog');
+    for (let press = 0; press < 8; press += 1) {
+      await user.tab();
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    await user.tab({ shift: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
   it('SA-S04: the proposer sees why Approve is disabled, and the click does nothing', async () => {
     const onApprove = vi.fn();
     renderUi(<ProposalCard {...base} isProposer onApprove={onApprove}>Body</ProposalCard>, i18n);
@@ -133,7 +147,7 @@ describe('ProposalCard', () => {
 });
 
 describe('DiscrepancyList', () => {
-  const items = [
+  const items: DiscrepancyItem[] = [
     { id: 'd1', type: 'accessory_missing', status: 'open', unit: 'GL-000124', item: 'Charger' },
     { id: 'd2', type: 'wrong_unit_returned', status: 'resolved', unit: 'GL-000125', resolution: 'found' },
   ];

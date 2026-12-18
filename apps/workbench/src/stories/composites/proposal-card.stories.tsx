@@ -4,7 +4,7 @@ const meta = { title: 'Composites/ProposalCard' } satisfies Meta;
 export default meta;
 type Story = StoryObj;
 
-const REASONS = ['wrong_amount', 'not_justified', 'duplicate', 'withdrawn'];
+const REASONS = ['wrong_amount', 'not_justified', 'duplicate', 'withdrawn'] as const;
 const none = () => undefined;
 
 export const Ready: Story = { parameters: { covers: ['state:ready'] }, render: () => <ProposalCard title="Deposit deduction" proposedBy="Asha" proposedAt="18 Dec, 4:10 pm" reasonCodes={REASONS} canDecide onApprove={none} onReject={none}><MoneyAmount paise={50000} qualifier="for a missing charger" /></ProposalCard> };

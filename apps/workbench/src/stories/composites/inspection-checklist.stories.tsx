@@ -24,7 +24,7 @@ function Inspection({ initialResults = {}, state }: { initialResults?: Partial<R
 }
 
 export const Blank: Story = { parameters: { covers: ['state:ready'] }, render: () => <Inspection /> };
-export const OneFailed: Story = { render: () => <Inspection initialResults={{ powers_on: 'pass', screen: 'fail' }} /> };
-export const AllPassed: Story = { render: () => <Inspection initialResults={{ powers_on: 'pass', screen: 'pass', keyboard_trackpad: 'pass', battery: 'pass', ports: 'pass', body: 'pass' }} /> };
+export const OneFailed: Story = { render: () => <Inspection initialResults={{ powers_on: 'pass', display: 'fail' }} /> };
+export const AllPassed: Story = { render: () => <Inspection initialResults={{ powers_on: 'pass', display: 'pass', keyboard_trackpad: 'pass', battery: 'pass', ports: 'pass', body: 'pass' }} /> };
 export const Loading: Story = { parameters: { covers: ['state:loading'] }, render: () => <Inspection state="loading" /> };
 export const Error: Story = { parameters: { covers: ['state:error'] }, render: () => <Inspection state="error" /> };

@@ -10,16 +10,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { ConfirmDangerous } from '../confirm-dangerous/confirm-dangerous.tsx';
 import { DisabledReason } from '../disabled-reason/disabled-reason.tsx';
 
+export const proposalRejectReasons = ['wrong_amount', 'not_justified', 'duplicate', 'withdrawn'] as const;
+export type ProposalRejectReason = (typeof proposalRejectReasons)[number];
+
 export interface ProposalCardProps {
   title: string;
   proposedBy: string;
   proposedAt?: string;
   children: ReactNode;
-  reasonCodes: readonly string[];
+  reasonCodes: readonly ProposalRejectReason[];
   canDecide: boolean;
   isProposer?: boolean;
   onApprove: () => void;
-  onReject: (reasonCode: string) => void;
+  onReject: (reasonCode: ProposalRejectReason) => void;
   approveLabel?: string;
   pending?: boolean;
   offline?: boolean;
@@ -47,7 +50,7 @@ export function ProposalCard({
   const t = useT();
   const base = useId();
   const [rejecting, setRejecting] = useState(false);
-  const [reason, setReason] = useState<string | undefined>(undefined);
+  const [reason, setReason] = useState<ProposalRejectReason | undefined>(undefined);
   const [reasonMissing, setReasonMissing] = useState(false);
   const blockedReason = offline ? t('common.offline.needsConnection') : isProposer ? t('sa.approval.proposerReason') : undefined;
   return (
@@ -107,7 +110,7 @@ export function ProposalCard({
             <Select
               value={reason ?? ''}
               onValueChange={(next) => {
-                setReason(next);
+                setReason(proposalRejectReasons.find((code) => code === next));
                 setReasonMissing(false);
               }}
             >

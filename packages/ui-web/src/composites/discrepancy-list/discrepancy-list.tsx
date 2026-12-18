@@ -3,15 +3,20 @@ import type { ViewState } from '../../lib/state-gate.tsx';
 import { useT } from '../../lib/ui-context.tsx';
 import { StateBadge } from '../state-badge/state-badge.tsx';
 
+export const discrepancyTypes = ['accessory_missing', 'custody_fact_rejected', 'wrong_unit_returned', 'serial_mismatch_override'] as const;
+export const discrepancyResolutions = ['found', 'charged_via_deposit', 'written_off', 'data_corrected'] as const;
+export type DiscrepancyType = (typeof discrepancyTypes)[number];
+export type DiscrepancyResolution = (typeof discrepancyResolutions)[number];
+
 const GROUP = { type: 'discrepancyType', status: 'discrepancy', resolution: 'resolution' } as const;
 
 export interface DiscrepancyItem {
   id: string;
-  type: string;
+  type: DiscrepancyType;
   status: string;
   unit: string;
   item?: string;
-  resolution?: string;
+  resolution?: DiscrepancyResolution;
 }
 
 export interface DiscrepancyListProps {

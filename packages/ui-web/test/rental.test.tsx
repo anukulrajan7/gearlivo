@@ -136,6 +136,18 @@ describe('AvailabilityCalendar', () => {
     await expectAxeClean(container);
   });
 
+  it('GP-S02: PageDown and PageUp move focus by month and keep the day', async () => {
+    const user = userEvent.setup();
+    renderUi(<Calendar />, i18n);
+    screen.getByRole('button', { name: '9 Dec 2026' }).focus();
+    await user.keyboard('{PageDown}');
+    expect(screen.getByRole('grid', { name: /January 2027/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '9 Jan 2027' })).toHaveFocus();
+    await user.keyboard('{PageUp}');
+    expect(screen.getByRole('grid', { name: /December 2026/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '9 Dec 2026' })).toHaveFocus();
+  });
+
   it('GP-S02: loading and error states', () => {
     const props = { month: '2026-12', onMonthChange: () => undefined, value: {}, onChange: () => undefined, blocked } as const;
     const { rerender } = renderUi(<AvailabilityCalendar {...props} state="loading" />, i18n);
