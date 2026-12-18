@@ -1,9 +1,14 @@
-import { dueBucket, ok } from '@gearlivo/domain';
+import { can, dueBucket, ok } from '@gearlivo/domain';
 import type { ActionState, ActionType, DueBucket, Result } from '@gearlivo/domain';
 import type { AuthenticatedActor } from '../../pipeline/authenticator.ts';
 import type { Tx } from '../../pipeline/db.ts';
 import type { DomainError } from '../../pipeline/define-command.ts';
-import { fail, loadAction, mayAct } from './shared.ts';
+import { fail, loadAction } from './shared.ts';
+
+// Reads run outside the command pipeline, so this is the one place the read scope is decided: owner, operations and warehouse on role, a technician only on their own action.
+function mayRead(actor: AuthenticatedActor, assigneeId: string | null): boolean {
+  return can(actor.role, 'action.read', { satisfied: assigneeId !== null && assigneeId === actor.userId ? ['assigned'] : [] });
+}
 
 export interface TimelineEntry {
   id: string;
@@ -35,7 +40,7 @@ export interface ActionDetail {
 export async function readAction(tx: Tx, actor: AuthenticatedActor, actionId: string): Promise<Result<ActionDetail, DomainError>> {
   const action = await loadAction(tx, actor.orgId, actionId);
   if (!action) return fail('NOT_FOUND');
-  if (!mayAct(actor, 'action.read', action.assignee_id)) return fail('FORBIDDEN');
+  if (!mayRead(actor, action.assignee_id)) return fail('FORBIDDEN');
   const events = await tx.query<TimelineEntry>(
     `SELECT e.id, e.seq::text AS seq, e.kind, e.actor_type, e.actor_id, e.from_state, e.to_state, e.occurred_at, e.effect_ref, n.body AS note
        FROM actions.action_event e LEFT JOIN actions.action_note n ON n.org_id = e.org_id AND n.event_id = e.id

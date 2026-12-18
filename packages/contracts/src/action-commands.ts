@@ -26,6 +26,10 @@ export const actionProposeSchema = z
       ctx.addIssue({ code: 'custom', path: [path], message });
     };
     if (value.rental_id === undefined && value.asset_id === undefined) issue('rental_id', 'An action needs a rental or an asset');
+    if (value.rental_line_ids !== undefined) {
+      if (new Set(value.rental_line_ids).size !== value.rental_line_ids.length) issue('rental_line_ids', 'Each line can be listed once');
+      if (value.rental_id === undefined) issue('rental_id', 'Lines need their rental');
+    }
     if (rentalTypes.has(value.type)) {
       if (value.rental_id === undefined) issue('rental_id', `${value.type} needs a rental`);
       if (value.rental_line_ids === undefined) issue('rental_line_ids', `${value.type} needs at least one line`);

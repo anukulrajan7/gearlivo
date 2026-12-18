@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { inject } from 'vitest';
 import type { BatchResponse, CommandResult } from '@gearlivo/contracts';
 import { commandRegistry } from '@gearlivo/contracts';
+import type { PathKind } from '@gearlivo/contracts';
 import { createTestDatabase } from '@gearlivo/db/testing';
 import type { TestDatabase } from '@gearlivo/db/testing';
 import { can, payloadHash } from '@gearlivo/domain';
@@ -11,7 +12,9 @@ import { createApp } from '../../src/app.ts';
 import { createLogger } from '../../src/logger.ts';
 import { createActionCommands } from '../../src/modules/actions/index.ts';
 import { createCommandBook } from '../../src/pipeline/command-book.ts';
+import type { AnyCommand } from '../../src/pipeline/define-command.ts';
 import type { AuthenticatedActor } from '../../src/pipeline/authenticator.ts';
+import type { LogCapture } from './harness.ts';
 import { allowAllLimiter, captureLogs, fakeAuthenticator, fixedNow, orgA, orgB, userA } from './harness.ts';
 
 export { fixedNow, orgA, orgB, userA };
@@ -27,11 +30,17 @@ export type Outcome =
 
 export interface ActionsHarness {
   db: TestDatabase;
+  logs: LogCapture;
   app: ReturnType<typeof createApp>;
   send(type: string, payload: unknown, options?: SendOptions): Promise<Outcome>;
   actor(token: string): AuthenticatedActor;
   world(org?: string): Promise<World>;
   close(): Promise<void>;
+}
+
+export interface HarnessOptions {
+  extraCommands?: readonly AnyCommand[];
+  extraRegistry?: Readonly<Record<string, PathKind>>;
 }
 
 export interface SendOptions {
@@ -59,7 +68,7 @@ export const clientNow = fixedNow;
 
 let unit = 0;
 
-export async function createActionsHarness(): Promise<ActionsHarness> {
+export async function createActionsHarness(options: HarnessOptions = {}): Promise<ActionsHarness> {
   const db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword'), appPoolSize: 12 });
   const clock: Clock = { now: () => fixedNow };
   const logs = captureLogs();
@@ -68,7 +77,7 @@ export async function createActionsHarness(): Promise<ActionsHarness> {
     pipeline: {
       pool: db.app,
       authenticator: fakeAuthenticator(tokens),
-      book: createCommandBook(commandRegistry, createActionCommands()),
+      book: createCommandBook({ ...commandRegistry, ...options.extraRegistry }, [...createActionCommands(), ...(options.extraCommands ?? [])]),
       can,
       orgSettings: (_orgId, tx) => loadOrgSettings(tx),
       payloadHash,
@@ -151,7 +160,7 @@ export async function createActionsHarness(): Promise<ActionsHarness> {
   }
   await seedMembers();
 
-  return { db, app, send, actor: (token) => {
+  return { db, logs, app, send, actor: (token) => {
       const found = tokens[token];
       if (!found) throw new Error(`unknown token ${token}`);
       return found;

@@ -1,7 +1,7 @@
 import { actionStartSchema } from '@gearlivo/contracts';
 import { isActionTypeEnabled, ok, transitionAction } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import { appendActionEvent, checkEligibility, fail, lockAction, mayAct, publishStateChanged } from '../shared.ts';
+import { appendActionEvent, checkClientTime, checkEligibility, fail, lockActionInScope, publishStateChanged } from '../shared.ts';
 
 // B18 assigned -> executing (SA-039). The tap is the explicit start: no other command starts an action (SA-040).
 export const actionStart = defineCommand({
@@ -12,9 +12,11 @@ export const actionStart = defineCommand({
   schema: actionStartSchema,
   rules: async (context) => {
     const { input, tx, actor } = context;
-    const action = await lockAction(context, input.action_id);
-    if (!action) return fail('NOT_FOUND');
-    if (!mayAct(actor, 'action.start', action.assignee_id)) return fail('FORBIDDEN');
+    const found = await lockActionInScope(context, 'action.start', input.action_id);
+    if (!found.ok) return found;
+    const action = found.value;
+    const badTime = checkClientTime(context, 'occurred_at', input.occurred_at);
+    if (badTime) return badTime;
     if (action.row_version !== input.expected_version) return fail('STALE_STATE');
     const move = transitionAction({ type: action.type, from: action.state, to: 'executing' });
     if (!move.ok) return fail('INVALID_TRANSITION', `${action.state} to executing`);

@@ -88,6 +88,7 @@ async function run(deps: UserCommandDeps, userId: string, raw: unknown): Promise
       commandId,
       outbox: { add: () => Promise.reject(new Error('user-scope commands write no outbox events')) },
       clock: deps.clock,
+      requireScope: () => false,
     });
     if (!result.ok) {
       await client.query('ROLLBACK');

@@ -7,7 +7,7 @@ import { withOrgTx } from './db.ts';
 import type { OrgScope, Tx } from './db.ts';
 import { defaultMaxOfflineAgeMs } from './deps.ts';
 import type { PipelineDeps } from './deps.ts';
-import type { AnyCommand, DomainError, PreparedCommand } from './define-command.ts';
+import type { AnyCommand, BaseContext, DomainError, PreparedCommand } from './define-command.ts';
 import { findLogged, insertLogged, lockCommand, replayOutcome } from './idempotency.ts';
 import type { StoredOutcome } from './idempotency.ts';
 
@@ -23,6 +23,12 @@ class RuleRejected extends Error {
   constructor(domainError: DomainError) {
     super('rule rejected');
     this.domainError = domainError;
+  }
+}
+
+class ScopeCheckMissing extends Error {
+  constructor(readonly commandType: string) {
+    super(`${commandType} declares deferredScopes but its handler never called requireScope`);
   }
 }
 
@@ -55,6 +61,20 @@ async function auditDenied(deps: PipelineDeps, request: RequestInfo, envelope: C
       [request.actor.orgId, request.actor.userId, envelope.command_id, envelope.type, permission, reason, request.requestId],
     ),
   );
+}
+
+// SA-050: the pipeline treats a deferred scope as met at can(); this is where the handler proves it checked. Only a passing check sets the flag.
+function makeScopeGuard(deps: PipelineDeps, actor: AuthenticatedActor): { requireScope: BaseContext['requireScope']; passed: () => boolean } {
+  let passed = false;
+  return {
+    requireScope: (permission, record) => {
+      const satisfied: readonly ScopeRule[] = record.assigneeId !== null && record.assigneeId === actor.userId ? ['assigned'] : [];
+      const allowed = deps.can(actor.role, permission, { satisfied });
+      if (allowed) passed = true;
+      return allowed;
+    },
+    passed: () => passed,
+  };
 }
 
 function makeOutbox(deps: PipelineDeps, tx: Tx, actor: AuthenticatedActor, commandId: string) {
@@ -144,8 +164,17 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
         const again = await findLogged(tx, envelope.command_id);
         if (again) return { outcome: replayOutcome(again, envelope, actor.userId), replayed: true };
         deps.trace?.('tx:rules');
-        const result = await checked.prepared.run({ tx, actor, commandId: envelope.command_id, outbox: makeOutbox(deps, tx, actor, envelope.command_id), clock: deps.clock });
+        const guard = makeScopeGuard(deps, actor);
+        const result = await checked.prepared.run({
+          tx,
+          actor,
+          commandId: envelope.command_id,
+          outbox: makeOutbox(deps, tx, actor, envelope.command_id),
+          clock: deps.clock,
+          requireScope: guard.requireScope,
+        });
         if (!result.ok) throw new RuleRejected(result.error);
+        if (command.deferredScopes !== undefined && command.deferredScopes.length > 0 && !guard.passed()) throw new ScopeCheckMissing(command.type);
         deps.trace?.('tx:command-log');
         const outcome: StoredOutcome = { status: 'synced', result: result.value };
         await insertLogged(tx, envelope, outcome);
@@ -153,8 +182,13 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
       }),
     );
   } catch (error) {
+    if (error instanceof ScopeCheckMissing) {
+      deps.trace?.('tx:rollback');
+      return done({ outcome: { status: 'rejected', code: 'SCOPE_CHECK_MISSING' }, replayed: false });
+    }
     if (!(error instanceof RuleRejected)) throw error;
     deps.trace?.('tx:rollback');
+    if (error.domainError.code === 'FORBIDDEN') await auditDenied(deps, request, envelope, command.permission, 'scope_denied');
     const rejection = rejected(error.domainError);
     deps.trace?.('tx:rejection-log');
     return done(
@@ -173,6 +207,12 @@ export async function processCommand(deps: PipelineDeps, logger: Logger, request
   const started = performance.now();
   const { outcome, replayed, envelope } = await run(deps, request, raw);
   const commandId = envelope?.command_id ?? idOf(raw);
+  if (outcome.status === 'rejected' && outcome.code === 'SCOPE_CHECK_MISSING') {
+    logger.error(
+      { request_id: request.requestId, org_id: request.actor.orgId, user_id: request.actor.userId, command_id: commandId, type: envelope?.type ?? null, code: outcome.code },
+      'deferred scope check missing: handler never called requireScope; transaction rolled back',
+    );
+  }
   logger.info(
     {
       request_id: request.requestId,

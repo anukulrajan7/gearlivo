@@ -1,7 +1,7 @@
 import { actionAddObservationSchema } from '@gearlivo/contracts';
 import { ok } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import { fail, isUniqueViolation, loadAction, mayAct } from '../shared.ts';
+import { fail, isUniqueViolation, loadAction } from '../shared.ts';
 
 // SA-043, SA-044: one plain-text note on one of the caller's own events. No reply, edit, delete or notification. Online-only in v1 (SA-073).
 export const actionAddObservation = defineCommand({
@@ -14,7 +14,7 @@ export const actionAddObservation = defineCommand({
     const { input, tx, actor } = context;
     const action = await loadAction(tx, actor.orgId, input.action_id);
     if (!action) return fail('NOT_FOUND');
-    if (!mayAct(actor, 'action.addObservation', action.assignee_id)) return fail('FORBIDDEN');
+    if (!context.requireScope('action.addObservation', { assigneeId: action.assignee_id })) return fail('FORBIDDEN');
 
     const event = await tx.query<{ actor_type: string; actor_id: string | null }>(
       'SELECT actor_type, actor_id FROM actions.action_event WHERE org_id = $1 AND id = $2 AND action_id = $3',

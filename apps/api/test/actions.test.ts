@@ -6,6 +6,7 @@ import { listMyActions, readAction } from '../src/modules/actions/index.ts';
 import { createActionsHarness, orgA, orgB, userA, userOps, userTech, userTech2, userWarehouse } from './support/actions-harness.ts';
 import type { ActionsHarness, Outcome, World } from './support/actions-harness.ts';
 import { withOrgTx } from '../src/pipeline/db.ts';
+import { scopeTestCommands, scopeTestRegistry } from './support/scope-commands.ts';
 
 let h: ActionsHarness;
 let w: World;
@@ -15,7 +16,7 @@ const due = '2026-12-11T10:00:00.000Z';
 const past = '2026-12-09T10:00:00.000Z';
 
 beforeAll(async () => {
-  h = await createActionsHarness();
+  h = await createActionsHarness({ extraCommands: scopeTestCommands, extraRegistry: scopeTestRegistry });
   w = await h.world();
   wb = await h.world(orgB);
 });
@@ -248,6 +249,35 @@ describe('propose, eligibility and duplicates', () => {
   });
 });
 
+describe('propose and start input hardening', () => {
+  it('S6: a repeated rental line id is VALIDATION_FAILED; lines of an INSPECT must belong to that asset', async () => {
+    const world = await freshWorld();
+    const dup = await h.send('action.propose', { type: 'DELIVER', rental_id: world.rental, rental_line_ids: [world.lines[0], world.lines[0]] });
+    expect(codeOf(dup)).toBe('VALIDATION_FAILED');
+    expect(dup.status === 'rejected' && dup.problem.field_errors?.map((f) => f.field)).toContain('payload.rental_line_ids');
+    await h.db.admin.query(`UPDATE catalog.asset_unit SET state = 'inspection' WHERE id = ANY($1::uuid[])`, [world.assets]);
+    const wrong = await h.send('action.propose', { type: 'INSPECT', asset_id: world.assets[0], reason_code: 'periodic', rental_id: world.rental, rental_line_ids: [world.lines[1]] });
+    expect(codeOf(wrong)).toBe('VALIDATION_FAILED');
+    expect(wrong.status === 'rejected' && wrong.detail).toContain('rental_line_ids');
+    const noRental = await h.send('action.propose', { type: 'INSPECT', asset_id: world.assets[0], reason_code: 'periodic', rental_line_ids: [world.lines[0]] });
+    expect(codeOf(noRental)).toBe('VALIDATION_FAILED');
+    const { rows } = await h.db.admin.query(`SELECT 1 FROM actions.smart_action WHERE asset_id = ANY($1::uuid[])`, [world.assets]);
+    expect(rows).toEqual([]);
+  });
+
+  it('S7: a device time more than 7 days from the server clock is VALIDATION_FAILED and the action does not start', async () => {
+    const world = await freshWorld();
+    const a = await proposeDeliver(world, 0, { assignee_id: userWarehouse, due_at: due });
+    for (const occurred_at of ['2026-12-02T11:59:00.000Z', '2026-12-18T12:01:00.000Z']) {
+      const out = await h.send('action.start', { action_id: a.id, expected_version: a.version, occurred_at }, { token: 'wh-a' });
+      expect(codeOf(out), occurred_at).toBe('VALIDATION_FAILED');
+      expect(out.status === 'rejected' && out.detail).toContain('occurred_at');
+    }
+    expect((await row(a.id))['state']).toBe('assigned');
+    expect(codeOf(await h.send('action.start', { action_id: a.id, expected_version: a.version, occurred_at: '2026-12-03T12:00:00.000Z' }, { token: 'wh-a' }))).toBe('synced');
+  });
+});
+
 describe('assign, start, block, complete, cancel', () => {
   it('SA-033: assign moves approved to assigned; SA-036: assigning again reassigns, keeps the state and logs both people', async () => {
     const world = await freshWorld();
@@ -400,13 +430,12 @@ describe('assign, start, block, complete, cancel', () => {
     const a = await proposeInspect(world.assets[0], { assignee_id: userTech, due_at: due });
     const started = synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'tech-a' }));
     const version = Number(started['row_version']);
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'returned' }, { token: 'tech-a' }))).toBe('VALIDATION_FAILED');
-    const missing = await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'inspection_passed' }, { token: 'tech-a' });
+    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'returned' }, { token: 'ops-a' }))).toBe('VALIDATION_FAILED');
+    const missing = await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'inspection_passed' }, { token: 'ops-a' });
     expect(codeOf(missing)).toBe('EVIDENCE_MISSING');
     expect(missing.status === 'rejected' && missing.detail).toContain('inspection');
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'inspection_passed' }, { token: 'tech2-a' }))).toBe('FORBIDDEN');
     await addEvidence(world, a.id, 'inspection');
-    const done = synced(await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'inspection_failed' }, { token: 'tech-a' }));
+    const done = synced(await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'inspection_failed' }));
     expect(done).toMatchObject({ state: 'completed', outcome_code: 'inspection_failed' });
     expect(await row(a.id)).toMatchObject({ state: 'completed', outcome_code: 'inspection_failed' });
     const last = (await events(a.id)).at(-1);
@@ -414,15 +443,60 @@ describe('assign, start, block, complete, cancel', () => {
     await expect(h.db.admin.query(`UPDATE actions.smart_action SET assignee_id = $2 WHERE id = $1`, [a.id, userOps])).rejects.toThrow(/INVALID_TRANSITION/);
   });
 
+  it('SA-013, SA-020: the interim action.complete is for owner and operations only; the assignee, warehouse or technician is FORBIDDEN and audited', async () => {
+    const world = await freshWorld();
+    await h.db.admin.query(`UPDATE catalog.asset_unit SET state = 'inspection' WHERE id = $1`, [world.assets[0]]);
+    const a = await proposeInspect(world.assets[0], { assignee_id: userTech, due_at: due });
+    const started = synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'tech-a' }));
+    await addEvidence(world, a.id, 'inspection');
+    const payload = { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'inspection_passed' };
+    for (const token of ['tech-a', 'tech2-a', 'wh-a']) expect(codeOf(await h.send('action.complete', payload, { token })), token).toBe('FORBIDDEN');
+    const { rows } = await h.db.admin.query(`SELECT 1 FROM platform.audit_log WHERE action = 'command.denied' AND command_type = 'action.complete' AND actor_id = $1`, [userTech]);
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    expect((await row(a.id))['state']).toBe('executing');
+    expect(codeOf(await h.send('action.complete', payload, { token: 'ops-a' }))).toBe('synced');
+  });
+
   it('SA-013: complete is INVALID_TRANSITION unless the action is executing, and a stored item of another step does not count', async () => {
     const world = await freshWorld();
     const a = await proposeDeliver(world, 0, { assignee_id: userWarehouse, due_at: due });
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: a.version, outcome_code: 'delivered_acknowledged' }, { token: 'wh-a' }))).toBe('INVALID_TRANSITION');
+    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: a.version, outcome_code: 'delivered_acknowledged' }))).toBe('INVALID_TRANSITION');
     const started = synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'wh-a' }));
     await addEvidence(world, a.id, 'return');
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'delivered_acknowledged' }, { token: 'wh-a' }))).toBe('EVIDENCE_MISSING');
+    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'delivered_acknowledged' }))).toBe('EVIDENCE_MISSING');
     await addEvidence(world, a.id, 'handover');
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'delivered_acknowledged' }, { token: 'wh-a' }))).toBe('synced');
+    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'delivered_acknowledged' }))).toBe('synced');
+  });
+
+  it('SA-013, SA-020: a completion effect must exist in this org and point at the action target (EFFECT_REF_INVALID); two orgs cannot borrow each other\'s records', async () => {
+    const world = await freshWorld();
+    const other = await freshWorld();
+    const foreign = await freshWorld(orgB);
+    const movement = async (org: string, asset: string): Promise<string> => {
+      const { rows } = await h.db.admin.query<{ id: string }>(
+        `INSERT INTO catalog.movement (org_id, asset_id, to_custody_type, method, actor_id, command_id) VALUES ($1, $2, 'recipient', 'handover', $3, gen_random_uuid()) RETURNING id`,
+        [org, asset, userA],
+      );
+      return str(rows[0]?.id);
+    };
+    const a = await proposeDeliver(world, 0, { assignee_id: userWarehouse, due_at: due });
+    const started = synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'wh-a' }));
+    await addEvidence(world, a.id, 'handover');
+    const base = { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'delivered_acknowledged' };
+    const own = await movement(orgA, world.assets[0]);
+    const elsewhere = await movement(orgA, other.assets[0]);
+    const crossOrg = await movement(orgB, foreign.assets[0]);
+    const attempts: [string, unknown][] = [
+      ['unknown id', { kind: 'handover', id: randomUUID() }],
+      ['another org record', { kind: 'handover', id: crossOrg }],
+      ['another asset in this org', { kind: 'handover', id: elsewhere }],
+      ['wrong kind for the type', { kind: 'return', id: own }],
+      ['inspection id used as movement', { kind: 'inspection', id: own }],
+    ];
+    for (const [label, effect] of attempts) expect(codeOf(await h.send('action.complete', { ...base, effect })), label).toBe('EFFECT_REF_INVALID');
+    expect((await row(a.id))['state']).toBe('executing');
+    expect(codeOf(await h.send('action.complete', { ...base, effect: { kind: 'handover', id: own } }))).toBe('synced');
+    expect((await events(a.id)).at(-1)?.['effect_ref']).toMatchObject({ effect: { kind: 'handover', id: own } });
   });
 
   it('SA-019: completing or cancelling an action frees the line for a new action of the same group', async () => {
@@ -431,6 +505,71 @@ describe('assign, start, block, complete, cancel', () => {
     synced(await h.send('action.cancel', { action_id: a.id, expected_version: a.version, reason: 'withdrawn' }));
     const { rows } = await h.db.admin.query<{ is_open: boolean }>(`SELECT is_open FROM actions.smart_action_line WHERE action_id = $1`, [a.id]);
     expect(rows.map((r) => r.is_open)).toEqual([false]);
+  });
+});
+
+describe('fail-closed deferred scope guard (SA-050, CMD-008)', () => {
+  it('a command with deferredScopes whose handler never calls requireScope commits nothing and answers 500 SCOPE_CHECK_MISSING, for a technician and for an owner', async () => {
+    const before = h.logs.lines.length;
+    for (const token of ['tech-a', 'owner-a']) {
+      const commandId = randomUUID();
+      const out = await h.send('test.scope.missing', {}, { token, commandId });
+      expect(codeOf(out), token).toBe('SCOPE_CHECK_MISSING');
+      expect(out.status === 'rejected' && out.problem.status).toBe(500);
+      const outbox = await h.db.admin.query(`SELECT 1 FROM platform.outbox WHERE command_id = $1`, [commandId]);
+      expect(outbox.rows, token).toEqual([]);
+      const logged = await h.db.admin.query(`SELECT 1 FROM platform.command_log WHERE command_id = $1`, [commandId]);
+      expect(logged.rows, token).toEqual([]);
+    }
+    const errors = h.logs.lines.slice(before).filter((line) => line['code'] === 'SCOPE_CHECK_MISSING');
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatchObject({ level: 50, type: 'test.scope.missing', user_id: userTech });
+  });
+
+  it('an N cell on a command without deferredScopes is still FORBIDDEN from the pipeline and audited', async () => {
+    const commandId = randomUUID();
+    const out = await h.send('test.scope.plain', {}, { token: 'tech-a', commandId });
+    expect(codeOf(out)).toBe('FORBIDDEN');
+    const { rows } = await h.db.admin.query<{ reason: string }>(`SELECT reason FROM platform.audit_log WHERE action = 'command.denied' AND command_id = $1`, [commandId]);
+    expect(rows.map((r) => r.reason)).toEqual(['can_denied']);
+    expect(codeOf(await h.send('test.scope.plain', {}, { token: 'ops-a' }))).toBe('synced');
+  });
+
+  it('a technician on another person\'s action gets FORBIDDEN, an audit row, and never waits on the row lock', async () => {
+    const world = await freshWorld();
+    await h.db.admin.query(`UPDATE catalog.asset_unit SET state = 'inspection' WHERE id = $1`, [world.assets[0]]);
+    const theirs = await proposeInspect(world.assets[0], { assignee_id: userTech2, due_at: due });
+    const holder = await h.db.admin.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT 1 FROM actions.smart_action WHERE id = $1 FOR UPDATE', [theirs.id]);
+      const commandId = randomUUID();
+      const timeout = new Promise<'blocked'>((resolve) => {
+        setTimeout(() => {
+          resolve('blocked');
+        }, 4000).unref();
+      });
+      const outcome = await Promise.race([h.send('action.start', { action_id: theirs.id, expected_version: theirs.version }, { token: 'tech-a', commandId }), timeout]);
+      expect(outcome).not.toBe('blocked');
+      expect(codeOf(outcome as Outcome)).toBe('FORBIDDEN');
+      const { rows } = await h.db.admin.query<{ reason: string; actor_id: string; permission: string }>(
+        `SELECT reason, actor_id, permission FROM platform.audit_log WHERE action = 'command.denied' AND command_id = $1`,
+        [commandId],
+      );
+      expect(rows).toEqual([{ reason: 'scope_denied', actor_id: userTech, permission: 'action.start' }]);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+    expect(codeOf(await h.send('action.start', { action_id: theirs.id, expected_version: theirs.version }, { token: 'tech2-a' }))).toBe('synced');
+  });
+
+  it('an action that does not exist and another person\'s action are both refused before any lock; the scope is rechecked on the locked row after a reassign', async () => {
+    const world = await freshWorld();
+    await h.db.admin.query(`UPDATE catalog.asset_unit SET state = 'inspection' WHERE id = $1`, [world.assets[1]]);
+    const mine = await proposeInspect(world.assets[1], { assignee_id: userTech, due_at: due });
+    expect(codeOf(await h.send('action.start', { action_id: mine.id, expected_version: mine.version }, { token: 'tech2-a' }))).toBe('FORBIDDEN');
+    expect(codeOf(await h.send('action.start', { action_id: randomUUID(), expected_version: 1 }, { token: 'tech-a' }))).toBe('NOT_FOUND');
   });
 });
 

@@ -10,6 +10,8 @@ A smart action is a typed job tied to one rental or one asset: deliver it, colle
 
 **Non-overlap statement.** Smart actions are not tasks, tickets, boards, an inbox or a chat. There are seven fixed types (DELIVER, COLLECT, RETURN, INSPECT, REPAIR, REPLACE, EXTEND) and no way to add an eighth. An action has no title, description, category or priority. The only free text is one note of at most 500 characters on one of your own timeline events; it has no replies, mentions or notifications (scope-and-guardrails section 2, SA-016, SA-043, SA-055).
 
+**Interim deviation.** The spec says the owning feature commands (`handover.acknowledge`, `return.scanIn`, `inspection.record`) complete an action (SA-013, SA-020, SA-063). They do not exist yet, so slice 2 ships `action.complete`, restricted to owner and operations. It is removed when those commands land (spec SA-OQ-11).
+
 Slice 2 turns on DELIVER, COLLECT, RETURN and INSPECT. REPAIR, REPLACE and EXTEND stay registered and are refused with `ACTION_TYPE_DISABLED`. The four enabled types need no approval, so `action.propose` creates the action as `approved` (approver `system`) and, when an assignee and due time are given, `assigned` in the same transaction.
 
 Transition diagram (Appendix B, state changes only):
@@ -50,17 +52,19 @@ The same 20 pairs (plus approved to completed for EXTEND) live in two places tha
 
 1. **Screen:** n/a in this task. Web and mobile screens come later (SA-S01 to SA-S09).
 2. **SDK:** n/a yet. The read shape the SDK will build from the local replica is below.
-3. **API:** `apps/api/src/modules/actions/commands/*.ts`. The pipeline runs authenticate, org check, replay lookup, `can()`, validate, then the transaction. Commands whose permission cell is scoped to "assigned" (`action.start`, `action.complete`, `action.block`, `action.unblock`, `action.addObservation`) declare `deferredScopes: ['assigned']`. The pipeline lets them through the `can()` step and the handler enforces the scope with `mayAct` after it locks the row. Owner and operations pass on role; warehouse and technician only on an action whose `assignee_id` is them (otherwise `FORBIDDEN`).
+3. **API:** `apps/api/src/modules/actions/commands/*.ts`. The pipeline runs authenticate, org check, replay lookup, `can()`, validate, then the transaction. Commands whose permission cell is scoped to "assigned" (`action.start`, `action.block`, `action.unblock`, `action.addObservation`) declare `deferredScopes: ['assigned']`. The pipeline lets them through the `can()` step; the handler must then call `context.requireScope(permission, { assigneeId })`. The pipeline, not the handler, owns that method and remembers that it passed. After `rules()` returns ok, a command with `deferredScopes` whose check never passed is rolled back and answered `500 SCOPE_CHECK_MISSING` (fail closed, logged at error level, nothing committed or stored). Handlers read the action unlocked, check scope, and only then take `FOR UPDATE` (`lockActionInScope`), so a technician never locks or waits on another person's row and gets the same `FORBIDDEN` for any action that is not theirs. A handler-level `FORBIDDEN` writes a `command.denied` audit row with reason `scope_denied`, like the pipeline's `can_denied`. Owner and operations pass on role; warehouse and technician only on an action whose `assignee_id` is them. `action.complete` (interim) has no assigned scope: owner and operations only.
 4. **DB:** one transaction per command: `SELECT ... FOR UPDATE` on the action, compare `expected_version` (`STALE_STATE`), check the pair with `transitionAction` (`INVALID_TRANSITION`), write the row, append the `action_event`, add the outbox record. The trigger is the backstop if a handler is bypassed.
 5. **Outbox:** topic `action.state_changed` with action id, type, from, to and assignee. It sends nothing itself; notifications decides (SA-053).
 
 Commands: `action.propose`, `action.assign`, `action.start` (offline-capable), `action.complete`, `action.cancel`, `action.block`, `action.unblock`, `action.addObservation` (online-only, SA-073). `action.approve`, `action.reject` and `action.amend` are not built: the four enabled types never need approval.
 
-Permission keys: the existing `action.*` keys of Appendix A, plus one new key `action.complete` (owner and operations yes, warehouse and technician when assigned).
+Permission keys: the existing `action.*` keys of Appendix A, plus one interim key `action.complete` (owner and operations yes, warehouse and technician no).
 
 Read shape for the SDK ("My jobs", SA-047, SA-069): open actions with `assignee_id = me` and state in `assigned`, `executing`, `blocked`, each `{ id, type, state, rental_id, asset_id, due_at, blocked_reason }`, grouped by `dueBucket(due_at, now, toOrgDate)` from `packages/domain` into `overdue`, `today`, `later` using the org timezone. The server reference is `listMyActions` and the detail with timeline is `readAction` in `apps/api/src/modules/actions/reads.ts`. No sync stream exists yet (S2-T12).
 
-Error codes added: `DUPLICATE_OPEN_ACTION`, `ACTION_TARGET_INELIGIBLE` (detail is an `sa.eligibility.*` key), `ASSIGNEE_INELIGIBLE`, `OBSERVATION_EXISTS`, `ACTION_TYPE_DISABLED`, `EVIDENCE_MISSING`. Copy lives in `packages/i18n/locales/en-IN/sa.json`.
+Error codes added: `DUPLICATE_OPEN_ACTION`, `ACTION_TARGET_INELIGIBLE` (detail is an `sa.eligibility.*` key), `ASSIGNEE_INELIGIBLE`, `OBSERVATION_EXISTS`, `ACTION_TYPE_DISABLED`, `EVIDENCE_MISSING`, `EFFECT_REF_INVALID` (the effect of `action.complete` is not this org's or not on the action's target), `SCOPE_CHECK_MISSING` (500, a server bug).
+
+Input limits: `rental_line_ids` has no repeats and, for INSPECT, are lines of that asset; the device time on `action.start` (`occurred_at`) must be within 7 days of server time, else `VALIDATION_FAILED`. Copy lives in `packages/i18n/locales/en-IN/sa.json`.
 
 ## 4. Where the data lives
 
@@ -80,7 +84,11 @@ Conflict indexes (migration 0601): `smart_action_line_one_open_per_group` (outbo
 | `DUPLICATE_OPEN_ACTION` on a fresh line | An earlier action on the line is not completed or cancelled | `smart_action_line.is_open`, detail names the open action | `request_id`, `org_id`, `command_id` |
 | `23514` "needs a rental and at least one line" at commit | A rental-type action was inserted without lines (deferred check) | `actions.require_action_lines` | same |
 | `INVALID_TRANSITION` from a raw SQL error | A statement bypassed the handler and the guard trigger refused it | `actions.smart_action_guard` | same |
-| Technician gets `FORBIDDEN` on start | Action is assigned to someone else, or not assigned yet | `smart_action.assignee_id`, `mayAct` | same |
+| Technician gets `FORBIDDEN` on start | Action is assigned to someone else, or not assigned yet | `smart_action.assignee_id`, `lockActionInScope`; audit row `command.denied` reason `scope_denied` | same |
+| `SCOPE_CHECK_MISSING` (500) | A handler with `deferredScopes` returned ok without calling `context.requireScope`; nothing was committed | Error log line "deferred scope check missing" with `type`, `command_id`; fix the handler | `request_id`, `org_id`, `user_id`, `command_id`, `type`, `code` |
+| `FORBIDDEN` on `action.complete` for the assignee | Interim deviation: only owner and operations may complete in slice 2, until the owning commands land (SA-OQ-11) | `action.complete` row in `permission-matrix.ts`; audit row `command.denied` reason `can_denied` | same |
+| `EFFECT_REF_INVALID` on complete | `effect.id` is not a movement or asset event of this org on the action's asset or lines, or its kind does not fit the type | `catalog.movement`, `catalog.asset_event` | same |
+| `VALIDATION_FAILED` on start with `occurred_at` | Device clock more than 7 days from server time | `checkClientTime` in `shared.ts` | same |
 | `EVIDENCE_MISSING` on complete | No `stored` evidence item of the right step linked to the action | `evidence.evidence_item` (step handover, return, inspection) | same |
 | `STALE_STATE` right after a propose with an assignee | Client used version 1; the assigned row is version 2. Use the returned `row_version` | command result | same |
 

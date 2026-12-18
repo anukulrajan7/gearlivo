@@ -23,6 +23,14 @@ export const actionPropose = defineCommand({
     });
     if (!eligible.ok) return eligible;
 
+    if (type === 'INSPECT' && input.rental_line_ids !== undefined) {
+      const own = await tx.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM rental.rental_line WHERE org_id = $1 AND rental_id = $2 AND asset_id = $3 AND id = ANY($4::uuid[])`,
+        [actor.orgId, input.rental_id, input.asset_id, input.rental_line_ids],
+      );
+      if ((own.rows[0]?.n ?? 0) !== input.rental_line_ids.length) return fail('VALIDATION_FAILED', 'Invalid fields: rental_line_ids (not lines of this asset)');
+    }
+
     if (input.assignee_id !== undefined && input.due_at !== undefined) {
       const bad = await checkAssignment(context, type, input.assignee_id, input.due_at);
       if (bad) return bad;

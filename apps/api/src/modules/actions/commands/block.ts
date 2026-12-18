@@ -2,7 +2,7 @@ import { actionBlockSchema, actionUnblockSchema } from '@gearlivo/contracts';
 import { ok, transitionAction } from '@gearlivo/domain';
 import type { ActionState } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import { appendActionEvent, fail, lockAction, mayAct, publishStateChanged } from '../shared.ts';
+import { appendActionEvent, fail, lockActionInScope, publishStateChanged } from '../shared.ts';
 
 // B12 (SA-008): approved, assigned and executing can block; the state it came from is remembered. awaiting_approval is not offered here (SA-009).
 export const actionBlock = defineCommand({
@@ -13,9 +13,9 @@ export const actionBlock = defineCommand({
   schema: actionBlockSchema,
   rules: async (context) => {
     const { input, tx, actor } = context;
-    const action = await lockAction(context, input.action_id);
-    if (!action) return fail('NOT_FOUND');
-    if (!mayAct(actor, 'action.block', action.assignee_id)) return fail('FORBIDDEN');
+    const found = await lockActionInScope(context, 'action.block', input.action_id);
+    if (!found.ok) return found;
+    const action = found.value;
     if (action.row_version !== input.expected_version) return fail('STALE_STATE');
     const move = transitionAction({ type: action.type, from: action.state, to: 'blocked' });
     if (!move.ok) return fail('INVALID_TRANSITION', `${action.state} to blocked`);
@@ -39,9 +39,9 @@ export const actionUnblock = defineCommand({
   schema: actionUnblockSchema,
   rules: async (context) => {
     const { input, tx, actor } = context;
-    const action = await lockAction(context, input.action_id);
-    if (!action) return fail('NOT_FOUND');
-    if (!mayAct(actor, 'action.unblock', action.assignee_id)) return fail('FORBIDDEN');
+    const found = await lockActionInScope(context, 'action.unblock', input.action_id);
+    if (!found.ok) return found;
+    const action = found.value;
     if (action.row_version !== input.expected_version) return fail('STALE_STATE');
     if (action.state !== 'blocked' || action.resume_state === null) return fail('INVALID_TRANSITION', `${action.state} is not blocked`);
     if (action.blocked_reason === 'awaiting_approval') return fail('INVALID_TRANSITION', 'An amendment awaiting approval is not unblocked');

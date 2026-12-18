@@ -2,7 +2,7 @@
 
 - **Status:** Current
 - **Last updated:** 2026-12-18
-- **Owner area:** `packages/db/migrations` 0500 to 0550 (and 0103)
+- **Owner area:** `packages/db/migrations` 0500 to 0601 (and 0103)
 
 ## 1. What it does, in simple English
 
@@ -59,7 +59,8 @@ Choices where the specs have no table list (founder review):
 - The charge table (RF-022) is left to S2-T2; `ledger_entry.charge_id` is a plain uuid until then.
 - `secure_link.token_hash` is unique across organizations, because a link is resolved before the organization is known (LNK-037). S2-T3 must add the narrow lookup function for that.
 - The `pgboss` schema is owned by `app_user` so the worker can run pg-boss without database-level `CREATE`. It holds queue rows only.
-- Left to their tasks: Appendix B transition trigger and Appendix D conflict indexes (S2-T5), discrepancy and inspection finding tables (S2-T8), OTP code and grant tables (S2-T3), charge workflow (S2-T2).
+- Added by S2-T5 (`0600`, `0601`; detail in [smart-actions.md](smart-actions.md)): `smart_action` gains `outcome_code` and `reason_code` (typed, no free text), checks that tie the outcome to the type and require an assignee and due time from `assigned` on, the `smart_action_guard` transition trigger and the deferred `smart_action_requires_lines` rule (0600); `smart_action_line` gains `conflict_group` and `is_open`, set by a `BEFORE INSERT` guard and cleared by the `SECURITY DEFINER` trigger `close_action_lines` (app_user has no UPDATE grant on the line), plus two partial unique indexes for Appendix D (0601).
+- Left to their tasks: discrepancy and inspection finding tables (S2-T8), OTP code and grant tables (S2-T3), charge workflow (S2-T2).
 
 ## 5. Known failure modes
 
@@ -70,6 +71,8 @@ Choices where the specs have no table list (founder review):
 | `permission denied for table …` on UPDATE or DELETE | Table is append-only, or column not granted | migration header comment | same |
 | `ledger_entry … is not allowed: the table is append-only` | Someone with extra rights tried to change the ledger | trigger `ledger_entry_append_only` | same |
 | `new row violates row-level security policy` | `app.org_id` unset or another org's id | `withOrgTx` | same |
+| `INVALID_TRANSITION` or `23514` on an `actions.smart_action` write | The transition trigger (0600) or the lines rule refused a statement that skipped the handler | `smart_action_guard`, `require_action_lines`; see smart-actions.md | same |
+| `23505` on `smart_action_line_one_open_per_group` or `smart_action_one_open_per_asset_type` | A second open action in the same conflict group (Appendix D); the command maps it to `DUPLICATE_OPEN_ACTION` | migration 0601 | same |
 | `CREATE EXTENSION btree_gist` fails in migration | Role lacks `CREATE` on the database | 0500; test "btree_gist installs as a non-superuser" | n/a |
 
 ## 6. How to debug it locally

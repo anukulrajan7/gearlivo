@@ -28,6 +28,8 @@ export interface BaseContext {
   commandId: string;
   outbox: Outbox;
   clock: Clock;
+  /** The real scope check for a command that declares deferredScopes: true when the actor may act on a record assigned to assigneeId. The pipeline refuses to commit if a deferredScopes command never calls it. */
+  requireScope(permission: PermissionKey, record: { assigneeId: string | null }): boolean;
 }
 
 export interface CommandContext<I> extends BaseContext {
@@ -42,7 +44,7 @@ export interface AnyCommand {
   readonly type: string;
   readonly permission: PermissionKey;
   readonly schemaVersion: number;
-  /** Scope rules the pipeline treats as met at the can() step because only the handler can read the record. The handler must enforce them. */
+  /** Scope rules the pipeline treats as met at the can() step because only the handler can read the record. The handler must call context.requireScope; the pipeline rolls back and answers SCOPE_CHECK_MISSING if it did not. */
   readonly deferredScopes?: readonly ScopeRule[] | undefined;
   prepare(raw: unknown): Result<PreparedCommand, FieldError[]>;
 }

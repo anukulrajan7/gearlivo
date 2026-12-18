@@ -74,7 +74,7 @@ describe('Appendix B parity between packages/domain and the database trigger', (
 
   it('SA-001: a real UPDATE is accepted or refused by the trigger exactly as transitionAction says, for every pair and every resume state', async () => {
     let checked = 0;
-    for (const type of ['INSPECT', 'EXTEND'] as const) {
+    for (const type of ['INSPECT', 'EXTEND', 'DELIVER'] as const) {
       for (const from of ACTION_STATES) {
         const resumes: (ActionState | null)[] = from === 'blocked' ? ['approved', 'assigned', 'executing'] : [null];
         for (const resume of resumes) {
@@ -90,7 +90,7 @@ describe('Appendix B parity between packages/domain and the database trigger', (
         }
       }
     }
-    expect(checked).toBe(176);
+    expect(checked).toBe(264);
   });
 
   it('SA-004: a completed or cancelled action accepts no update at all', async () => {

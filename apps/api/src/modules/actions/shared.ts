@@ -1,5 +1,5 @@
 import type { ErrorCode } from '@gearlivo/contracts';
-import { can, canExecuteType, err, evaluateEligibility, ok } from '@gearlivo/domain';
+import { canExecuteType, err, evaluateEligibility, ok } from '@gearlivo/domain';
 import type { ActionState, ActionType, AssetState, EnabledActionType, Err, PermissionKey, RentalLineStatus, RentalStatus, Result } from '@gearlivo/domain';
 import type { AuthenticatedActor } from '../../pipeline/authenticator.ts';
 import type { BaseContext, DomainError } from '../../pipeline/define-command.ts';
@@ -46,9 +46,25 @@ export async function loadAction(tx: Tx, orgId: string, actionId: string): Promi
   return rows[0];
 }
 
-// SA-050: the pipeline lets assigned-scope commands through; this is the real check. Owner and operations pass on role, the others only on their own actions.
-export function mayAct(actor: AuthenticatedActor, permission: PermissionKey, assigneeId: string | null): boolean {
-  return can(actor.role, permission, { satisfied: assigneeId !== null && assigneeId === actor.userId ? ['assigned'] : [] });
+// SA-050: the real assigned-scope check, in the order unlocked read, scope, lock. A caller who is out of scope never reaches FOR UPDATE, so they cannot hold or wait on
+// another person's row, and an action that is not theirs answers the same FORBIDDEN whatever its state. The scope is checked again on the locked row in case it was reassigned meanwhile.
+export async function lockActionInScope(context: BaseContext, permission: PermissionKey, actionId: string): Promise<Result<ActionRow, DomainError>> {
+  const unlocked = await loadAction(context.tx, context.actor.orgId, actionId);
+  if (!unlocked) return fail('NOT_FOUND');
+  if (!context.requireScope(permission, { assigneeId: unlocked.assignee_id })) return fail('FORBIDDEN');
+  const locked = await lockAction(context, actionId);
+  if (!locked) return fail('NOT_FOUND');
+  if (!context.requireScope(permission, { assigneeId: locked.assignee_id })) return fail('FORBIDDEN');
+  return ok(locked);
+}
+
+const maxClientClockSkewMs = 7 * 24 * 3_600_000;
+
+// A device clock is evidence of when something happened, not a fact: one more than 7 days from the server clock is refused.
+export function checkClientTime(context: BaseContext, field: string, instant: string | undefined): Err<DomainError> | undefined {
+  if (instant === undefined) return undefined;
+  if (Math.abs(Date.parse(instant) - context.clock.now().getTime()) > maxClientClockSkewMs) return fail('VALIDATION_FAILED', `Invalid fields: ${field} (more than 7 days from server time)`);
+  return undefined;
 }
 
 export interface EventInput {

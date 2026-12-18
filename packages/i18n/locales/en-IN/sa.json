@@ -40,5 +40,6 @@
   "sa.error.targetIneligible": "This job cannot be done on that rental or unit right now.",
   "sa.error.assigneeIneligible": "That person cannot do this kind of job.",
   "sa.error.observationExists": "This event already has a note.",
-  "sa.error.typeDisabled": "This kind of job is not available yet."
+  "sa.error.typeDisabled": "This kind of job is not available yet.",
+  "sa.error.effectRefInvalid": "The record linked to this job was not found for it."
 }

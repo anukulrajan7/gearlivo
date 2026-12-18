@@ -91,6 +91,7 @@ describe('action types and rules', () => {
     expect(can('technician', 'action.start', { satisfied: ['assigned'] })).toBe(true);
     expect(can('technician', 'action.assign', { satisfied: ['assigned'] })).toBe(false);
     expect(can('operations', 'action.complete')).toBe(true);
-    expect(can('warehouse', 'action.complete', { satisfied: ['assigned'] })).toBe(true);
+    expect(can('warehouse', 'action.complete', { satisfied: ['assigned'] })).toBe(false);
+    expect(can('technician', 'action.complete', { satisfied: ['assigned'] })).toBe(false);
   });
 });

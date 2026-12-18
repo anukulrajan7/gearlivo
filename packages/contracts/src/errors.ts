@@ -42,6 +42,8 @@ const entries = [
   { code: 'OBSERVATION_EXISTS', status: 409, title: 'Note already saved', copyKey: 'sa.error.observationExists', retryable: false },
   { code: 'ACTION_TYPE_DISABLED', status: 422, title: 'Action type not available', copyKey: 'sa.error.typeDisabled', retryable: false },
   { code: 'EVIDENCE_MISSING', status: 422, title: 'Evidence missing', copyKey: 'cmd.error.evidenceMissing', retryable: false },
+  { code: 'EFFECT_REF_INVALID', status: 422, title: 'Effect reference not valid', copyKey: 'sa.error.effectRefInvalid', retryable: false },
+  { code: 'SCOPE_CHECK_MISSING', status: 500, title: 'Internal error', copyKey: 'common.error.internal', retryable: false },
   { code: 'INTERNAL', status: 500, title: 'Internal error', copyKey: 'common.error.internal', retryable: true },
 ] as const satisfies readonly ErrorEntry[];
 
