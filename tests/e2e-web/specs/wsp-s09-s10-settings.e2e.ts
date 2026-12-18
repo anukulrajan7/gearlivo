@@ -33,7 +33,7 @@ test('WSP-020, WSP-021, WSP-023, WSP-025: the owner changes timezone and hours, 
   await expect(page.getByText(/^Version 2 · /)).toBeVisible({ timeout: 45_000 });
   await expect(page.getByRole('checkbox', { name: 'Needs a second approver: Extension' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Needs a second approver: Charges and fees' })).toBeChecked();
-  await expect(page.getByRole('textbox', { name: /^Charges and fees/ })).toHaveValue('750.5');
+  await expect(page.getByRole('textbox', { name: /^Charges and fees/ })).toHaveValue('750.50');
   await expect(page.getByRole('checkbox', { name: 'Separation of duties: always on, cannot be changed' })).toBeDisabled();
 
   await page.goto('/settings/general');

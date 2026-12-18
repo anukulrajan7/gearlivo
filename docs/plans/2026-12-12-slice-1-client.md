@@ -77,6 +77,7 @@ The offline queue and its uploader are built and tested in the SDK, but no produ
   - WSP-012: neutral invalid-invite page.
 - **Deferred:**
   - S09, S10 (020–025, 037, 054, 064, 065 UI): next client slice. The server is done, but they are not needed to prove the stack.
+    - Built 2026-12-18 (branch `web-settings-s09-s10`): S09 and S10 for 020–025, 037, 053–055. Holidays and the business contact fields are not on S09; 064 and 065 (rates switch, RF-S01) are not built.
   - 027 (v1.x). 028: revoke-all action on S08, next slice. 017, 018 display: Draft specs.
   - 044, 045 banners: SUB. 048–052: LGL (Draft).
 
