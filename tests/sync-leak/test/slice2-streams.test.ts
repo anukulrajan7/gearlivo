@@ -119,7 +119,7 @@ describe('warehouse', () => {
     const lineKeys = await device.storedKeys('rental_line');
     for (const key of moneyColumns) expect(lineKeys, `rental_line.${key}`).not.toContain(key);
     expect(lineKeys).toEqual(['asset_id', 'created_at', 'dispatched_at', 'end_on', 'id', 'org_id', 'recipient_id', 'rental_id', 'returned_at', 'start_on', 'status', 'updated_at']);
-    expect(await device.storedKeys('rental')).toEqual(['created_at', 'end_on', 'id', 'org_id', 'row_version', 'start_on', 'status', 'updated_at']);
+    expect(await device.storedKeys('rental')).toEqual(['created_at', 'end_on', 'id', 'org_id', 'row_version', 'start_on', 'status', 'terms_version', 'updated_at']);
     for (const row of await device.rows('rental_line')) for (const key of moneyColumns) expect(row[key] ?? null, key).toBeNull();
     expect(findStrings(device.rawBytes(), [String(own.ratePaise), String(own.depositPaise), String(own.effectAmountPaise)])).toEqual([]);
   });

@@ -53,6 +53,8 @@ export interface ServerState {
   minWebVersion: string;
   // --- counter (S2-T18) --- a rejection for one command type, with the extensions the screen reads (for example `blockers`).
   commandProblems: Record<string, { code: string; status: number; detail?: string; extensions?: Record<string, unknown> }>;
+  // CMD-010: how many sends of a command type get no answer at all (a dropped connection) before the server answers.
+  commandNetworkFailures: Record<string, number>;
 }
 
 export interface World {
@@ -64,6 +66,8 @@ export interface World {
   readonly requests: HttpRequest[];
   readonly missingKeys: MissingKeyReport[];
   readonly signOutCalls: { count: number };
+  // The SDK clock, in epoch milliseconds. A test moves it to separate a scan from a later one.
+  readonly clock: { ms: number };
   router: AppRouter | undefined;
   open(path: string): RenderResult;
 }
@@ -183,14 +187,24 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     commandResults: {},
     minWebVersion: options.minWebVersion ?? '0.0.0',
     commandProblems: {},
+    commandNetworkFailures: {},
   };
   const requests: HttpRequest[] = [];
   const http: HttpTransport = {
     send(request) {
       requests.push(request);
+      if (request.path === '/v1/commands/batch') {
+        const type = (request.body as { commands: { type: string }[] }).commands[0]?.type ?? '';
+        const left = server.commandNetworkFailures[type] ?? 0;
+        if (left > 0) {
+          server.commandNetworkFailures[type] = left - 1;
+          return Promise.resolve({ kind: 'network-error' } as const);
+        }
+      }
       return Promise.resolve(handle(server, request));
     },
   };
+  const clockState = { ms: fixedNow };
   const clock = { now: () => new Date(fixedNow) };
   let counter = 0;
   const ids = {
@@ -221,7 +235,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     clockOffset,
     account,
     reads,
-    now: () => fixedNow,
+    now: () => clockState.ms,
     async signOut() {
       signOutCalls.count += 1;
       await session.signOut();
@@ -255,6 +269,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     requests,
     missingKeys,
     signOutCalls,
+    clock: clockState,
     router: undefined,
     open(path) {
       const router = createAppRouter(context, createMemoryHistory({ initialEntries: [path] }));

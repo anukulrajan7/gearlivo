@@ -143,6 +143,7 @@ const replica = {
     rate_basis: text,
     start_on: text,
     end_on: text,
+    terms_version: text,
     row_version: int,
     created_by: text,
     created_at: text,

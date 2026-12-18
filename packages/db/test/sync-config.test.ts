@@ -120,6 +120,15 @@ describe('sync config and publication', () => {
     expect(rows[0]?.attnames).not.toContain('accepted_by');
   });
 
+  it('GP-016, STD-DB-37: every rental stream selects terms_version and the publication column list holds it, and the web schema has the column', async () => {
+    const queries = [...syncConfig.matchAll(/SELECT ([^\n]+)\n\s+FROM rental\.rental\n/g)].map((m) => m[1] ?? '');
+    expect(queries.length).toBe(2);
+    for (const select of queries) expect(select.split(',').map((c) => c.trim())).toContain('terms_version');
+    const { rows } = await db.admin.query<{ attnames: string[] }>(`SELECT attnames::text[] AS attnames FROM pg_publication_tables WHERE pubname = 'powersync' AND schemaname = 'rental' AND tablename = 'rental'`);
+    expect(rows[0]?.attnames).toContain('terms_version');
+    expect(rows[0]?.attnames).not.toContain('preview_hash');
+  });
+
   it('CAT-037: purchase cost is read only by the owner stream and no stream selects it from another table', () => {
     expect(syncConfig.match(/purchase_cost/g)?.length).toBe(1);
     const cost = syncConfig.slice(syncConfig.indexOf('asset_cost:'), syncConfig.indexOf('org_settings_owner:'));

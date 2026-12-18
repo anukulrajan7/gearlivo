@@ -10,7 +10,8 @@ export type Sent =
   | { readonly kind: 'ok'; readonly result: Readonly<Record<string, unknown>> }
   | { readonly kind: 'rejected'; readonly problem: Problem }
   | { readonly kind: 'offline' }
-  | { readonly kind: 'failed' };
+  // `commandId` is the id of an attempt that may have reached the server; a retry sends it again (CMD-010).
+  | { readonly kind: 'failed'; readonly commandId: string | undefined };
 
 export function toSent(outcome: Slice2Outcome): Sent {
   switch (outcome.kind) {
@@ -20,19 +21,24 @@ export function toSent(outcome: Slice2Outcome): Sent {
       return { kind: 'rejected', problem: outcome.problem };
     case 'OFFLINE_REQUIRED':
       return { kind: 'offline' };
-    case 'invalid':
     case 'network-error':
-    case 'not-signed-in':
-    case 'queued':
     case 'reauth':
     case 'transient':
-    case 'unknown-type':
     case 'update-required':
-      return { kind: 'failed' };
+      return { kind: 'failed', commandId: outcome.commandId };
+    case 'invalid':
+    case 'not-signed-in':
+    case 'queued':
+    case 'unknown-type':
+      return { kind: 'failed', commandId: undefined };
   }
 }
 
 export const online = { online: true } as const;
+
+export function retryOptions(commandId: string | undefined): { readonly online: true; readonly commandId?: string } {
+  return commandId === undefined ? online : { online: true, commandId };
+}
 
 export function useConnected(): boolean {
   return useSyncStatus().input.connected;

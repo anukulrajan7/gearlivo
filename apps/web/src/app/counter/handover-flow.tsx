@@ -1,8 +1,15 @@
-import { useAction, useActionAccessories, useCan, useContractUrl, useEvidenceUpload, useRental, useSlice2Commands } from '@gearlivo/sdk/react';
-import type { ActionLine } from '@gearlivo/sdk';
+import { useAction, useActionAccessories, useCan, useContractUrl, useEvidenceUpload, useRental, useSdk, useSlice2Commands } from '@gearlivo/sdk/react';
+import { fillTerms, termsTemplateFor } from '@gearlivo/sdk';
+import type { ActionLine, RentalDetail, Slice2Outcome } from '@gearlivo/sdk';
 import {
   AccessoryChecklist,
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
   DisabledReason,
   EvidenceGrid,
   Input,
@@ -17,11 +24,15 @@ import { Link } from '@tanstack/react-router';
 import { useReducer, useState } from 'react';
 import { NotAvailable } from '../not-available.tsx';
 import { PageHeader, useHomeCrumb } from '../page-header.tsx';
-import { UseMyPhone, online, problemText, textOf, toSent, useConnected } from './counter-common.tsx';
-import { freshLine, lastFour, lineChecked, reduceLine, serialKey, unresolvedItems } from './counter-state.ts';
+import { UseMyPhone, problemText, retryOptions, textOf, toSent, useConnected } from './counter-common.tsx';
+import type { Sent } from './counter-common.tsx';
+import { commandKey, freshLine, lastFour, lineChecked, photosAfterScan, reduceLine, serialKey, unresolvedItems } from './counter-state.ts';
 import type { LineEvent, LineProgress } from './counter-state.ts';
+import { paiseToRupees } from '../money.ts';
 
 // GP-013: the counter asks for one stored photo per laptop, which is what the server checks (EVIDENCE_MISSING).
+// The count is fixed at 1 until the photo policy (GP-068) can be read from the organization; then this becomes a read.
+// GP-064: needsVideo is not built. When the organization mandates video the screen should say `gp.counter.needsVideo` and block Complete; today the server answers EVIDENCE_MISSING.
 export const requiredPhotos = 1;
 
 type Progress = Readonly<Record<string, LineProgress>>;
@@ -39,6 +50,18 @@ interface Signing {
 
 const unsigned: Signing = { method: 'typed', drawn: false, name: '', confirmed: false };
 
+// What "Try again" repeats after a command got no answer or was refused.
+type Again =
+  | { readonly kind: 'scan'; readonly serial: string; readonly manualReason: 'label_unreadable' | undefined }
+  | { readonly kind: 'remove'; readonly lineId: string }
+  | { readonly kind: 'record'; readonly lineId: string }
+  | { readonly kind: 'waive' };
+
+interface Notice {
+  readonly text: string;
+  readonly again: Again | undefined;
+}
+
 export function HandoverFlow({ actionId }: { readonly actionId: string }) {
   const t = useT();
   const home = useHomeCrumb();
@@ -48,11 +71,13 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
   const commands = useSlice2Commands();
   const uploader = useEvidenceUpload();
   const connected = useConnected();
+  const { now } = useSdk();
   const canWaive = useCan('accessory.waiveAtDispatch');
   const [progress, dispatch] = useReducer(reduceProgress, {});
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [scanResult, setScanResult] = useState<ScanResult | undefined>(undefined);
   const [removedNote, setRemovedNote] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<Notice | undefined>(undefined);
   const [signing, setSigning] = useState<Readonly<Record<string, Signing>>>({});
   const [waiving, setWaiving] = useState<{ readonly lineId: string; readonly name: string; readonly reason: string } | undefined>(undefined);
   const [uploading, setUploading] = useState<Readonly<Record<string, number>>>({});
@@ -68,19 +93,42 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
   const handedOver = (line: ActionLine): boolean => line.lineStatus === 'out' || line.lineStatus === 'returned';
   const open = lines.filter((line) => !handedOver(line));
   const requiredFor = (line: ActionLine): readonly string[] => (accessories.data.get(line.rentalLineId) ?? []).map((item) => item.name);
-  const storedFor = (line: ActionLine): number => detail.evidence.filter((item) => item.rentalLineId === line.rentalLineId && item.step === 'handover' && item.kind === 'photo' && item.status === 'stored').length;
+  const scanAtOf = (line: ActionLine): string | undefined => {
+    const scan = lineOf(line.rentalLineId).scan;
+    return scan.kind === 'scanned' ? scan.at : undefined;
+  };
+  const photosOf = (line: ActionLine) => detail.evidence.filter((item) => item.rentalLineId === line.rentalLineId && item.step === 'handover' && item.kind === 'photo');
+  const storedFor = (line: ActionLine): number => photosAfterScan(photosOf(line), scanAtOf(line));
+  const staleFor = (line: ActionLine): number => photosOf(line).filter((item) => item.status === 'stored').length - storedFor(line);
   const unitName = (line: ActionLine): string => line.businessId ?? line.rentalLineId;
   const customer = rental.data?.customerName ?? '';
   const scannedCount = lines.filter((line) => handedOver(line) || lineOf(line.rentalLineId).scan.kind === 'scanned').length;
   const allChecked = open.every((line) => lineChecked(lineOf(line.rentalLineId), requiredFor(line)));
   const offlineReason = connected ? undefined : t('gp.counter.offline');
   const base = { action_id: actionId };
+  const stamp = (): string => new Date(now()).toISOString();
+
+  // CMD-010, GP-065: the first attempt of an action gets a command_id from the SDK; if nothing came back the id and its client time are kept and the retry sends both again.
+  async function send(lineId: string, key: string, run: (options: ReturnType<typeof retryOptions>, occurredAt: string) => Promise<Slice2Outcome>): Promise<Sent> {
+    const prior = lineOf(lineId).commandIds[key];
+    const occurredAt = prior?.occurredAt ?? stamp();
+    const sent = toSent(await run(retryOptions(prior?.id), occurredAt));
+    if (sent.kind === 'failed' && sent.commandId !== undefined) dispatch({ lineId, event: { kind: 'idKept', key, attempt: { id: sent.commandId, occurredAt } } });
+    else if (sent.kind === 'ok' || sent.kind === 'rejected') dispatch({ lineId, event: { kind: 'idSettled', key } });
+    return sent;
+  }
+
+  function failure(sent: Sent, again: Again): void {
+    if (sent.kind === 'rejected') setNotice({ text: problemText(t, sent.problem), again: undefined });
+    else if (sent.kind === 'failed') setNotice({ text: t('gp.counter.sendFailed'), again });
+  }
 
   async function scan(serial: string, manualReason?: 'label_unreadable'): Promise<void> {
     const key = serialKey(serial);
     const target = lines.find((line) => line.serial !== null && serialKey(line.serial) === key);
     const nextWaiting = open.find((line) => lineOf(line.rentalLineId).scan.kind !== 'scanned');
     setRemovedNote(undefined);
+    setNotice(undefined);
     if (target === undefined) {
       setScanResult({ kind: 'mismatch', scanned: serial, expected: nextWaiting?.businessId ?? '' });
       return;
@@ -89,50 +137,83 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
       setScanResult({ kind: 'duplicate', serial: unitName(target) });
       return;
     }
+    const method = manualReason === undefined ? 'scan' : 'manual';
     dispatch({ lineId: target.rentalLineId, event: { kind: 'scanSaving' } });
-    const sent = toSent(
-      await commands.handover.scanOut(
-        { ...base, rental_line_id: target.rentalLineId, serial, method: manualReason === undefined ? 'scan' : 'manual', ...(manualReason === undefined ? {} : { manual_reason: 'label unreadable' as const }), occurred_at: new Date().toISOString() },
-        online,
-      ),
-    );
+    let occurredAt = '';
+    const sent = await send(target.rentalLineId, commandKey.scan(serial, method), (options, at) => {
+      occurredAt = at;
+      return commands.handover.scanOut(
+        { ...base, rental_line_id: target.rentalLineId, serial, method, ...(manualReason === undefined ? {} : { manual_reason: 'label unreadable' as const }), occurred_at: at },
+        options,
+      );
+    });
     if (sent.kind === 'ok') {
-      dispatch({ lineId: target.rentalLineId, event: { kind: 'scanned', scanId: textOf(sent.result, 'scan_id') ?? '' } });
+      dispatch({ lineId: target.rentalLineId, event: { kind: 'scanned', scanId: textOf(sent.result, 'scan_id') ?? '', at: sent.result['already_scanned'] === true ? undefined : occurredAt } });
       setScanResult({ kind: 'ok', serial: unitName(target) });
       return;
     }
-    dispatch({ lineId: target.rentalLineId, event: { kind: 'removed' } });
-    if (sent.kind === 'rejected') {
+    dispatch({ lineId: target.rentalLineId, event: sent.kind === 'rejected' ? { kind: 'removed' } : { kind: 'scanFailed' } });
+    if (sent.kind === 'rejected' && sent.problem.code === 'SERIAL_MISMATCH') {
       const expected = sent.problem.extensions?.['expected_business_id'];
-      setScanResult(sent.problem.code === 'SERIAL_MISMATCH' ? { kind: 'mismatch', scanned: serial, expected: typeof expected === 'string' ? expected : unitName(target) } : { kind: 'notFound' });
+      setScanResult({ kind: 'mismatch', scanned: serial, expected: typeof expected === 'string' ? expected : unitName(target) });
+      return;
     }
+    failure(sent, { kind: 'scan', serial, manualReason });
   }
 
   async function removeScan(line: ActionLine): Promise<void> {
     const current = lineOf(line.rentalLineId);
     if (current.scan.kind !== 'scanned') return;
-    const sent = toSent(await commands.handover.removeScan({ ...base, rental_line_id: line.rentalLineId, scan_id: current.scan.scanId }));
-    if (sent.kind !== 'ok') return;
+    const scanId = current.scan.scanId;
+    setNotice(undefined);
+    const sent = await send(line.rentalLineId, commandKey.remove(scanId), (options) => commands.handover.removeScan({ ...base, rental_line_id: line.rentalLineId, scan_id: scanId }, options));
+    if (sent.kind !== 'ok') {
+      failure(sent, { kind: 'remove', lineId: line.rentalLineId });
+      return;
+    }
     dispatch({ lineId: line.rentalLineId, event: { kind: 'removed' } });
     if (line.recipientId !== null) setSigning((all) => ({ ...all, [line.recipientId ?? '']: unsigned }));
     setRemovedNote(t('gp.counter.removed', { unit: unitName(line) }));
   }
 
+  async function record(line: ActionLine, answers: Readonly<Record<string, 'packed' | 'missing'>>): Promise<void> {
+    const items = requiredFor(line).map((item) => ({ name: item, answer: answers[item] ?? ('packed' as const) }));
+    const sent = await send(line.rentalLineId, commandKey.record(items), (options, at) => commands.handover.recordAccessories({ ...base, rental_line_id: line.rentalLineId, items, occurred_at: at }, options));
+    if (sent.kind === 'ok') dispatch({ lineId: line.rentalLineId, event: { kind: 'recorded' } });
+    else failure(sent, { kind: 'record', lineId: line.rentalLineId });
+  }
+
   async function answer(line: ActionLine, name: string, value: 'packed' | 'missing'): Promise<void> {
-    const required = requiredFor(line);
     const next = { ...lineOf(line.rentalLineId).answers, [name]: value };
     dispatch({ lineId: line.rentalLineId, event: { kind: 'answered', name, answer: value } });
-    if (!required.every((item) => next[item] !== undefined)) return;
-    const sent = toSent(await commands.handover.recordAccessories({ ...base, rental_line_id: line.rentalLineId, items: required.map((item) => ({ name: item, answer: next[item] ?? 'packed' })), occurred_at: new Date().toISOString() }, online));
-    if (sent.kind === 'ok') dispatch({ lineId: line.rentalLineId, event: { kind: 'recorded' } });
+    setNotice(undefined);
+    if (!requiredFor(line).every((item) => next[item] !== undefined)) return;
+    await record(line, next);
   }
 
   async function waive(): Promise<void> {
     if (waiving === undefined) return;
-    const sent = toSent(await commands.handover.waive({ ...base, rental_line_id: waiving.lineId, item: waiving.name, reason: waiving.reason }, online));
-    if (sent.kind !== 'ok') return;
-    dispatch({ lineId: waiving.lineId, event: { kind: 'waived', name: waiving.name } });
+    const target = waiving;
+    setNotice(undefined);
+    const sent = await send(target.lineId, commandKey.waive(target.name, target.reason), (options) => commands.handover.waive({ ...base, rental_line_id: target.lineId, item: target.name, reason: target.reason }, options));
+    if (sent.kind !== 'ok') {
+      failure(sent, { kind: 'waive' });
+      return;
+    }
+    dispatch({ lineId: target.lineId, event: { kind: 'waived', name: target.name } });
     setWaiving(undefined);
+  }
+
+  function again(what: Again): void {
+    setNotice(undefined);
+    if (what.kind === 'scan') void scan(what.serial, what.manualReason);
+    else if (what.kind === 'waive') void waive();
+    else {
+      const line = lines.find((entry) => entry.rentalLineId === what.lineId);
+      if (line === undefined) return;
+      if (what.kind === 'remove') void removeScan(line);
+      else void record(line, lineOf(line.rentalLineId).answers);
+    }
   }
 
   async function addPhotos(line: ActionLine, files: FileList | null): Promise<void> {
@@ -160,27 +241,42 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
     return entry.method === 'typed' && entry.name.trim() !== '' && entry.confirmed;
   });
   const missingPhotos = open.reduce((total, line) => total + Math.max(0, requiredPhotos - storedFor(line)), 0);
-  const completeReason = offlineReason ?? (missingPhotos > 0 ? t('gp.handover.condMissing', { n: missingPhotos }) : !signaturesReady ? t('gp.counter.signFirst') : undefined);
+  // GP-016, RNT-09: the first acknowledgement of a rental accepts its terms. A line out, a handed-over line of this action or an acknowledgement made on this screen means the terms are already accepted.
+  const termsAccepted =
+    lines.some(handedOver) || (rental.data?.lines.some((line) => line.dispatchedAt !== null || line.status === 'out' || line.status === 'returned') ?? false) || Object.values(progress).some((line) => line.ack.kind === 'done');
+  const termsVersion = rental.data?.termsVersion ?? undefined;
+  const termsBlocked = !termsAccepted && termsVersion === undefined;
+  const completeReason =
+    offlineReason ?? (missingPhotos > 0 ? t('gp.handover.condMissing', { n: missingPhotos }) : termsBlocked ? t('gp.counter.termsUnknown') : !signaturesReady ? t('gp.counter.signFirst') : undefined);
   const ackLines = open.filter((line) => lineOf(line.rentalLineId).ack.kind !== 'done');
 
   async function complete(): Promise<void> {
     setCompleting(true);
+    let accepted = termsAccepted;
+    let stopped = false;
     for (const [key, group] of groups) {
       const entry = signingOf(key);
+      const signer = entry.name.trim();
       for (const line of group.lines) {
-        if (lineOf(line.rentalLineId).ack.kind === 'done') continue;
+        if (stopped || lineOf(line.rentalLineId).ack.kind === 'done') continue;
+        const acceptTerms = !accepted && entry.confirmed;
         dispatch({ lineId: line.rentalLineId, event: { kind: 'ack', state: { kind: 'saving' } } });
-        const sent = toSent(
-          await commands.handover.acknowledgeOnDevice({ ...base, rental_line_id: line.rentalLineId, signer_name: entry.name.trim(), typed_confirmation: true, accept_terms: true, occurred_at: new Date().toISOString() }, online),
+        const sent = await send(line.rentalLineId, commandKey.ack(signer, acceptTerms), (options, at) =>
+          commands.handover.acknowledgeOnDevice(
+            { ...base, rental_line_id: line.rentalLineId, signer_name: signer, typed_confirmation: true, ...(acceptTerms ? { accept_terms: true as const } : {}), occurred_at: at },
+            options,
+          ),
         );
+        if (sent.kind === 'ok') accepted = true;
+        if (sent.kind === 'failed') stopped = true;
         dispatch({
           lineId: line.rentalLineId,
-          event: { kind: 'ack', state: sent.kind === 'ok' ? { kind: 'done' } : sent.kind === 'rejected' ? { kind: 'rejected', problem: sent.problem } : { kind: 'idle' } },
+          event: { kind: 'ack', state: sent.kind === 'ok' ? { kind: 'done' } : sent.kind === 'rejected' ? { kind: 'rejected', problem: sent.problem } : sent.kind === 'failed' ? { kind: 'failed' } : { kind: 'idle' } },
         });
       }
     }
     setCompleting(false);
-    setStep(3);
+    if (!stopped) setStep(3);
   }
 
   const stepNames = [t('gp.counter.stepUnits'), t('gp.counter.stepProof'), t('gp.counter.stepReceipt')];
@@ -219,6 +315,22 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
               <p role="status" className="text-caption">
                 {removedNote}
               </p>
+            )}
+            {notice === undefined ? null : (
+              <div role="alert" className="flex flex-wrap items-center gap-2 text-body text-danger-subtle-foreground">
+                <p>{notice.text}</p>
+                {notice.again === undefined ? null : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (notice.again !== undefined) again(notice.again);
+                    }}
+                  >
+                    {t('gp.counter.retry')}
+                  </Button>
+                )}
+              </div>
             )}
           </section>
           <section aria-label={t('gp.counter.laptops')} className="flex flex-col gap-2">
@@ -313,14 +425,18 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
           )}
           {open.map((line) => {
             const items = detail.evidence
-              .filter((item) => item.rentalLineId === line.rentalLineId && item.step === 'handover')
+              .filter((item) => item.rentalLineId === line.rentalLineId && item.step === 'handover' && (item.status !== 'stored' || photosAfterScan([item], scanAtOf(line)) === 1))
               .map((item) => ({ id: item.id, alt: t('gp.counter.photoOf', { unit: unitName(line) }), status: item.status }));
             const busy = uploading[line.rentalLineId] ?? 0;
             return (
               <section key={line.id} aria-label={t('gp.counter.photosFor', { unit: unitName(line) })} className="flex flex-col gap-2 rounded-sm border border-border p-2">
                 <h2 className="text-label">{t('gp.counter.photosFor', { unit: unitName(line) })}</h2>
-                <EvidenceGrid items={items} required={requiredPhotos} />
+                <EvidenceGrid items={items} required={requiredPhotos} label={t('gp.counter.gridLabel', { unit: unitName(line) })} />
+                {staleFor(line) > 0 ? (
+                  <p className="text-caption text-muted-foreground">{t('gp.counter.photosStale', { count: staleFor(line) })}</p>
+                ) : null}
                 <Label htmlFor={`photo-${line.id}`}>{t('gp.counter.chooseFiles')}</Label>
+                {/* The accept list is a convenience. The browser only reports a MIME type, so the SDK checks that and the server decides what a stored photo is (EVD-010). */}
                 <input
                   id={`photo-${line.id}`}
                   type="file"
@@ -371,12 +487,19 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
                   }}
                 />
                 {entry.method === 'draw' ? <p className="text-caption text-muted-foreground">{t('gp.counter.drawnNeedsUpload')}</p> : null}
-                <p className="text-caption text-muted-foreground">{t('gp.counter.termsLine')}</p>
+                <TermsLine version={termsVersion} accepts={!termsAccepted} rental={rental.data} lineCount={group.lines.length} />
               </section>
             );
           })}
           {open.flatMap((line) => {
             const ack = lineOf(line.rentalLineId).ack;
+            if (ack.kind === 'failed') {
+              return [
+                <p key={line.id} role="alert" className="text-body text-danger-subtle-foreground">
+                  {`${t('gp.counter.receiveFailed', { unit: unitName(line) })} ${t('gp.counter.sendFailed')}`}
+                </p>,
+              ];
+            }
             return ack.kind === 'rejected'
               ? [
                   <p key={line.id} role="alert" className="text-body text-danger-subtle-foreground">
@@ -414,6 +537,8 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
                         {t('gp.counter.review')}
                       </Button>
                     </>
+                  ) : ack.kind === 'failed' ? (
+                    <span role="alert">{`${t('gp.counter.receiveFailed', { unit: unitName(line) })} ${t('gp.counter.sendFailed')}`}</span>
                   ) : handedOver(line) || ack.kind === 'done' ? (
                     <span>{t('gp.counter.handedOver')}</span>
                   ) : null}
@@ -473,6 +598,56 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
           )}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+const noTemplateValues = { org_name: '', customer_name: '', start_on: '', end_on: '', deposit: '', line_count: '' } as const;
+
+// GP-016, RNT-09: the terms version is on screen beside every acknowledgement, with the text one tap away. The text is the platform template filled from the rental; the contract shows the final figures.
+function TermsLine({ version, accepts, rental, lineCount }: { readonly version: string | undefined; readonly accepts: boolean; readonly rental: RentalDetail | undefined; readonly lineCount: number }) {
+  const t = useT();
+  if (version === undefined) return null;
+  const template = termsTemplateFor(version);
+  const deposit = rental?.lines.reduce<number | undefined>((total, line) => (line.expectedDepositPaise === null || total === undefined ? undefined : total + line.expectedDepositPaise), 0);
+  const values = {
+    ...noTemplateValues,
+    org_name: t('gp.counter.termsLessor'),
+    customer_name: rental?.customerName ?? '',
+    start_on: rental?.startOn ?? '',
+    end_on: rental?.endOn ?? '',
+    deposit: deposit === undefined ? '' : `Rs ${paiseToRupees(deposit)}`,
+    line_count: String(rental?.lines.length ?? lineCount),
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-caption text-muted-foreground">{t('gp.ack.terms', { version })}</p>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant="link" size="sm">
+              {t('gp.ack.readTerms')}
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('gp.counter.termsDialogTitle', { version })}</DialogTitle>
+              <DialogDescription>{template === undefined ? t('gp.counter.termsUnavailable') : template.title}</DialogDescription>
+            </DialogHeader>
+            {template === undefined ? null : (
+              <div className="flex max-h-96 flex-col gap-2 overflow-y-auto">
+                {template.clauses.map((clause) => (
+                  <section key={clause.heading}>
+                    <h3 className="text-label">{clause.heading}</h3>
+                    <p className="text-body">{fillTerms(clause.body, values)}</p>
+                  </section>
+                ))}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      </div>
+      {accepts ? <p className="text-caption text-muted-foreground">{t('gp.counter.termsLine')}</p> : null}
     </div>
   );
 }

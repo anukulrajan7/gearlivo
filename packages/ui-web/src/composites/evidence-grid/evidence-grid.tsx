@@ -18,6 +18,8 @@ export interface EvidenceItem {
 
 export interface EvidenceGridProps {
   items: readonly EvidenceItem[];
+  // Names the landmark when a screen shows more than one grid (axe landmark-unique); defaults to "Photos".
+  label?: string;
   required?: number;
   onRetake?: (id: string) => void;
   state?: ViewState;
@@ -27,12 +29,12 @@ export interface EvidenceGridProps {
 const FAILED = new Set(['integrity_failed', 'invalid_media', 'upload_expired']);
 
 // EVD, GP-013: only a `stored` item is proof, so only stored items are counted. Every other status shows its own badge and, when failed, a way to capture again.
-export function EvidenceGrid({ items, required, onRetake, state = 'ready', onRetry }: EvidenceGridProps) {
+export function EvidenceGrid({ items, label, required, onRetake, state = 'ready', onRetry }: EvidenceGridProps) {
   const t = useT();
   const stored = items.filter((item) => item.status === 'stored').length;
   return (
     <StateGate state={state} shape="card" rows={2} onRetry={onRetry}>
-      <section data-evidence-grid="" aria-label={t('gp.evidence.title')} className="flex flex-col gap-2">
+      <section data-evidence-grid="" aria-label={label ?? t('gp.evidence.title')} className="flex flex-col gap-2">
         <p role="status" aria-live="polite" className="text-label">
           {required === undefined ? t('gp.receipt.photos', { count: stored }) : t('gp.counter.photoCount', { count: stored, required })}
         </p>

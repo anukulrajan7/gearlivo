@@ -158,7 +158,7 @@ streams:
     auto_subscribe: true
     queries:
       - |
-        SELECT id, org_id, customer_id, status, rate_basis, start_on, end_on, row_version, created_by, created_at, updated_at
+        SELECT id, org_id, customer_id, status, rate_basis, start_on, end_on, terms_version, row_version, created_by, created_at, updated_at
           FROM rental.rental
          WHERE org_id = auth.parameter('org_id')
            AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
@@ -178,7 +178,7 @@ streams:
     auto_subscribe: true
     queries:
       - |
-        SELECT id, org_id, status, start_on, end_on, row_version, created_at, updated_at
+        SELECT id, org_id, status, start_on, end_on, terms_version, row_version, created_at, updated_at
           FROM rental.rental
          WHERE org_id = auth.parameter('org_id')
            AND auth.parameter('role') = 'warehouse'

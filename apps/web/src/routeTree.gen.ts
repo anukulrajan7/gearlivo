@@ -19,16 +19,16 @@ import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as WorkspaceNewRouteImport } from './routes/workspace/new'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets/new'
-import { Route as AppInspectionAssetIdRouteImport } from './routes/_app/inspection/$assetId'
 import { Route as AppSettingsApprovalsRouteImport } from './routes/_app/settings/approvals'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
+import { Route as AppActionsActionIdHandoverRouteImport } from './routes/_app/actions/$actionId/handover'
+import { Route as AppActionsActionIdReturnRouteImport } from './routes/_app/actions/$actionId/return'
 import { Route as AppAssetsAssetIdIndexRouteImport } from './routes/_app/assets/$assetId/index'
 import { Route as AppAssetsAssetIdEditRouteImport } from './routes/_app/assets/$assetId/edit'
+import { Route as AppAssetsAssetIdInspectionRouteImport } from './routes/_app/assets/$assetId/inspection'
 import { Route as AppAssetsModelsIndexRouteImport } from './routes/_app/assets/models/index'
 import { Route as AppAssetsModelsModelIdRouteImport } from './routes/_app/assets/models/$modelId'
 import { Route as AppAssetsModelsNewRouteImport } from './routes/_app/assets/models/new'
-import { Route as AppCounterActionIdHandoverRouteImport } from './routes/_app/counter/$actionId/handover'
-import { Route as AppCounterActionIdReturnRouteImport } from './routes/_app/counter/$actionId/return'
 import { Route as AppSettingsTeamIndexRouteImport } from './routes/_app/settings/team/index'
 import { Route as AppSettingsTeamMemberIdRouteImport } from './routes/_app/settings/team/$memberId'
 
@@ -81,11 +81,6 @@ const AppAssetsNewRoute = AppAssetsNewRouteImport.update({
   path: '/assets/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppInspectionAssetIdRoute = AppInspectionAssetIdRouteImport.update({
-  id: '/inspection/$assetId',
-  path: '/inspection/$assetId',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppSettingsApprovalsRoute = AppSettingsApprovalsRouteImport.update({
   id: '/settings/approvals',
   path: '/settings/approvals',
@@ -96,6 +91,18 @@ const AppSettingsGeneralRoute = AppSettingsGeneralRouteImport.update({
   path: '/settings/general',
   getParentRoute: () => AppRoute,
 } as any)
+const AppActionsActionIdHandoverRoute =
+  AppActionsActionIdHandoverRouteImport.update({
+    id: '/actions/$actionId/handover',
+    path: '/actions/$actionId/handover',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppActionsActionIdReturnRoute =
+  AppActionsActionIdReturnRouteImport.update({
+    id: '/actions/$actionId/return',
+    path: '/actions/$actionId/return',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppAssetsAssetIdIndexRoute = AppAssetsAssetIdIndexRouteImport.update({
   id: '/assets/$assetId/',
   path: '/assets/$assetId/',
@@ -106,6 +113,12 @@ const AppAssetsAssetIdEditRoute = AppAssetsAssetIdEditRouteImport.update({
   path: '/assets/$assetId/edit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAssetsAssetIdInspectionRoute =
+  AppAssetsAssetIdInspectionRouteImport.update({
+    id: '/assets/$assetId/inspection',
+    path: '/assets/$assetId/inspection',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppAssetsModelsIndexRoute = AppAssetsModelsIndexRouteImport.update({
   id: '/assets/models/',
   path: '/assets/models/',
@@ -121,18 +134,6 @@ const AppAssetsModelsNewRoute = AppAssetsModelsNewRouteImport.update({
   path: '/assets/models/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppCounterActionIdHandoverRoute =
-  AppCounterActionIdHandoverRouteImport.update({
-    id: '/counter/$actionId/handover',
-    path: '/counter/$actionId/handover',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppCounterActionIdReturnRoute =
-  AppCounterActionIdReturnRouteImport.update({
-    id: '/counter/$actionId/return',
-    path: '/counter/$actionId/return',
-    getParentRoute: () => AppRoute,
-  } as any)
 const AppSettingsTeamIndexRoute = AppSettingsTeamIndexRouteImport.update({
   id: '/settings/team/',
   path: '/settings/team/',
@@ -153,15 +154,15 @@ export interface FileRoutesByFullPath {
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
   '/assets/new': typeof AppAssetsNewRoute
-  '/inspection/$assetId': typeof AppInspectionAssetIdRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/assets/': typeof AppAssetsIndexRoute
+  '/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
+  '/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
   '/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
+  '/assets/$assetId/inspection': typeof AppAssetsAssetIdInspectionRoute
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/assets/models/new': typeof AppAssetsModelsNewRoute
-  '/counter/$actionId/handover': typeof AppCounterActionIdHandoverRoute
-  '/counter/$actionId/return': typeof AppCounterActionIdReturnRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
   '/assets/models/': typeof AppAssetsModelsIndexRoute
@@ -176,15 +177,15 @@ export interface FileRoutesByTo {
   '/workspace/new': typeof WorkspaceNewRoute
   '/': typeof AppIndexRoute
   '/assets/new': typeof AppAssetsNewRoute
-  '/inspection/$assetId': typeof AppInspectionAssetIdRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
   '/assets': typeof AppAssetsIndexRoute
+  '/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
+  '/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
   '/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
+  '/assets/$assetId/inspection': typeof AppAssetsAssetIdInspectionRoute
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/assets/models/new': typeof AppAssetsModelsNewRoute
-  '/counter/$actionId/handover': typeof AppCounterActionIdHandoverRoute
-  '/counter/$actionId/return': typeof AppCounterActionIdReturnRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/assets/$assetId': typeof AppAssetsAssetIdIndexRoute
   '/assets/models': typeof AppAssetsModelsIndexRoute
@@ -201,15 +202,15 @@ export interface FileRoutesById {
   '/workspace/new': typeof WorkspaceNewRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
-  '/_app/inspection/$assetId': typeof AppInspectionAssetIdRoute
   '/_app/settings/approvals': typeof AppSettingsApprovalsRoute
   '/_app/settings/general': typeof AppSettingsGeneralRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
+  '/_app/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
+  '/_app/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
   '/_app/assets/$assetId/edit': typeof AppAssetsAssetIdEditRoute
+  '/_app/assets/$assetId/inspection': typeof AppAssetsAssetIdInspectionRoute
   '/_app/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/_app/assets/models/new': typeof AppAssetsModelsNewRoute
-  '/_app/counter/$actionId/handover': typeof AppCounterActionIdHandoverRoute
-  '/_app/counter/$actionId/return': typeof AppCounterActionIdReturnRoute
   '/_app/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/_app/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
   '/_app/assets/models/': typeof AppAssetsModelsIndexRoute
@@ -226,15 +227,15 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/workspace/new'
     | '/assets/new'
-    | '/inspection/$assetId'
     | '/settings/approvals'
     | '/settings/general'
     | '/assets/'
+    | '/actions/$actionId/handover'
+    | '/actions/$actionId/return'
     | '/assets/$assetId/edit'
+    | '/assets/$assetId/inspection'
     | '/assets/models/$modelId'
     | '/assets/models/new'
-    | '/counter/$actionId/handover'
-    | '/counter/$actionId/return'
     | '/settings/team/$memberId'
     | '/assets/$assetId/'
     | '/assets/models/'
@@ -249,15 +250,15 @@ export interface FileRouteTypes {
     | '/workspace/new'
     | '/'
     | '/assets/new'
-    | '/inspection/$assetId'
     | '/settings/approvals'
     | '/settings/general'
     | '/assets'
+    | '/actions/$actionId/handover'
+    | '/actions/$actionId/return'
     | '/assets/$assetId/edit'
+    | '/assets/$assetId/inspection'
     | '/assets/models/$modelId'
     | '/assets/models/new'
-    | '/counter/$actionId/handover'
-    | '/counter/$actionId/return'
     | '/settings/team/$memberId'
     | '/assets/$assetId'
     | '/assets/models'
@@ -273,15 +274,15 @@ export interface FileRouteTypes {
     | '/workspace/new'
     | '/_app/'
     | '/_app/assets/new'
-    | '/_app/inspection/$assetId'
     | '/_app/settings/approvals'
     | '/_app/settings/general'
     | '/_app/assets/'
+    | '/_app/actions/$actionId/handover'
+    | '/_app/actions/$actionId/return'
     | '/_app/assets/$assetId/edit'
+    | '/_app/assets/$assetId/inspection'
     | '/_app/assets/models/$modelId'
     | '/_app/assets/models/new'
-    | '/_app/counter/$actionId/handover'
-    | '/_app/counter/$actionId/return'
     | '/_app/settings/team/$memberId'
     | '/_app/assets/$assetId/'
     | '/_app/assets/models/'
@@ -368,13 +369,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssetsNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/inspection/$assetId': {
-      id: '/_app/inspection/$assetId'
-      path: '/inspection/$assetId'
-      fullPath: '/inspection/$assetId'
-      preLoaderRoute: typeof AppInspectionAssetIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/settings/approvals': {
       id: '/_app/settings/approvals'
       path: '/settings/approvals'
@@ -389,6 +383,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsGeneralRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/actions/$actionId/handover': {
+      id: '/_app/actions/$actionId/handover'
+      path: '/actions/$actionId/handover'
+      fullPath: '/actions/$actionId/handover'
+      preLoaderRoute: typeof AppActionsActionIdHandoverRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/actions/$actionId/return': {
+      id: '/_app/actions/$actionId/return'
+      path: '/actions/$actionId/return'
+      fullPath: '/actions/$actionId/return'
+      preLoaderRoute: typeof AppActionsActionIdReturnRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/assets/$assetId/': {
       id: '/_app/assets/$assetId/'
       path: '/assets/$assetId'
@@ -401,6 +409,13 @@ declare module '@tanstack/react-router' {
       path: '/assets/$assetId/edit'
       fullPath: '/assets/$assetId/edit'
       preLoaderRoute: typeof AppAssetsAssetIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assets/$assetId/inspection': {
+      id: '/_app/assets/$assetId/inspection'
+      path: '/assets/$assetId/inspection'
+      fullPath: '/assets/$assetId/inspection'
+      preLoaderRoute: typeof AppAssetsAssetIdInspectionRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/assets/models/': {
@@ -422,20 +437,6 @@ declare module '@tanstack/react-router' {
       path: '/assets/models/new'
       fullPath: '/assets/models/new'
       preLoaderRoute: typeof AppAssetsModelsNewRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/counter/$actionId/handover': {
-      id: '/_app/counter/$actionId/handover'
-      path: '/counter/$actionId/handover'
-      fullPath: '/counter/$actionId/handover'
-      preLoaderRoute: typeof AppCounterActionIdHandoverRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/counter/$actionId/return': {
-      id: '/_app/counter/$actionId/return'
-      path: '/counter/$actionId/return'
-      fullPath: '/counter/$actionId/return'
-      preLoaderRoute: typeof AppCounterActionIdReturnRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/team/': {
@@ -460,15 +461,15 @@ interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
-  AppInspectionAssetIdRoute: typeof AppInspectionAssetIdRoute
   AppSettingsApprovalsRoute: typeof AppSettingsApprovalsRoute
   AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
+  AppActionsActionIdHandoverRoute: typeof AppActionsActionIdHandoverRoute
+  AppActionsActionIdReturnRoute: typeof AppActionsActionIdReturnRoute
   AppAssetsAssetIdEditRoute: typeof AppAssetsAssetIdEditRoute
+  AppAssetsAssetIdInspectionRoute: typeof AppAssetsAssetIdInspectionRoute
   AppAssetsModelsModelIdRoute: typeof AppAssetsModelsModelIdRoute
   AppAssetsModelsNewRoute: typeof AppAssetsModelsNewRoute
-  AppCounterActionIdHandoverRoute: typeof AppCounterActionIdHandoverRoute
-  AppCounterActionIdReturnRoute: typeof AppCounterActionIdReturnRoute
   AppSettingsTeamMemberIdRoute: typeof AppSettingsTeamMemberIdRoute
   AppAssetsAssetIdIndexRoute: typeof AppAssetsAssetIdIndexRoute
   AppAssetsModelsIndexRoute: typeof AppAssetsModelsIndexRoute
@@ -480,15 +481,15 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
-  AppInspectionAssetIdRoute: AppInspectionAssetIdRoute,
   AppSettingsApprovalsRoute: AppSettingsApprovalsRoute,
   AppSettingsGeneralRoute: AppSettingsGeneralRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
+  AppActionsActionIdHandoverRoute: AppActionsActionIdHandoverRoute,
+  AppActionsActionIdReturnRoute: AppActionsActionIdReturnRoute,
   AppAssetsAssetIdEditRoute: AppAssetsAssetIdEditRoute,
+  AppAssetsAssetIdInspectionRoute: AppAssetsAssetIdInspectionRoute,
   AppAssetsModelsModelIdRoute: AppAssetsModelsModelIdRoute,
   AppAssetsModelsNewRoute: AppAssetsModelsNewRoute,
-  AppCounterActionIdHandoverRoute: AppCounterActionIdHandoverRoute,
-  AppCounterActionIdReturnRoute: AppCounterActionIdReturnRoute,
   AppSettingsTeamMemberIdRoute: AppSettingsTeamMemberIdRoute,
   AppAssetsAssetIdIndexRoute: AppAssetsAssetIdIndexRoute,
   AppAssetsModelsIndexRoute: AppAssetsModelsIndexRoute,

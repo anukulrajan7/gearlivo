@@ -97,6 +97,7 @@ export { selectInspection, selectReturnLine } from './selectors/return-line.sele
 export type { InspectionView, ReturnLine, ReturnScanState } from './selectors/return-line.selector.ts';
 export { selectProposals } from './selectors/proposal.selector.ts';
 export type { ProposalItem } from './selectors/proposal.selector.ts';
+export { fillTerms, termsTemplateFor } from '@gearlivo/domain';
 export { DUE_SOON_DAYS, lineDueState, orgToday, rentalStatusLabelKey, selectDueList, selectRentalDetail, selectRentalLines, selectRentalList, toRentalLine, toRentalListItem } from './selectors/rental.selector.ts';
 export type { DueLine, DueList, LineDueState, RentalDetail, RentalLine, RentalListItem } from './selectors/rental.selector.ts';
 // --- counter (S2-T18) ---

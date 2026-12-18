@@ -908,6 +908,9 @@ importers:
       '@gearlivo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@gearlivo/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@gearlivo/web':
         specifier: workspace:*
         version: link:../../apps/web

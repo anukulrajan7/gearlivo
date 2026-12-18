@@ -3,7 +3,7 @@ import { requireCanSee } from '../../../../app/guards.ts';
 import { ReturnFlow } from '../../../../app/counter/return-flow.tsx';
 
 // GP-S14: the counter return, for a COLLECT or RETURN in executing.
-export const Route = createFileRoute('/_app/counter/$actionId/return')({
+export const Route = createFileRoute('/_app/actions/$actionId/return')({
   beforeLoad: ({ context }) => {
     requireCanSee(context, 'return.scanIn');
   },

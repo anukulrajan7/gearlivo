@@ -4,6 +4,8 @@ import { createSlice2Commands } from '../../src/core/commands/slice2-commands.ts
 import { createEvidenceUploader } from '../../src/core/evidence/upload.ts';
 import type { EvidenceFile } from '../../src/core/evidence/upload.ts';
 import { selectLineAccessories } from '../../src/core/selectors/counter.selector.ts';
+import { selectRentalDetail } from '../../src/core/selectors/rental.selector.ts';
+import { selectInspection } from '../../src/core/selectors/return-line.selector.ts';
 import { batchSynced, createHarness } from '../support/harness.ts';
 
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -110,5 +112,17 @@ describe('EVD-031: the web photo upload', () => {
     const { uploader } = uploaderWith(h, () => true);
     expect(await uploader.upload(pngFile(), target)).toEqual({ kind: 'needs-connection' });
     expect(h.http.requests).toEqual([]);
+  });
+});
+
+describe('counter reads (GP-016, SA-019)', () => {
+  it('GP-016, RNT-09: the rental detail carries the pinned terms version, or null on a draft', () => {
+    expect(selectRentalDetail([{ id: 'r', status: 'reserved', terms_version: 'terms-2026-12' }], [])?.termsVersion).toBe('terms-2026-12');
+    expect(selectRentalDetail([{ id: 'r', status: 'draft', terms_version: null }], [])?.termsVersion).toBeNull();
+  });
+
+  it('SA-019: the inspection view carries the row version of the newest INSPECT for action.start', () => {
+    const view = selectInspection([{ id: 'u1', state: 'inspection' }], [{ id: 'act', state: 'assigned', row_version: 4 }], [], 'u1');
+    expect(view).toMatchObject({ actionId: 'act', actionState: 'assigned', actionRowVersion: 4 });
   });
 });

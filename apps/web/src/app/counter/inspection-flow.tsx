@@ -4,11 +4,11 @@ import type { Problem } from '@gearlivo/contracts';
 import { Button, DisabledReason, EvidenceGrid, InspectionChecklist, Label, LoadingSkeleton, StateBadge, inspectionCheckKeys, useT } from '@gearlivo/ui-web';
 import type { CheckResult, InspectionCheckKey, InspectionFindingType, InspectionGrade } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { NotAvailable } from '../not-available.tsx';
 import { assetGroup } from '../state-groups.ts';
 import { PageHeader, useHomeCrumb } from '../page-header.tsx';
-import { online, problemText, textOf, toSent, useConnected } from './counter-common.tsx';
+import { online, problemText, retryOptions, textOf, toSent, useConnected } from './counter-common.tsx';
 
 const unknownState = 'unknown';
 
@@ -57,6 +57,7 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
   const [blockers, setBlockers] = useState<readonly BlockerLine[]>([]);
   const [markError, setMarkError] = useState<string | undefined>(undefined);
   const [uploadError, setUploadError] = useState<string | undefined>(undefined);
+  const attempts = useRef<{ propose?: { readonly id: string; readonly dueAt: string }; proposed?: { readonly id: string; readonly version: number }; start?: { readonly id: string } }>({});
 
   if (inspection.loading || asset.loading) return <LoadingSkeleton shape="line" count={4} />;
   const view = inspection.data;
@@ -74,17 +75,51 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
   const unitLabel = unit.businessId;
   const waitingForInspection = view.assetState === 'inspection';
 
+  // SA-019, SA-070: an INSPECT that already exists (assigned or approved) is only started, with the row version the replica holds. Otherwise one is proposed, then started.
+  // CMD-010: an attempt that got no answer keeps its command_id (and the proposed payload), so the retry is the same request.
+  async function startAction(id: string, version: number): Promise<string | undefined> {
+    const prior = attempts.current.start;
+    const started = await start.submit({ action_id: id, expected_version: version }, retryOptions(prior?.id));
+    if (started.kind === 'committed') {
+      attempts.current = {};
+      return id;
+    }
+    if (started.kind === 'rejected') {
+      attempts.current = {};
+      setFailure(problemText(t, started.problem));
+      return undefined;
+    }
+    if ('commandId' in started) attempts.current.start = { id: started.commandId };
+    return undefined;
+  }
+
   async function ensureAction(): Promise<string | undefined> {
     if (view?.actionId !== undefined && view.actionState === 'executing') return view.actionId;
+    if (view?.actionId !== undefined && (view.actionState === 'assigned' || view.actionState === 'approved') && view.actionRowVersion !== undefined) {
+      return startAction(view.actionId, view.actionRowVersion);
+    }
     const userId = session.userId;
     if (userId === undefined) return undefined;
-    const proposed = await propose.submit({ type: 'INSPECT', asset_id: assetId, reason_code: 'post_return', assignee_id: userId, due_at: new Date(Date.now() + 3_600_000).toISOString() }, online);
-    if (proposed.kind !== 'committed') return undefined;
-    const id = textOf(proposed.result ?? {}, 'action_id');
-    const version = proposed.result?.['row_version'];
-    if (id === undefined || typeof version !== 'number') return undefined;
-    const started = await start.submit({ action_id: id, expected_version: version }, online);
-    return started.kind === 'committed' ? id : undefined;
+    if (attempts.current.proposed === undefined) {
+      const prior = attempts.current.propose;
+      const dueAt = prior?.dueAt ?? new Date(Date.now() + 3_600_000).toISOString();
+      const proposed = await propose.submit({ type: 'INSPECT', asset_id: assetId, reason_code: 'post_return', assignee_id: userId, due_at: dueAt }, retryOptions(prior?.id));
+      if (proposed.kind === 'rejected') {
+        attempts.current = {};
+        setFailure(problemText(t, proposed.problem));
+        return undefined;
+      }
+      if (proposed.kind !== 'committed') {
+        if ('commandId' in proposed) attempts.current.propose = { id: proposed.commandId, dueAt };
+        return undefined;
+      }
+      const id = textOf(proposed.result ?? {}, 'action_id');
+      const version = proposed.result?.['row_version'];
+      if (id === undefined || typeof version !== 'number') return undefined;
+      attempts.current = { proposed: { id, version } };
+    }
+    const { id, version } = attempts.current.proposed ?? { id: '', version: 0 };
+    return startAction(id, version);
   }
 
   async function save(): Promise<void> {
@@ -94,7 +129,7 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
     const actionId = await ensureAction();
     if (actionId === undefined) {
       setSaving(false);
-      setFailure(t('gp.inspect.startFailed'));
+      setFailure((current) => current ?? t('gp.inspect.startFailed'));
       return;
     }
     const sent = toSent(
@@ -171,7 +206,7 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
             />
             {answered && !passed ? <p className="text-body">{t('gp.inspect.failedHold')}</p> : null}
           </section>
-          <section aria-label={t('gp.evidence.title')} className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2">
             {uploadError === undefined ? null : (
               <p role="alert" className="text-body text-danger-subtle-foreground">
                 {uploadError}
@@ -179,6 +214,7 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
             )}
             <EvidenceGrid items={photos.data.map((item) => ({ id: item.id, alt: t('gp.counter.photoOf', { unit: unitLabel }), status: item.status }))} />
             <Label htmlFor="inspection-photos">{t('gp.counter.chooseFiles')}</Label>
+            {/* The accept list is a convenience. The browser only reports a MIME type, so the SDK checks that and the server decides what a stored photo is (EVD-010). */}
             <input
               id="inspection-photos"
               type="file"
@@ -190,7 +226,7 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
                 event.target.value = '';
               }}
             />
-          </section>
+          </div>
         </div>
       ) : null}
       {failure === undefined ? null : (
@@ -254,7 +290,7 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
         ) : null}
         {nextAsset === undefined ? null : (
           <Button asChild variant="outline">
-            <Link to="/inspection/$assetId" params={{ assetId: nextAsset }} search={{ queue: queue.join(',') }}>
+            <Link to="/assets/$assetId/inspection" params={{ assetId: nextAsset }} search={{ queue: queue.join(',') }}>
               {t('gp.inspect.next')}
             </Link>
           </Button>

@@ -231,5 +231,14 @@
   "gp.inspect.blockerFinding": "{count, plural, one {# undecided finding} other {# undecided findings}}",
   "gp.inspect.blockerService": "{count, plural, one {# open repair or replacement} other {# open repairs or replacements}}",
   "gp.inspect.pager": "Laptop {n} of {total}",
-  "gp.inspect.next": "Next"
+  "gp.inspect.next": "Next",
+  "gp.counter.sendFailed": "Not sent. The connection dropped before the server answered. Try again; the same request is reused, so nothing is saved twice.",
+  "gp.counter.retry": "Try again",
+  "gp.counter.gridLabel": "Photo status for {unit}",
+  "gp.counter.termsUnknown": "The terms version has not loaded yet.",
+  "gp.counter.termsDialogTitle": "Rental terms {version}",
+  "gp.counter.receiveFailed": "{unit} · Not saved: the connection dropped. Try again.",
+  "gp.counter.termsUnavailable": "The text of this version is not on this screen. It is printed on the contract.",
+  "gp.counter.termsLessor": "The lessor",
+  "gp.counter.photosStale": "{count, plural, one {# earlier photo does not count} other {# earlier photos do not count}} because the unit was scanned again."
 }

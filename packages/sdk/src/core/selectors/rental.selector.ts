@@ -43,6 +43,8 @@ export interface RentalLine {
 }
 
 export interface RentalDetail extends RentalListItem {
+  // GP-016, RNT-09: the platform terms version pinned at reserve; null on a draft.
+  readonly termsVersion: string | null;
   readonly lines: readonly RentalLine[];
 }
 
@@ -112,7 +114,7 @@ export const selectRentalLines: (rows: readonly Row[]) => readonly RentalLine[] 
 
 export function selectRentalDetail(rental: readonly Row[], lines: readonly Row[]): RentalDetail | undefined {
   const row = rental[0];
-  return row ? { ...toRentalListItem(row), lines: lines.map(toRentalLine) } : undefined;
+  return row ? { ...toRentalListItem(row), termsVersion: textOrNull(row, 'terms_version'), lines: lines.map(toRentalLine) } : undefined;
 }
 
 export function orgToday(nowMs: number, timeZone: string | undefined): string {

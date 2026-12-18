@@ -1,4 +1,4 @@
-import { text, textOrNull } from '../rows.ts';
+import { num, text, textOrNull } from '../rows.ts';
 import type { QueueRow, Row } from '../sync-adapter.ts';
 import { accessoriesOf, payloadOf } from './handover-line.selector.ts';
 import type { PendingAccessory } from './handover-line.selector.ts';
@@ -51,6 +51,8 @@ export interface InspectionView {
   // The newest INSPECT action of the unit, if any.
   readonly actionId: string | undefined;
   readonly actionState: string | undefined;
+  // SA-019: `action.start` needs the version the replica holds.
+  readonly actionRowVersion: number | undefined;
   readonly recordQueued: boolean;
   readonly recordRejected: boolean;
   // inspection.markReady is online-only (CMD-005): it is never queued, so "available" on the replica is the only proof it happened.
@@ -70,6 +72,7 @@ export function selectInspection(assetRows: readonly Row[], actionRows: readonly
     assetState: state,
     actionId: newest ? text(newest, 'id') : undefined,
     actionState: newest ? text(newest, 'state') : undefined,
+    actionRowVersion: newest ? num(newest, 'row_version') : undefined,
     recordQueued: records.some((entry) => entry.status === 'queued'),
     recordRejected: records.some((entry) => entry.status === 'rejected') && !records.some((entry) => entry.status === 'queued'),
     available: state === 'available',

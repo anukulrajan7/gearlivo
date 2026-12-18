@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { TERMS_V1 } from '@gearlivo/domain';
 import { fileURLToPath } from 'node:url';
 import { seedCounterRental, seedReturnAction } from '../src/database.ts';
 import { expect, test } from '../src/fixtures.ts';
@@ -10,7 +11,7 @@ test('the counter golden path: handover (scan, accessories, photo, signature, ac
   const page = owner.page;
   const rental = await seedCounterRental(orgName, owner.email);
 
-  await page.goto(`/counter/${rental.actionId}/handover`);
+  await page.goto(`/actions/${rental.actionId}/handover`);
   await expect(page.getByRole('heading', { level: 1, name: 'Hand over to Northwind Tech' })).toBeVisible({ timeout: 60_000 });
 
   await page.getByRole('textbox', { name: 'Serial' }).fill('WRONG-1');
@@ -28,6 +29,8 @@ test('the counter golden path: handover (scan, accessories, photo, signature, ac
   await region.getByLabel('Choose photo files').setInputFiles(photo);
   await expect(region.getByRole('status').first()).toContainText('1 of 1 photos stored', { timeout: 90_000 });
 
+  await expect(page.getByText(`Terms version ${TERMS_V1.version}`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read the terms' })).toBeVisible();
   await page.getByRole('radio', { name: 'Type full name instead' }).check();
   await page.getByRole('textbox', { name: /Full name/ }).fill('Riya Sharma');
   await page.getByRole('checkbox', { name: 'I confirm this is my signature' }).check();
@@ -36,7 +39,7 @@ test('the counter golden path: handover (scan, accessories, photo, signature, ac
   await expect(page.getByText('The contract is being prepared.').or(page.getByRole('link', { name: /Download/ }))).toBeVisible();
 
   const returnAction = await seedReturnAction(rental);
-  await page.goto(`/counter/${returnAction}/return`);
+  await page.goto(`/actions/${returnAction}/return`);
   await expect(page.getByRole('heading', { level: 1, name: /Receive return from Northwind Tech/ })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('textbox', { name: 'Serial' }).fill(rental.serial);
   await page.getByRole('button', { name: 'Add' }).click();

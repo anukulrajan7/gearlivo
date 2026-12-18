@@ -1,3 +1,4 @@
+import { TERMS_V1 } from '@gearlivo/domain';
 import pg from 'pg';
 import { urls } from './config.ts';
 
@@ -79,8 +80,8 @@ export async function seedCounterRental(orgName: string, ownerEmail: string): Pr
     );
     const rentalId = await oneId(
       client,
-      `INSERT INTO rental.rental (org_id, customer_id, status, rate_basis, start_on, end_on, terms_version, created_by) VALUES ($1, $2, 'reserved', 'daily', '2029-01-01', '2029-01-05', 'platform-terms-e2e', $3) RETURNING id`,
-      [orgId, customerId, ownerId],
+      `INSERT INTO rental.rental (org_id, customer_id, status, rate_basis, start_on, end_on, terms_version, created_by) VALUES ($1, $2, 'reserved', 'daily', '2029-01-01', '2029-01-05', $3, $4) RETURNING id`,
+      [orgId, customerId, TERMS_V1.version, ownerId],
     );
     const assetId = await oneId(
       client,
