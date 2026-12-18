@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { DepositPendingAdjustments } from '@gearlivo/contracts';
+import type { DepositPendingAdjustments, PricePolicyList, PricingPreview, RentalDeposit } from '@gearlivo/contracts';
 import { canDo } from '../core/can.ts';
 import { createSlice2Commands } from '../core/commands/slice2-commands.ts';
 import type { Slice2Commands } from '../core/commands/slice2-commands.ts';
 import { actionEventsQuery, actionEvidenceQuery, actionLinesQuery, actionNotesQuery, actionQuery, assignedActionsQuery, evidenceForLineQuery, proposedActionsQuery } from '../core/queries/actions.sql.ts';
 import { orgBasicsQuery } from '../core/queries/team.sql.ts';
-import { assetStateQuery, dueLinesQuery, inspectionActionsQuery, rentalDetailQuery, rentalLineQuery, rentalLinesQuery, rentalListQuery } from '../core/queries/rentals.sql.ts';
+import { assetStateQuery, customerPickQuery, dueLinesQuery, inspectionActionsQuery, modelReservationsQuery, modelUnitsQuery, recipientPickQuery, rentalDetailQuery, rentalLineQuery, rentalLinesQuery, rentalListQuery } from '../core/queries/rentals.sql.ts';
 import type { RentalListFilters } from '../core/queries/rentals.sql.ts';
-import type { ContractDownload, ReadResult } from '../core/read/read-api.ts';
+import type { ContractDownload, PreviewOutcome, ReadResult } from '../core/read/read-api.ts';
 import { selectActionDetail, selectActionList } from '../core/selectors/action.selector.ts';
 import type { ActionDetail, ActionItem } from '../core/selectors/action.selector.ts';
 import { selectInspection, selectReturnLine } from '../core/selectors/return-line.selector.ts';
@@ -17,6 +17,8 @@ import type { HandoverLine } from '../core/selectors/handover-line.selector.ts';
 import { selectProposals } from '../core/selectors/proposal.selector.ts';
 import type { ProposalItem } from '../core/selectors/proposal.selector.ts';
 import { orgToday, selectDueList, selectRentalDetail, selectRentalList } from '../core/selectors/rental.selector.ts';
+import { selectBlockedRanges, selectCustomerOptions, selectEligibleUnits, selectRecipientOptions } from '../core/selectors/rental-wizard.selector.ts';
+import type { BlockedRange, DateRange, EligibleUnit, PickOption } from '../core/selectors/rental-wizard.selector.ts';
 import type { DueList, RentalDetail, RentalListItem } from '../core/selectors/rental.selector.ts';
 import { text } from '../core/rows.ts';
 import { useQuery, useSession } from './hooks.ts';
@@ -148,12 +150,13 @@ const refreshLeadMs = 30_000;
 
 // A read with no replica rows. It loads on mount and again when the connection returns or `refresh()` is called; an offline load reads `offline` (STD-WEB-09).
 // A rejected load is `unavailable`, never an unhandled rejection. With `expiry`, it reloads itself `refreshLeadMs` before the value expires while the hook is mounted.
-function useServerRead<T>(key: string, load: () => Promise<ReadResult<T>>, expiry?: (data: T) => number | undefined): ServerRead<T> {
+function useServerRead<T>(key: string, load: () => Promise<ReadResult<T>>, expiry?: (data: T) => number | undefined, enabled = true): ServerRead<T> {
   const { adapter, now } = useSdk();
   const connected = useSyncExternalStore(adapter.status().subscribe, () => adapter.status().getSnapshot().connected, () => adapter.status().getSnapshot().connected);
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{ readonly key: string; readonly result: ReadResult<T> } | undefined>(undefined);
   useEffect(() => {
+    if (!enabled) return undefined;
     let live = true;
     load().then(
       (result) => {
@@ -166,7 +169,7 @@ function useServerRead<T>(key: string, load: () => Promise<ReadResult<T>>, expir
     return () => {
       live = false;
     };
-  }, [key, connected, tick]);
+  }, [key, connected, tick, enabled]);
   const refresh = useCallback(() => {
     setTick((value) => value + 1);
   }, []);
@@ -179,7 +182,7 @@ function useServerRead<T>(key: string, load: () => Promise<ReadResult<T>>, expir
       clearTimeout(timer);
     };
   }, [expiresAt, refresh, now]);
-  return { result: current, loading: current === undefined, refresh, expiresAt };
+  return { result: current, loading: enabled && current === undefined, refresh, expiresAt };
 }
 
 export function usePendingDeposits(): ServerRead<DepositPendingAdjustments> {
@@ -210,4 +213,55 @@ export function useProposals(): Proposals {
   const adjustments = deposits.result?.kind === 'ok' ? deposits.result.data : undefined;
   const items = useMemo(() => selectProposals(adjustments, actions.data), [adjustments, actions.data]);
   return { items, loading: deposits.loading || actions.loading, deposits: deposits.result, refresh: deposits.refresh };
+}
+
+// --- rates (S2-T16) ---
+// RF-043, RF-063: the policy list is an online read; offline it reads `offline` and the screen says so (RF-S01).
+export function usePricePolicies(): ServerRead<PricePolicyList> {
+  const { reads } = useSdk();
+  return useServerRead('pricing.policies', () => reads.pricePolicies());
+}
+
+// GP-040, RF-007: the preview runs again whenever the inputs change, and not at all while they are incomplete (`undefined`).
+export function usePricingPreview(input: PricingPreview | undefined): ServerRead<PreviewOutcome> {
+  const { reads } = useSdk();
+  return useServerRead(`pricing.preview.${JSON.stringify(input ?? null)}`, () => (input === undefined ? Promise.resolve({ kind: 'unavailable' } as const) : reads.pricingPreview(input)), undefined, input !== undefined);
+}
+
+// --- rentals (S2-T16) ---
+// GP-S11, RF-043: the deposit balance is the ledger's number, read online each time the panel opens or a deposit command lands.
+export function useRentalDeposit(rentalId: string): ServerRead<RentalDeposit> {
+  const { reads } = useSdk();
+  return useServerRead(`deposit.${rentalId}`, () => reads.rentalDeposit(rentalId));
+}
+
+export function useCustomerOptions(): Loaded<readonly PickOption[]> {
+  return useQuery(customerPickQuery(), selectCustomerOptions);
+}
+
+export function useRecipientOptions(customerId: string | undefined): Loaded<readonly PickOption[]> {
+  const query = useMemo(() => recipientPickQuery(customerId ?? ''), [customerId]);
+  const result = useQuery(query, selectRecipientOptions);
+  return customerId === undefined ? { data: [], loading: false } : result;
+}
+
+export interface EligibleUnits {
+  readonly units: readonly EligibleUnit[];
+  readonly blocked: readonly BlockedRange[];
+  readonly loading: boolean;
+}
+
+// GP-S03, GP-039: units of one model free for the dates, from the replica. The server re-checks on reserve (GP-005).
+export function useEligibleUnits(modelId: string | undefined, range: DateRange | undefined): EligibleUnits {
+  const { now } = useSdk();
+  const units = useQuery(useMemo(() => modelUnitsQuery(modelId ?? ''), [modelId]));
+  const reservations = useQuery(useMemo(() => modelReservationsQuery(modelId ?? ''), [modelId]));
+  const org = useQuery(orgBasicsQuery());
+  const timeZone = text(org.data[0] ?? {}, 'timezone');
+  const today = orgToday(now(), timeZone);
+  const startOn = range?.startOn;
+  const endOn = range?.endOn;
+  const eligible = useMemo(() => (modelId === undefined ? [] : selectEligibleUnits(units.data, reservations.data, startOn === undefined || endOn === undefined ? undefined : { startOn, endOn })), [modelId, units.data, reservations.data, startOn, endOn]);
+  const blocked = useMemo(() => (modelId === undefined ? [] : selectBlockedRanges(units.data, reservations.data, today)), [modelId, units.data, reservations.data, today]);
+  return { units: eligible, blocked, loading: units.loading || reservations.loading };
 }

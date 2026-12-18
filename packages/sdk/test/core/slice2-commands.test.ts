@@ -79,7 +79,7 @@ describe('slice-2 command wrappers (CMD-005, CMD-010, GP-010)', () => {
   });
 
   it('CMT-004: every online-only or offline-capable slice-2 registry key has a wrapper, and nothing else is wrapped', () => {
-    const prefixes = ['rental.', 'handover.', 'deposit.', 'return.', 'inspection.'];
+    const prefixes = ['rental.', 'handover.', 'deposit.', 'return.', 'inspection.', 'pricePolicy.'];
     const expected = Object.entries(commandRegistry)
       .filter(([type, kind]) => (kind === 'online-only' || kind === 'offline-capable') && prefixes.some((prefix) => type.startsWith(prefix)))
       .map(([type]) => type)
@@ -134,5 +134,35 @@ describe('slice-2 command wrappers (CMD-005, CMD-010, GP-010)', () => {
     expect(readyWithFailure.kind).toBe('invalid');
     expect(h.http.requests).toEqual([]);
     expect(await h.adapter.queue.list()).toEqual([]);
+  });
+});
+
+// --- rates (S2-T16) ---
+describe('rates command wrappers (RF-001, RF-004, RF-054)', () => {
+  const create = { model_id: id(1), rate_basis: 'daily', rate_paise: 150_000, effective_from: '2026-12-20' } as const;
+
+  it('RF-054: pricePolicy.create and pricePolicy.supersede answer OFFLINE_REQUIRED offline and queue nothing', async () => {
+    const h = createHarness();
+    h.adapter.setStatus({ connected: false });
+    const cmds = createSlice2Commands(realClient(h));
+    const outcomes = await Promise.all([cmds.pricePolicy.create(create), cmds.pricePolicy.supersede({ policy_id: id(2), rate_paise: 170_000, effective_from: '2026-12-25' })]);
+    expect(outcomes.map((o) => o.kind)).toEqual(['OFFLINE_REQUIRED', 'OFFLINE_REQUIRED']);
+    expect(await h.adapter.queue.list()).toEqual([]);
+    expect(h.http.requests).toEqual([]);
+  });
+
+  it('RF-006: a rate of zero paise or a fractional paise value is refused before anything is sent', async () => {
+    const h = createHarness();
+    const cmds = createSlice2Commands(realClient(h));
+    expect((await cmds.pricePolicy.create({ ...create, rate_paise: 0 })).kind).toBe('invalid');
+    expect((await cmds.pricePolicy.create({ ...create, rate_paise: 100.5 })).kind).toBe('invalid');
+    expect(h.http.requests).toEqual([]);
+  });
+
+  it('RF-001: a valid pricePolicy.create is sent as one command of that type', async () => {
+    const h = createHarness({ script: [batchSynced({ policy_id: id(9), version: 1 })] });
+    const outcome = await createSlice2Commands(realClient(h)).pricePolicy.create(create);
+    expect(outcome.kind).toBe('committed');
+    expect((h.http.requests[0]?.body as { commands: { type: string }[] }).commands[0]?.type).toBe('pricePolicy.create');
   });
 });

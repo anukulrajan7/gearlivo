@@ -23,3 +23,8 @@ export { useActionAccessories, useAssetEvidence, useEvidenceUpload } from './cou
 export type { EvidenceUpload } from './counter-hooks.ts';
 // --- actions (S2-T17) ---
 export { useAssignableMembers, useOpenActions, useTargetActions } from './action-hooks.ts';
+// --- rates (S2-T16) ---
+export { usePricePolicies, usePricingPreview } from './slice2-hooks.ts';
+// --- rentals (S2-T16) ---
+export { useCustomerOptions, useEligibleUnits, useRecipientOptions, useRentalDeposit } from './slice2-hooks.ts';
+export type { EligibleUnits } from './slice2-hooks.ts';

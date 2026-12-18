@@ -12,6 +12,8 @@ import {
   handoverWaiveSchema,
   inspectionMarkReadySchema,
   inspectionRecordSchema,
+  pricePolicyCreateSchema,
+  pricePolicySupersedeSchema,
   rentalCancelApproveSchema,
   rentalCancelSchema,
   rentalCreateDraftSchema,
@@ -86,6 +88,11 @@ export function createSlice2Commands(client: Pick<CommandClient, 'submit'>) {
     inspection: {
       record: wrap('inspection.record', inspectionRecordSchema),
       markReady: wrap('inspection.markReady', inspectionMarkReadySchema),
+    },
+    // --- rates (S2-T16) ---
+    pricePolicy: {
+      create: wrap('pricePolicy.create', pricePolicyCreateSchema),
+      supersede: wrap('pricePolicy.supersede', pricePolicySupersedeSchema),
     },
   } as const;
 }

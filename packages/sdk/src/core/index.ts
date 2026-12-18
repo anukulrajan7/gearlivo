@@ -110,3 +110,9 @@ export type { EvidenceFile, EvidenceStep, EvidenceTarget, EvidenceUploadDeps, Ev
 export { openActionsQuery, targetActionsQuery } from './queries/actions.sql.ts';
 export { completionTarget, evidenceStepOf, groupActions, overdueDays, selectActionRows, selectActionSteps, selectAssignableMembers, toActionRow } from './selectors/action-screens.selector.ts';
 export type { ActionGroup, ActionGroupBy, ActionRow, ActionStepStatus, ActionStepView, AssignableMember, CompletionKind, CompletionTarget, DueGroupKey } from './selectors/action-screens.selector.ts';
+// --- rates (S2-T16) ---
+export type { PreviewOutcome } from './read/read-api.ts';
+// --- rentals (S2-T16) ---
+export { customerPickQuery, modelReservationsQuery, modelUnitsQuery, recipientPickQuery } from './queries/rentals.sql.ts';
+export { conflictsOf, priceChangeOf, proposalIdOf, selectBlockedRanges, selectCustomerOptions, selectEligibleUnits, selectRecipientOptions } from './selectors/rental-wizard.selector.ts';
+export type { BlockedRange, ConflictAlternative, DateRange, EligibleUnit, PickOption, ReservationConflictItem } from './selectors/rental-wizard.selector.ts';
