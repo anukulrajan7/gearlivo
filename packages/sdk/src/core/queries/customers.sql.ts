@@ -135,3 +135,13 @@ export function contactEventsQuery(ownerKind: string, ownerId: string): Query {
     params: [ownerKind, ownerId],
   };
 }
+
+// CUR-025: the devices a customer holds now, with the person who holds each (the recipient's verified display name).
+export function customerDevicesQuery(customerId: string): Query {
+  return {
+    sql: `SELECT l.id, l.rental_id, l.asset_id, l.end_on, a.business_id, a.serial, m.make, m.name AS model_name, rc.display_name AS recipient_name
+      FROM rental_line l JOIN rental r ON r.id = l.rental_id LEFT JOIN asset_unit a ON a.id = l.asset_id LEFT JOIN model m ON m.id = a.model_id LEFT JOIN recipient rc ON rc.id = l.recipient_id
+      WHERE r.customer_id = ? AND l.status = 'out' AND l.returned_at IS NULL ORDER BY l.end_on, l.id`,
+    params: [customerId],
+  };
+}

@@ -22,7 +22,7 @@ import { orgToday, selectDueList, selectRentalDetail, selectRentalList } from '.
 import { selectBlockedRanges, selectCustomerOptions, selectEligibleUnits, selectRecipientOptions } from '../core/selectors/rental-wizard.selector.ts';
 import type { BlockedRange, DateRange, EligibleUnit, PickOption } from '../core/selectors/rental-wizard.selector.ts';
 import type { DueList, RentalDetail, RentalListItem } from '../core/selectors/rental.selector.ts';
-import { contactEventsQuery, contactVersionsQuery, customerAddressesQuery, customerCountQuery, customerDetailQuery, customerDuplicatesQuery, customerListQuery, customerRecipientsQuery, recipientDetailQuery, recipientDevicesQuery } from '../core/queries/customers.sql.ts';
+import { contactEventsQuery, contactVersionsQuery, customerAddressesQuery, customerCountQuery, customerDevicesQuery, customerDetailQuery, customerDuplicatesQuery, customerListQuery, customerRecipientsQuery, recipientDetailQuery, recipientDevicesQuery } from '../core/queries/customers.sql.ts';
 import type { CustomerListFilters } from '../core/queries/customers.sql.ts';
 import { selectContactHistory, selectCustomerDetail, selectCustomerList, selectRecipientDetail, selectRecipientDevices, selectRecipients } from '../core/selectors/customer.selector.ts';
 import type { ContactHistory, CustomerDetail, CustomerListItem, RecipientDetail, RecipientDevice, RecipientItem } from '../core/selectors/customer.selector.ts';
@@ -364,4 +364,8 @@ export function useContactHistory(ownerKind: 'customer' | 'recipient', ownerId: 
   const events = useQuery(useMemo(() => contactEventsQuery(ownerKind, ownerId), [ownerKind, ownerId]));
   const data = useMemo(() => selectContactHistory(versions.data, events.data, new Date(now())), [versions.data, events.data, now]);
   return { data, loading: versions.loading || events.loading };
+}
+
+export function useCustomerDevices(customerId: string): Loaded<readonly RecipientDevice[]> {
+  return useQuery(useMemo(() => customerDevicesQuery(customerId), [customerId]), selectRecipientDevices);
 }

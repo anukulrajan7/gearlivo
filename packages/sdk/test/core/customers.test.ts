@@ -6,6 +6,7 @@ import {
   customerAddressesQuery,
   customerCountQuery,
   customerDetailQuery,
+  customerDevicesQuery,
   customerDuplicatesQuery,
   customerListQuery,
   customerRecipientsQuery,
@@ -13,7 +14,7 @@ import {
   recipientDevicesQuery,
 } from '../../src/core/queries/customers.sql.ts';
 import type { Query } from '../../src/core/queries/probe.sql.ts';
-import { selectContactHistory, selectCustomerDetail, selectCustomerList, selectRecipientDetail, selectRecipients } from '../../src/core/selectors/customer.selector.ts';
+import { selectContactHistory, selectCustomerDetail, selectCustomerList, selectRecipientDetail, selectRecipientDevices, selectRecipients } from '../../src/core/selectors/customer.selector.ts';
 import type { Row } from '../../src/core/sync-adapter.ts';
 
 const customerA = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -119,6 +120,7 @@ describe('customer detail, recipients and devices (CUR-025, CUR-012)', () => {
     expect(recipient).toMatchObject({ displayName: 'Meera S.', customerName: 'Acme Infra Pvt Ltd', devicesOut: 1, active: true, hasVerifiedContact: true });
     expect(selectRecipients(run(db, customerRecipientsQuery(customerA)))).toHaveLength(1);
     expect(run(db, recipientDevicesQuery(recipientA)).map((row) => row['business_id'])).toEqual(['GL-0001']);
+    expect(selectRecipientDevices(run(db, customerDevicesQuery(customerA)))).toMatchObject([{ businessId: 'GL-0001', recipientName: 'Meera S.', modelName: 'Dell Latitude' }]);
   });
 
   it('CUR-029: a warehouse row with only the display name, delivery address and status reads null elsewhere and does not break', () => {

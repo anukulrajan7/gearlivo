@@ -34,6 +34,7 @@ export {
   useContactHistory,
   useCustomer,
   useCustomerAbilities,
+  useCustomerDevices,
   useCustomerRecipients,
   useCustomers,
   useDuplicateCustomers,

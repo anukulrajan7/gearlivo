@@ -69,6 +69,7 @@ export interface RecipientDevice {
   readonly businessId: string | null;
   readonly serial: string | null;
   readonly modelName: string | null;
+  readonly recipientName: string | null;
   readonly endOn: string;
 }
 
@@ -202,6 +203,7 @@ export const selectRecipientDevices: (rows: readonly Row[]) => readonly Recipien
     businessId: textOrNull(row, 'business_id'),
     serial: textOrNull(row, 'serial'),
     modelName: [textOrNull(row, 'make'), textOrNull(row, 'model_name')].filter((part) => part !== null).join(' ') || null,
+    recipientName: textOrNull(row, 'recipient_name'),
     endOn: text(row, 'end_on') ?? '',
   })),
 );

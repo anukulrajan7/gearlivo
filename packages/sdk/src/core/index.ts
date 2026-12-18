@@ -124,6 +124,7 @@ export {
   contactVersionsQuery,
   customerAddressesQuery,
   customerCountQuery,
+  customerDevicesQuery,
   customerDetailQuery,
   customerDuplicatesQuery,
   customerListQuery,
@@ -157,3 +158,5 @@ export type {
   RecipientDevice,
   RecipientItem,
 } from './selectors/customer.selector.ts';
+// The customer rules the forms mirror (CUR-002, CUR-003, CUR-007, CUR-048); one source with the server.
+export { GST_STATES, OTP_MAX_RESENDS, gstinStateCode, isPin, legalNameKey, maskEmail, normalizeGstin, normalizePhone, resolveGstState } from '@gearlivo/domain';
