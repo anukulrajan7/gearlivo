@@ -4,7 +4,7 @@ import { noticeTopics } from '../src/notices/templates.ts';
 import type { Mail } from '../src/ports.ts';
 
 const orgId = '00000000-0000-4000-8000-0000000000a1';
-const payload = { to: 'billing@acme.test', orgName: 'Lapto Rentals', customerName: 'Acme Infra Pvt Ltd', rentalRef: 'R-1A2B3C4D', startOn: '2027-03-01', endOn: '2027-03-03', lineCount: 2 };
+const payload = { to: 'billing@acme.test', orgName: 'Lapto Rentals', customerName: 'Acme Infra Pvt Ltd', rentalRefInterim: 'R-1A2B3C4D', startOn: '2027-03-01', endOn: '2027-03-03', lineCount: 2 };
 
 function capture() {
   const sent: Mail[] = [];
@@ -62,6 +62,13 @@ describe('GP-034 notice templates', () => {
     const { sent, port } = capture();
     await expect(port.deliver({ orgId, id: 'r', topic: noticeTopics[0], payload: { ...payload, to: 'nope' }, idempotencyKey: 'k' })).rejects.toThrow();
     await expect(port.deliver({ orgId, id: 'r', topic: noticeTopics[1], payload: { ...payload, lineCount: 0 }, idempotencyKey: 'k' })).rejects.toThrow();
+    expect(sent).toHaveLength(0);
+  });
+
+  it('GP-034: a line break in orgName or customerName throws and sends nothing', async () => {
+    const { sent, port } = capture();
+    await expect(port.deliver({ orgId, id: 'r', topic: noticeTopics[0], payload: { ...payload, orgName: 'Lapto\r\nBcc: evil@x.test' }, idempotencyKey: 'k' })).rejects.toThrow();
+    await expect(port.deliver({ orgId, id: 'r', topic: noticeTopics[0], payload: { ...payload, customerName: 'Acme\nInfra' }, idempotencyKey: 'k' })).rejects.toThrow();
     expect(sent).toHaveLength(0);
   });
 });

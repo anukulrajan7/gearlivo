@@ -24,8 +24,13 @@ export interface OutboxEvent {
   idempotencyKey: string;
 }
 
+export interface OutboxAddOptions {
+  /** With 'ignore', a repeat of the same (org, topic, idempotencyKey) inserts nothing and add resolves false. */
+  onConflict?: 'ignore';
+}
+
 export interface Outbox {
-  add(event: OutboxEvent): Promise<void>;
+  add(event: OutboxEvent, options?: OutboxAddOptions): Promise<boolean>;
 }
 
 export interface BaseContext {

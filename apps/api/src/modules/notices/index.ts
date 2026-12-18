@@ -31,8 +31,8 @@ interface NoticeFacts {
 export const noticeTopic = (type: NoticeType): string => `notice.${type}.email`;
 
 // GP-034: one transactional email per (rental, type) to the customer's verified billing contact. Facts only: ids and display values, never money or a token.
-// The outbox key is deterministic, so a repeat call for the same rental and type inserts nothing (ON CONFLICT DO NOTHING).
-export async function enqueueNotice(tx: Tx, context: BaseContext, notice: { type: NoticeType; rentalId: string }): Promise<NoticeOutcome> {
+// The outbox key is deterministic, so a repeat call for the same rental and type inserts nothing (outbox.add with onConflict 'ignore').
+export async function enqueueNotice(tx: Tx, context: BaseContext, notice: { type: NoticeType; rentalId: string; commandType: string }): Promise<NoticeOutcome> {
   const { actor } = context;
   const { rows } = await tx.query<NoticeFacts>(
     `SELECT r.customer_id, r.start_on::text AS start_on, r.end_on::text AS end_on, c.email_enabled, c.opted_out_notice_types,
@@ -53,27 +53,24 @@ export async function enqueueNotice(tx: Tx, context: BaseContext, notice: { type
     to: contact.email,
     orgName: facts.org_name,
     customerName: contact.name,
-    rentalRef: rentalRef(notice.rentalId),
+    rentalRefInterim: rentalRefInterim(notice.rentalId),
     startOn: facts.start_on,
     endOn: facts.end_on,
     lineCount: facts.line_count,
   };
-  const inserted = await tx.query(
-    `INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key) VALUES ($1, $2, $3, $4, $5::jsonb, $6)
-     ON CONFLICT (org_id, topic, idempotency_key) DO NOTHING`,
-    [actor.orgId, context.commandId, actor.userId, noticeTopic(notice.type), JSON.stringify(payload), `notice:${notice.rentalId}:${notice.type}`],
-  );
-  return { queued: (inserted.rowCount ?? 0) > 0 };
+  const queued = await context.outbox.add({ topic: noticeTopic(notice.type), payload, idempotencyKey: `notice:${notice.rentalId}:${notice.type}` }, { onConflict: 'ignore' });
+  return { queued };
 }
 
-export function rentalRef(rentalId: string): string {
+// Interim: not the staff-visible rental ID. Switch to the rental business ID (GP-083, R-1042) when it lands (GP-OQ-28).
+export function rentalRefInterim(rentalId: string): string {
   return `R-${rentalId.slice(0, 8).toUpperCase()}`;
 }
 
-async function skip(tx: Tx, context: BaseContext, notice: { type: NoticeType; rentalId: string }, reason: NoticeSkipReason): Promise<NoticeOutcome> {
+async function skip(tx: Tx, context: BaseContext, notice: { type: NoticeType; rentalId: string; commandType: string }, reason: NoticeSkipReason): Promise<NoticeOutcome> {
   await tx.query(
-    `INSERT INTO platform.audit_log (org_id, actor_id, action, command_id, command_type, reason, request_id, detail) VALUES ($1, $2, 'notice.skipped', $3, NULL, $4, $6, $5::jsonb)`,
-    [context.actor.orgId, context.actor.userId, context.commandId, reason, JSON.stringify({ rental_id: notice.rentalId, notice_type: notice.type }), context.commandId],
+    `INSERT INTO platform.audit_log (org_id, actor_id, action, command_id, command_type, reason, request_id, detail) VALUES ($1, $2, 'notice.skipped', $3, $7, $4, $6, $5::jsonb)`,
+    [context.actor.orgId, context.actor.userId, context.commandId, reason, JSON.stringify({ rental_id: notice.rentalId, notice_type: notice.type }), context.commandId, notice.commandType],
   );
   return { queued: false, reason };
 }

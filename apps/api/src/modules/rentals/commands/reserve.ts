@@ -151,7 +151,7 @@ export const rentalReserve = defineCommand({
     }
 
     await publish(context, 'rental.reserved', rental.id, { rental_id: rental.id, customer_id: rental.customer_id, start_on: rental.start_on, end_on: rental.end_on });
-    await enqueueNotice(tx, context, { type: 'reservation_confirmed', rentalId: rental.id });
+    await enqueueNotice(tx, context, { type: 'reservation_confirmed', rentalId: rental.id, commandType: 'rental.reserve' });
     return ok({
       rental_id: rental.id,
       status: 'reserved',

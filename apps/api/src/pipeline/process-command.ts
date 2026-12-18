@@ -83,11 +83,12 @@ function makeScopeGuard(deps: PipelineDeps, actor: AuthenticatedActor): { requir
   };
 }
 
-function makeOutbox(deps: PipelineDeps, tx: Tx, actor: AuthenticatedActor, commandId: string) {
+export function makeOutbox(deps: PipelineDeps, tx: Tx, actor: AuthenticatedActor, commandId: string) {
   return {
-    add: async (event: { topic: string; payload: Record<string, unknown>; idempotencyKey: string }) => {
+    add: async (event: { topic: string; payload: Record<string, unknown>; idempotencyKey: string }, options?: { onConflict?: 'ignore' }): Promise<boolean> => {
       deps.trace?.('tx:outbox');
-      await tx.query(`INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key) VALUES ($1, $2, $3, $4, $5::jsonb, $6)`, [
+      const conflict = options?.onConflict === 'ignore' ? ' ON CONFLICT (org_id, topic, idempotency_key) DO NOTHING' : '';
+      const inserted = await tx.query(`INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key) VALUES ($1, $2, $3, $4, $5::jsonb, $6)${conflict}`, [
         actor.orgId,
         commandId,
         actor.userId,
@@ -95,6 +96,7 @@ function makeOutbox(deps: PipelineDeps, tx: Tx, actor: AuthenticatedActor, comma
         JSON.stringify(event.payload),
         event.idempotencyKey,
       ]);
+      return (inserted.rowCount ?? 0) > 0;
     },
   };
 }

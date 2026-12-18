@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createRentalsHarness, orgA, orgB, str, synced } from './support/rentals-harness.ts';
+import { withOrgTx } from '../src/pipeline/db.ts';
+import { enqueueNotice } from '../src/modules/notices/index.ts';
+import { makeOutbox } from '../src/pipeline/process-command.ts';
+import { createRentalsHarness, orgA, orgB, str, synced, tokens } from './support/rentals-harness.ts';
+import type { PipelineDeps } from '../src/pipeline/deps.ts';
 import type { RentalsHarness } from './support/rentals-harness.ts';
 
 let h: RentalsHarness;
@@ -41,7 +45,7 @@ async function reservedRental(options: { verified?: boolean; org?: string; prefs
   return { rental, hash, commandId, token };
 }
 
-const noticeRows = (rental: string) => h.sql(`SELECT topic, payload FROM platform.outbox WHERE topic LIKE 'notice.%' AND payload->>'rentalRef' = $1`, [`R-${rental.slice(0, 8).toUpperCase()}`]);
+const noticeRows = (rental: string) => h.sql(`SELECT topic, payload FROM platform.outbox WHERE topic LIKE 'notice.%' AND payload->>'rentalRefInterim' = $1`, [`R-${rental.slice(0, 8).toUpperCase()}`]);
 const skipped = (rental: string) => h.sql(`SELECT reason FROM platform.audit_log WHERE action = 'notice.skipped' AND detail->>'rental_id' = $1`, [rental]);
 
 describe('GP-034: reservation notice', () => {
@@ -66,7 +70,7 @@ describe('GP-034: reservation notice', () => {
     const r = await reservedRental();
     const [row] = await noticeRows(r.rental);
     const keys = Object.keys(row?.['payload'] as Record<string, unknown>);
-    expect(keys.sort()).toEqual(['customerName', 'endOn', 'lineCount', 'orgName', 'rentalRef', 'startOn', 'to']);
+    expect(keys.sort()).toEqual(['customerName', 'endOn', 'lineCount', 'orgName', 'rentalRefInterim', 'startOn', 'to']);
     expect(keys.join(' ')).not.toMatch(/paise|amount|price|total|deposit|rate|token|url|code/i);
   });
 
@@ -103,9 +107,34 @@ describe('GP-034: reservation notice', () => {
   it('GP-034: two organizations: the notice row and the recipient stay in the reserving organization', async () => {
     const a = await reservedRental();
     const b = await reservedRental({ org: orgB });
-    const rowsA = await h.sql(`SELECT org_id::text FROM platform.outbox WHERE topic = 'notice.reservation_confirmed.email' AND payload->>'rentalRef' = $1`, [`R-${a.rental.slice(0, 8).toUpperCase()}`]);
-    const rowsB = await h.sql(`SELECT org_id::text FROM platform.outbox WHERE topic = 'notice.reservation_confirmed.email' AND payload->>'rentalRef' = $1`, [`R-${b.rental.slice(0, 8).toUpperCase()}`]);
+    const rowsA = await h.sql(`SELECT org_id::text FROM platform.outbox WHERE topic = 'notice.reservation_confirmed.email' AND payload->>'rentalRefInterim' = $1`, [`R-${a.rental.slice(0, 8).toUpperCase()}`]);
+    const rowsB = await h.sql(`SELECT org_id::text FROM platform.outbox WHERE topic = 'notice.reservation_confirmed.email' AND payload->>'rentalRefInterim' = $1`, [`R-${b.rental.slice(0, 8).toUpperCase()}`]);
     expect(rowsA).toEqual([{ org_id: orgA }]);
     expect(rowsB).toEqual([{ org_id: orgB }]);
+  });
+});
+
+describe('GP-034, STD-API-31: notice through the outbox helper', () => {
+  it('GP-034: enqueuing twice inserts once and the helper traces tx:outbox', async () => {
+    const r = await reservedRental();
+    const actor = tokens['owner-a'];
+    if (!actor) throw new Error('no owner-a token');
+    const steps: string[] = [];
+    const deps = { trace: (step: string) => void steps.push(step) } as PipelineDeps;
+    const outcomes = await withOrgTx(h.db.app, { orgId: orgA, userId: actor.userId }, async (tx) => {
+      const commandId = randomUUID();
+      const context = { tx, actor, commandId, outbox: makeOutbox(deps, tx, actor, commandId), clock: { now: () => new Date() }, requireScope: () => true };
+      const input = { type: 'reservation_confirmed', rentalId: r.rental, commandType: 'rental.reserve' } as const;
+      return [await enqueueNotice(tx, context, input), await enqueueNotice(tx, context, input)];
+    });
+    expect(outcomes).toEqual([{ queued: false }, { queued: false }]);
+    expect(steps).toEqual(['tx:outbox', 'tx:outbox']);
+    expect(await noticeRows(r.rental)).toHaveLength(1);
+  });
+
+  it('GP-034: a skipped notice records the real command type in the audit row', async () => {
+    const r = await reservedRental({ prefs: { email_enabled: false } });
+    const rows = await h.sql(`SELECT command_type FROM platform.audit_log WHERE action = 'notice.skipped' AND detail->>'rental_id' = $1`, [r.rental]);
+    expect(rows).toEqual([{ command_type: 'rental.reserve' }]);
   });
 });

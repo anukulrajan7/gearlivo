@@ -74,7 +74,7 @@ describe('outbox relay', () => {
     const id = await db.withOrg(orgA, async (q) => {
       const { rows } = await q.query<{ id: string }>(
         `INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key) VALUES ($1, gen_random_uuid(), gen_random_uuid(), 'notice.return_received.email', $2::jsonb, 'notice:t:return') RETURNING id`,
-        [orgA, JSON.stringify({ to: 'billing@acme.test', orgName: 'Acme', customerName: 'Acme Infra', rentalRef: 'R-1A2B3C4D', startOn: '2027-03-01', endOn: '2027-03-03', lineCount: 1 })],
+        [orgA, JSON.stringify({ to: 'billing@acme.test', orgName: 'Acme', customerName: 'Acme Infra', rentalRefInterim: 'R-1A2B3C4D', startOn: '2027-03-01', endOn: '2027-03-03', lineCount: 1 })],
       );
       return rows[0]?.id ?? '';
     });
