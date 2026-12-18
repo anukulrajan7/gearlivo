@@ -1,0 +1,9 @@
+{
+  "composite": "ActionCard",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "viewState": ["ready", "loading", "error"],
+    "denied": ["true", "false"]
+  }
+}

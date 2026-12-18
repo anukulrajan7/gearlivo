@@ -5,7 +5,25 @@
     "DetailLayout": "Plan T5 builds it for web. The mobile version is not in T6's list (slice 1 has no mobile detail screen that needs it; the unit card is AssetCard).",
     "RecordHeader": "Plan T5 builds it for web. T6 has no RecordHeader; the phone shows AssetCard (variant unit). Parity of Proof, Presence and Breadcrumb applies once a native RecordHeader exists (DST-090).",
     "StaleLabel": "Plan T5 builds it for web. T6 has no StaleLabel in this slice; the phone sync pill and OfflineBanner carry staleness.",
-    "ActionTimeline": "Plan T5 builds the read-only timeline for web (DS-020, DS-071). T6 lists no mobile timeline in this slice."
+    "ActionTimeline": "Plan T5 builds the read-only timeline for web (DS-020, DS-071). T6 lists no mobile timeline in this slice.",
+    "AccessoryChecklist": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "ActionCard": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "ActionStepList": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "AvailabilityCalendar": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "ContractDownloadButton": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "DateRangePicker": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "DepositBalanceCard": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "DiscrepancyList": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "DueList": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "EvidenceGrid": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "InspectionChecklist": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "ProposalCard": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "RentalHeader": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "RentalLineTable": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "ReservationConflictPanel": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "ScanInput": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "SignaturePad": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task.",
+    "TermsAcceptance": "S2-T13: office web composite for the slice-2 desk and counter screens. No native counterpart in this task."
   },
   "nativeOnly": {
     "AssetCard": "Plan T6: unit card and row for the phone (CAT-S07). Web lists use DataTable.",
@@ -17,13 +35,17 @@
     {
       "composite": "OfflineBanner",
       "axis": "variant",
-      "nativeOnly": ["compact"],
+      "nativeOnly": [
+        "compact"
+      ],
       "reason": "Plan T6: the phone banner is compact (SHL-S01); web OfflineBanner has app and inline."
     },
     {
       "composite": "PrimaryActionBar",
       "axis": "variant",
-      "webOnly": ["inline-top"],
+      "webOnly": [
+        "inline-top"
+      ],
       "reason": "Plan T5: web has an inline-top bar for desktop; the phone bar is always sticky-bottom."
     }
   ]

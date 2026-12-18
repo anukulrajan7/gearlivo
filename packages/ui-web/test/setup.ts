@@ -16,6 +16,17 @@ window.HTMLElement.prototype.scrollIntoView = noop;
 window.HTMLElement.prototype.hasPointerCapture = (): boolean => false;
 window.HTMLElement.prototype.setPointerCapture = noop;
 window.HTMLElement.prototype.releasePointerCapture = noop;
+const canvasContext = {
+  lineWidth: 0,
+  lineCap: '',
+  strokeStyle: '',
+  beginPath: noop,
+  moveTo: noop,
+  lineTo: noop,
+  stroke: noop,
+  clearRect: noop,
+};
+HTMLCanvasElement.prototype.getContext = (() => canvasContext) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 window.matchMedia = (query: string): MediaQueryList =>
   ({
     matches: false,

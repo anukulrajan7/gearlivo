@@ -1,0 +1,9 @@
+{
+  "composite": "ScanInput",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "camera": ["on", "off", "denied", "none"],
+    "result": ["ok", "mismatch", "notFound", "duplicate"]
+  }
+}

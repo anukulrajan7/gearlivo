@@ -1,0 +1,8 @@
+{
+  "composite": "ContractDownloadButton",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "status": ["notRendered", "rendering", "ready"]
+  }
+}

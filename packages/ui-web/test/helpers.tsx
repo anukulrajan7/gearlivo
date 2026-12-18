@@ -15,7 +15,7 @@ let shared: I18n | undefined;
 
 export async function loadI18n(): Promise<I18n> {
   shared ??= await createI18n({ locale: 'en-IN', hindiEnabled: false });
-  await shared.enterRoute(['common', 'shl', 'cmd']);
+  await shared.enterRoute(['common', 'shl', 'cmd', 'gp', 'sa', 'evd']);
   return shared;
 }
 
@@ -51,4 +51,16 @@ export async function expectAxeClean(container: Element): Promise<void> {
   for (const theme of themes) {
     expect(await axeViolations(container, theme), theme).toEqual([]);
   }
+}
+
+export function nth<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  if (item === undefined) throw new Error(`No item at index ${String(index)}`);
+  return item;
+}
+
+export function rowOf(container: Element, row: string): HTMLElement {
+  const found = container.querySelector<HTMLElement>(`[data-row="${row}"]`);
+  if (found === null) throw new Error(`No [data-row="${row}"]`);
+  return found;
 }

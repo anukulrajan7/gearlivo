@@ -18,7 +18,7 @@ function i18nFor(locale: Locale): Promise<I18n> {
   let cached = catalogues.get(locale);
   if (cached === undefined) {
     cached = createI18n({ locale, hindiEnabled: false }).then(async (i18n) => {
-      await i18n.enterRoute(['common', 'shl', 'cmd']);
+      await i18n.enterRoute(['common', 'shl', 'cmd', 'gp', 'sa', 'evd']);
       return i18n;
     });
     catalogues.set(locale, cached);

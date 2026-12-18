@@ -1,0 +1,9 @@
+{
+  "composite": "AccessoryChecklist",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "context": ["handover", "return"],
+    "state": ["ready", "loading", "error"]
+  }
+}

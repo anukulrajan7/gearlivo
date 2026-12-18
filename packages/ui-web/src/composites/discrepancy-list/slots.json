@@ -1,0 +1,8 @@
+{
+  "composite": "DiscrepancyList",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "state": ["ready", "loading", "error"]
+  }
+}

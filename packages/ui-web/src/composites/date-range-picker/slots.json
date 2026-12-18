@@ -1,0 +1,8 @@
+{
+  "composite": "DateRangePicker",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "state": ["ready", "loading", "error"]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "composite": "EvidenceGrid",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "state": ["ready", "loading", "error"]
+  }
+}
