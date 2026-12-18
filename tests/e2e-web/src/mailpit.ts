@@ -82,3 +82,8 @@ export async function verificationCodeFor(address: string, seen = 0, timeoutMs =
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
+
+// S2-T20: a recipient whose contact was verified by email has a code mail already when the link's code mail arrives, so the proof counts first and waits for one more.
+export async function countEmailsMatching(address: string, match: (text: string) => unknown): Promise<number> {
+  return (await textsFor(address)).filter((text) => match(text) !== undefined).length;
+}
