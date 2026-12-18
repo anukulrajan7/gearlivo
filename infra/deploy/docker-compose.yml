@@ -35,6 +35,12 @@ x-api: &api
     AUTH_SESSION_INACTIVITY_WEB_SECONDS: ${AUTH_SESSION_INACTIVITY_WEB_SECONDS:-604800}
     AUTH_SESSION_INACTIVITY_MOBILE_SECONDS: ${AUTH_SESSION_INACTIVITY_MOBILE_SECONDS:-2592000}
     AUTH_SESSION_CACHE_SECONDS: ${AUTH_SESSION_CACHE_SECONDS:-60}
+    # Evidence storage is Cloudflare R2 (ADR-0009): environment only, no store container. The bucket and its CORS policy are set once in the R2 dashboard.
+    S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT in .env}
+    S3_REGION: ${S3_REGION:-auto}
+    S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET in .env}
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
   volumes:
     - pg-certs:/certs:ro
   depends_on:
@@ -110,6 +116,11 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD:?set APP_USER_PASSWORD in .env}@postgres:5432/gearlivo?sslmode=verify-full&sslrootcert=/certs/server.crt
       MAIL_SINK: none
+      S3_ENDPOINT: ${S3_ENDPOINT:?set S3_ENDPOINT in .env}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET in .env}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
     volumes:
       - pg-certs:/certs:ro
     depends_on:

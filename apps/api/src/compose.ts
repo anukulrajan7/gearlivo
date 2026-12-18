@@ -10,6 +10,8 @@ import type { Logger } from './logger.ts';
 import { registerFinanceReadRoutes } from './modules/finance/index.ts';
 import { createAuthModule, resolveClientIp } from './modules/identity/auth/index.ts';
 import type { AuthConfig, AuthModule, EmailPort, MembershipLookup } from './modules/identity/auth/index.ts';
+import { registerEvidenceReadRoute } from './modules/evidence/index.ts';
+import type { StoragePort } from './modules/evidence/index.ts';
 import { createLiveRoleAuthenticator, createWorkspaceCommands, loadOrgSettings, registerAccountReadRoutes, registerUserCommandRoute } from './modules/workspace/index.ts';
 import type { WorkspaceDeps } from './modules/workspace/index.ts';
 import { createCommandBook } from './pipeline/command-book.ts';
@@ -38,6 +40,8 @@ export interface ServerDeps {
   /** Whether the web session cookie carries Secure. Off only for local development (WEB_COOKIE_SECURE). */
   webCookieSecure?: boolean;
   clientConfig?: ClientConfig;
+  /** Object storage for evidence downloads (S2-T4). Absent: the download route is not mounted. */
+  evidenceStorage?: StoragePort;
 }
 
 export interface ServerApp {
@@ -69,6 +73,7 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
   const app = createApp({ logger, pipeline, authRoutes: auth.routes, ...(deps.clientConfig ? { clientConfig: deps.clientConfig } : {}) });
   // --- rental-finance (S2-T2) ---
   registerFinanceReadRoutes(app, pipeline, logger);
+  if (deps.evidenceStorage) registerEvidenceReadRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });
   if (workspace && deps.workspace) {
     registerUserCommandRoute(app, {
       pool: deps.pool,

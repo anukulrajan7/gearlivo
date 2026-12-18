@@ -36,6 +36,10 @@ export const commandTypes = [
   'pricePolicy.create',
   'pricePolicy.supersede',
   'pricing.preview',
+  // --- evidence (S2-T4) ---
+  'evidence.createUpload',
+  'evidence.completeUpload',
+  'evidence.download',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -80,6 +84,10 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'pricePolicy.create': 'online-only',
   'pricePolicy.supersede': 'online-only',
   'pricing.preview': 'read',
+  // --- evidence (S2-T4) ---
+  'evidence.createUpload': 'online-only',
+  'evidence.completeUpload': 'online-only',
+  'evidence.download': 'read',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

@@ -39,3 +39,7 @@ Rules worth knowing:
 
 Run: `pnpm --filter @gearlivo/worker dev` (needs Postgres with migrations applied and a password on `app_user`). Dev stack: `docker compose -f infra/docker-compose.yml --env-file .env --profile worker up -d --build worker`.
 Tests: `pnpm --filter @gearlivo/worker test` (Docker must be running). Full explainer: [`docs/explainers/worker.md`](../../docs/explainers/worker.md).
+
+## Evidence jobs (S2-T4)
+
+With `S3_*` set, the worker also runs the `evidence-verify` queue (streams the uploaded object into SHA-256 and moves the item to `stored`, `integrity_failed` or `invalid_media`) and an expiry sweep for uploads nobody completed (`EVIDENCE_SWEEP_SECONDS`). Code: `src/evidence/`. See [`docs/explainers/evidence.md`](../../docs/explainers/evidence.md).

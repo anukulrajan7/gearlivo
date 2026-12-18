@@ -1,0 +1,13 @@
+{
+  "evd.status.uploading": "Uploading…",
+  "evd.status.stored": "Uploaded",
+  "evd.status.integrityFailed": "Upload damaged. Capture it again.",
+  "evd.status.invalidMedia": "This file is not a usable photo. Capture it again.",
+  "evd.status.uploadExpired": "Upload expired, capture again",
+  "evd.status.superseded": "Replaced by a newer photo",
+  "evd.error.fileTooLarge": "This photo is over {maxMb} MB.",
+  "evd.error.tooManyPhotos": "This step already has {max} photos.",
+  "evd.error.wrongType": "Use a JPEG, PNG, WebP or HEIC photo.",
+  "evd.error.uploadMissing": "The photo did not reach storage. Try again.",
+  "evd.error.uploadSizeMismatch": "The uploaded file has a different size than expected. Try again."
+}
