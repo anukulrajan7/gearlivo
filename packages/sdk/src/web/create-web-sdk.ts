@@ -11,6 +11,7 @@ import { createCommandClient } from '../core/commands/client.ts';
 import { createStatusBook } from '../core/commands/status.ts';
 import { abortableSleep, createUploader } from '../core/commands/uploader.ts';
 import { createFetchTransport } from '../core/http.ts';
+import { createReadApi } from '../core/read/read-api.ts';
 import { createUuidV7Generator } from '../core/uuid7.ts';
 import type { Sdk } from '../react/provider.ts';
 import { createWebAdapter } from './adapter.ts';
@@ -71,6 +72,7 @@ export async function createWebSdk(options: WebSdkOptions): Promise<WebSdk> {
   const uploader = createUploader({ adapter, http, session: base, flags, statusBook, clock, random: () => Math.random(), sleep: abortableSleep });
   const commands = createCommandClient({ adapter, http, session: base, flags, statusBook, clock, ids, clockOffset, deviceId, uploader });
   const account = createAccountApi({ http, session: base });
+  const reads = createReadApi({ http, session: base });
 
   // CMD-029: the web adapter ends the server session and deletes the OPFS files in one call; the store then reads signed-out.
   const session: Session = {
@@ -114,6 +116,7 @@ export async function createWebSdk(options: WebSdkOptions): Promise<WebSdk> {
     flags,
     clockOffset,
     account,
+    reads,
     now: () => clock.now().getTime(),
     signOut: () => session.signOut(),
     async checkClientConfig() {

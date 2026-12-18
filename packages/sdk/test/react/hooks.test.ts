@@ -7,6 +7,7 @@ import { useCommand, useSyncStatus } from '../../src/react/hooks.ts';
 import { SdkProvider } from '../../src/react/provider.ts';
 import type { Sdk } from '../../src/react/provider.ts';
 import type { Session } from '../../src/core/auth/session.ts';
+import { createReadApi } from '../../src/core/read/read-api.ts';
 import { createStore } from '../../src/core/store.ts';
 import { createHarness, userA, userB } from '../support/harness.ts';
 import type { StubSession } from '../support/harness.ts';
@@ -28,7 +29,7 @@ function sdkFor(h: ReturnType<typeof createHarness>): Sdk {
     verifyLink: () => Promise.resolve(true),
     signOut: () => Promise.resolve(),
   };
-  return { adapter: h.adapter, session, commands: h.client, statusBook: h.statusBook, uploader: h.uploader, flags: h.flags, clockOffset: h.clockOffset, account: { me: () => Promise.resolve({ kind: 'unavailable' }), invitePreview: () => Promise.resolve({ kind: 'unavailable' }), clientConfig: () => Promise.resolve({ kind: 'unavailable' }) }, now: () => h.clock.now().getTime(), signOut: () => Promise.resolve(), checkClientConfig: () => Promise.resolve() };
+  return { adapter: h.adapter, session, commands: h.client, statusBook: h.statusBook, uploader: h.uploader, flags: h.flags, clockOffset: h.clockOffset, reads: createReadApi({ http: h.http, session: stub }), account: { me: () => Promise.resolve({ kind: 'unavailable' }), invitePreview: () => Promise.resolve({ kind: 'unavailable' }), clientConfig: () => Promise.resolve({ kind: 'unavailable' }) }, now: () => h.clock.now().getTime(), signOut: () => Promise.resolve(), checkClientConfig: () => Promise.resolve() };
 }
 
 function wrapperFor(sdk: Sdk): (props: { children?: ReactNode }) => ReactNode {

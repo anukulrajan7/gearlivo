@@ -6,6 +6,7 @@ import type { Session } from '../core/auth/session.ts';
 import type { ClockOffset } from '../core/clock-offset.ts';
 import type { CommandClient } from '../core/commands/client.ts';
 import type { StatusBook } from '../core/commands/status.ts';
+import type { ReadApi } from '../core/read/read-api.ts';
 import type { Uploader } from '../core/commands/uploader.ts';
 import type { MutableStore } from '../core/store.ts';
 import type { SyncAdapter } from '../core/sync-adapter.ts';
@@ -20,6 +21,7 @@ export interface Sdk {
   readonly flags: MutableStore<AppFlags>;
   readonly clockOffset: ClockOffset;
   readonly account: AccountApi;
+  readonly reads: ReadApi;
   readonly now: () => number;
   // Ends the server session and deletes the local database (CMD-029). The session store reads signed-out afterwards.
   signOut(): Promise<void>;

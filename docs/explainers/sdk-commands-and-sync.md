@@ -1,7 +1,7 @@
 # SDK commands and sync: how it works
 
 - **Status:** Current
-- **Last updated:** 2026-12-12
+- **Last updated:** 2026-12-18
 - **Owner area:** `packages/sdk`
 
 ## 1. What it does, in simple English
@@ -176,3 +176,41 @@ Run: `pnpm --filter @gearlivo/sync-leak-tests test`. Also asserted: every stream
 Known limit (STD-DOC-10): PowerSync copies a published table with `SELECT *` on the first sync and its storage keeps the snapshot row (0402 precedent), so every column a publication list omits still reaches the service, not a device: `rental.preview_hash`; `evidence_item.storage_key`, `sha256_declared`, `sha256_computed`, `size_bytes_declared`, `upload_expires_at`, `command_id`; `contact_version.command_id`; `contact_event.command_id`; `action_event.command_id`. `storage_key` is a deterministic path, not a credential. `preview_hash` is a quote hash and a low risk (founder to confirm). The 0402 storage-scan test was not repeated for slice 2 (follow-up). The publication column lists keep these out of every later change record and the stream select lists keep them off every device.
 
 Known limit (not yet synced): tables merged after the T12 list are not in the 0670 publication or the sync config, so devices do not receive them yet: `rental.handover_scan`, `rental.handover_accessory`, `rental.handover_ack` (0620-0622), `finance.deposit_adjustment*` and the deposit decision tables (0640), and `rental.return_scan` if present. Adding them is a later lane with its own stream, leak test and publication migration; the db test that no slice-2 table is published outside the T12 list guards this.
+
+## 10. Slice-2 hooks and command wrappers (S2-T14)
+
+Analogy: the counter has three windows. Window one (commands) takes a stamped letter. Window two (replica hooks) reads the shelf on the wall, the device's own copy of the rows. Window three (server reads) phones head office for a fact the shelf does not hold, and says "no line" when the phone is dead.
+
+**Command wrappers** (`packages/sdk/src/core/commands/slice2-commands.ts`, hook `useSlice2Commands()`): one typed function per slice-2 command (`rental.*`, `handover.*`, `deposit.*`). Each parses the payload with the contract schema first (`invalid` result, nothing sent or queued), then calls the one command client. An online-only command offline answers `OFFLINE_REQUIRED` and is never queued (CMD-005). A retry passes back the `commandId` of the first outcome (CMD-010). `handover.scanOut`, `handover.recordAccessories` and `handover.acknowledgeOnDevice` are offline-capable and answer `queued`. Return and inspection wrappers are not here yet (S2-T8 adds its own block).
+
+**Hooks** (`packages/sdk/src/react/slice2-hooks.ts`). A hook never checks a role. Data is cut by the sync streams (section 9); `useSlice2Abilities()` returns `can()` results to hide a button.
+
+| Hook | Source | Roles that get data |
+|---|---|---|
+| `useRentals(filter)` | replica: `rental`, `customer`, `rental_line` | owner, operations in full; warehouse gets rentals with no customer name and no money |
+| `useRental(id)` | replica: `rental`, `rental_line`, `asset_unit`, `model`, `recipient`, `reservation` | same; line money columns are null on warehouse |
+| `useRentalDue()` | replica: `rental_line` (status `out`), `org_basics.timezone` | owner, operations, warehouse. Computed at read time (GP-051), works offline |
+| `useAssignedActions(kind)` | replica: `smart_action`, `smart_action_line` | owner and operations (all, narrowed to the signed-in assignee); warehouse and technician only their own (streams) |
+| `useAction(id)` | replica: `smart_action`, `smart_action_line`, `action_event`, `action_note`, `evidence_item`, recipient name | same as above; `effect_ref` is null for warehouse and technician (SA-051) |
+| `useHandoverLine(lineId)` | replica: `rental_line`, `evidence_item`, plus this device's `command_queue` | owner, operations, warehouse |
+| `useProposals()` | server read `GET /v1/deposits/pending-adjustments` plus replica `smart_action` in state `proposed` | owner, operations (deposit read is 403 for warehouse and technician) |
+| `usePendingDeposits()` | server read `GET /v1/deposits/pending-adjustments` | owner, operations; others read `forbidden` |
+| `useContractUrl(rentalId)` | server read `GET /v1/rentals/{id}/contract` (signed URL, never cached) | owner, operations (`contract.read`); others `forbidden`; no document yet reads `missing` |
+
+Server reads answer `ok`, `offline`, `forbidden`, `missing`, `unauthenticated` or `unavailable` (`packages/sdk/src/core/read/read-api.ts`), so a screen can show each state (STD-WEB-09). They reload on mount, when the connection returns, and on `refresh()`.
+
+Choices to know:
+- **Due list is a replica read, not `GET /v1/rentals/due`.** `/rentals/due` in the spec is the web screen route; no API route exists, and GP-051 says the list is computed at read time from lines and the org calendar.
+- **`useHandoverLine` reads no handover table.** Migration 0670 does not publish `handover_scan`, `handover_accessory` or `handover_ack`, and no read route exists. The hook shows the synced line (dispatched means handed over), stored evidence of the line, and this device's own queued handover commands as "waiting", never as confirmed (CMD-016).
+- **Recipient name** is `recipient.display_name` on every device, staff and warehouse (CUR-029; migration 0671 backfills it). The SDK never falls back to the newest `contact_version.name`: that row can be a pending, unverified change (CUR-013). Until `display_name` has synced the name is null.
+- **Rental cancellations are not in `useProposals()`**: no table or route exposes cancellation proposals yet.
+- **Rental status label keys** (`gp.rental.status.<status>`) are returned by `rentalStatusLabelKey`; the catalogue entries belong to the rental screens (S2-T16).
+
+| Symptom | Likely cause | Where to look | Log fields |
+|---|---|---|---|
+| A screen shows no recipient name | The recipient row has no `display_name` yet (not synced, or null in Postgres); the SDK does not read `contact_version` for it (CUR-013) | `rentalLinesQuery` in `queries/rentals.sql.ts` | `recipient_id` |
+| `OFFLINE_REQUIRED` on a button that should work | The replica is not connected; online-only commands need the connection | `canSubmit` in `client.ts` | n/a |
+| Handover line stays "queued" after the commit | The synced `rental_line` has no `dispatched_at` yet (handover not complete) | `selectHandoverLine` | `rental_line_id` |
+| Contract read is `missing` after reserve | The worker has not rendered the PDF yet (GP-035) | `contract-route.ts` | `rental_id` |
+
+Tests: `test/core/slice2-commands.test.ts`, `slice2-selectors.test.ts`, `read-api.test.ts`, `test/react/slice2-hooks.test.ts`, and `tests/client-sync/test/slice2-hooks.test.ts` (real PowerSync, owner and warehouse).

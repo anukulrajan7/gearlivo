@@ -30,3 +30,21 @@ export function returnTime(deviceTime: Date | undefined, commitTime: Date): Date
   if (deviceTime === undefined || Number.isNaN(deviceTime.getTime())) return commitTime;
   return deviceTime.getTime() > commitTime.getTime() ? commitTime : deviceTime;
 }
+
+export const DUE_SOON_DAYS = 7;
+
+export type LineDueState = 'not-out' | 'returned' | 'overdue' | 'due-today' | 'due-soon' | 'later';
+
+/**
+ * GP-020, GP-051: where a rental line sits on the due list, from its end date against today's org calendar date. Overdue is an end date before today; due-soon is today up to DUE_SOON_DAYS ahead.
+ * The API due route and the SDK due hook both call this one function, so a device and the server never disagree on which group a line is in.
+ */
+export function lineDueState(line: { readonly status: string; readonly endOn: string; readonly returnedAt: string | null }, today: string): LineDueState {
+  if (line.returnedAt !== null || line.status === 'returned') return 'returned';
+  if (line.status !== 'out') return 'not-out';
+  const left = daysBetween(today, line.endOn);
+  if (Number.isNaN(left)) return 'later';
+  if (left < 0) return 'overdue';
+  if (left === 0) return 'due-today';
+  return left <= DUE_SOON_DAYS ? 'due-soon' : 'later';
+}
