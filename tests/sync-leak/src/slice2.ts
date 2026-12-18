@@ -25,6 +25,7 @@ export interface Slice2Markers {
   contactPhone: string;
   recipientName: string;
   otherRecipientName: string;
+  supersededRecipientName: string;
   addressLine: string;
   otherAddressLine: string;
   employeeId: string;
@@ -55,6 +56,7 @@ export function markersFor(org: string): Slice2Markers {
     contactPhone: `+91-90000-${String(10000 + n)}`,
     recipientName: `${t}-Recipient-One`,
     otherRecipientName: `${t}-Recipient-Two`,
+    supersededRecipientName: `${t}-Recipient-Old-Name`,
     addressLine: `${t}-delivery-street-one`,
     otherAddressLine: `${t}-delivery-street-two`,
     employeeId: `${t}-EMP-001`,
@@ -105,8 +107,8 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
   );
   const address1 = await one(pool, `INSERT INTO customers.customer_address (org_id, customer_id, label, lines, city, state, pin) VALUES ($1, $2, 'Site one', $3, 'Pune', 'Maharashtra', '411001') RETURNING id`, [org, customer, m.addressLine]);
   const address2 = await one(pool, `INSERT INTO customers.customer_address (org_id, customer_id, label, lines, city, state, pin) VALUES ($1, $2, 'Site two', $3, 'Pune', 'Maharashtra', '411002') RETURNING id`, [org, customer, m.otherAddressLine]);
-  const recipient1 = await one(pool, `INSERT INTO customers.recipient (org_id, customer_id, employee_id, delivery_address_id, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [org, customer, m.employeeId, address1, owner]);
-  const recipient2 = await one(pool, `INSERT INTO customers.recipient (org_id, customer_id, employee_id, delivery_address_id, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [org, customer, `${m.employeeId}-2`, address2, owner]);
+  const recipient1 = await one(pool, `INSERT INTO customers.recipient (org_id, customer_id, employee_id, delivery_address_id, display_name, created_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [org, customer, m.employeeId, address1, m.recipientName, owner]);
+  const recipient2 = await one(pool, `INSERT INTO customers.recipient (org_id, customer_id, employee_id, delivery_address_id, display_name, created_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [org, customer, `${m.employeeId}-2`, address2, m.otherRecipientName, owner]);
 
   async function contact(ownerKind: 'customer' | 'recipient', ownerId: string, name: string, withCode: boolean, events: string[]): Promise<void> {
     const version = await one(
@@ -127,7 +129,8 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
     }
   }
   await contact('customer', customer, m.legalName, true, ['proposed']);
-  await contact('recipient', recipient1, m.recipientName, false, ['proposed']);
+  await contact('recipient', recipient1, m.supersededRecipientName, false, ['proposed', 'verified', 'superseded']);
+  await contact('recipient', recipient1, m.recipientName, false, ['proposed', 'verified']);
   await contact('recipient', recipient2, m.otherRecipientName, false, ['proposed']);
 
   const rental = await one(
@@ -211,8 +214,8 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
 }
 
 export const expectedSlice2: Record<Role, Record<Slice2Table, number>> = {
-  owner: { customer: 1, customer_address: 2, recipient: 2, contact_version: 3, contact_event: 3, rental: 1, rental_line: 3, reservation: 3, smart_action: 6, smart_action_line: 3, action_event: 6, action_note: 6, evidence_item: 6 },
-  operations: { customer: 1, customer_address: 2, recipient: 2, contact_version: 3, contact_event: 3, rental: 1, rental_line: 3, reservation: 3, smart_action: 6, smart_action_line: 3, action_event: 6, action_note: 6, evidence_item: 6 },
-  warehouse: { customer: 0, customer_address: 1, recipient: 1, contact_version: 1, contact_event: 0, rental: 1, rental_line: 3, reservation: 3, smart_action: 1, smart_action_line: 1, action_event: 1, action_note: 1, evidence_item: 1 },
+  owner: { customer: 1, customer_address: 2, recipient: 2, contact_version: 4, contact_event: 7, rental: 1, rental_line: 3, reservation: 3, smart_action: 6, smart_action_line: 3, action_event: 6, action_note: 6, evidence_item: 6 },
+  operations: { customer: 1, customer_address: 2, recipient: 2, contact_version: 4, contact_event: 7, rental: 1, rental_line: 3, reservation: 3, smart_action: 6, smart_action_line: 3, action_event: 6, action_note: 6, evidence_item: 6 },
+  warehouse: { customer: 0, customer_address: 1, recipient: 1, contact_version: 0, contact_event: 0, rental: 1, rental_line: 3, reservation: 3, smart_action: 1, smart_action_line: 1, action_event: 1, action_note: 1, evidence_item: 1 },
   technician: { customer: 0, customer_address: 0, recipient: 0, contact_version: 0, contact_event: 0, rental: 0, rental_line: 0, reservation: 0, smart_action: 1, smart_action_line: 0, action_event: 1, action_note: 1, evidence_item: 1 },
 };

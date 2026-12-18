@@ -454,6 +454,22 @@ describe('4.2 recipients', () => {
     expect(codeOf(back)).toBe('VALIDATION_FAILED');
     expect(detailOf(back)).toContain('cur.field.employeeIdTaken');
   });
+
+  it('CUR-029: recipient.display_name mirrors the current verified name; a pending change leaves it alone', async () => {
+    const made = await verifiedCustomer();
+    const r = await makeRecipient(made.customerId, { name: 'Asha First' });
+    expect(await row('SELECT display_name FROM customers.recipient WHERE id = $1', [r.recipientId])).toMatchObject({ display_name: 'Asha First' });
+    synced(await verify('recipient', r.recipientId, r.versionId));
+    expect(await row('SELECT display_name FROM customers.recipient WHERE id = $1', [r.recipientId])).toMatchObject({ display_name: 'Asha First' });
+
+    const pending = synced(await h.send('contact.change.propose', { owner_kind: 'recipient', owner_id: r.recipientId, email: `asha${String(uniq())}@x.test`, name: 'Asha Pending' }));
+    expect(await row('SELECT display_name FROM customers.recipient WHERE id = $1', [r.recipientId])).toMatchObject({ display_name: 'Asha First' });
+    synced(await verify('recipient', r.recipientId, str(pending['contact_version_id'])));
+    expect(await row('SELECT display_name FROM customers.recipient WHERE id = $1', [r.recipientId])).toMatchObject({ display_name: 'Asha Pending' });
+
+    synced(await h.send('recipient.update', { recipient_id: r.recipientId, expected_version: await rowVersion('recipient', r.recipientId), name: 'Asha Carried' }));
+    expect(await row('SELECT display_name FROM customers.recipient WHERE id = $1', [r.recipientId])).toMatchObject({ display_name: 'Asha Carried' });
+  });
 });
 
 describe('4.3 versioned, verified contacts', () => {

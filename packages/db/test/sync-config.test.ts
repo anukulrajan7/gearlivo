@@ -64,7 +64,7 @@ describe('sync config and publication', () => {
   it('CMD-027: every stream filters on the org_id claim and a role claim, and never on client parameters', () => {
     expect(syncConfig).not.toMatch(/subscription\.parameter|connection\.parameter|subscription\.parameters|connection\.parameters/);
     const queries = syncConfig.split(/\n\s+(?:query:|- )\s*\|/).slice(1);
-    expect(queries.length).toBe(44);
+    expect(queries.length).toBe(43);
     for (const query of queries) {
       expect(query).toContain("org_id = auth.parameter('org_id')");
       expect(query).toContain("auth.parameter('role')");
@@ -172,10 +172,9 @@ describe('sync config and publication', () => {
     expect(staff).not.toMatch(/warehouse|technician/);
     const warehouse = streamText('customers_warehouse');
     expect(warehouse).not.toMatch(/'owner'|'operations'|'technician'/);
-    expect(warehouse).toContain('SELECT id, org_id, delivery_address_id, status\n');
-    expect(warehouse).toContain('SELECT id, org_id, owner_kind, owner_id, name\n');
+    expect(warehouse).toContain('SELECT id, org_id, delivery_address_id, display_name, status\n');
     expect(warehouse).toContain('SELECT id, org_id, label, lines, city, state, pin\n');
-    expect(warehouse).not.toMatch(/email|phone|employee_id|gstin|billing|customer_id|legal_name|contact_event/);
+    expect(warehouse).not.toMatch(/email|phone|employee_id|gstin|billing|customer_id|legal_name|contact_event|contact_version/);
     expect(syncConfig).not.toMatch(/customers_technician/);
     expect(streamText('actions_technician')).not.toMatch(/customers\./);
   });

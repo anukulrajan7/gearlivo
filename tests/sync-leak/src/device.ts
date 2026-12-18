@@ -37,7 +37,7 @@ export type Slice2Table = (typeof slice2Tables)[number];
 export const slice2Columns: Record<Slice2Table, string[]> = {
   customer: ['org_id', 'legal_name', 'legal_name_key', 'gstin', 'billing_address_lines', 'billing_city', 'billing_state', 'billing_pin', 'email_enabled', 'opted_out_notice_types', 'row_version', 'created_by', 'created_at', 'updated_at'],
   customer_address: ['org_id', 'customer_id', 'label', 'lines', 'city', 'state', 'pin', 'retired_at', 'created_at'],
-  recipient: ['org_id', 'customer_id', 'employee_id', 'delivery_address_id', 'status', 'email_enabled', 'opted_out_notice_types', 'row_version', 'created_by', 'created_at', 'updated_at'],
+  recipient: ['org_id', 'customer_id', 'employee_id', 'delivery_address_id', 'display_name', 'status', 'email_enabled', 'opted_out_notice_types', 'row_version', 'created_by', 'created_at', 'updated_at'],
   contact_version: ['org_id', 'seq', 'owner_kind', 'owner_id', 'name', 'email', 'phone', 'verification_method', 'proposed_by', 'proposed_at'],
   contact_event: ['org_id', 'seq', 'contact_version_id', 'kind', 'actor_id', 'occurred_at'],
   rental: ['org_id', 'customer_id', 'status', 'rate_basis', 'start_on', 'end_on', 'row_version', 'created_by', 'created_at', 'updated_at'],

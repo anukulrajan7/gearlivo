@@ -114,6 +114,7 @@ const replica = {
     customer_id: text,
     employee_id: text,
     delivery_address_id: text,
+    display_name: text,
     status: text,
     email_enabled: int,
     opted_out_notice_types: text,

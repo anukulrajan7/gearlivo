@@ -3,7 +3,7 @@ import { normalizePhone, ok } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
 import type { AnyCommand, BaseContext } from '../../../pipeline/define-command.ts';
 import { redactCustomerPayload } from '../pii.ts';
-import { activeVersion, carryContact, describeProblems, fail, insertVersion, issueCode, loadVersions, lockOwner, reproposeFirst, settleLapsed, writeAudit } from '../shared.ts';
+import { activeVersion, carryContact, describeProblems, fail, insertVersion, issueCode, loadVersions, lockOwner, reproposeFirst, setRecipientDisplayName, settleLapsed, writeAudit } from '../shared.ts';
 import type { CustomerDeps, FieldProblem } from '../shared.ts';
 
 // CUR-004: only an address of this customer that has not been retired can be chosen.
@@ -68,6 +68,7 @@ export function createRecipientCreate(deps: CustomerDeps): AnyCommand {
       );
       const recipientId = inserted.rows[0]?.id ?? '';
       const versionId = await insertVersion(context, { kind: 'recipient', ownerId: recipientId, name: input.name, email: input.email, phone, method: 'code' });
+      await setRecipientDisplayName(context, recipientId, input.name);
       await issueCode(context, deps, versionId, input.email, 'first');
       await writeAudit(context, 'recipient.created', 'recipient.create', { recipient_id: recipientId, customer_id: customer.id, contact_version_id: versionId });
       return ok({ recipient_id: recipientId, row_version: 1, contact_version_id: versionId });

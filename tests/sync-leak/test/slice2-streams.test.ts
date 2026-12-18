@@ -128,12 +128,13 @@ describe('warehouse', () => {
     const own = markersFor(slice2Orgs.a);
     const device = await deviceFor('warehouse', slice2Orgs.a);
     await settled(device, 'warehouse');
-    expect(await device.storedKeys('recipient')).toEqual(['delivery_address_id', 'id', 'org_id', 'status']);
-    expect(await device.storedKeys('contact_version')).toEqual(['id', 'name', 'org_id', 'owner_id', 'owner_kind']);
+    expect(await device.storedKeys('recipient')).toEqual(['delivery_address_id', 'display_name', 'id', 'org_id', 'status']);
+    expect(await device.rows('contact_version')).toEqual([]);
+    expect((await device.rows('recipient')).map((r) => r['display_name'])).toEqual([own.recipientName]);
     expect(await device.storedKeys('customer_address')).toEqual(['city', 'id', 'label', 'lines', 'org_id', 'pin', 'state']);
     const raw = device.rawBytes();
     expect(findStrings(raw, [own.recipientName, own.addressLine])).toHaveLength(2);
-    expect(findStrings(raw, [own.otherRecipientName, own.otherAddressLine, own.legalName, own.gstin, own.billingLine, own.contactEmail, own.contactPhone, own.employeeId])).toEqual([]);
+    expect(findStrings(raw, [own.supersededRecipientName, own.otherRecipientName, own.otherAddressLine, own.legalName, own.gstin, own.billingLine, own.contactEmail, own.contactPhone, own.employeeId])).toEqual([]);
   });
 
   it('SA-050, SA-051: the warehouse receives only actions assigned to it and no effect amounts', async () => {
@@ -148,7 +149,8 @@ describe('warehouse', () => {
     const wh2 = await deviceFor('warehouse', slice2Orgs.a, 'warehouse2');
     await wh2.waitFor(async () => (await wh2.rows('smart_action')).length === 1);
     expect((await wh2.rows('smart_action')).map((r) => r['id'])).toEqual([seed?.actions.deliverWh2]);
-    expect((await wh2.rows('contact_version')).map((r) => r['name'])).toEqual([own.otherRecipientName]);
+    expect((await wh2.rows('recipient')).map((r) => r['display_name'])).toEqual([own.otherRecipientName]);
+    expect(await wh2.rows('contact_version')).toEqual([]);
     expect(findStrings(wh2.rawBytes(), [own.recipientName, own.addressLine])).toEqual([]);
   });
 });
@@ -219,7 +221,7 @@ describe('assignment scope', () => {
       await admin.query(`UPDATE actions.smart_action SET assignee_id = $3 WHERE org_id = $1 AND id = $2`, [slice2Orgs.a, actionId, warehouse1]);
       await device.waitFor(async () => {
         const counts = await device.slice2Counts();
-        return counts.smart_action === 0 && counts.smart_action_line === 0 && counts.action_event === 0 && counts.action_note === 0 && counts.evidence_item === 0 && counts.recipient === 0 && counts.contact_version === 0;
+        return counts.smart_action === 0 && counts.smart_action_line === 0 && counts.action_event === 0 && counts.action_note === 0 && counts.evidence_item === 0 && counts.recipient === 0;
       });
     } finally {
       await admin.query(`UPDATE actions.smart_action SET assignee_id = $3 WHERE org_id = $1 AND id = $2`, [slice2Orgs.a, actionId, warehouse2]);

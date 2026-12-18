@@ -17,6 +17,7 @@ import {
   pendingVersion,
   publish,
   retireProposal,
+  setRecipientDisplayName,
   settleLapsed,
   writeAudit,
 } from '../shared.ts';
@@ -85,6 +86,7 @@ export function createContactChangePropose(deps: CustomerDeps): AnyCommand {
         method: 'code',
       });
       await issueCode(context, deps, versionId, input.email, active ? 'change' : 'first');
+      if (input.owner_kind === 'recipient' && !active) await setRecipientDisplayName(context, input.owner_id, name);
       await writeAudit(context, 'contact.proposed', 'contact.change.propose', {
         owner_kind: input.owner_kind,
         owner_id: input.owner_id,
@@ -160,6 +162,7 @@ export function createContactVerify(): AnyCommand {
       const previous = activeVersion(versions);
       await appendContactEvent(context, pending.id, 'verified');
       if (previous) await appendContactEvent(context, previous.id, 'superseded');
+      if (input.owner_kind === 'recipient') await setRecipientDisplayName(context, input.owner_id, pending.name);
       if (previous && previous.email !== pending.email) {
         const name = await customerName(context, owner.customerId);
         await publish(context, 'contact.changed.email', previous.id, { to: previous.email, customerName: name, changedOn: clock.now().toISOString().slice(0, 10) });

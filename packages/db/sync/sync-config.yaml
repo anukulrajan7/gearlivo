@@ -135,24 +135,17 @@ streams:
          WHERE org_id = auth.parameter('org_id')
            AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
 
-  # Warehouse sees only the name and delivery address of recipients on actions assigned to it (CUR-029): no mail address, phone, employee id, billing data or contact history columns.
+  # Warehouse sees only the name and delivery address of recipients on actions assigned to it (CUR-029): no mail address, phone, employee id, billing data or contact history. The name comes from recipient.display_name; contact_version is not read at all (it cannot be filtered to the current row).
   # Technician has no customer stream at all (CUR-030).
   customers_warehouse:
     auto_subscribe: true
     queries:
       - |
-        SELECT id, org_id, delivery_address_id, status
+        SELECT id, org_id, delivery_address_id, display_name, status
           FROM customers.recipient
          WHERE org_id = auth.parameter('org_id')
            AND auth.parameter('role') = 'warehouse'
            AND id IN (SELECT recipient_id FROM rental.rental_line WHERE org_id = auth.parameter('org_id') AND id IN (SELECT rental_line_id FROM actions.smart_action_line WHERE org_id = auth.parameter('org_id') AND removed_at IS NULL AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id())))
-      - |
-        SELECT id, org_id, owner_kind, owner_id, name
-          FROM customers.contact_version
-         WHERE org_id = auth.parameter('org_id')
-           AND auth.parameter('role') = 'warehouse'
-           AND owner_kind = 'recipient'
-           AND owner_id IN (SELECT recipient_id FROM rental.rental_line WHERE org_id = auth.parameter('org_id') AND id IN (SELECT rental_line_id FROM actions.smart_action_line WHERE org_id = auth.parameter('org_id') AND removed_at IS NULL AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id())))
       - |
         SELECT id, org_id, label, lines, city, state, pin
           FROM customers.customer_address
