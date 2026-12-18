@@ -12,6 +12,8 @@ A person signs in with a code from their email, creates a workspace, adds a mode
 
 ## 2. Requirement IDs
 
+Only web proof counts: the check reads tests under `apps/web`, `packages` (not `ui-native`), `tests/e2e-web` and `tests/client-sync`, and ignores skipped tests. An ID proven only by a server or native test is deferred with that reason.
+
 The full list of slice-1 IDs, with the file that proves each (or the reason it is deferred), is printed by `pnpm --filter @gearlivo/e2e-web-tests traceability`. The test `tests/e2e-web/test/traceability.test.ts` fails when an ID has no test, no design-review row and no entry in `tests/e2e-web/traceability/deferred.json`.
 
 | ID | One-line meaning | Test file |
@@ -20,7 +22,9 @@ The full list of slice-1 IDs, with the file that proves each (or the reason it i
 | WST-011, WST-012 | Invite link: right email only, neutral page for a dead link | `tests/e2e-web/specs/wst-011-012-invite-link.e2e.ts` |
 | WST-034, WST-037 | Remove and demote ask first; role-based Team page | `tests/e2e-web/specs/wst-034-member-danger.e2e.ts`, `wst-037-roles-team.e2e.ts` |
 | CTT-046, CTT-047 | Add model and asset; serial hint; list and detail | `tests/e2e-web/specs/ctt-046-047-add-model-asset.e2e.ts`, `apps/web/test/catalog-forms.test.tsx` |
-| CTT-045 | Unsaved changes ask before leaving the form | `apps/web/test/catalog-forms.test.tsx` |
+| CTT-045 | Leaving a dirty asset form opens a "Leave without saving?" dialog (`ConfirmDangerous`, driven by TanStack Router `useBlocker` with a resolver): Keep editing stays, Discard changes leaves | `apps/web/test/catalog-forms.test.tsx` |
+| CMD-035 | Offline, a record whose last sync is older than 10 minutes shows "Updated <time>"; younger or online shows nothing | `apps/web/test/frame.test.tsx` |
+| SHL-013, SHL-021 | Top bar order (trigger, sync indicator, user menu); Home mounts only the empty slot for every role | `apps/web/test/frame.test.tsx` |
 | CMD-029, CMT-029 | Sign-out deletes the local database (OPFS) | `tests/e2e-web/specs/slice-1-web-proof.e2e.ts`, `packages/sdk/test/browser/web-adapter.spec.ts` |
 | SHL-016 (SHT-017) | No bell, inbox, chat or feed in the frame | `apps/web/test/frame.test.tsx` |
 | DST-053, DST-077 | en-XA screens do not overflow or clip | `tests/e2e-web/specs/dst-077-en-xa-screens.e2e.ts` |

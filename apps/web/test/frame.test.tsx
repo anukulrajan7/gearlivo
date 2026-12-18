@@ -122,6 +122,68 @@ describe('app frame: landmarks, focus and title (SHL-S03)', () => {
   });
 });
 
+describe('app frame: top bar and Home slot', () => {
+  it('SHT-014: the top bar holds the sidebar trigger, the sync indicator and the user menu in that order, with no breadcrumb and no New button (the search field is v1.x, SHL-013)', async () => {
+    const world = await createWorld();
+    const view = await home(world);
+    const bar = screen.getByRole('banner');
+    const trigger = within(bar).getByRole('button', { name: 'Open menu' });
+    const sync = indicator(view);
+    const menu = within(bar).getByRole('button', { name: 'Account menu for Ravi Kumar' });
+    expect(trigger.compareDocumentPosition(sync) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sync.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.contains(sync)).toBe(true);
+    expect(within(bar).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Open menu', 'Account menu for Ravi Kumar']);
+    expect(within(bar).queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(within(bar).queryByRole('button', { name: /^New/ })).toBeNull();
+    expect(within(bar).queryByRole('searchbox')).toBeNull();
+  });
+
+  it('SHT-022: for every role the Home route mounts the empty slot and nothing else, with no role-specific markup (SHL-021)', async () => {
+    const texts = new Set<string>();
+    for (const role of ['owner', 'operations', 'technician', 'warehouse'] as const) {
+      const world = await createWorld({ role });
+      const view = await home(world);
+      const main = within(screen.getByRole('main'));
+      expect(main.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Home']);
+      expect(main.getByText('Your workspace is ready')).toBeInTheDocument();
+      expect(main.getByText('Add your first laptop models and assets to start tracking your fleet.')).toBeInTheDocument();
+      expect(main.getAllByRole('link').map((link) => link.textContent)).toEqual(['Add a model', 'Add an asset']);
+      expect(main.queryByRole('table')).toBeNull();
+      expect(main.queryByRole('list')).toBeNull();
+      texts.add(screen.getByRole('main').textContent);
+      view.unmount();
+    }
+    expect([...texts]).toEqual(['HomeYour workspace is readyAdd your first laptop models and assets to start tracking your fleet.Add a modelAdd an asset']);
+  });
+});
+
+describe('app frame: freshness label (CMD-035)', () => {
+  const tenMinutes = 10 * 60_000;
+  const syncedAgo = (world: World, ms: number): string => new Date(world.sdk.now() - ms).toISOString();
+
+  it('CMD-035: offline with a last sync older than 10 minutes the record says when it was updated; at 9 minutes it does not; online it never does', async () => {
+    const world = await createWorld({ connected: false });
+    world.adapter.setStatus({ lastSyncedAt: syncedAgo(world, tenMinutes - 60_000) });
+    const view = world.open('/assets/models');
+    await screen.findByRole('heading', { level: 1, name: 'Models' });
+    expect(view.container.querySelector('[data-stale-label]')).toBeNull();
+    act(() => {
+      world.adapter.setStatus({ lastSyncedAt: syncedAgo(world, tenMinutes + 60_000) });
+    });
+    const label = await waitFor(() => {
+      const found = view.container.querySelector('[data-stale-label]');
+      if (found === null) throw new Error('no stale label');
+      return found;
+    });
+    expect(label.textContent).toMatch(/^Updated /);
+    act(() => {
+      world.adapter.setStatus({ connected: true });
+    });
+    expect(view.container.querySelector('[data-stale-label]')).toBeNull();
+  });
+});
+
 describe('app frame: guards and not-available pages', () => {
   it('SHT-019: a technician who opens /settings/team gets the 403 page; an owner gets the Team page', async () => {
     const technician = await createWorld({ role: 'technician' });

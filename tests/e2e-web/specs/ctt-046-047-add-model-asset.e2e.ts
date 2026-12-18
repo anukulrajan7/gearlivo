@@ -7,7 +7,7 @@ test('CTT-046/047: add model, add asset, the list shows it, the detail shows sta
 
   await page.goto('/assets');
   await expect(page.getByRole('heading', { level: 1, name: 'Assets' })).toBeVisible();
-  await expect(page.getByText('No assets yet')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole('paragraph').filter({ hasText: 'No assets yet' })).toBeVisible({ timeout: 45_000 });
 
   await addModel(page, 'Dell', 'Latitude 5440');
   const detailUrl = await addAsset(page, 'Latitude 5440', serial);
