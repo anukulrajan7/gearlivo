@@ -332,7 +332,7 @@ Web S02 (lg+)
   1. "Code sent to r•••@acme.in"
   2. Code cells (6)
   3. Primary "Verify"
-  4. "Send a new code" with countdown; "Cancel change"
+  4. "Send a new code" with countdown; "Close" (no cancel command exists yet, CUR-OQ-13)
   5. Note "Ask the new contact to read you the code from their email."
 - **Result:** toast "Contact changed. We told the previous address." The history tab updates.
 
@@ -344,7 +344,7 @@ Web S06 → S07 (dialog 480px)
 │ New email  [ rohan@acme.in       ]   │   │ (error text, live)                 │
 │ New phone  [ +91 …               ]   │   │ [        Verify        ]           │
 │ Notices keep going to Meera until    │   │ Send a new code in 0:42            │
-│ the new email is verified.           │   │ Cancel change                      │
+│ the new email is verified.           │   │ Close (CUR-OQ-13)                  │
 │ [ Cancel ]        [ Send code ]      │   └────────────────────────────────────┘
 └──────────────────────────────────────┘
 ```
@@ -487,7 +487,7 @@ All commands in this spec are online-only, so the `Queued` column is `n/a` throu
 | `cur.change.confirm` | Change the contact for {customer}? Notices keep going to {currentName} until the new email is verified. After that, the previous address gets a short notice. | `ConfirmDangerous` (CUR-037) | 170 | `customer`, `currentName` |
 | `cur.verify.sentTo` | Code sent to {maskedEmail} | S07 | 40 | `maskedEmail` |
 | `cur.verify.hint` | Ask the new contact to read you the code from their email. | S07 helper | 70 | none |
-| `cur.verify.cancel` | Cancel change | Link | 16 | none |
+| `cur.verify.cancel` | Close | Link | 16 | none |
 | `cur.verify.resend` | Send a new code | Link (reuses `common.otp.resend`) | 20 | none |
 | `cur.verify.verify` | Verify | Primary | 10 | none |
 | `cur.toast.saved` | Saved | Toast | 12 | none |
@@ -548,7 +548,7 @@ Shared keys used from other specs: `common.needsConnection`, `common.notAvailabl
 | CUR-S04 | Read | Change contact, Edit, Deactivate, Reactivate | full | full | hidden | hidden |
 | CUR-S05 | No | Save recipient | full | full | hidden | hidden |
 | CUR-S06 | No | Send code, Save | full | full | hidden | hidden |
-| CUR-S07 | No | Verify, Resend, Cancel change | full | full | hidden | hidden |
+| CUR-S07 | No | Verify, Resend, Close | full | full | hidden | hidden |
 | CUR-S08 | No | Deactivate | full | full | hidden | hidden |
 | CUR-S09 | Read (synced copy) | none (read-only) | read-only | read-only | hidden | hidden |
 | CUR-S10 | Read | none (read-only) | read-only | read-only | hidden | hidden |
@@ -632,6 +632,7 @@ The warehouse scoped view (recipient name and delivery address, CUR-029) appears
 | CUR-OQ-10 | Which phone-proof method replaces SMS if DLT is slow: a call-back code or a missed-call check? | Keep email OTP only (CUR-044) until DLT is registered; decide the alternative with ai-voice-receptionist (AVR-OQ-05) and rental-messaging. | |
 | CUR-OQ-11 | (added 2026-12-01, slice audit) launch-scope §7.1 moves OTP verification of a changed email to v1.x. In v1 a proposal then stays "Not verified", the old verified version keeps receiving notices and codes (CUR-019), and the proposal expires after 24 hours (CUR-017). A billing-contact email cannot change at all (CUR-005 sends every change through CUR-016), so the §1 job "send everything to Rohan from now on" cannot be finished in v1. Accept that, or keep changed-email verification in v1? (decided otherwise, see Decision) (amended 2026-12-01, review) | Keep it in v1: move the code clause of CUR-016, the changed-email clauses of CUR-017 and CUR-018, CUR-022 and secure-links LNK-018 / LNK-021 back to v1. The first-contact verification (CUR-015) is v1 anyway, because notices and acknowledgement links need a verified email (CUR-020, LNK-005), and it uses the same `contact.verify` command, code rules and CUR-S07 step; the extra work is the CUR-S06 dialog and the CUR-022 notice. Tags follow launch-scope until the founder decides. | Decided (founder, 2026-12-01): proposed default (changed-email verification stays in v1; CUR-016…018, CUR-022 and secure-links LNK-018, LNK-021 are v1) |
 | CUR-OQ-12 | (added 2026-12-01, slice audit) Are the mobile read-only customer screens (CUR-S09, CUR-S10, the mobile half of CUR-040, CUT-043) v1? cto-review §8.6 cut 1 recommends no customer screens on mobile; launch-scope §7.1 and H-33 #7 do not settle it. | v1.x. The field app is a job runner (H-33 #7), and field staff already see the recipient name and delivery address on their own jobs (CUR-029, v1). Tags stay v1 until the founder decides. | Decided (founder, 2026-12-01): proposed default (mobile customer screens are v1.x; the web half of CUR-040 stays v1) |
+| CUR-OQ-13 | (added 2026-12-18, S2-T15 review) Spec section 6 (CUR-S07) offers "Cancel change" on a pending proposal, and the contact history lists `cancelled` versions, but no command cancels one: the contracts have only `contact.change.propose`, `contact.verify` and `contact.resendVerification` (a new propose replaces a pending first email, see the explainer). Add a `contact.change.cancel` command (online-only, `contact.change`, appends the `cancelled` event, invalidates the code), or accept expiry after 24 hours (CUR-OQ-03) as the only way out? | Until decided the web dialog says "Close" (the proposal stays pending and expires after 24 hours); no Cancel button is shown on the pending history row. | |
 
 ### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
 

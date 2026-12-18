@@ -29,3 +29,16 @@ export type { RatesAccess } from './slice2-hooks.ts';
 // --- rentals (S2-T16) ---
 export { useCustomerOptions, useEligibleUnits, useRecipientOptions, useRentalCancellation, useRentalDeposit } from './slice2-hooks.ts';
 export type { EligibleUnits } from './slice2-hooks.ts';
+// --- customers (S2-T15) ---
+export {
+  useContactHistory,
+  useCustomer,
+  useCustomerAbilities,
+  useCustomerDevices,
+  useCustomerRecipients,
+  useCustomers,
+  useDuplicateCustomers,
+  useRecipient,
+  useRecipientDevices,
+} from './slice2-hooks.ts';
+export type { CustomerAbilities, CustomerPage } from './slice2-hooks.ts';

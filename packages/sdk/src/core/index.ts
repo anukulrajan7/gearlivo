@@ -118,3 +118,46 @@ export { conflictsOf, priceChangeOf, proposalIdOf, selectBlockedRanges, selectCu
 export type { BlockedRange, ConflictAlternative, DateRange, EligibleUnit, PickOption, ReservationConflictItem } from './selectors/rental-wizard.selector.ts';
 export { RENTAL_STATUSES } from '@gearlivo/domain';
 export type { RentalStatus } from '@gearlivo/domain';
+// --- customers (S2-T15) ---
+export {
+  contactEventsQuery,
+  contactVersionsQuery,
+  customerAddressesQuery,
+  customerCountQuery,
+  customerDevicesQuery,
+  customerDetailQuery,
+  customerDuplicatesQuery,
+  customerListQuery,
+  customerRecipientsQuery,
+  recipientDetailQuery,
+  recipientDevicesQuery,
+} from './queries/customers.sql.ts';
+export type { CustomerListFilters } from './queries/customers.sql.ts';
+export {
+  contactLabelKey,
+  maskPhone,
+  selectContactHistory,
+  selectCustomerAddresses,
+  selectCustomerDetail,
+  selectCustomerList,
+  selectRecipientDetail,
+  selectRecipientDevices,
+  selectRecipients,
+  toCustomerListItem,
+  toRecipientItem,
+} from './selectors/customer.selector.ts';
+export type {
+  Address,
+  ContactHistory,
+  ContactMethod,
+  ContactVersionView,
+  CustomerDetail,
+  CustomerListItem,
+  DeliveryAddress,
+  NoticePreferences,
+  RecipientDetail,
+  RecipientDevice,
+  RecipientItem,
+} from './selectors/customer.selector.ts';
+// The customer rules the forms mirror (CUR-002, CUR-003, CUR-007, CUR-048); one source with the server.
+export { GST_STATES, OTP_MAX_RESENDS, gstinStateCode, isPin, legalNameKey, maskEmail, normalizeGstin, normalizePhone, resolveGstState } from '@gearlivo/domain';

@@ -1,5 +1,13 @@
 import {
   commandRegistry,
+  contactChangeProposeSchema,
+  contactResendVerificationSchema,
+  contactVerifySchema,
+  customerCreateSchema,
+  customerUpdateSchema,
+  recipientCreateSchema,
+  recipientDeactivateSchema,
+  recipientUpdateSchema,
   depositAdjustApproveSchema,
   depositAdjustProposeSchema,
   depositAdjustRejectSchema,
@@ -93,6 +101,21 @@ export function createSlice2Commands(client: Pick<CommandClient, 'submit'>) {
     pricePolicy: {
       create: wrap('pricePolicy.create', pricePolicyCreateSchema),
       supersede: wrap('pricePolicy.supersede', pricePolicySupersedeSchema),
+    },
+    // --- customers (S2-T15) ---
+    customer: {
+      create: wrap('customer.create', customerCreateSchema),
+      update: wrap('customer.update', customerUpdateSchema),
+    },
+    recipient: {
+      create: wrap('recipient.create', recipientCreateSchema),
+      update: wrap('recipient.update', recipientUpdateSchema),
+      deactivate: wrap('recipient.deactivate', recipientDeactivateSchema),
+    },
+    contact: {
+      proposeChange: wrap('contact.change.propose', contactChangeProposeSchema),
+      verify: wrap('contact.verify', contactVerifySchema),
+      resendVerification: wrap('contact.resendVerification', contactResendVerificationSchema),
     },
   } as const;
 }
