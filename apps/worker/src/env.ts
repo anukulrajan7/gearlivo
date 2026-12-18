@@ -10,6 +10,10 @@ const envSchema = z
     SMTP_HOST: z.string().min(1).default('localhost'),
     SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(1025),
     MAIL_FROM: z.email().default('no-reply@gearlivo.test'),
+    LINK_SEAL_KEY: z
+      .string()
+      .optional()
+      .refine((value) => value === undefined || Buffer.from(value, 'base64').length === 32, 'Use 32 random bytes, base64 encoded'),
     RELAY_POLL_SECONDS: z.coerce.number().min(0.2).max(300).default(2),
     RELAY_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(100),
     RELAY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(100).default(10),
