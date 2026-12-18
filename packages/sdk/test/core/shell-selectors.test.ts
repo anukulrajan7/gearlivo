@@ -42,10 +42,10 @@ describe('shell selectors', () => {
     expect(selectSidebar(canSeeFor('owner')).pinned.map((i) => i.id)).toEqual(['settings']);
   });
 
-  it('WSP-S09, WSP-S10: Settings carries its General, Approvals and Team sections for the owner only, without adding a top-level item', () => {
+  it('WSP-S09, WSP-S10: Settings carries its General, Approvals, Team and Rates sections for the owner only, without adding a top-level item', () => {
     const pinned = selectSidebar(canSeeFor('owner')).pinned[0];
-    expect(pinned?.sections?.map((section) => section.id)).toEqual(['general', 'approvals', 'team']);
-    expect(pinned?.sections?.map((section) => section.labelKey)).toEqual(['shl.nav.settingsGeneral', 'shl.nav.settingsApprovals', 'shl.nav.settingsTeam']);
+    expect(pinned?.sections?.map((section) => section.id)).toEqual(['general', 'approvals', 'team', 'rates']);
+    expect(pinned?.sections?.map((section) => section.labelKey)).toEqual(['shl.nav.settingsGeneral', 'shl.nav.settingsApprovals', 'shl.nav.settingsTeam', 'shl.nav.settingsRates']);
     for (const role of ['operations', 'warehouse', 'technician'] as const) expect(selectSidebar(canSeeFor(role)).pinned).toEqual([]);
   });
 

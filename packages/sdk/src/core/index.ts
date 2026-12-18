@@ -116,3 +116,5 @@ export type { PreviewOutcome } from './read/read-api.ts';
 export { customerPickQuery, modelReservationsQuery, modelUnitsQuery, recipientPickQuery } from './queries/rentals.sql.ts';
 export { conflictsOf, priceChangeOf, proposalIdOf, selectBlockedRanges, selectCustomerOptions, selectEligibleUnits, selectRecipientOptions } from './selectors/rental-wizard.selector.ts';
 export type { BlockedRange, ConflictAlternative, DateRange, EligibleUnit, PickOption, ReservationConflictItem } from './selectors/rental-wizard.selector.ts';
+export { RENTAL_STATUSES } from '@gearlivo/domain';
+export type { RentalStatus } from '@gearlivo/domain';

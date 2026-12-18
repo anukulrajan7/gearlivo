@@ -2,7 +2,7 @@ import type { CanSee, PermissionKey } from '../can.ts';
 
 export type SidebarItemId = 'home' | 'assets' | 'rentals' | 'actions' | 'customers' | 'vendors' | 'finance' | 'reports' | 'settings';
 
-export type SettingsSectionId = 'general' | 'approvals' | 'team';
+export type SettingsSectionId = 'general' | 'approvals' | 'team' | 'rates';
 
 export interface SettingsSection {
   readonly id: SettingsSectionId;
@@ -54,6 +54,8 @@ const sectionsDef: readonly SectionEntry[] = [
   { id: 'general', labelKey: 'shl.nav.settingsGeneral', gate: 'org.settings.manage' },
   { id: 'approvals', labelKey: 'shl.nav.settingsApprovals', gate: 'approvalPolicy.manage' },
   { id: 'team', labelKey: 'shl.nav.settingsTeam', gate: 'member.manage' },
+  // --- rates (S2-T16) ---
+  { id: 'rates', labelKey: 'shl.nav.settingsRates', gate: 'pricePolicy.manage' },
 ];
 
 function item(entry: Entry): SidebarItem {
