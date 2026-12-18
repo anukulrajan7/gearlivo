@@ -31,27 +31,30 @@ describe('platform.pending_outbox_refs (SECURITY DEFINER, founder review item)',
     await db.close();
   });
 
-  const refs = (include: boolean) =>
-    db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT ref_org_id, ref_id FROM platform.pending_outbox_refs(100, 10, $1)', [include]);
+  const refs = (topics: string[]) =>
+    db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT ref_org_id, ref_id FROM platform.pending_outbox_refs(100, 10, $1::text[])', [topics]);
+  const allTopics = ['asset.created', 'member.invite.email'];
 
   it('ADR-0010: the relay sees unpublished rows of every organization with no organization set, and nothing but two ids', async () => {
-    const { rows, fields } = await refs(true);
+    const { rows, fields } = await refs(allTopics);
     expect(fields.map((f) => f.name)).toEqual(['ref_org_id', 'ref_id']);
     expect(new Set(rows.map((r) => r.ref_id))).toEqual(new Set([ids['a-event'], ids['b-event'], ids['a-email']]));
     expect(new Set(rows.map((r) => r.ref_org_id))).toEqual(new Set([orgA, orgB]));
   });
 
   it('ADR-0010: published rows and rows at the attempt limit are not returned', async () => {
-    const { rows } = await refs(true);
+    const { rows } = await refs(allTopics);
     const returned = rows.map((r) => r.ref_id);
     expect(returned).not.toContain(ids['a-done']);
     expect(returned).not.toContain(ids['b-poison']);
   });
 
-  it('ADR-0010: email topics are left out while no email sender is configured', async () => {
-    const { rows } = await refs(false);
-    expect(rows.map((r) => r.ref_id)).not.toContain(ids['a-email']);
-    expect(rows).toHaveLength(2);
+  it('CMD-009: only topics in the allowlist are returned; unknown topics and an empty list return nothing', async () => {
+    const withoutEmail = await refs(['asset.created']);
+    expect(withoutEmail.rows.map((r) => r.ref_id)).not.toContain(ids['a-email']);
+    expect(withoutEmail.rows).toHaveLength(2);
+    expect((await refs(['topic.nobody.consumes'])).rows).toHaveLength(0);
+    expect((await refs([])).rows).toHaveLength(0);
   });
 
   it('STD-DB-10: the function does not widen app_user: a direct SELECT on the outbox without an organization still returns nothing', async () => {

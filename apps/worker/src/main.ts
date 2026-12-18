@@ -8,7 +8,7 @@ const env = parseEnv(process.env);
 const logger = createLogger({ level: env.LOG_LEVEL });
 
 const relayEmail = env.MAIL_SINK === 'mailpit';
-if (!relayEmail) logger.warn({}, 'No email sender is configured: email topics stay pending in platform.outbox and other topics are marked published');
+if (!relayEmail) logger.warn({}, 'No email sender is configured: email topics stay pending in platform.outbox');
 const email = createSmtpEmail({ host: env.SMTP_HOST, port: env.SMTP_PORT, from: env.MAIL_FROM });
 
 const worker = await startWorker({
@@ -21,6 +21,7 @@ const worker = await startWorker({
   maxAttempts: env.RELAY_MAX_ATTEMPTS,
   jobExpireSeconds: env.JOB_EXPIRE_SECONDS,
   superviseSeconds: env.SUPERVISE_SECONDS,
+  stopTimeoutMs: env.WORKER_STOP_TIMEOUT_MS,
   relayEmail,
 });
 

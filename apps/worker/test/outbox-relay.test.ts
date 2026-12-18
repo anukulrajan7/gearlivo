@@ -9,7 +9,7 @@ import type { TestDatabase } from '@gearlivo/db/testing';
 import { createSmtpEmail } from '../src/adapters/smtp-email.ts';
 import { createLogger } from '../src/logger.ts';
 import { createNotificationPort } from '../src/notifications.ts';
-import { outboxRelayQueue, outboxRelayQueueOptions } from '../src/outbox-relay.ts';
+import { outboxRelayQueue, outboxRelayQueueOptions, relayOutboxRow } from '../src/outbox-relay.ts';
 import type { NotificationPort } from '../src/ports.ts';
 import { startWorker } from '../src/worker.ts';
 import type { RunningWorker } from '../src/worker.ts';
@@ -116,7 +116,7 @@ describe('outbox relay', () => {
     boss.on('error', () => undefined);
     await boss.start();
     cleanups.push(() => boss.stop({ graceful: false }));
-    await boss.createQueue(outboxRelayQueue, outboxRelayQueueOptions(3));
+    await boss.createQueue(outboxRelayQueue, outboxRelayQueueOptions(3, 10));
     const key = `${orgA}:00000000-0000-4000-8000-0000000000f1`;
     const first = await boss.send(outboxRelayQueue, { orgId: orgA, id: '00000000-0000-4000-8000-0000000000f1' }, { singletonKey: key });
     const second = await boss.send(outboxRelayQueue, { orgId: orgA, id: '00000000-0000-4000-8000-0000000000f1' }, { singletonKey: key });
@@ -137,23 +137,30 @@ describe('outbox relay', () => {
     await expect(fetch(`http://127.0.0.1:${String(port)}/healthz`)).rejects.toThrow();
   });
 
-  it('ADR-0010: a topic with no consumer is marked published without sending anything', async () => {
+  it('CMD-009: a topic with no consumer is left pending and not polled, and the relay sends nothing for it', async () => {
     const server = await smtp();
-    await worker(emailPort(server));
+    const running = await worker(emailPort(server));
     const id = await addOutbox(db, orgA, 'evt-1', 'asset.created');
-    await waitFor('published', async () => ((await outboxRow(db.admin, id)).published ? true : undefined));
-    expect(server.mails).toHaveLength(0);
+    const mail = await addOutbox(db, orgA, 'inv-next');
+    await waitFor('the email row', async () => ((await outboxRow(db.admin, mail)).published ? true : undefined));
+    await running.tick();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const row = await outboxRow(db.admin, id);
+    expect(row).toMatchObject({ published: false, attempts: 0 });
+    expect(server.mails).toHaveLength(1);
+    const { rows } = await db.admin.query<{ n: string }>(`SELECT count(*) AS n FROM pgboss.job WHERE name = $1 AND data->>'id' = $2`, [outboxRelayQueue, id]);
+    expect(rows[0]?.n).toBe('0');
   });
 
-  it('CMD-009: email topics stay pending while no email sender is configured, other topics are still relayed', async () => {
+  it('CMD-009: email topics stay pending while no email sender is configured', async () => {
     const server = await smtp();
-    await worker(emailPort(server), { relayEmail: false });
+    const running = await worker(emailPort(server), { relayEmail: false });
     const email = await addOutbox(db, orgA, 'inv-hold');
-    const event = await addOutbox(db, orgA, 'evt-2', 'asset.updated');
-    await waitFor('the event row', async () => ((await outboxRow(db.admin, event)).published ? true : undefined));
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await running.tick();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
     expect((await outboxRow(db.admin, email)).published).toBe(false);
     expect(server.mails).toHaveLength(0);
+    expect(server.connections).toBe(0);
   });
 
   it('ADR-0010: a failing sender counts attempts, the row stays unpublished, and it is dropped from polling at the limit', async () => {
@@ -167,12 +174,45 @@ describe('outbox relay', () => {
     await worker(failing, { maxAttempts: 2 });
     const id = await addOutbox(db, orgA, 'inv-fail');
     await waitFor('two counted attempts', async () => ((await outboxRow(db.admin, id)).attempts >= 2 ? true : undefined), 30_000);
-    const before = calls;
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await new Promise((resolve) => setTimeout(resolve, 4000));
     const row = await outboxRow(db.admin, id);
     expect(row.published).toBe(false);
     expect(row.attempts).toBe(2);
-    expect(calls).toBe(before);
+    expect(calls).toBe(2);
+  }, 60_000);
+
+  it('STD-API-32: a job queued for a row that reached the attempts cap is abandoned with zero provider calls', async () => {
+    let calls = 0;
+    const counting: NotificationPort = {
+      deliver: () => {
+        calls += 1;
+        return Promise.resolve('delivered');
+      },
+    };
+    const id = await addOutbox(db, orgA, 'inv-capped');
+    await db.admin.query('UPDATE platform.outbox SET attempts = 3 WHERE id = $1', [id]);
+
+    const direct = new pg.Pool({ connectionString: url, max: 1 });
+    cleanups.push(() => direct.end());
+    const outcome = await relayOutboxRow({ pool: direct, port: counting, logger, maxAttempts: 3 }, { orgId: orgA, id });
+    expect(outcome).toBe('abandoned');
+
+    await worker(counting, { maxAttempts: 3 });
+    const boss = new PgBoss({ connectionString: url, schema: 'pgboss', createSchema: false });
+    boss.on('error', () => undefined);
+    await boss.start();
+    cleanups.push(() => boss.stop({ graceful: false }));
+    const jobId = await boss.send(outboxRelayQueue, { orgId: orgA, id });
+    await waitFor(
+      'the capped job to complete',
+      async () => {
+        const { rows } = await db.admin.query<{ state: string }>(`SELECT state FROM pgboss.job WHERE id = $1`, [jobId]);
+        return rows[0]?.state === 'completed' ? true : undefined;
+      },
+      30_000,
+    );
+    expect(calls).toBe(0);
+    expect(await outboxRow(db.admin, id)).toMatchObject({ published: false, attempts: 3 });
   });
 
   it('ADR-0010: a worker killed after claiming a row loses nothing and the job completes exactly once after a restart', async () => {

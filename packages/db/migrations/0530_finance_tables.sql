@@ -2,7 +2,7 @@
 -- requirements: RF-001, RF-003, RF-005, RF-017, RF-028, GP-029, GP-030, GP-031, GP-032, GP-033, STD-DB-20, STD-DB-21, STD-DB-22
 -- Money. All amounts are bigint paise with a CHECK (STD-DB-22). Nothing here is published to devices: ledger reads stay online (RF-043).
 -- finance.ledger_entry is APPEND-ONLY (RF-017, GP-033): app_user has SELECT and INSERT only; UPDATE and DELETE are not granted, and a trigger
--- rejects them for any other role that is not a superuser (STD-DB-20). A correction is a 'reversal' entry that points at the entry it reverses.
+-- rejects them for every role, superuser included (STD-DB-20). A correction is a 'reversal' entry that points at the entry it reverses.
 -- amount_paise is always greater than 0; the entry type decides the sign (RF-017). One reversal per entry is a unique index (RF-028, ALREADY_REVERSED).
 -- deposit_adjustment and deposit_adjustment_decision are two insert-only tables, so an approval never rewrites a proposal (GP-031). The state of an
 -- adjustment (pending, approved, rejected) is derived from the decision row. Concurrent deposit commands are serialised by locking the rental row (GP-032).

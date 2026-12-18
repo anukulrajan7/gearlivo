@@ -8,7 +8,7 @@ export interface OutboxMessage {
 
 export type DeliveryResult = 'delivered' | 'ignored';
 
-// The relay knows only this port. A topic with no consumer yet returns 'ignored' and is still marked published (nothing is waiting for it).
+// The relay knows only this port. A topic with no consumer yet returns 'ignored' and the row is left pending (CMD-009, ADR-0010). The worker polls only RELAY_TOPICS, so this is a safety net.
 export interface NotificationPort {
   deliver(message: OutboxMessage): Promise<DeliveryResult>;
 }

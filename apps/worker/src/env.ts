@@ -15,6 +15,7 @@ const envSchema = z
     RELAY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(100).default(10),
     JOB_EXPIRE_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
     SUPERVISE_SECONDS: z.coerce.number().int().min(1).max(600).default(30),
+    WORKER_STOP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(15_000),
   })
   .superRefine((value, context) => {
     if (value.NODE_ENV === 'production' && value.MAIL_SINK === 'mailpit') {

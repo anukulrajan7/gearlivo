@@ -3,6 +3,7 @@ import { PgBoss } from 'pg-boss';
 import { createHealthServer } from './health.ts';
 import type { Logger } from './logger.ts';
 import { listPendingOutbox, outboxRelayQueue, outboxRelayQueueOptions, relayJobKey, relayOutboxRow } from './outbox-relay.ts';
+import { RELAY_TOPICS, isEmailTopic } from './notifications.ts';
 import type { OutboxRef } from './outbox-relay.ts';
 import type { NotificationPort } from './ports.ts';
 
@@ -17,6 +18,7 @@ export interface WorkerOptions {
   jobExpireSeconds?: number;
   superviseSeconds?: number;
   relayEmail?: boolean;
+  stopTimeoutMs?: number;
 }
 
 export interface RunningWorker {
@@ -31,6 +33,7 @@ export interface RunningWorker {
 export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
   const { logger } = options;
   const maxAttempts = options.maxAttempts ?? 10;
+  const topics = (options.relayEmail ?? true) ? RELAY_TOPICS : RELAY_TOPICS.filter((topic) => !isEmailTopic(topic));
   const pool = new pg.Pool({ connectionString: options.databaseUrl, max: 6 });
   pool.on('error', (error) => {
     logger.error({ error }, 'idle postgres client error');
@@ -55,11 +58,11 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   const health = createHealthServer(pool, { ready: () => ready });
 
   await boss.start();
-  await boss.createQueue(outboxRelayQueue, outboxRelayQueueOptions(options.jobExpireSeconds ?? 300));
+  await boss.createQueue(outboxRelayQueue, outboxRelayQueueOptions(options.jobExpireSeconds ?? 300, maxAttempts));
 
   await boss.work<OutboxRef>(outboxRelayQueue, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs) => {
     for (const job of jobs) {
-      await relayOutboxRow({ pool, port: options.port, logger }, job.data);
+      await relayOutboxRow({ pool, port: options.port, logger, maxAttempts }, job.data);
     }
   });
 
@@ -68,7 +71,7 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
     if (polling || stopping) return 0;
     polling = true;
     try {
-      const refs = await listPendingOutbox(pool, { limit: options.batchSize ?? 100, maxAttempts, includeEmail: options.relayEmail ?? true });
+      const refs = await listPendingOutbox(pool, { limit: options.batchSize ?? 100, maxAttempts, topics });
       for (const ref of refs) {
         await boss.send(outboxRelayQueue, ref, { singletonKey: relayJobKey(ref) });
       }
@@ -96,7 +99,7 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
       stopping = true;
       ready = false;
       clearInterval(timer);
-      await boss.stop({ graceful: true, timeout: 15_000 });
+      await boss.stop({ graceful: true, timeout: options.stopTimeoutMs ?? 15_000 });
       await health.close();
       await pool.end();
       logger.info({}, 'worker stopped');

@@ -6,8 +6,9 @@ import type { Logger } from './logger.ts';
 export const outboxRelayQueue = 'outbox-relay';
 
 // policy 'short' holds at most one queued job per singletonKey, so polling the same unpublished row every tick queues it once (STD-API-32).
-export const outboxRelayQueueOptions = (expireInSeconds: number) =>
-  ({ policy: 'short', retryLimit: 5, retryDelay: 2, retryBackoff: true, expireInSeconds }) as const;
+// retryLimit counts retries after the first run, so maxAttempts - 1 keeps pg-boss at maxAttempts runs in total (ADR-0010).
+export const outboxRelayQueueOptions = (expireInSeconds: number, maxAttempts: number) =>
+  ({ policy: 'short', retryLimit: Math.max(maxAttempts - 1, 0), retryDelay: 2, retryBackoff: true, expireInSeconds }) as const;
 
 export interface OutboxRef {
   orgId: string;
@@ -18,9 +19,10 @@ export interface RelayDeps {
   pool: pg.Pool;
   port: NotificationPort;
   logger: Logger;
+  maxAttempts: number;
 }
 
-export type RelayOutcome = 'delivered' | 'ignored' | 'already_published';
+export type RelayOutcome = 'delivered' | 'ignored' | 'already_published' | 'abandoned';
 
 interface OutboxRow {
   topic: string;
@@ -40,15 +42,25 @@ export async function relayOutboxRow(deps: RelayDeps, ref: OutboxRef): Promise<R
     await client.query('BEGIN');
     await client.query(`SELECT set_config('app.org_id', $1, true)`, [ref.orgId]);
     const claimed = await client.query<OutboxRow>(
-      `SELECT topic, payload, idempotency_key FROM platform.outbox WHERE id = $1 AND published_at IS NULL FOR UPDATE SKIP LOCKED`,
-      [ref.id],
+      `SELECT topic, payload, idempotency_key FROM platform.outbox WHERE id = $1 AND published_at IS NULL AND attempts < $2 FOR UPDATE SKIP LOCKED`,
+      [ref.id, deps.maxAttempts],
     );
     const row = claimed.rows[0];
     if (!row) {
+      // The cap is checked here, inside the job, because a job queued before the row reached the cap (or a pg-boss retry) never goes through the poll filter.
+      const capped = await client.query(`SELECT 1 FROM platform.outbox WHERE id = $1 AND published_at IS NULL AND attempts >= $2`, [ref.id, deps.maxAttempts]);
       await client.query('COMMIT');
-      return 'already_published';
+      if (capped.rowCount === 0) return 'already_published';
+      deps.logger.warn({ orgId: ref.orgId, outboxId: ref.id, maxAttempts: deps.maxAttempts }, 'outbox row abandoned: attempts cap reached, nothing sent');
+      return 'abandoned';
     }
     const result = await deps.port.deliver({ orgId: ref.orgId, id: ref.id, topic: row.topic, payload: row.payload, idempotencyKey: row.idempotency_key });
+    if (result === 'ignored') {
+      await client.query('COMMIT');
+      delivered = true;
+      deps.logger.warn({ orgId: ref.orgId, outboxId: ref.id, topic: row.topic }, 'outbox row has no consumer: left pending');
+      return result;
+    }
     const secrets = secretPayloadKeys[row.topic] ?? [];
     await client.query(`UPDATE platform.outbox SET published_at = clock_timestamp(), payload = payload - $2::text[] WHERE id = $1`, [ref.id, secrets]);
     await client.query('COMMIT');
@@ -84,13 +96,13 @@ async function recordFailure(deps: RelayDeps, ref: OutboxRef): Promise<void> {
 export interface PollOptions {
   limit: number;
   maxAttempts: number;
-  includeEmail: boolean;
+  topics: readonly string[];
 }
 
 export async function listPendingOutbox(pool: pg.Pool, options: PollOptions): Promise<OutboxRef[]> {
   const { rows } = await pool.query<{ ref_org_id: string; ref_id: string }>(
-    'SELECT ref_org_id, ref_id FROM platform.pending_outbox_refs($1, $2, $3)',
-    [options.limit, options.maxAttempts, options.includeEmail],
+    'SELECT ref_org_id, ref_id FROM platform.pending_outbox_refs($1, $2, $3::text[])',
+    [options.limit, options.maxAttempts, options.topics],
   );
   return rows.map((row) => ({ orgId: row.ref_org_id, id: row.ref_id }));
 }

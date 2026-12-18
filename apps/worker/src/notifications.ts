@@ -15,7 +15,11 @@ export const secretPayloadKeys: Readonly<Record<string, readonly string[]>> = {
   'member.invite.email': ['inviteUrl'],
 };
 
-function isEmailTopic(topic: string): boolean {
+// The only topics the relay polls (CMD-009, ADR-0010). A topic with no consumer is never polled, so it stays pending until its consumer ships.
+// Add a topic here in the same change as its template below.
+export const RELAY_TOPICS: readonly string[] = ['member.invite.email'];
+
+export function isEmailTopic(topic: string): boolean {
   return topic.endsWith('.email');
 }
 
