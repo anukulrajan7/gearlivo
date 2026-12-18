@@ -166,8 +166,9 @@ describe('ADR-0001: reservation exclusion constraint', () => {
       Array.from({ length: 8 }, (_, i) => db.withOrg(orgA, (q) => reserve(q, worldA, ids, `2031-05-0${String(i + 1)}`, '2031-05-09'))),
     );
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    // Eight GiST exclusion inserts can also deadlock or serialize-fail each other; S2-T6 will serialize reservations with per-unit advisory locks.
     for (const r of results) {
-      if (r.status === 'rejected') expect(String((r.reason as { code?: string }).code)).toBe('23P01');
+      if (r.status === 'rejected') expect(['23P01', '40P01', '40001']).toContain(String((r.reason as { code?: string }).code));
     }
   });
 

@@ -72,3 +72,16 @@ export type {
   ActionStart,
   ActionUnblock,
 } from './action-commands.ts';
+// --- rental-finance (S2-T2) ---
+export {
+  maxLateFeeBp,
+  maxPreviewLines,
+  maxRatePaise,
+  previewBases,
+  priceSnapshotSchema,
+  pricePolicyCreateSchema,
+  pricePolicySupersedeSchema,
+  pricingPreviewSchema,
+  rateBases,
+} from './finance-commands.ts';
+export type { PricePolicyCreate, PricePolicySupersede, PriceSnapshotJson, PricingPreview } from './finance-commands.ts';

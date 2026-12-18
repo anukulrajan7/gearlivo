@@ -55,3 +55,47 @@ export {
   isOutcomeForType,
 } from './action-rules.ts';
 export type { BlockReason, DueBucket, EligibilityTarget, Ineligible, IneligibleReason, InspectReason, OutcomeCode, RentalLineStatus, RentalStatus, UserCancelReason } from './action-rules.ts';
+// --- rental-finance (S2-T2) ---
+export { addDays, addMonths, daysBetween, isIsoDate, orgDateOf } from './org-date.ts';
+export {
+  DEFAULT_LATE_FEE_BP,
+  MAX_BILLABLE_PERIODS,
+  MAX_LATE_FEE_BP,
+  MAX_PREVIEW_LINES,
+  MAX_RATE_PAISE,
+  PREVIEW_BASES,
+  RATE_BASES,
+  billablePeriods,
+  buildRentalPreview,
+  lateFeeEstimate,
+  policyCoversDate,
+  policyEffectiveOn,
+  previewHash,
+  rentAmountPaise,
+  rupeesToPaise,
+} from './pricing.ts';
+export type {
+  LateFeeEstimate,
+  PeriodError,
+  PreviewBasis,
+  PreviewError,
+  PricePolicy,
+  PriceSnapshot,
+  PriceSnapshotLine,
+  RateBasis,
+  RentalPreviewInput,
+  RupeesError,
+} from './pricing.ts';
+export { CHARGE_KINDS, LEDGER_ENTRY_TYPES, MAX_LEDGER_AMOUNT_PAISE, PAYMENT_METHODS, ledgerNet, planReversal, rentDueOn, validateLedgerEntry } from './ledger.ts';
+export type {
+  ChargeKind,
+  LedgerActor,
+  LedgerEntryType,
+  LedgerViolation,
+  NewLedgerEntry,
+  PaymentMethod,
+  PostedEntry,
+  RentDue,
+  RentLine,
+  ReversalRefusal,
+} from './ledger.ts';

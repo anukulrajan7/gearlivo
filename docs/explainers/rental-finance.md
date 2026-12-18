@@ -1,0 +1,144 @@
+# Rental finance: pricing and the ledger core
+
+- **Status:** Current
+- **Last updated:** 2026-12-18
+- **Owner area:** `packages/domain/src/{pricing,ledger,org-date}.ts`, `apps/api/src/modules/finance/`, `packages/db/migrations/0570` and `0571`
+
+## 1. What it does, in simple English
+
+A price policy says "this laptop model costs this much per day (or week), from this date". A preview adds up a rental from those prices and gives back one price snapshot, which the rental stores so a later price change never touches it. The ledger is a book where money is only ever added: a posted charge, a recorded payment, or a reversal that cancels an earlier line. Nothing is edited or deleted. Rent is owed from the contract start date, so a rental that starts next week posts nothing today and posts its rent when the day arrives.
+
+This task builds the pieces other tasks call: price policies, `pricing.preview`, the posting helpers and the rent posting. It does not build charge approval, payments, statements or draft invoices.
+
+## 2. Requirement IDs
+
+| ID | One-line meaning | Test file |
+|---|---|---|
+| RF-001, RF-002 | Policy fields; `pricePolicy.create` only when the model and basis have no policy | `apps/api/test/finance-pricing.test.ts` |
+| RF-003 | Windows never overlap (exclusion constraint, advisory lock, `POLICY_WINDOW_OVERLAP`) | `apps/api/test/finance-pricing.test.ts`, `packages/db/test/slice2-tables.test.ts` |
+| RF-004, RF-005 | `pricePolicy.supersede` ends the old window the day before; the only allowed UPDATE is `effective_to` once | `apps/api/test/finance-pricing.test.ts` |
+| RF-006 | Rupees to paise, two decimals at most, never rounded | `packages/domain/test/pricing.test.ts` |
+| RF-007, RF-008, RF-011 | `pricing.preview` is a read-only online read; policy effective on the start date; `NO_PRICE_POLICY` with no partial total | `apps/api/test/finance-pricing.test.ts`, `packages/domain/test/pricing.test.ts` |
+| RF-009, RF-010 | Whole periods, end date counted; bigint paise; the one half-up rounding (late fee, not wired yet) | `packages/domain/test/pricing.test.ts` |
+| RF-015 | `preview_hash` over the inputs and the resolved policy ids and rates | `packages/domain/test/pricing.test.ts`, `apps/api/test/finance-pricing.test.ts` |
+| RF-016 | The snapshot shape; rent posts from the line snapshot, not from today's policy | `packages/domain/test/pricing.test.ts`, `apps/api/test/finance-ledger.test.ts` |
+| RF-017, RF-033 | Append-only ledger, amount above zero, idempotency key per organization | `apps/api/test/finance-ledger.test.ts`, `packages/db/test/finance-posting.test.ts` |
+| RF-018, RF-056 | Rent from the start date for daily and weekly lines; cancel after start reverses it | `apps/api/test/finance-ledger.test.ts`, `packages/domain/test/ledger.test.ts` |
+| RF-019 | Online-only commands, same `command_id` returns the stored result | `apps/api/test/finance-pricing.test.ts` |
+| RF-022, RF-025, RF-026 | The charge table and its database rules | `packages/db/test/finance-posting.test.ts` |
+| RF-028 | A reversal is a new row, linked, full amount, once | `apps/api/test/finance-ledger.test.ts`, `packages/db/test/finance-posting.test.ts` |
+| RF-040 | `posted_on` is the organization-timezone date | `packages/db/test/finance-posting.test.ts`, `apps/api/test/finance-ledger.test.ts` |
+| RF-050 | Permission first, two-organization isolation, 401, 403, 429, audit of denials | `apps/api/test/finance-pricing.test.ts` |
+
+## 3. The step-by-step flow
+
+```
+price policy                                       rental
+  Settings -> Rates                                  GP-001 shows a preview
+  pricePolicy.create / .supersede  (batch route)     POST /v1/pricing/preview  (read)
+        |                                                   |
+        v                                                   v
+  finance.price_policy  (own windows, one UPDATE)    buildRentalPreview(input, policies)  [domain, pure]
+                                                            |
+                                                            v   PriceSnapshot + preview_hash
+rental.reserve (S2-T6) stores the snapshot on each rental_line
+        |
+        v   start date reached (at reserve, or by the daily job)
+postRentCharges(tx, ctx, {today})  -> finance.charge (posted, approver system)
+                                   -> finance.ledger_entry (charge_posted, source 'rent', key rent:<line>)
+        |
+        v   cancel after start, before dispatch
+reverseRentCharges -> reverseCharge -> reverseLedgerEntry -> one 'reversal' row per charge, charge marked reversed
+```
+
+- Screen and SDK: none yet. The web Settings screens and the SDK selectors come in a later task.
+- API: `pricePolicy.create` and `pricePolicy.supersede` run through the batch route (pipeline order of CMD-008). `POST /v1/pricing/preview` is a plain authenticated read under `/v1/*`, so it gets the same body limit, rate limits and organization scope. It needs `finance.read` in any scope, so owner and operations pass, warehouse and technician get 403.
+- DB: tenant tables with forced row-level security; the preview runs in a transaction set `READ ONLY`.
+- Outbox: `finance.price_policy.created` and `finance.price_policy.superseded`. The worker leaves unknown topics pending until a consumer exists.
+
+### The price snapshot (what `rental.reserve` stores)
+
+```json
+{
+  "snapshot_version": 1,
+  "rate_basis": "weekly",
+  "start_on": "2026-12-15",
+  "end_on": "2027-01-05",
+  "lines": [
+    { "line_index": 0, "model_id": "<uuid>", "policy_id": "<uuid>", "policy_version": 1, "rate_basis": "weekly",
+      "rate_paise": 250000, "billable_periods": 4, "subtotal_paise": 1000000, "late_fee_bp": 10000, "expected_deposit_paise": 1000000 }
+  ],
+  "total_paise": 1000000,
+  "expected_deposit_total_paise": 1000000,
+  "policies": [ { "policy_id": "<uuid>", "version": 1 } ],
+  "preview_hash": "<64 hex>"
+}
+```
+
+Each line maps one to one to the `rental.rental_line` snapshot columns of migration 0510 (`policy_id`, `rate_basis`, `rate_paise`, `billable_periods`, `late_fee_bp`, `expected_deposit_paise`). Paise are JSON integers kept below 2^53 by the caps (rate at most 10,000,000,000 paise, at most 3,660 periods, at most 100 lines). `expected_deposit_paise` is null when the policy has none.
+
+## 4. Where the data lives
+
+```
+finance.price_policy   (0530)  window EXCLUDE (org, model, basis, daterange); trigger: one UPDATE of effective_to
+finance.charge         (0570)  rental_id NOT NULL; state proposed|posted|rejected|reversed; UPDATE only on decision columns
+finance.ledger_entry   (0530 + 0571)  append-only; + source, idempotency_key, posted_on; charge_id -> finance.charge
+```
+
+Database rules that back the API checks (the database is the last word):
+
+- One rent charge per rental line (`charge_one_rent_per_line`); one live charge per discrepancy or finding (RF-025).
+- One `charge_posted` entry per charge; one reversal per entry (0530); a reversal never exceeds the entry it reverses and never crosses customers (`ledger_reversal_guard`).
+- `(org_id, source, idempotency_key)` is unique, so a repeated command or a later provider callback cannot post twice.
+- `posted_on` is filled by a trigger from `occurred_at` and the organization timezone, UTC when the organization has no row.
+- A charge takes its customer from its rental (AFTER INSERT trigger, so the row-level security check on `org_id` runs first).
+
+Choices where the spec was not exact (founder review):
+
+- Monthly is deferred: the preview refuses it (`VALIDATION_FAILED`), `rentDueOn` skips monthly lines, and the one-rent-per-line index only covers rows without a `billing_period_id`. The recurring-billing task drops and recreates that index and adds the period link.
+- The basis of a rental is the one asked for; the preview never picks the cheaper of daily and weekly.
+- `pricePolicy.create` answers `POLICY_WINDOW_OVERLAP` (naming the existing window and pointing to supersede) whenever the model and basis already have any policy, because RF-002 lists no other code for it.
+- `pricePolicy.supersede` copies the old deposit and late-fee setting unless the new payload sets them (a null deposit clears it). The new version is the old version plus one.
+- `supersede` of a policy that is already closed is `STALE_STATE`; a start date before today in the organization timezone, or on or before the current start, is `POLICY_DATE_INVALID`.
+- The ledger grants no UPDATE, so `FOR UPDATE` is not available on it; concurrent reversals of one entry queue on a transaction advisory lock.
+- No new permission keys: all eight already exist in the matrix. `PRICE_CHANGED` is not added here; `rental.reserve` (S2-T6) owns it.
+- The pg-boss job for RF-056 is not wired. `postRentCharges` is its body (call it once per organization inside `withOrgTx`, actor `system`, reason `scheduled_period`).
+
+## 5. Known failure modes
+
+| Symptom | Likely cause | Where to look | Log fields |
+|---|---|---|---|
+| `POLICY_WINDOW_OVERLAP` on create | The model and basis already have a policy | `finance.price_policy` rows for the model | `request_id`, `org_id`, `command_id` |
+| `23P01` on `price_policy_no_window_overlap` | A raw insert, not the command; the command pre-checks under an advisory lock | the constraint | same |
+| `NO_PRICE_POLICY` on preview | No policy for that model and basis covers the start date | detail names the line number | `request_id`, `org_id` |
+| `permission denied` on `FOR UPDATE` of the ledger | The ledger is append-only; use the advisory lock | `reverseLedgerEntry` | n/a |
+| Rent not posted | Line has no snapshot, is released, is monthly, rental is draft or cancelled, or the start date is in the future | `postRentCharges` SQL filter and `rentDueOn` | `org_id`, `rental_id` |
+| `23505` on `ledger_entry_idempotency_key` | A second post with the same source and key; the helper returns the first entry instead | `postLedgerEntry` | same |
+| `a reversal cannot exceed ...` or `... belongs to the rental ...` | Reversal amount above the original, or a different rental | trigger `ledger_reversal_guard` | same |
+| `VALIDATION_FAILED` mentioning `reverseCharge` | `reverseLedgerEntry` was given a `charge_posted` entry | use `reverseCharge` | same |
+| `charge_amount_paise_max` / `ledger_entry_amount_paise_max` | Amount above 9007199254740991 paise (RF-010) | the caller should have refused it first | same |
+
+## 6. How to debug it locally
+
+```sh
+pnpm --filter @gearlivo/domain test                       # pricing and ledger rules, no database
+pnpm --filter @gearlivo/db exec vitest run test/finance-posting.test.ts
+pnpm --filter @gearlivo/api exec vitest run test/finance-pricing.test.ts test/finance-ledger.test.ts
+```
+
+To see what a preview returns, send a signed-in `POST /v1/pricing/preview` with `{ "start_on", "end_on", "rate_basis": "daily", "lines": [{ "model_id": "..." }] }`. The same input always gives the same JSON and the same `preview_hash`.
+
+`preview_hash` covers exactly `rate_basis`, `start_on`, `end_on` and, per line, `model_id`, `policy_id`, `policy_version`, `rate_paise`, `late_fee_bp` and `expected_deposit_paise`; it does not cover totals, periods or `line_index`, so `rental.reserve` (S2-T6) must re-run the preview and compare this hash before it prices anything.
+
+The preview route is declared `x-route-kind: 'staff-read'`: an authenticated, org-scoped read that needs `finance.read` and runs in a READ ONLY transaction (`withReadOnlyOrgTx`). There is no route-kind registry or CI check in the repo yet (STD-API-50 asks for one), so nothing is registered.
+
+## 7. Official docs used
+
+| Library / standard | Version | Link | Key facts used |
+|---|---|---|---|
+| PostgreSQL exclusion constraints | 17 | https://www.postgresql.org/docs/17/sql-createtable.html#SQL-CREATETABLE-EXCLUDE | Window overlap is refused by the index; a concurrent insert waits, then fails `23P01` |
+| PostgreSQL `INSERT ... ON CONFLICT` | 17 | https://www.postgresql.org/docs/17/sql-insert.html#SQL-ON-CONFLICT | Partial unique index as arbiter needs the same `WHERE` predicate; `DO NOTHING` returns no row |
+| PostgreSQL `SET TRANSACTION` | 17 | https://www.postgresql.org/docs/17/sql-set-transaction.html | `READ ONLY` makes any write in the transaction fail |
+| PostgreSQL explicit locking | 17 | https://www.postgresql.org/docs/17/explicit-locking.html | `FOR UPDATE` needs UPDATE privilege; advisory transaction locks release at commit |
+| MDN `Intl.DateTimeFormat` | n/a | https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat | `en-CA` formats `YYYY-MM-DD`; `timeZone` converts an instant to an org date without the host zone |
+| Spec `rental-finance` | Approved 2026-12-18 | `docs/specs/rental-finance/spec.md` | RF-001..011, 015..019, 056; decided defaults RF-OQ-01..04 |

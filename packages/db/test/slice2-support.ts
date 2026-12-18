@@ -171,6 +171,12 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
     sql: `INSERT INTO finance.ledger_entry (org_id, type, amount_paise, customer_id, payment_method, actor_id, command_id) VALUES ($1, 'payment_recorded', 100, $2, 'upi', $3, gen_random_uuid())`,
     values: [org, w.customer, actor],
   }),
+  // --- rental-finance (S2-T2) ---
+  'finance.charge': (org, _n, w) => ({
+    sql: `INSERT INTO finance.charge (org_id, rental_id, customer_id, kind, amount_paise, effective_from, state, proposed_by, command_id)
+          VALUES ($1, $2, $3, 'service', 100, '2029-01-01', 'proposed', $4, gen_random_uuid())`,
+    values: [org, w.rental, w.customer, actor],
+  }),
   'finance.deposit_adjustment': (org, _n, w) => ({
     sql: `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
           VALUES ($1, $2, $3, 100, 'scratch', gen_random_uuid(), $4, gen_random_uuid())`,
