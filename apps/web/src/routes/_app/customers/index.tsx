@@ -3,7 +3,6 @@ import type { CustomerListItem } from '@gearlivo/sdk';
 import { Checkbox, DataTable, EmptyState, Input, Label, OrgDate, useT } from '@gearlivo/ui-web';
 import type { DataTableColumn } from '@gearlivo/ui-web';
 import { Link, createFileRoute } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
 import { ContactBadge } from '../../../app/customers/contact-badge.tsx';
 import { customerListStateOf, customerPageSize, customerSearchSchema, customerSearchWith, hasCustomerFilter } from '../../../app/customers/customer-search.ts';
 import type { CustomerSearch } from '../../../app/customers/customer-search.ts';
@@ -35,10 +34,6 @@ function CustomersPage() {
   const canCreate = useCan('customer.manage');
   const createGate = useCommandGate(useCommand('customer.create'), 'customer.manage');
   const list = useCustomers({ search: state.q, hasDevices: state.hasDevices, unverified: state.unverified, limit: customerPageSize, offset: (state.page - 1) * customerPageSize });
-  const [text, setText] = useState(state.q);
-  useEffect(() => {
-    setText(state.q);
-  }, [state.q]);
 
   function go(change: Partial<Record<keyof CustomerSearch, string | undefined>>, replace = false): void {
     void navigate({ search: (previous) => customerSearchWith(previous, change), replace });
@@ -87,9 +82,8 @@ function CustomersPage() {
               type="search"
               autoComplete="off"
               autoFocus
-              value={text}
+              value={search.q ?? ''}
               onChange={(event) => {
-                setText(event.target.value);
                 go({ q: event.target.value }, true);
               }}
             />

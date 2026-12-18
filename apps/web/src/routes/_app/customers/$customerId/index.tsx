@@ -172,6 +172,8 @@ function CustomerDetailPage() {
             </TabsContent>
             <TabsContent value={tabs.history}>
               <ContactHistoryTable
+                ownerKind="customer"
+                ownerId={customerId}
                 history={history.data}
                 loading={history.loading}
                 canChange={abilities.changeContact}

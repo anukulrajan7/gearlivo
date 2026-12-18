@@ -20,7 +20,8 @@ function verifiedContactSql(ownerKind: string, ownerId: string): string {
     AND NOT EXISTS (SELECT 1 FROM contact_event e WHERE e.contact_version_id = v.id AND e.kind IN ('superseded', 'cancelled', 'expired', 'erased')))`;
 }
 
-const devicesOutSql = `(SELECT COUNT(*) FROM rental_line l JOIN rental r ON r.id = l.rental_id WHERE r.customer_id = c.id AND l.status = 'out' AND l.returned_at IS NULL)`;
+// CUR-026: distinct assets in `out` lines, so a unit on two lines counts once.
+const devicesOutSql = `(SELECT COUNT(DISTINCT l.asset_id) FROM rental_line l JOIN rental r ON r.id = l.rental_id WHERE r.customer_id = c.id AND l.status = 'out' AND l.returned_at IS NULL)`;
 
 function filterClauses(filters: CustomerListFilters): { readonly where: string; readonly params: readonly SqlParam[] } {
   const where: string[] = [];
@@ -97,7 +98,7 @@ export function customerDuplicatesQuery(nameKey: string, gstin: string | undefin
 
 // A warehouse device syncs only id, delivery address, display name and status of a recipient (CUR-029): every other column reads NULL there.
 const recipientColumns = `rc.id, rc.customer_id, rc.employee_id, rc.delivery_address_id, rc.display_name, rc.status, rc.email_enabled, rc.opted_out_notice_types, rc.row_version,
-  (SELECT COUNT(*) FROM rental_line l WHERE l.recipient_id = rc.id AND l.status = 'out' AND l.returned_at IS NULL) AS devices_out,
+  (SELECT COUNT(DISTINCT COALESCE(l.asset_id, l.id)) FROM rental_line l WHERE l.recipient_id = rc.id AND l.status IN ('reserved', 'out') AND l.returned_at IS NULL) AS devices_out,
   ${verifiedContactSql('recipient', 'rc.id')} AS has_verified_contact`;
 
 export function customerRecipientsQuery(customerId: string): Query {
@@ -111,19 +112,21 @@ export function recipientDetailQuery(recipientId: string): Query {
   };
 }
 
-// CUR-010: the devices a recipient holds now are the lines still out.
+// CUR-009: the devices a recipient holds are the lines still reserved or out; either one blocks Deactivate.
 export function recipientDevicesQuery(recipientId: string): Query {
   return {
-    sql: `SELECT l.id, l.rental_id, l.asset_id, l.end_on, a.business_id, a.serial, m.make, m.name AS model_name
+    sql: `SELECT l.id, l.rental_id, l.asset_id, l.status, l.end_on, a.business_id, a.serial, m.make, m.name AS model_name
       FROM rental_line l LEFT JOIN asset_unit a ON a.id = l.asset_id LEFT JOIN model m ON m.id = a.model_id
-      WHERE l.recipient_id = ? AND l.status = 'out' AND l.returned_at IS NULL ORDER BY l.end_on, l.id`,
+      WHERE l.recipient_id = ? AND l.status IN ('reserved', 'out') AND l.returned_at IS NULL ORDER BY l.end_on, l.id`,
     params: [recipientId],
   };
 }
 
 export function contactVersionsQuery(ownerKind: string, ownerId: string): Query {
   return {
-    sql: 'SELECT id, seq, owner_kind, owner_id, name, email, phone, verification_method, proposed_by, proposed_at FROM contact_version WHERE owner_kind = ? AND owner_id = ? ORDER BY seq DESC',
+    sql: `SELECT v.id, v.seq, v.owner_kind, v.owner_id, v.name, v.email, v.phone, v.verification_method, v.proposed_by, v.proposed_at,
+      (SELECT mb.display_name FROM member mb WHERE mb.user_id = v.proposed_by ORDER BY (mb.status = 'active') DESC LIMIT 1) AS proposed_by_name
+      FROM contact_version v WHERE v.owner_kind = ? AND v.owner_id = ? ORDER BY v.seq DESC`,
     params: [ownerKind, ownerId],
   };
 }

@@ -1,6 +1,6 @@
 import type { CustomerDetail } from '@gearlivo/sdk';
 import { legalNameKey, normalizeGstin } from '@gearlivo/sdk';
-import { useDuplicateCustomers } from '@gearlivo/sdk/react';
+import { useCustomer, useDuplicateCustomers } from '@gearlivo/sdk/react';
 import { optOutNoticeTypes } from '@gearlivo/contracts';
 import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Label, useT } from '@gearlivo/ui-web';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -18,6 +18,33 @@ import { RuleField, StateField } from './rule-field.tsx';
 import { serverFieldKey } from './server-errors.ts';
 import { useRuleForm } from './use-rule-form.ts';
 import { serverFields } from './keys.ts';
+
+// CUR-003: the server names the matches by id only, in the `warnings` of the committed result.
+function duplicateIdsOf(result: Readonly<Record<string, unknown>> | undefined): readonly string[] {
+  const warnings = result?.['warnings'];
+  if (!Array.isArray(warnings)) return [];
+  const ids: string[] = [];
+  for (const warning of warnings as readonly unknown[]) {
+    if (typeof warning !== 'object' || warning === null || !('code' in warning) || warning.code !== 'POSSIBLE_DUPLICATE' || !('matches' in warning) || !Array.isArray(warning.matches)) continue;
+    for (const match of warning.matches as readonly unknown[]) {
+      if (typeof match === 'object' && match !== null && 'customer_id' in match && typeof match.customer_id === 'string') ids.push(match.customer_id);
+    }
+  }
+  return ids;
+}
+
+function ServerDuplicate({ customerId }: { readonly customerId: string }) {
+  const t = useT();
+  const name = useCustomer(customerId).data?.legalName ?? t('cur.duplicate.unknownName');
+  return (
+    <p>
+      {t('cur.duplicate.saved', { name })}{' '}
+      <Link to="/customers/$customerId" params={{ customerId }} className="text-link underline">
+        {name}
+      </Link>
+    </p>
+  );
+}
 
 interface Contact {
   readonly name: string;
@@ -62,6 +89,7 @@ export function CustomerForm({ mode, customer, contact }: CustomerFormProps) {
   const [summary, setSummary] = useState<readonly SummaryItem[]>([]);
   const [saved, setSaved] = useState(false);
   const [landing, setLanding] = useState<string | undefined>(undefined);
+  const [held, setHeld] = useState<{ readonly id: string; readonly matches: readonly string[] } | undefined>(undefined);
   const summaryRef = useRef<HTMLDivElement>(null);
   useFocusErrorSummary(summary, summaryRef);
   const form = useRuleForm<CustomerFormValues>((values) => validateCustomer(values, mode), customer === undefined ? emptyCustomerValues() : valuesOfCustomer(customer, contact));
@@ -88,7 +116,10 @@ export function CustomerForm({ mode, customer, contact }: CustomerFormProps) {
       const id = mode === 'create' ? outcome.result?.['customer_id'] : customer?.id;
       setSaved(true);
       form.reset(values);
-      if (typeof id === 'string') setLanding(id);
+      if (typeof id !== 'string') return;
+      const matches = duplicateIdsOf(outcome.result);
+      if (matches.length > 0) setHeld({ id, matches });
+      else setLanding(id);
     },
     (invalid) => {
       const flat = validateCustomer(form.getValues(), mode);
@@ -112,7 +143,7 @@ export function CustomerForm({ mode, customer, contact }: CustomerFormProps) {
           {t('cur.form.identity')}
         </h2>
         <RuleField form={form} name="legalName" id="customer-legalName" label={t('cur.form.legalName')} requirement="required" serverKey={serverFieldKey(action.failure, serverFields.legalName)} />
-        {duplicates.data.length === 0 ? null : (
+        {held === undefined && duplicates.data.length > 0 ? (
           <Alert variant="warning" role="status" data-duplicate-warning="">
             <div className="flex flex-col gap-2">
               {duplicates.data.map((match) => (
@@ -123,6 +154,26 @@ export function CustomerForm({ mode, customer, contact }: CustomerFormProps) {
                   </Link>
                 </p>
               ))}
+            </div>
+          </Alert>
+        ) : null}
+        {held === undefined ? null : (
+          <Alert variant="warning" role="status" data-duplicate-warning="">
+            <div className="flex flex-col gap-2">
+              {held.matches.map((customerId) => (
+                <ServerDuplicate key={customerId} customerId={customerId} />
+              ))}
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setLanding(held.id);
+                  }}
+                >
+                  {t('cur.duplicate.continue')}
+                </Button>
+              </div>
             </div>
           </Alert>
         )}

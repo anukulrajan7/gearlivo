@@ -1,5 +1,5 @@
-import { verificationCodeFor } from '../src/database.ts';
 import { expect, test, uniqueEmail } from '../src/fixtures.ts';
+import { verificationCodeFor } from '../src/mailpit.ts';
 import type { Page } from '@playwright/test';
 
 async function enterCode(page: Page, dialogName: string, email: string): Promise<void> {

@@ -14,7 +14,7 @@ import {
   recipientDevicesQuery,
 } from '../../src/core/queries/customers.sql.ts';
 import type { Query } from '../../src/core/queries/probe.sql.ts';
-import { selectContactHistory, selectCustomerDetail, selectCustomerList, selectRecipientDetail, selectRecipientDevices, selectRecipients } from '../../src/core/selectors/customer.selector.ts';
+import { maskPhone, selectContactHistory, selectCustomerDetail, selectCustomerList, selectRecipientDetail, selectRecipientDevices, selectRecipients } from '../../src/core/selectors/customer.selector.ts';
 import type { Row } from '../../src/core/sync-adapter.ts';
 
 const customerA = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -37,6 +37,8 @@ function replica(): DatabaseSync {
     CREATE TABLE rental_line (id TEXT, rental_id TEXT, asset_id TEXT, recipient_id TEXT, status TEXT, end_on TEXT, returned_at TEXT);
     CREATE TABLE asset_unit (id TEXT, business_id TEXT, serial TEXT, model_id TEXT);
     CREATE TABLE model (id TEXT, make TEXT, name TEXT);
+    CREATE TABLE member (user_id TEXT, display_name TEXT, status TEXT);
+    INSERT INTO member VALUES ('u1', 'Asha Rao', 'active');
     INSERT INTO customer VALUES ('${customerA}', 'Acme Infra Pvt Ltd', 'acmeinfrapvtltd', '36AABCA1234A1Z5', 'Plot 4', 'Hyderabad', '36', '500081', 1, '["link_issued"]', 3);
     INSERT INTO customer VALUES ('${customerB}', 'Bright Labs', 'brightlabs', NULL, NULL, NULL, NULL, NULL, 1, '[]', 1);
     INSERT INTO customer_address VALUES ('dddddddd-0000-4000-8000-000000000001', '${customerA}', 'Warehouse', 'Plot 9', 'Pune', '27', '411001', NULL, '2026-12-01');
@@ -172,5 +174,36 @@ describe('contact history (CUR-013, CUR-023, CUR-039)', () => {
     const history = selectContactHistory(rows, events, now);
     expect(history.active?.id).toBe(versionB);
     expect(history.versions.map((version) => version.status)).toEqual(['active', 'superseded']);
+  });
+});
+
+describe('holds, distinct assets and contact history fields (CUR-009, CUR-023, CUR-026)', () => {
+  it('CUR-009: a recipient with only a reserved line still holds a device and the devices query lists it', () => {
+    const db = replica();
+    db.exec(`
+      INSERT INTO asset_unit VALUES ('a2', 'GL-0002', 'SER-2', 'm1');
+      UPDATE rental_line SET status = 'returned', returned_at = '2026-12-01' WHERE id = 'l1';
+      INSERT INTO rental_line VALUES ('l3', 'r1', 'a2', '${recipientA}', 'reserved', '2027-01-10', NULL);
+    `);
+    expect(selectRecipientDetail(run(db, recipientDetailQuery(recipientA)))?.devicesOut).toBe(1);
+    expect(selectRecipients(run(db, customerRecipientsQuery(customerA)))[0]?.devicesOut).toBe(1);
+    expect(run(db, recipientDevicesQuery(recipientA)).map((row) => row['business_id'])).toEqual(['GL-0002']);
+    expect(selectRecipientDevices(run(db, recipientDevicesQuery(recipientA)))[0]).toMatchObject({ status: 'reserved', rentalId: 'r1' });
+  });
+
+  it('CUR-026: the customer devices-out count is distinct assets, so one unit on two out lines counts once', () => {
+    const db = replica();
+    db.exec(`INSERT INTO rental_line VALUES ('l4', 'r1', 'a1', '${recipientA}', 'out', '2026-12-31', NULL);`);
+    expect(selectCustomerList(run(db, customerListQuery()))[0]?.devicesOut).toBe(1);
+    expect(selectCustomerDetail(run(db, customerDetailQuery(customerA)), [])?.devicesOut).toBe(1);
+  });
+
+  it('CUR-023: a version carries who proposed it and its phone masked to the last digits', () => {
+    const db = replica();
+    db.exec(`UPDATE contact_version SET phone = '+91 98765 43210' WHERE id = '${versionA}';`);
+    const history = selectContactHistory(run(db, contactVersionsQuery('customer', customerA)), run(db, contactEventsQuery('customer', customerA)), new Date('2026-12-18T00:00:00Z'));
+    expect(history.versions[0]).toMatchObject({ proposedByName: 'Asha Rao', maskedPhone: '••••3210' });
+    expect(maskPhone('12345')).toBe('••••45');
+    expect(maskPhone(null)).toBeNull();
   });
 });

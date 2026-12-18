@@ -157,6 +157,25 @@ describe('create and edit customer (CUR-S03)', () => {
     expect(screen.getByRole('button', { name: 'Verify later' })).toBeInTheDocument();
   });
 
+  it('CUR-003: with nothing on the replica the server POSSIBLE_DUPLICATE warning names the match after Save and waits for Continue', async () => {
+    const user = userEvent.setup();
+    const world = await createWorld({ role: 'owner' });
+    seedCustomers(world, { duplicates: [], customers: [customerRow(acmeId, 'Acme Infra Pvt Ltd'), customerRow(newCustomerId, 'Zenith Works', { has_verified_contact: 0 })], versions: [], events: [] });
+    world.server.commandResults['customer.create'] = { customer_id: newCustomerId, row_version: 1, contact_version_id: acmeVersionId, warnings: [{ code: 'POSSIBLE_DUPLICATE', matches: [{ customer_id: acmeId }] }] };
+    world.open('/customers/new');
+    await screen.findByRole('heading', { level: 1, name: 'New customer' });
+    await fillValid(user);
+    expect(document.querySelector('[data-duplicate-warning]')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save customer' }));
+    const warning = await screen.findByText(/Saved\. Possible duplicate: Acme Infra Pvt Ltd already exists\./);
+    expect(warning.closest('[data-duplicate-warning]')).not.toBeNull();
+    expect(world.router?.state.location.pathname).toBe('/customers/new');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => {
+      expect(world.router?.state.location.pathname).toBe(`/customers/${newCustomerId}`);
+    });
+  });
+
   it('CUR-048: a GSTIN whose state code differs from the billing state shows a warning and Save still works', async () => {
     const user = userEvent.setup();
     const world = await createWorld({ role: 'owner' });

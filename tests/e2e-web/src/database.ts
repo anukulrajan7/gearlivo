@@ -105,20 +105,6 @@ export async function seedReturnAction(rental: CounterRental): Promise<string> {
   return withAdmin((client) => startAction(client, { orgId: rental.orgId, ownerId: rental.ownerId, type: 'RETURN', rentalId: rental.rentalId, lineId: rental.lineId }));
 }
 
-// No worker runs in the e2e stack, so the verification code (CUR-016) is read from the outbox row the command wrote, before a relay would strip it.
-export async function verificationCodeFor(email: string, timeoutMs = 20_000): Promise<string> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const found = await withAdmin((client) =>
-      client.query<{ code: string | null }>(`SELECT payload->>'code' AS code FROM platform.outbox WHERE topic = 'contact.verification.email' AND payload->>'to' = $1 ORDER BY created_at DESC LIMIT 1`, [email]),
-    );
-    const code = found.rows[0]?.code;
-    if (code !== undefined && code !== null) return code;
-    if (Date.now() > deadline) throw new Error(`No verification code row for ${email}`);
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-}
-
 // --- rentals (S2-T16) ---
 // No customer screen exists yet in this web build (the customers routes belong to another task), so a test customer and one recipient are written as rows, the way an import would.
 export async function seedCustomer(orgName: string, legalName: string, recipientName: string): Promise<void> {

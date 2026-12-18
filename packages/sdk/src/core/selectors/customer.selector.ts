@@ -70,6 +70,7 @@ export interface RecipientDevice {
   readonly serial: string | null;
   readonly modelName: string | null;
   readonly recipientName: string | null;
+  readonly status: 'reserved' | 'out';
   readonly endOn: string;
 }
 
@@ -87,6 +88,8 @@ export interface ContactVersionView {
   readonly statusLabelKey: string;
   readonly proposedAt: string;
   readonly proposedBy: string | null;
+  readonly proposedByName: string | null;
+  readonly maskedPhone: string | null;
   readonly verifiedAt: string | null;
 }
 
@@ -204,9 +207,19 @@ export const selectRecipientDevices: (rows: readonly Row[]) => readonly Recipien
     serial: textOrNull(row, 'serial'),
     modelName: [textOrNull(row, 'make'), textOrNull(row, 'model_name')].filter((part) => part !== null).join(' ') || null,
     recipientName: textOrNull(row, 'recipient_name'),
+    status: text(row, 'status') === 'reserved' ? 'reserved' : 'out',
     endOn: text(row, 'end_on') ?? '',
   })),
 );
+
+// CUR-023: a phone is shown like an email, with only its last digits (4 when there are 8 or more, else 2).
+export function maskPhone(phone: string | null): string | null {
+  if (phone === null) return null;
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 0) return null;
+  const keep = digits.length >= 8 ? 4 : 2;
+  return `••••${digits.slice(-keep)}`;
+}
 
 // CUR-013, CUR-023: a version's status is derived from its appended events, never stored. A proposal older than 24 hours reads `expired` even before the server appends the event.
 export function selectContactHistory(versionRows: readonly Row[], eventRows: readonly Row[], now: Date): ContactHistory {
@@ -237,6 +250,8 @@ export function selectContactHistory(versionRows: readonly Row[], eventRows: rea
       statusLabelKey: contactLabelKey(status, method),
       proposedAt,
       proposedBy: textOrNull(row, 'proposed_by'),
+      proposedByName: textOrNull(row, 'proposed_by_name'),
+      maskedPhone: maskPhone(textOrNull(row, 'phone')),
       verifiedAt: verifiedAt.get(id) ?? null,
     };
   });

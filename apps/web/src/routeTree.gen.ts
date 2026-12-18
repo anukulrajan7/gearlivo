@@ -22,6 +22,8 @@ import { Route as AppActionsApprovalsRouteImport } from './routes/_app/actions/a
 import { Route as AppActionsProposeRouteImport } from './routes/_app/actions/propose'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets/new'
+import { Route as AppCustomersIndexRouteImport } from './routes/_app/customers/index'
+import { Route as AppCustomersNewRouteImport } from './routes/_app/customers/new'
 import { Route as AppRentalsIndexRouteImport } from './routes/_app/rentals/index'
 import { Route as AppRentalsRentalIdRouteImport } from './routes/_app/rentals/$rentalId'
 import { Route as AppRentalsDueRouteImport } from './routes/_app/rentals/due'
@@ -38,8 +40,11 @@ import { Route as AppAssetsAssetIdInspectionRouteImport } from './routes/_app/as
 import { Route as AppAssetsModelsIndexRouteImport } from './routes/_app/assets/models/index'
 import { Route as AppAssetsModelsModelIdRouteImport } from './routes/_app/assets/models/$modelId'
 import { Route as AppAssetsModelsNewRouteImport } from './routes/_app/assets/models/new'
+import { Route as AppCustomersCustomerIdIndexRouteImport } from './routes/_app/customers/$customerId/index'
+import { Route as AppCustomersCustomerIdEditRouteImport } from './routes/_app/customers/$customerId/edit'
 import { Route as AppSettingsTeamIndexRouteImport } from './routes/_app/settings/team/index'
 import { Route as AppSettingsTeamMemberIdRouteImport } from './routes/_app/settings/team/$memberId'
+import { Route as AppCustomersCustomerIdRecipientsRecipientIdRouteImport } from './routes/_app/customers/$customerId/recipients/$recipientId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -103,6 +108,16 @@ const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
 const AppAssetsNewRoute = AppAssetsNewRouteImport.update({
   id: '/assets/new',
   path: '/assets/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCustomersIndexRoute = AppCustomersIndexRouteImport.update({
+  id: '/customers/',
+  path: '/customers/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCustomersNewRoute = AppCustomersNewRouteImport.update({
+  id: '/customers/new',
+  path: '/customers/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRentalsIndexRoute = AppRentalsIndexRouteImport.update({
@@ -188,6 +203,18 @@ const AppAssetsModelsNewRoute = AppAssetsModelsNewRouteImport.update({
   path: '/assets/models/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCustomersCustomerIdIndexRoute =
+  AppCustomersCustomerIdIndexRouteImport.update({
+    id: '/customers/$customerId/',
+    path: '/customers/$customerId/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppCustomersCustomerIdEditRoute =
+  AppCustomersCustomerIdEditRouteImport.update({
+    id: '/customers/$customerId/edit',
+    path: '/customers/$customerId/edit',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppSettingsTeamIndexRoute = AppSettingsTeamIndexRouteImport.update({
   id: '/settings/team/',
   path: '/settings/team/',
@@ -198,6 +225,12 @@ const AppSettingsTeamMemberIdRoute = AppSettingsTeamMemberIdRouteImport.update({
   path: '/settings/team/$memberId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCustomersCustomerIdRecipientsRecipientIdRoute =
+  AppCustomersCustomerIdRecipientsRecipientIdRouteImport.update({
+    id: '/customers/$customerId/recipients/$recipientId',
+    path: '/customers/$customerId/recipients/$recipientId',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -210,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/actions/approvals': typeof AppActionsApprovalsRoute
   '/actions/propose': typeof AppActionsProposeRoute
   '/assets/new': typeof AppAssetsNewRoute
+  '/customers/new': typeof AppCustomersNewRoute
   '/rentals/$rentalId': typeof AppRentalsRentalIdRoute
   '/rentals/due': typeof AppRentalsDueRoute
   '/rentals/new': typeof AppRentalsNewRoute
@@ -218,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/settings/rates': typeof AppSettingsRatesRoute
   '/actions/': typeof AppActionsIndexRoute
   '/assets/': typeof AppAssetsIndexRoute
+  '/customers/': typeof AppCustomersIndexRoute
   '/rentals/': typeof AppRentalsIndexRoute
   '/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
@@ -225,11 +260,14 @@ export interface FileRoutesByFullPath {
   '/assets/$assetId/inspection': typeof AppAssetsAssetIdInspectionRoute
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/assets/models/new': typeof AppAssetsModelsNewRoute
+  '/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/actions/$actionId/': typeof AppActionsActionIdIndexRoute
   '/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
   '/assets/models/': typeof AppAssetsModelsIndexRoute
+  '/customers/$customerId/': typeof AppCustomersCustomerIdIndexRoute
   '/settings/team/': typeof AppSettingsTeamIndexRoute
+  '/customers/$customerId/recipients/$recipientId': typeof AppCustomersCustomerIdRecipientsRecipientIdRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
@@ -242,6 +280,7 @@ export interface FileRoutesByTo {
   '/actions/approvals': typeof AppActionsApprovalsRoute
   '/actions/propose': typeof AppActionsProposeRoute
   '/assets/new': typeof AppAssetsNewRoute
+  '/customers/new': typeof AppCustomersNewRoute
   '/rentals/$rentalId': typeof AppRentalsRentalIdRoute
   '/rentals/due': typeof AppRentalsDueRoute
   '/rentals/new': typeof AppRentalsNewRoute
@@ -250,6 +289,7 @@ export interface FileRoutesByTo {
   '/settings/rates': typeof AppSettingsRatesRoute
   '/actions': typeof AppActionsIndexRoute
   '/assets': typeof AppAssetsIndexRoute
+  '/customers': typeof AppCustomersIndexRoute
   '/rentals': typeof AppRentalsIndexRoute
   '/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
@@ -257,11 +297,14 @@ export interface FileRoutesByTo {
   '/assets/$assetId/inspection': typeof AppAssetsAssetIdInspectionRoute
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/assets/models/new': typeof AppAssetsModelsNewRoute
+  '/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/actions/$actionId': typeof AppActionsActionIdIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdIndexRoute
   '/assets/models': typeof AppAssetsModelsIndexRoute
+  '/customers/$customerId': typeof AppCustomersCustomerIdIndexRoute
   '/settings/team': typeof AppSettingsTeamIndexRoute
+  '/customers/$customerId/recipients/$recipientId': typeof AppCustomersCustomerIdRecipientsRecipientIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -276,6 +319,7 @@ export interface FileRoutesById {
   '/_app/actions/approvals': typeof AppActionsApprovalsRoute
   '/_app/actions/propose': typeof AppActionsProposeRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
+  '/_app/customers/new': typeof AppCustomersNewRoute
   '/_app/rentals/$rentalId': typeof AppRentalsRentalIdRoute
   '/_app/rentals/due': typeof AppRentalsDueRoute
   '/_app/rentals/new': typeof AppRentalsNewRoute
@@ -284,6 +328,7 @@ export interface FileRoutesById {
   '/_app/settings/rates': typeof AppSettingsRatesRoute
   '/_app/actions/': typeof AppActionsIndexRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
+  '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/rentals/': typeof AppRentalsIndexRoute
   '/_app/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/_app/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
@@ -291,11 +336,14 @@ export interface FileRoutesById {
   '/_app/assets/$assetId/inspection': typeof AppAssetsAssetIdInspectionRoute
   '/_app/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/_app/assets/models/new': typeof AppAssetsModelsNewRoute
+  '/_app/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
   '/_app/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/_app/actions/$actionId/': typeof AppActionsActionIdIndexRoute
   '/_app/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
   '/_app/assets/models/': typeof AppAssetsModelsIndexRoute
+  '/_app/customers/$customerId/': typeof AppCustomersCustomerIdIndexRoute
   '/_app/settings/team/': typeof AppSettingsTeamIndexRoute
+  '/_app/customers/$customerId/recipients/$recipientId': typeof AppCustomersCustomerIdRecipientsRecipientIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -310,6 +358,7 @@ export interface FileRouteTypes {
     | '/actions/approvals'
     | '/actions/propose'
     | '/assets/new'
+    | '/customers/new'
     | '/rentals/$rentalId'
     | '/rentals/due'
     | '/rentals/new'
@@ -318,6 +367,7 @@ export interface FileRouteTypes {
     | '/settings/rates'
     | '/actions/'
     | '/assets/'
+    | '/customers/'
     | '/rentals/'
     | '/actions/$actionId/handover'
     | '/actions/$actionId/return'
@@ -325,11 +375,14 @@ export interface FileRouteTypes {
     | '/assets/$assetId/inspection'
     | '/assets/models/$modelId'
     | '/assets/models/new'
+    | '/customers/$customerId/edit'
     | '/settings/team/$memberId'
     | '/actions/$actionId/'
     | '/assets/$assetId/'
     | '/assets/models/'
+    | '/customers/$customerId/'
     | '/settings/team/'
+    | '/customers/$customerId/recipients/$recipientId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
@@ -342,6 +395,7 @@ export interface FileRouteTypes {
     | '/actions/approvals'
     | '/actions/propose'
     | '/assets/new'
+    | '/customers/new'
     | '/rentals/$rentalId'
     | '/rentals/due'
     | '/rentals/new'
@@ -350,6 +404,7 @@ export interface FileRouteTypes {
     | '/settings/rates'
     | '/actions'
     | '/assets'
+    | '/customers'
     | '/rentals'
     | '/actions/$actionId/handover'
     | '/actions/$actionId/return'
@@ -357,11 +412,14 @@ export interface FileRouteTypes {
     | '/assets/$assetId/inspection'
     | '/assets/models/$modelId'
     | '/assets/models/new'
+    | '/customers/$customerId/edit'
     | '/settings/team/$memberId'
     | '/actions/$actionId'
     | '/assets/$assetId'
     | '/assets/models'
+    | '/customers/$customerId'
     | '/settings/team'
+    | '/customers/$customerId/recipients/$recipientId'
   id:
     | '__root__'
     | '/_app'
@@ -375,6 +433,7 @@ export interface FileRouteTypes {
     | '/_app/actions/approvals'
     | '/_app/actions/propose'
     | '/_app/assets/new'
+    | '/_app/customers/new'
     | '/_app/rentals/$rentalId'
     | '/_app/rentals/due'
     | '/_app/rentals/new'
@@ -383,6 +442,7 @@ export interface FileRouteTypes {
     | '/_app/settings/rates'
     | '/_app/actions/'
     | '/_app/assets/'
+    | '/_app/customers/'
     | '/_app/rentals/'
     | '/_app/actions/$actionId/handover'
     | '/_app/actions/$actionId/return'
@@ -390,11 +450,14 @@ export interface FileRouteTypes {
     | '/_app/assets/$assetId/inspection'
     | '/_app/assets/models/$modelId'
     | '/_app/assets/models/new'
+    | '/_app/customers/$customerId/edit'
     | '/_app/settings/team/$memberId'
     | '/_app/actions/$actionId/'
     | '/_app/assets/$assetId/'
     | '/_app/assets/models/'
+    | '/_app/customers/$customerId/'
     | '/_app/settings/team/'
+    | '/_app/customers/$customerId/recipients/$recipientId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -496,6 +559,20 @@ declare module '@tanstack/react-router' {
       path: '/assets/new'
       fullPath: '/assets/new'
       preLoaderRoute: typeof AppAssetsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/customers/': {
+      id: '/_app/customers/'
+      path: '/customers'
+      fullPath: '/customers/'
+      preLoaderRoute: typeof AppCustomersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/customers/new': {
+      id: '/_app/customers/new'
+      path: '/customers/new'
+      fullPath: '/customers/new'
+      preLoaderRoute: typeof AppCustomersNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/rentals/': {
@@ -610,6 +687,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssetsModelsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/customers/$customerId/': {
+      id: '/_app/customers/$customerId/'
+      path: '/customers/$customerId'
+      fullPath: '/customers/$customerId/'
+      preLoaderRoute: typeof AppCustomersCustomerIdIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/customers/$customerId/edit': {
+      id: '/_app/customers/$customerId/edit'
+      path: '/customers/$customerId/edit'
+      fullPath: '/customers/$customerId/edit'
+      preLoaderRoute: typeof AppCustomersCustomerIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/team/': {
       id: '/_app/settings/team/'
       path: '/settings/team'
@@ -624,6 +715,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsTeamMemberIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/customers/$customerId/recipients/$recipientId': {
+      id: '/_app/customers/$customerId/recipients/$recipientId'
+      path: '/customers/$customerId/recipients/$recipientId'
+      fullPath: '/customers/$customerId/recipients/$recipientId'
+      preLoaderRoute: typeof AppCustomersCustomerIdRecipientsRecipientIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -634,6 +732,7 @@ interface AppRouteChildren {
   AppActionsApprovalsRoute: typeof AppActionsApprovalsRoute
   AppActionsProposeRoute: typeof AppActionsProposeRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
+  AppCustomersNewRoute: typeof AppCustomersNewRoute
   AppRentalsRentalIdRoute: typeof AppRentalsRentalIdRoute
   AppRentalsDueRoute: typeof AppRentalsDueRoute
   AppRentalsNewRoute: typeof AppRentalsNewRoute
@@ -642,6 +741,7 @@ interface AppRouteChildren {
   AppSettingsRatesRoute: typeof AppSettingsRatesRoute
   AppActionsIndexRoute: typeof AppActionsIndexRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
+  AppCustomersIndexRoute: typeof AppCustomersIndexRoute
   AppRentalsIndexRoute: typeof AppRentalsIndexRoute
   AppActionsActionIdHandoverRoute: typeof AppActionsActionIdHandoverRoute
   AppActionsActionIdReturnRoute: typeof AppActionsActionIdReturnRoute
@@ -649,11 +749,14 @@ interface AppRouteChildren {
   AppAssetsAssetIdInspectionRoute: typeof AppAssetsAssetIdInspectionRoute
   AppAssetsModelsModelIdRoute: typeof AppAssetsModelsModelIdRoute
   AppAssetsModelsNewRoute: typeof AppAssetsModelsNewRoute
+  AppCustomersCustomerIdEditRoute: typeof AppCustomersCustomerIdEditRoute
   AppSettingsTeamMemberIdRoute: typeof AppSettingsTeamMemberIdRoute
   AppActionsActionIdIndexRoute: typeof AppActionsActionIdIndexRoute
   AppAssetsAssetIdIndexRoute: typeof AppAssetsAssetIdIndexRoute
   AppAssetsModelsIndexRoute: typeof AppAssetsModelsIndexRoute
+  AppCustomersCustomerIdIndexRoute: typeof AppCustomersCustomerIdIndexRoute
   AppSettingsTeamIndexRoute: typeof AppSettingsTeamIndexRoute
+  AppCustomersCustomerIdRecipientsRecipientIdRoute: typeof AppCustomersCustomerIdRecipientsRecipientIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -663,6 +766,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppActionsApprovalsRoute: AppActionsApprovalsRoute,
   AppActionsProposeRoute: AppActionsProposeRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
+  AppCustomersNewRoute: AppCustomersNewRoute,
   AppRentalsRentalIdRoute: AppRentalsRentalIdRoute,
   AppRentalsDueRoute: AppRentalsDueRoute,
   AppRentalsNewRoute: AppRentalsNewRoute,
@@ -671,6 +775,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRatesRoute: AppSettingsRatesRoute,
   AppActionsIndexRoute: AppActionsIndexRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
+  AppCustomersIndexRoute: AppCustomersIndexRoute,
   AppRentalsIndexRoute: AppRentalsIndexRoute,
   AppActionsActionIdHandoverRoute: AppActionsActionIdHandoverRoute,
   AppActionsActionIdReturnRoute: AppActionsActionIdReturnRoute,
@@ -678,11 +783,15 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssetsAssetIdInspectionRoute: AppAssetsAssetIdInspectionRoute,
   AppAssetsModelsModelIdRoute: AppAssetsModelsModelIdRoute,
   AppAssetsModelsNewRoute: AppAssetsModelsNewRoute,
+  AppCustomersCustomerIdEditRoute: AppCustomersCustomerIdEditRoute,
   AppSettingsTeamMemberIdRoute: AppSettingsTeamMemberIdRoute,
   AppActionsActionIdIndexRoute: AppActionsActionIdIndexRoute,
   AppAssetsAssetIdIndexRoute: AppAssetsAssetIdIndexRoute,
   AppAssetsModelsIndexRoute: AppAssetsModelsIndexRoute,
+  AppCustomersCustomerIdIndexRoute: AppCustomersCustomerIdIndexRoute,
   AppSettingsTeamIndexRoute: AppSettingsTeamIndexRoute,
+  AppCustomersCustomerIdRecipientsRecipientIdRoute:
+    AppCustomersCustomerIdRecipientsRecipientIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

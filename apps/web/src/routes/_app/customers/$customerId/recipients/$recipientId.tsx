@@ -118,7 +118,7 @@ function RecipientPage() {
                   </DisabledReason>
                 ) : null}
                 {abilities.manageRecipient && record.active ? (
-                  <DisabledReason variant="summary" disabled={manageGate.reasonKey !== undefined || record.devicesOut > 0}>
+                  <DisabledReason variant="summary" disabled={manageGate.reasonKey !== undefined}>
                     <DisabledReason.Target>
                       <Button
                         variant="outline"
@@ -129,7 +129,7 @@ function RecipientPage() {
                         {t('cur.deactivate.action')}
                       </Button>
                     </DisabledReason.Target>
-                    <DisabledReason.Text>{manageGate.reasonKey === undefined ? t('cur.deactivate.blockedReason') : t(manageGate.reasonKey)}</DisabledReason.Text>
+                    <DisabledReason.Text>{manageGate.reasonKey === undefined ? '' : t(manageGate.reasonKey)}</DisabledReason.Text>
                   </DisabledReason>
                 ) : null}
                 {abilities.manageRecipient && !record.active ? (
@@ -177,6 +177,8 @@ function RecipientPage() {
               {t('cur.tab.history')}
             </h2>
             <ContactHistoryTable
+              ownerKind="recipient"
+              ownerId={recipientId}
               history={history.data}
               loading={history.loading}
               canChange={abilities.changeContact}

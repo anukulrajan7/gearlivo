@@ -13,6 +13,10 @@ export function extractCode(text: string): string | undefined {
   return /sign-in code is (\d{6})\b/.exec(text)?.[1];
 }
 
+export function extractVerificationCode(text: string): string | undefined {
+  return /Your code is (\d{6})\b/.exec(text)?.[1];
+}
+
 export function extractLink(text: string): string | undefined {
   return /open this link: (\S+)/.exec(text)?.[1];
 }
@@ -66,3 +70,15 @@ export async function waitForEmailMatch<T>(address: string, match: (text: string
 
 export const linkCodeIn = (text: string): string | undefined => /Your code is (\d{6})\b/.exec(text)?.[1];
 export const linkUrlIn = (text: string): string | undefined => /Open it here: (\S+)/.exec(text)?.[1];
+
+// CUR-016: the worker relays `contact.verification.email` to Mailpit and then strips the code from the outbox row, so the code is read from the mail, never from the table.
+export async function verificationCodeFor(address: string, seen = 0, timeoutMs = 30_000): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const texts = (await textsFor(address)).filter((text) => extractVerificationCode(text) !== undefined);
+    const code = texts.length > seen && texts[0] !== undefined ? extractVerificationCode(texts[0]) : undefined;
+    if (code !== undefined) return code;
+    if (Date.now() > deadline) throw new Error(`No verification email for ${address} within ${String(timeoutMs)} ms`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}

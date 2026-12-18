@@ -19,6 +19,7 @@ const unitlessStates = new Set(['retired', 'lost', 'out']);
 export interface ProposeFormProps {
   readonly assetId?: string | undefined;
   readonly rentalId?: string | undefined;
+  readonly initialType?: string | undefined;
   readonly onCreated: (actionId: string) => void;
   readonly onCancel?: (() => void) | undefined;
 }
@@ -30,7 +31,7 @@ function useTargets(assetId: string | undefined, rentalId: string | undefined) {
 }
 
 // SA-S03: the target is preset and read-only; the type picker lists only types the target can take (SA-017); the server decides (SA-023), so the preview is the sure one for the four enabled types.
-export function ProposeForm({ assetId, rentalId, onCreated, onCancel }: ProposeFormProps) {
+export function ProposeForm({ assetId, rentalId, initialType, onCreated, onCancel }: ProposeFormProps) {
   const t = useT();
   const { orgTimeZone } = useUi();
   const propose = useAction('action.propose');
@@ -45,7 +46,7 @@ export function ProposeForm({ assetId, rentalId, onCreated, onCancel }: ProposeF
       .filter(([, status]) => rentalLines.some((line) => line.status === status))
       .map(([type]) => type);
   }, [unit, rentalLines]);
-  const [chosenType, setChosenType] = useState<string | undefined>(undefined);
+  const [chosenType, setChosenType] = useState<string | undefined>(initialType);
   const type = chosenType !== undefined && types.includes(chosenType) ? chosenType : types[0];
   const lineStatus = type === 'DELIVER' ? 'reserved' : 'out';
   const eligibleLines = type === undefined || type === 'INSPECT' ? [] : rentalLines.filter((line) => line.status === lineStatus);

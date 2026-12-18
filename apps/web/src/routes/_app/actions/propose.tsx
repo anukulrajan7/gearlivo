@@ -5,7 +5,7 @@ import { requireCan } from '../../../app/guards.ts';
 import { PageHeader, useHomeCrumb } from '../../../app/page-header.tsx';
 import { ProposeForm } from '../../../app/actions/propose-form.tsx';
 
-const searchSchema = z.object({ assetId: z.string().optional().catch(undefined), rentalId: z.string().optional().catch(undefined) });
+const searchSchema = z.object({ assetId: z.string().optional().catch(undefined), rentalId: z.string().optional().catch(undefined), type: z.string().optional().catch(undefined) });
 
 export const Route = createFileRoute('/_app/actions/propose')({
   validateSearch: searchSchema,
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/actions/propose')({
 function ProposePage() {
   const t = useT();
   const home = useHomeCrumb();
-  const { assetId, rentalId } = Route.useSearch();
+  const { assetId, rentalId, type } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <>
@@ -31,6 +31,7 @@ function ProposePage() {
         <ProposeForm
           assetId={assetId}
           rentalId={rentalId}
+          initialType={type}
           onCreated={(actionId) => {
             void navigate({ to: '/actions/$actionId', params: { actionId } });
           }}

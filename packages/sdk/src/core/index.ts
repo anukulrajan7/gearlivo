@@ -135,6 +135,7 @@ export {
 export type { CustomerListFilters } from './queries/customers.sql.ts';
 export {
   contactLabelKey,
+  maskPhone,
   selectContactHistory,
   selectCustomerAddresses,
   selectCustomerDetail,

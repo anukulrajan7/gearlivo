@@ -64,6 +64,35 @@ describe('customer detail (CUR-S02)', () => {
     expect(await screen.findByText('No devices out with this customer right now.')).toBeInTheDocument();
   });
 
+  it('CUR-S02: Home and End jump to the first and last tab, and Tab moves focus into the open panel', async () => {
+    const user = userEvent.setup();
+    const world = await createWorld({ role: 'owner' });
+    seedCustomers(world);
+    world.open(`/customers/${acmeId}`);
+    await screen.findByRole('table', { name: 'Recipients' });
+    const tabs = screen.getAllByRole('tab');
+    screen.getByRole('tab', { name: 'Recipients' }).focus();
+    await user.keyboard('{End}');
+    expect(tabs.at(-1)).toHaveAttribute('aria-selected', 'true');
+    expect(tabs.at(-1)).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[0]).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('tabpanel')).toHaveFocus();
+  });
+
+  it('CMD-035: offline with an old sync the detail page says when the record was updated', async () => {
+    const world = await createWorld({ role: 'owner', connected: false });
+    seedCustomers(world);
+    world.adapter.setStatus({ lastSyncedAt: new Date(world.sdk.now() - 30 * 60_000).toISOString() });
+    const view = world.open(`/customers/${acmeId}`);
+    await screen.findByRole('heading', { level: 1, name: 'Acme Infra Pvt Ltd' });
+    await waitFor(() => {
+      expect(view.container.querySelector('[data-stale-label]')?.textContent).toMatch(/^Updated /);
+    });
+  });
+
   it('CUR-023, CUR-019: the history tab shows every version newest first; a pending proposal is the top row with the masked address and a way to enter the code', async () => {
     const user = userEvent.setup();
     const world = await createWorld({ role: 'owner' });
@@ -81,6 +110,34 @@ describe('customer detail (CUR-S02)', () => {
     expect(rows[1]).toHaveTextContent('by code');
     await user.click(within(rows[0] ?? table).getByRole('button', { name: 'Enter code' }));
     expect(await screen.findByRole('dialog', { name: 'Verify new email' })).toBeInTheDocument();
+  });
+
+  it('CUR-023: the history shows who proposed each version and the phone masked to its last digits', async () => {
+    const user = userEvent.setup();
+    const world = await createWorld({ role: 'owner' });
+    seedCustomers(world, { versions: [versionRow(acmeVersionId, 1, 'Rohan K.', 'rohan@acme.in', '2026-12-01T10:00:00.000Z', { phone: '+91 98765 43210', proposed_by_name: 'Asha Rao' })] });
+    world.open(`/customers/${acmeId}`);
+    await user.click(await screen.findByRole('tab', { name: 'Contact history' }));
+    const row = within(await screen.findByRole('table', { name: 'Contact history' })).getAllByRole('row')[1];
+    expect(row).toHaveTextContent('••••3210');
+    expect(row).not.toHaveTextContent('98765');
+    expect(row).toHaveTextContent('by Asha Rao');
+  });
+
+  it('CUR-017: a pending row offers Resend code, which sends contact.resendVerification and then waits for the countdown', async () => {
+    const user = userEvent.setup();
+    const world = await createWorld({ role: 'owner' });
+    seedCustomers(world, { versions: [versionRow(pendingVersionId, 2, 'Asha R.', 'asha@acme.in', '2026-12-17T09:30:00.000Z', { verification_method: null }), versionRow(acmeVersionId, 1, 'Rohan K.', 'rohan@acme.in', '2026-12-01T10:00:00.000Z')] });
+    world.open(`/customers/${acmeId}`);
+    await user.click(await screen.findByRole('tab', { name: 'Contact history' }));
+    await user.click(await screen.findByRole('button', { name: 'Resend code' }));
+    await waitFor(() => {
+      expect(sentCommands(world)).toHaveLength(1);
+    });
+    expect(sentCommands(world)[0]).toMatchObject({ type: 'contact.resendVerification', payload: { owner_kind: 'customer', owner_id: acmeId } });
+    expect(await screen.findByText(/You can ask for a new code in \d+ seconds/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Resend code' })).toBeNull();
+    expect(screen.getByText('A new code was sent.')).toBeInTheDocument();
   });
 
   it('CUR-S02: a customer that is not in this organization reads as not available; warehouse gets the 403 page', async () => {
@@ -160,6 +217,29 @@ describe('change contact and verify (CUR-S06, CUR-S07)', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Enter your code' }), '000000');
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("That code didn't work. Check it and try again.");
     expect(within(dialog).getByRole('textbox', { name: 'Enter your code' })).toHaveValue('');
+  });
+
+  it('CUR-017: after RATE_LIMITED the code cells lock with the reason, Verify stays off, and the dialog closes with Close (there is no cancel command)', async () => {
+    const user = userEvent.setup();
+    const world = await createWorld({ role: 'owner' });
+    seedCustomers(world, {
+      versions: [versionRow(pendingVersionId, 2, 'Asha R.', 'asha@acme.in', '2026-12-17T09:30:00.000Z', { verification_method: null }), versionRow(acmeVersionId, 1, 'Rohan K.', 'rohan@acme.in', '2026-12-01T10:00:00.000Z')],
+    });
+    world.server.commandProblems['contact.verify'] = { code: 'RATE_LIMITED', status: 429 };
+    world.open(`/customers/${acmeId}`);
+    await user.click(await screen.findByRole('tab', { name: 'Contact history' }));
+    await user.click(await screen.findByRole('button', { name: 'Enter code' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Verify new email' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Enter your code' }), '123456');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Too many requests. Trying again shortly.');
+    expect(within(dialog).getByRole('textbox', { name: 'Enter your code' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Verify' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(dialog).queryByRole('button', { name: 'Cancel change' })).toBeNull();
+    const closers = within(dialog).getAllByRole('button', { name: 'Close' });
+    await user.click(closers[closers.length - 1] ?? dialog);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Verify new email' })).toBeNull();
+    });
   });
 
   it('CUR-021: changing only the name keeps the verified email, the button reads Save and customer.update carries it with no code', async () => {
@@ -253,12 +333,31 @@ describe('recipients (CUR-S04, CUR-S05, CUR-S08)', () => {
     expect(screen.getByRole('heading', { name: 'Contact' }).closest('section')).toHaveTextContent('m•••@•••.in');
   });
 
-  it('CUR-010: a recipient who holds devices has Deactivate disabled with the reason in words', async () => {
+  it('CUR-009, CUR-S08: a recipient who holds devices can open Deactivate; the dialog lists each device with a Propose COLLECT link and keeps Deactivate off with the reason', async () => {
+    const user = userEvent.setup();
     const world = await createWorld({ role: 'owner' });
-    seedCustomers(world, { recipientDetail: [recipientRow(meeraId, 'Meera S.', { devices_out: 3 })] });
+    const rentalId = '70000000-0000-4000-8000-000000000001';
+    const reservedRentalId = '70000000-0000-4000-8000-000000000002';
+    seedCustomers(world, {
+      recipientDetail: [recipientRow(meeraId, 'Meera S.', { devices_out: 2 })],
+      recipientDevices: [
+        { id: 'l1', rental_id: rentalId, asset_id: 'a1', status: 'out', end_on: '2026-12-30', business_id: 'GL-0001', serial: 'SER-1', make: 'Dell', model_name: 'Latitude' },
+        { id: 'l2', rental_id: reservedRentalId, asset_id: 'a2', status: 'reserved', end_on: '2027-01-10', business_id: 'GL-0002', serial: 'SER-2', make: 'Dell', model_name: 'Latitude' },
+      ],
+    });
     world.open(`/customers/${acmeId}/recipients/${meeraId}`);
     await screen.findByRole('heading', { level: 1, name: 'Meera S.' });
-    expect(screen.getByText('Collect the devices first.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Meera S. still has 2 devices' });
+    const rows = within(within(dialog).getByRole('list', { name: 'Devices out' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    const [outRow = dialog, reservedRow = dialog] = rows;
+    expect(within(outRow).getByRole('link', { name: 'Propose COLLECT' })).toHaveAttribute('href', `/actions/propose?rentalId=${rentalId}&type=COLLECT`);
+    expect(within(reservedRow).queryByRole('link', { name: 'Propose COLLECT' })).toBeNull();
+    expect(within(reservedRow).getByRole('link', { name: 'Reserved: open the rental' })).toHaveAttribute('href', `/rentals/${reservedRentalId}`);
+    expect(within(dialog).getByText('Collect the devices first.')).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button', { name: 'Deactivate' }).every((button) => button.hasAttribute('disabled') || button.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(sentCommands(world)).toHaveLength(0);
   });
 
   it('CUR-009, CUR-037: a recipient who holds nothing is deactivated after a confirmation with the consequence text, sending recipient.deactivate with the expected version', async () => {

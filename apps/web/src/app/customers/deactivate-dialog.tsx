@@ -1,5 +1,6 @@
 import type { RecipientDetail, RecipientDevice } from '@gearlivo/sdk';
 import { Button, ConfirmDangerous, DisabledReason, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, LoadingSkeleton, OrgDate, useT } from '@gearlivo/ui-web';
+import { Link } from '@tanstack/react-router';
 import { useAction } from '../use-action.ts';
 import { useCommandGate } from '../use-command-gate.ts';
 
@@ -93,8 +94,17 @@ export function DeactivateDialog({ recipient, devices, devicesLoading, onClose, 
                 </span>{' '}
                 {device.modelName ?? ''}
               </span>
-              <span className="text-caption text-muted-foreground">
+              <span className="flex flex-wrap items-center gap-4 text-caption text-muted-foreground">
                 <OrgDate value={device.endOn} kind="date" />
+                {device.status === 'out' ? (
+                  <Link to="/actions/propose" search={{ rentalId: device.rentalId, type: 'COLLECT' }} className="text-link underline">
+                    {t('cur.deactivate.proposeCollect')}
+                  </Link>
+                ) : (
+                  <Link to="/rentals/$rentalId" params={{ rentalId: device.rentalId }} className="text-link underline">
+                    {t('cur.deactivate.reservedOpenRental')}
+                  </Link>
+                )}
               </span>
             </li>
           ))}

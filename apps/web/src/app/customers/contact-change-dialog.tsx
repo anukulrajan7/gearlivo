@@ -250,6 +250,8 @@ function VerifyStep({ ownerKind, ownerId, hint, later, onClose, onVerified }: Ve
   const holder = useRef<HTMLDivElement>(null);
   const pending = history.data.pending;
   const masked = pending?.maskedEmail ?? hint;
+  // CUR-017: after five wrong entries the code is void; the cells lock until a new code is sent.
+  const locked = verify.failure?.problem?.code === 'RATE_LIMITED';
 
   useEffect(() => {
     holder.current?.querySelector('input')?.focus();
@@ -265,7 +267,7 @@ function VerifyStep({ ownerKind, ownerId, hint, later, onClose, onVerified }: Ve
   }, []);
 
   async function submit(value: string): Promise<void> {
-    if (value.length !== codeLength || verify.saving || !gate.allowed) return;
+    if (value.length !== codeLength || verify.saving || locked || !gate.allowed) return;
     const outcome = await verify.run({ owner_kind: ownerKind, owner_id: ownerId, code: value, channel: 'email' });
     if (outcome.kind === 'committed') onVerified();
     else setCode('');
@@ -274,6 +276,7 @@ function VerifyStep({ ownerKind, ownerId, hint, later, onClose, onVerified }: Ve
   async function sendAgain(): Promise<void> {
     const outcome = await resend.run({ owner_kind: ownerKind, owner_id: ownerId });
     if (outcome.kind !== 'committed') return;
+    verify.clear();
     setResends((count) => count + 1);
     setSecondsLeft(resendWaitSeconds);
     setResentNotice(t('cur.toast.codeResent', { maskedEmail: masked ?? '' }));
@@ -293,7 +296,7 @@ function VerifyStep({ ownerKind, ownerId, hint, later, onClose, onVerified }: Ve
           onComplete={(value) => {
             void submit(value);
           }}
-          disabled={verify.saving}
+          disabled={verify.saving || locked}
           {...(failure === undefined ? {} : { error: t(failure.copyKey) })}
         />
       </div>
@@ -304,7 +307,7 @@ function VerifyStep({ ownerKind, ownerId, hint, later, onClose, onVerified }: Ve
         type="button"
         reasonKey={gate.reasonKey}
         pendingLabel={verify.saving ? t('cur.verify.verifying') : undefined}
-        aria-disabled={code.length !== codeLength ? true : undefined}
+        aria-disabled={code.length !== codeLength || locked ? true : undefined}
         onClick={() => {
           void submit(code);
         }}

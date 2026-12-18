@@ -98,10 +98,10 @@ export function seedCustomers(world: World, initial: Partial<Omit<CustomerSeed, 
   on(/SELECT id, legal_name FROM customer WHERE/, () => seed.duplicates);
   on(/FROM customer_address/, () => seed.addresses);
   on(/WHERE r\.customer_id = \? AND l\.status = 'out'/, () => seed.customerDevices);
-  on(/WHERE l\.recipient_id = \? AND l\.status = 'out'/, () => seed.recipientDevices);
+  on(/WHERE l\.recipient_id = \? AND l\.status IN/, () => seed.recipientDevices);
   on(/FROM recipient rc WHERE rc\.customer_id = \?/, () => seed.recipients);
   on(/FROM recipient rc LEFT JOIN customer c/, (_sql, params) => seed.recipientDetail.filter((row) => row['id'] === params[0]));
-  on(/FROM contact_version WHERE owner_kind = \?/, () => seed.versions);
+  on(/FROM contact_version v WHERE v\.owner_kind = \?/, () => seed.versions);
   on(/FROM contact_event e JOIN contact_version v/, () => seed.events);
   on(/FROM rental r LEFT JOIN customer c/, () => seed.rentals);
   return seed;

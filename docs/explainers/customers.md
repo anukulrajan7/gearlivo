@@ -72,6 +72,12 @@ A 6-digit code has only a million values, so the hash alone would not stop an at
 | Customers is missing from the sidebar | The role is warehouse or technician: `customer.read` is scoped for them and the screens are hidden (CUR-029, CUR-030) | `canSeeEntry` in `packages/sdk/src/core/can.ts` | n/a |
 | `RECIPIENT_HOLDS_DEVICES` | Latest custody movement is to the recipient, or a `reserved` or `out` line names them | `catalog.movement`, `rental.rental_line` | same |
 | `VALIDATION_FAILED` with `cur.field.stateRequired` | Billing or delivery state is not a GST table code or name | `GST_STATES` in `customer-rules.ts` | same |
+| The code cells are greyed and the dialog says "Too many requests" | `RATE_LIMITED` on `contact.verify`: 5 wrong entries voided the code (CUR-017). The cells stay locked until a new code is sent; Send a new code clears the lock | `useAction('contact.verify')` failure in `contact-change-dialog.tsx`, `verification_code.attempts` | `request_id`, `command_id` |
+| Send a new code or Resend code is gone and "Too many requests" shows | The screen counts 3 resends in this session (`OTP_MAX_RESENDS`) and waits 30 seconds between them; the server counts too and answers `RATE_LIMITED` after the third (CUR-017). Propose the email again to start over | `ResendCode` in `contact-history.tsx`, `VerifyStep` in `contact-change-dialog.tsx` | same |
+| "That code didn't work" after typing a code that looks right | `OTP_INVALID` is the same answer for wrong, expired (10 minutes, or the proposal is 24 hours old) and already used codes | `customers.verification_code` | same |
+| A pending proposal cannot be cancelled | No `contact.change.cancel` command exists (CUR-OQ-13). The dialog says "Close"; the proposal expires after 24 hours or a new propose replaces it | `packages/contracts/src/registry.ts` | n/a |
+| Save worked but the form stays with "Possible duplicate" | The server returned `POSSIBLE_DUPLICATE` in the committed result (ids only, CUR-003). The form shows the matches and waits for Continue; nothing failed | `customer-form.tsx` `duplicateIdsOf` | `command_id` |
+| Deactivate opens a list instead of a confirmation | The person holds a `reserved` or `out` line (CUR-009). Each `out` row links to Propose COLLECT; a `reserved` row links to its rental. The confirm button is never enabled there | `recipientDevicesQuery` in `customers.sql.ts` | `recipient_id` |
 | Two admins change a contact at the same time | The owner row is locked; the second waits, then sees the first result | `lockOwner` in `shared.ts` | same |
 | `payload_hash` of `contact.verify` can be brute-forced offline | The hash is SHA-256 of the real payload, 6 digits and the owner ids, so anyone who can read `command_log` can try all million codes. Low impact: a code is single-use and dies after 10 minutes or 5 wrong tries, so a recovered code is already useless | `platform.command_log.payload_hash` | n/a |
 | The outbox still shows `to` and `customerName` after delivery | The relay strips the code but keeps the rest of the payload on the row (NTF-016 decides retention) | `platform.outbox` | `outboxId`, `topic` |
@@ -85,12 +91,14 @@ pnpm --filter @gearlivo/db exec vitest run test/customers-verification.test.ts
 pnpm --filter @gearlivo/worker exec vitest run test/customers-notifications.test.ts
 ```
 
-Find the code that was sent (dev only, before the relay strips it):
+Find the code that was sent (dev only, before the relay strips it). The code sits in clear text in `platform.outbox.payload` from the moment the command commits until the worker relays the row and strips it (CUR-016 founder note: accepted until NTF-016 seals it). Never copy it into a log or a ticket:
 
 ```sql
 SELECT payload->>'to' AS to_address, payload->>'code' AS code FROM platform.outbox
  WHERE topic = 'contact.verification.email' ORDER BY created_at DESC LIMIT 1;
 ```
+
+The browser test (`tests/e2e-web/specs/cur-s03-s07-customer-recipient-verify.e2e.ts`) does not read the outbox. The worker runs in the shared e2e stack and strips the code after delivery, so `verificationCodeFor` in `tests/e2e-web/src/mailpit.ts` polls Mailpit for the "Your code is 123456" email sent to the address and returns the newest code.
 
 ## 7. Official docs used
 
@@ -99,3 +107,4 @@ SELECT payload->>'to' AS to_address, payload->>'code' AS code FROM platform.outb
 | zod | 4.6.7 | https://zod.dev/api | `z.strictObject` rejects unknown keys; `z.never({ error })` gives a custom message for a forbidden key |
 | PostgreSQL | 17 (the `postgres:17` image in `packages/db/src/testing/index.ts`) | https://www.postgresql.org/docs/current/sql-grant.html | Column-level `GRANT UPDATE (col, ...)`; partial unique index; `SELECT ... FOR UPDATE` serializes writers |
 | GST state codes | n/a | https://www.gst.gov.in | The two-digit state code is the first two characters of the GSTIN. The list in `GST_STATES` is a stand-in for the reference table owned by payments-and-tax-invoices **[unverified against the official list]** |
+| Radix Tabs (`@radix-ui/react-tabs` 1.2.4, through `radix-ui` 1.8.4) | 1.2.4 | https://www.radix-ui.com/primitives/docs/components/tabs | The customer detail page tabs: Arrow keys move focus and select, Home and End jump to the first and last tab, and Tab moves focus from the tab list into the open panel (the panel is focusable) |
