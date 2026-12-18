@@ -27,6 +27,11 @@ const envSchema = z
     S3_SECRET_KEY: z.string().min(1).optional(),
     S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
     EVIDENCE_SWEEP_SECONDS: z.coerce.number().min(1).max(86_400).default(300),
+    // --- contract PDF (S2-T10): needs the S3_* variables above and a Chromium (see apps/worker/Dockerfile) ---
+    CONTRACT_RENDER_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(30_000),
+    CHROMIUM_EXECUTABLE_PATH: z.string().min(1).optional(),
+    CHROMIUM_SANDBOX: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
+    FONTS_DIR: z.string().min(1).optional(),
     WORKER_STOP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(15_000),
   })
   .superRefine((value, context) => {

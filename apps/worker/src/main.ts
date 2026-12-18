@@ -1,4 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import { createSmtpEmail } from './adapters/smtp-email.ts';
+import { createChromiumRenderer } from './contract/chromium.ts';
+import { createS3ContractStorage } from './contract/storage.ts';
 import { createS3EvidenceStorage } from './evidence/storage.ts';
 import { parseEnv } from './env.ts';
 import { createLogger } from './logger.ts';
@@ -21,6 +24,23 @@ const evidenceStorage =
     : undefined;
 if (!evidenceStorage) logger.warn({}, 'S3_* is not set: evidence verification and the expiry sweep are off');
 
+const s3Config =
+  env.S3_ENDPOINT && env.S3_BUCKET && env.S3_ACCESS_KEY && env.S3_SECRET_KEY
+    ? { endpoint: env.S3_ENDPOINT, region: env.S3_REGION, bucket: env.S3_BUCKET, accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY, forcePathStyle: env.S3_FORCE_PATH_STYLE }
+    : undefined;
+const contract = s3Config
+  ? {
+      storage: createS3ContractStorage(s3Config),
+      renderer: createChromiumRenderer({
+        fontsDir: env.FONTS_DIR ?? fileURLToPath(new URL('../assets/fonts', import.meta.url)),
+        timeoutMs: env.CONTRACT_RENDER_TIMEOUT_MS,
+        executablePath: env.CHROMIUM_EXECUTABLE_PATH,
+        sandbox: env.CHROMIUM_SANDBOX,
+      }),
+      timeoutMs: env.CONTRACT_RENDER_TIMEOUT_MS,
+    }
+  : undefined;
+
 const worker = await startWorker({
   databaseUrl: env.DATABASE_URL,
   port: createNotificationPort(email, { linkSealKey }),
@@ -36,6 +56,7 @@ const worker = await startWorker({
   evidenceSweepSeconds: env.EVIDENCE_SWEEP_SECONDS,
   ...(evidenceStorage ? { evidenceStorage } : {}),
   linkTopics: linkSealKey !== undefined,
+  ...(contract ? { contract } : {}),
 });
 
 let closing = false;

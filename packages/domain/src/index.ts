@@ -120,3 +120,6 @@ export {
 export type { ContactVersionStatus } from './customer-rules.ts';
 export { LINK_PURPOSES, LINK_PURPOSE_CATALOG, computeLinkExpiry, deriveLinkState, endOfDayIn, isLinkPurpose, maskEmail } from './link.ts';
 export type { LinkExpiryInput, LinkExpiryInvalid, LinkPurpose, LinkPurposeRule, LinkState, LinkStateInput } from './link.ts';
+// --- contract PDF (S2-T10) ---
+export { TERMS_PLACEHOLDERS, TERMS_V1, fillTerms, termsTemplateFor } from './terms.ts';
+export type { TermsClause, TermsPlaceholder, TermsTemplate, TermsValues } from './terms.ts';

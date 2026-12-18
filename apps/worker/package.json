@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/main.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --external:playwright-core --outfile=dist/main.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "dev": "tsx watch src/main.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
@@ -13,9 +13,11 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1193.0",
     "@gearlivo/db": "workspace:*",
+    "@gearlivo/domain": "workspace:*",
     "pg": "8.23.1",
     "pg-boss": "12.42.1",
     "pino": "10.4.0",
+    "playwright-core": "1.66.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

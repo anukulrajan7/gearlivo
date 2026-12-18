@@ -57,6 +57,8 @@ Delivery guarantee: at least once, with a stable `Message-ID` of `outbox-<id>` s
 | Duplicate mail after a crash | Crash between provider accept and commit (known gap) | match `Message-ID` `outbox-<id>` | `outboxId` |
 | `No email template for topic …` | A new `.email` topic has no template yet | `src/notifications.ts` | `topic` |
 
+Contract PDFs (S2-T10) add a second queue, `contract-render`, fed by the outbox topic `rental.contract.render`. See [`contract-pdf.md`](contract-pdf.md).
+
 ## 6. How to debug it locally
 
 ```sh

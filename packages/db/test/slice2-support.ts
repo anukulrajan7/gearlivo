@@ -147,6 +147,13 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
     sql: `INSERT INTO rental.reservation (org_id, rental_id, rental_line_id, asset_id, start_on, end_on, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     values: [org, w.rental, w.line, w.asset, day(n), day(n, 3), actor],
   }),
+  // --- contract PDF (S2-T10) ---
+  'rental.contract_document': (org, n, w) => ({
+    sql: `WITH k AS (SELECT 'terms-seed-' || $3::text AS v)
+          INSERT INTO rental.contract_document (org_id, rental_id, terms_version, storage_key, sha256, snapshot_hash, byte_size)
+          SELECT $1::uuid, $2::uuid, v, 'org/' || $1::text || '/contracts/' || $2::text || '/' || v || '.pdf', ${hash32(org, n)}, ${hash32(org, n + 1)}, 1000 FROM k`,
+    values: [org, w.rental, String(n)],
+  }),
   'actions.smart_action': (org, _n, w) => ({
     sql: `INSERT INTO actions.smart_action (org_id, type, state, origin, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3)`,
     values: [org, w.rental, actor],
@@ -245,4 +252,5 @@ export const appendOnlyTables = [
   'finance.deposit_adjustment',
   'finance.deposit_adjustment_decision',
   'links.link_audit',
+  'rental.contract_document',
 ] as const;

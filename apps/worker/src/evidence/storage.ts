@@ -27,8 +27,8 @@ function isNotFound(error: unknown): boolean {
   return named.name === 'NotFound' || named.name === 'NoSuchKey' || named.$metadata?.httpStatusCode === 404;
 }
 
-export function createS3EvidenceStorage(config: S3Config): EvidenceStorage {
-  const client = new S3Client({
+export function createS3Client(config: S3Config): S3Client {
+  return new S3Client({
     endpoint: config.endpoint,
     region: config.region,
     forcePathStyle: config.forcePathStyle,
@@ -36,6 +36,10 @@ export function createS3EvidenceStorage(config: S3Config): EvidenceStorage {
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
   });
+}
+
+export function createS3EvidenceStorage(config: S3Config): EvidenceStorage {
+  const client = createS3Client(config);
   const { bucket } = config;
   return {
     async head(key) {
