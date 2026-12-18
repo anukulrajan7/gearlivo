@@ -1,4 +1,4 @@
-import { CalendarRange, ClipboardList, House, Laptop, Menu, Settings } from 'lucide-react';
+import { CalendarRange, ClipboardList, House, Laptop, Menu, Settings, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Button,
@@ -26,11 +26,11 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { Logo } from './logo.tsx';
 
 // Plan section 7, point 3: only the entries whose screens are approved and built are registered.
-const registered: ReadonlySet<SidebarItemId> = new Set<SidebarItemId>(['home', 'assets', 'settings', 'actions', 'rentals']);
+const registered: ReadonlySet<SidebarItemId> = new Set<SidebarItemId>(['home', 'assets', 'customers', 'settings', 'actions', 'rentals']);
 const registeredSections: ReadonlySet<SettingsSectionId> = new Set<SettingsSectionId>(['general', 'approvals', 'team', 'rates']);
 
 interface Target {
-  readonly to: '/' | '/assets' | '/settings/general' | '/actions' | '/rentals';
+  readonly to: '/' | '/assets' | '/settings/general' | '/actions' | '/rentals' | '/customers';
   readonly icon: LucideIcon;
 }
 
@@ -40,6 +40,8 @@ function targetOf(id: SidebarItemId): Target {
   if (id === 'assets') return { to: '/assets', icon: Laptop };
   // --- actions (S2-T17) ---
   if (id === 'actions') return { to: '/actions', icon: ClipboardList };
+  // --- customers (S2-T15) ---
+  if (id === 'customers') return { to: '/customers', icon: Users };
   if (id === 'settings') return { to: '/settings/general', icon: Settings };
   // --- rentals (S2-T16) ---
   if (id === 'rentals') return { to: '/rentals', icon: CalendarRange };
