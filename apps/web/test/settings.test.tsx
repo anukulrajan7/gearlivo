@@ -392,13 +392,13 @@ describe('approval policy (WSP-S10)', () => {
 });
 
 describe('settings navigation (WSP-S09, WSP-S10)', () => {
-  it('SHT-013: the owner sees General, Approvals and Team under Settings once inside it; the top-level list is unchanged', async () => {
+  it('SHT-013: the owner sees General, Approvals and Team under Settings once inside it, plus Rates and deposits and the Rentals entry (S2-T16)', async () => {
     const world = await createWorld({ role: 'owner' });
     seedSettings(world);
     world.open('/settings/general');
     await screen.findByRole('heading', { level: 1, name: 'General and hours' });
     const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
-    expect(nav.getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Home', 'Assets', 'Actions', 'Settings', 'General', 'Approvals', 'Team']);
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Home', 'Assets', 'Rentals', 'Actions', 'Settings', 'General', 'Approvals', 'Team', 'Rates and deposits']);
     expect(nav.getByRole('link', { name: 'General' })).toHaveAttribute('href', '/settings/general');
     expect(nav.getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '/settings/approvals');
     expect(nav.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');

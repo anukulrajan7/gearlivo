@@ -35,3 +35,12 @@ export function useCommandGate(handle: CommandHandle, permission: PermissionKey)
   const connection = useConnectionGate(handle);
   return permitted ? connection : gateOf('permission');
 }
+
+// --- rentals (S2-T16) ---
+// The slice-2 wrappers carry no CommandHandle, so the gate reads the same sync status and the screen passes the permission it already resolved.
+export function useOnlineGate(permitted: boolean): CommandGate {
+  const status = useSyncStatus();
+  if (!permitted) return gateOf('permission');
+  if (status.input.authState === 'reauth-required') return gateOf('reauth');
+  return gateOf(status.input.connected ? undefined : 'needs-connection');
+}
