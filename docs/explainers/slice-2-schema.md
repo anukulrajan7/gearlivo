@@ -2,7 +2,7 @@
 
 - **Status:** Current
 - **Last updated:** 2026-12-18
-- **Owner area:** `packages/db/migrations` 0500 to 0601 (and 0103)
+- **Owner area:** `packages/db/migrations` 0500 to 0633 (and 0103)
 
 ## 1. What it does, in simple English
 
@@ -21,6 +21,7 @@ Slice 2 adds the tables for customers, rentals, actions, money, secure links and
 | LNK-001, LNK-008, LNK-013, LNK-024 | Hash only; one live link per purpose and resource; no state column; narrow UPDATE grant | `packages/db/test/slice2-tables.test.ts` |
 | EVD-010, EVD-012, EVD-013, EVD-016 | Key under the org prefix; stored records immutable; only matching hashes become `stored` | `packages/db/test/slice2-tables.test.ts` |
 | GP-043, GP-078, GP-019 | One acknowledgement per line; scans and removals insert-only (S2-T7) | `apps/api/test/handover.test.ts` |
+| GP-081, GP-022, GP-026, GP-023 | `returned_on` set once; one return scan per line; closed inspection checks and findings; typed discrepancies, all insert-only (S2-T8, 0630 to 0633) | `packages/db/test/slice2-tables.test.ts`, `apps/api/test/returns.test.ts` |
 | STD-TEST-11, STD-TEST-12, STD-DB-02 | Two-org loop, append-only grants, FORCE RLS catalog over the new schemas | `packages/db/test/slice2-tables.test.ts` |
 
 ## 3. The step-by-step flow
@@ -45,11 +46,14 @@ finance.deposit_adjustment ◄── deposit_adjustment_decision (one per adjust
 finance.price_policy ──► catalog.model   EXCLUDE (org_id, model_id, rate_basis, daterange(effective_from,effective_to,'[]'))
 rental.handover_scan ◄── handover_scan_removal      (S2-T7, insert-only)
 rental_line ◄── handover_accessory, handover_waiver, handover_ack (one ack per line) ──► catalog.movement
+rental_line ◄── return_scan (one per line) ──► catalog.movement       (S2-T8, insert-only)
+smart_action (INSPECT) ◄── inspection ◄── inspection_check ◄── inspection_finding   (S2-T8, insert-only)
+rental_line, asset_unit ◄── discrepancy                                (S2-T8, insert-only; deposits point at it)
 links.secure_link   (token_hash, purpose, resource_key, scope, expiry, revoked_at, use_count)
 evidence.evidence_item ──► rental / rental_line / smart_action / asset_unit, supersedes_id (self)
 ```
 
-Append-only (app_user has `SELECT` and `INSERT` only): `rental.handover_scan`, `rental.handover_scan_removal`, `rental.handover_accessory`, `rental.handover_waiver`, `rental.handover_ack` (migrations 0620 to 0622, S2-T7), `customers.contact_version`, `customers.contact_event`, `actions.action_event`, `actions.action_note`, `finance.ledger_entry` (also a trigger that blocks `UPDATE` and `DELETE` for every role), `finance.deposit_adjustment`, `finance.deposit_adjustment_decision`.
+Append-only (app_user has `SELECT` and `INSERT` only): `rental.handover_scan`, `rental.handover_scan_removal`, `rental.handover_accessory`, `rental.handover_waiver`, `rental.handover_ack` (migrations 0620 to 0622, S2-T7), `rental.return_scan`, `rental.inspection`, `rental.inspection_check`, `rental.inspection_finding`, `rental.discrepancy` (migrations 0631 to 0633, S2-T8), `customers.contact_version`, `customers.contact_event`, `actions.action_event`, `actions.action_note`, `finance.ledger_entry` (also a trigger that blocks `UPDATE` and `DELETE` for every role), `finance.deposit_adjustment`, `finance.deposit_adjustment_decision`.
 
 Narrow `UPDATE` (column grants, no `DELETE`): `finance.price_policy(effective_to)` plus a trigger; `links.secure_link(use_count, revoked_at, revoke_reason)`; `evidence.evidence_item(status, size_bytes_stored, sha256_computed, updated_at)` plus an immutability trigger; `actions.smart_action_line(removed_at)`.
 
