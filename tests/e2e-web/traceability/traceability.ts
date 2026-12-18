@@ -7,7 +7,7 @@ import inIdsFile from './in-ids.json' with { type: 'json' };
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-const specs = ['app-shell', 'design-system', 'commands-and-sync', 'workspace-and-team', 'asset-catalog'] as const;
+const specs = ['app-shell', 'design-system', 'commands-and-sync', 'workspace-and-team', 'asset-catalog', 'customers', 'secure-links', 'smart-actions', 'rental-golden-path', 'evidence-video-ai', 'rental-finance'] as const;
 
 export type Proof = { kind: 'test'; files: string[] } | { kind: 'design-review'; rows: string[] } | { kind: 'deferred'; reason: string } | { kind: 'missing' };
 
@@ -42,7 +42,7 @@ export function extractIds(text: string): string[] {
   return [...found];
 }
 
-const testPrefixToRequirement: Readonly<Record<string, string>> = { SHT: 'SHL', DST: 'DS', CMT: 'CMD', WST: 'WSP', CTT: 'CAT' };
+const testPrefixToRequirement: Readonly<Record<string, string>> = { SHT: 'SHL', DST: 'DS', CMT: 'CMD', WST: 'WSP', CTT: 'CAT', CUT: 'CUR', LNT: 'LNK', SAT: 'SA', GPT: 'GP', EVT: 'EVD', AIT: 'AIC', RFT: 'RF' };
 
 // A spec's test row ("| SHT-016 | e2e-web | Given ... | SHL-015 |") lists the requirement IDs the test covers (last column).
 export function coveredByTestId(): Map<string, string[]> {
@@ -50,7 +50,7 @@ export function coveredByTestId(): Map<string, string[]> {
   for (const spec of specs) {
     const lines = readFileSync(path.join(repoRoot, 'docs/specs', spec, 'spec.md'), 'utf8').split('\n');
     for (const line of lines) {
-      if (!/^\| (SHT|DST|CMT|WST|CTT)-\d{3} \|/.test(line)) continue;
+      if (!/^\| (SHT|DST|CMT|WST|CTT|CUT|LNT|SAT|GPT|EVT|AIT|RFT)-\d{3} \|/.test(line)) continue;
       const cells = line.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
       const id = cells[0];
       const last = cells.at(-1);
