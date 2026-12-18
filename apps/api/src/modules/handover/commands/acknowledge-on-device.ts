@@ -1,8 +1,9 @@
 import { handoverAcknowledgeOnDeviceSchema } from '@gearlivo/contracts';
 import { defineCommand } from '../../../pipeline/define-command.ts';
 import { checkClientTime, lockActionInScope } from '../../actions/index.ts';
-import { acknowledgeLine } from '../acknowledge.ts';
-import { fail } from '../shared.ts';
+import { recordDiscrepancy } from '../../discrepancy/index.ts';
+import { acknowledgeLine, differentFactsDetail } from '../acknowledge.ts';
+import { fail, loadActionLine } from '../shared.ts';
 
 // GP-016, GP-043, GP-047, GP-073: one command per line, so each line gets its own acknowledgement, movement and result. The signer's name is typed by the recipient.
 // The actor scope (a warehouse user only for an action assigned to them) is checked on the unlocked then the locked action before the shared function runs.
@@ -32,5 +33,25 @@ export const handoverAcknowledgeOnDevice = defineCommand({
         occurredAt: input.occurred_at,
       },
     );
+  },
+  // GP-043, CMD-022: a second acknowledgement of a line with different facts is rejected, and the rejection leaves a custody_fact_rejected discrepancy. It is written here, after
+  // the rolled-back command, in its own transaction.
+  onRejected: async (context, rejection) => {
+    if (rejection.code !== 'INVALID_TRANSITION' || rejection.detail !== differentFactsDetail) return undefined;
+    const { tx, actor, input } = context;
+    const line = await loadActionLine(tx, actor.orgId, input.action_id, input.rental_line_id);
+    if (!line) return undefined;
+    await recordDiscrepancy(tx, actor.orgId, {
+      kind: 'custody_fact_rejected',
+      rentalId: line.rental_id,
+      rentalLineId: line.id,
+      assetId: line.asset_id,
+      actionId: input.action_id,
+      sourceCommandType: 'handover.acknowledgeOnDevice',
+      actorId: actor.userId,
+      commandId: context.commandId,
+      clientCreatedAt: input.occurred_at,
+    });
+    return undefined;
   },
 });

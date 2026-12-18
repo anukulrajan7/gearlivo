@@ -56,8 +56,10 @@ function summary(ack: AckRow, lineId: string, actionState: string, rentalStatus:
   };
 }
 
-// GP-043: the same facts again (same line, same actor, same signer and method) answer with the original result. Anything else on an acknowledged line is INVALID_TRANSITION.
-// A custody_fact_rejected discrepancy (CMD-022) needs the discrepancy table of S2-T8; until then the rejection itself is the record.
+// GP-043: the same facts again (same line, same actor, same signer and method) answer with the original result. Anything else on an acknowledged line is INVALID_TRANSITION, and the
+// on-device command's onRejected writes the custody_fact_rejected discrepancy for it (CMD-022). The link path has no onRejected hook yet: a link with other facts is still rejected, with no discrepancy.
+export const differentFactsDetail = 'This line is already acknowledged with different facts';
+
 async function existingAck(env: AcknowledgeEnv, request: AcknowledgeRequest): Promise<Result<Record<string, unknown>, DomainError> | undefined> {
   const { rows } = await env.tx.query<AckRow>(
     `SELECT id, action_id, rental_id, asset_id, movement_id, method, signer_name, actor_id FROM rental.handover_ack WHERE org_id = $1 AND rental_line_id = $2`,
@@ -66,7 +68,7 @@ async function existingAck(env: AcknowledgeEnv, request: AcknowledgeRequest): Pr
   const ack = rows[0];
   if (!ack) return undefined;
   const same = ack.actor_id === env.actor.id && ack.method === request.method && ack.signer_name === request.signerName;
-  if (!same) return fail('INVALID_TRANSITION', 'This line is already acknowledged with different facts');
+  if (!same) return fail('INVALID_TRANSITION', differentFactsDetail);
   const state = await env.tx.query<{ action_state: string; rental_status: string }>(
     `SELECT a.state AS action_state, r.status AS rental_status FROM actions.smart_action a, rental.rental r WHERE a.org_id = $1 AND a.id = $2 AND r.org_id = $1 AND r.id = $3`,
     [env.orgId, ack.action_id, ack.rental_id],

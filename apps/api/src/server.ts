@@ -11,6 +11,8 @@ import { createActionCommands } from './modules/actions/index.ts';
 import { createFinanceCommands } from './modules/finance/index.ts';
 import { createDepositCommands } from './modules/deposits/index.ts';
 import { createHandoverCommands } from './modules/handover/index.ts';
+import { createInspectionCommands } from './modules/inspection/index.ts';
+import { createReturnCommands } from './modules/returns/index.ts';
 import { createRentalCommands } from './modules/rentals/index.ts';
 import { createEvidenceCommands, createS3Storage, prepareBucket } from './modules/evidence/index.ts';
 import type { S3Config } from './modules/evidence/index.ts';
@@ -67,6 +69,9 @@ const server = buildServerApp({
     ...createHandoverCommands(),
     // --- deposits (S2-T9) ---
     ...createDepositCommands(),
+    // --- return (S2-T8) ---
+    ...createReturnCommands(),
+    ...createInspectionCommands(),
     ...(evidenceStorage ? createEvidenceCommands(evidenceStorage) : []),
     // --- customers (S2-T1) ---
     ...createCustomerCommands({ pool, random: { bytes: (length) => randomBytes(length) } }),

@@ -11,12 +11,15 @@ import { createApp } from '../../src/app.ts';
 import { createLogger } from '../../src/logger.ts';
 import { createActionCommands } from '../../src/modules/actions/index.ts';
 import { createHandoverCommands, handoverAcknowledgeLink } from '../../src/modules/handover/index.ts';
+import { createInspectionCommands } from '../../src/modules/inspection/index.ts';
+import { createReturnCommands, registerDueReadRoute } from '../../src/modules/returns/index.ts';
 import { createLinksModule } from '../../src/modules/links/index.ts';
 import { hashOfToken } from './links-harness.ts';
 import { loadOrgSettings } from '../../src/modules/workspace/org-settings.ts';
 import type { AppEnv } from '../../src/pipeline/context.ts';
 import { createCommandBook } from '../../src/pipeline/command-book.ts';
 import type { AuthenticatedActor } from '../../src/pipeline/authenticator.ts';
+import type { PipelineDeps } from '../../src/pipeline/deps.ts';
 import type { RateLimiter } from '../../src/pipeline/rate-limit.ts';
 import { allowAllLimiter, captureLogs, fakeAuthenticator, orgA, orgB, userA } from './harness.ts';
 import { connectTestValkey } from './valkey.ts';
@@ -58,6 +61,14 @@ export interface WorldOptions {
   recipients?: number;
 }
 
+export interface ReturnWorldOptions extends WorldOptions {
+  type?: 'RETURN' | 'COLLECT';
+  startOn?: string;
+  endOn?: string;
+  basis?: 'daily' | 'weekly' | 'monthly';
+  timezone?: string;
+}
+
 export const tokens: Record<string, AuthenticatedActor> = {
   'owner-a': { userId: userA, orgId: orgA, role: 'owner' },
   'ops-a': { userId: userOps, orgId: orgA, role: 'operations' },
@@ -76,6 +87,8 @@ export interface HandoverHarness {
   sql(text: string, values?: unknown[]): Promise<Record<string, unknown>[]>;
   count(table: string, where?: string, values?: unknown[]): Promise<number>;
   world(options?: WorldOptions): Promise<HandoverWorld>;
+  returnWorld(options?: ReturnWorldOptions): Promise<HandoverWorld>;
+  get(path: string, token?: string): Promise<Reply>;
   scan(world: HandoverWorld, index: number, token?: string): Promise<Outcome>;
   evidence(world: HandoverWorld, index: number, kind?: 'photo' | 'signature', capturedAt?: Date): Promise<string>;
   ready(world: HandoverWorld, index: number): Promise<string>;
@@ -124,21 +137,19 @@ export async function createHandoverHarness(options: HandoverHarnessOptions = {}
     clientIp: () => '203.0.113.1',
     actions: [handoverAcknowledgeLink],
   });
-  const app = createApp({
-    logger,
-    pipeline: {
-      pool: db.app,
-      authenticator: fakeAuthenticator(tokens),
-      book: createCommandBook(commandRegistry, [...createActionCommands(), ...createHandoverCommands(), ...links.commands]),
-      can,
-      orgSettings: (_orgId, tx) => loadOrgSettings(tx),
-      payloadHash,
-      clock,
-      rateLimiter: options.rateLimiter ?? allowAllLimiter,
-      rateLimits: options.rateLimits,
-    },
-    linkRoutes: links.routes,
-  });
+  const pipeline: PipelineDeps = {
+    pool: db.app,
+    authenticator: fakeAuthenticator(tokens),
+    book: createCommandBook(commandRegistry, [...createActionCommands(), ...createHandoverCommands(), ...createReturnCommands(), ...createInspectionCommands(), ...links.commands]),
+    can,
+    orgSettings: (_orgId, tx) => loadOrgSettings(tx),
+    payloadHash,
+    clock,
+    rateLimiter: options.rateLimiter ?? allowAllLimiter,
+    rateLimits: options.rateLimits,
+  };
+  const app = createApp({ logger, pipeline, linkRoutes: links.routes });
+  registerDueReadRoute(app, pipeline);
 
   async function send(type: string, payload: unknown, sendOptions: { token?: string; commandId?: string } = {}): Promise<Outcome> {
     const token = sendOptions.token ?? 'owner-a';
@@ -231,6 +242,52 @@ export async function createHandoverHarness(options: HandoverHarnessOptions = {}
     return { org, customer, recipient: recipients[0] ?? '', model, rental, action, lines, assets, serials, businessIds };
   }
 
+  // A rental that has already been handed over: every unit out with its custody at the recipient, reservations active, lines out, rental active, and a RETURN (or COLLECT)
+  // over all lines that is assigned and started. The DELIVER of world() is cancelled, so the lines are free for the return action.
+  async function returnWorld(opts: ReturnWorldOptions = {}): Promise<HandoverWorld> {
+    const w = await world(opts);
+    const startOn = opts.startOn ?? '2029-01-01';
+    const endOn = opts.endOn ?? '2029-01-05';
+    await sql(`UPDATE actions.smart_action SET state = 'cancelled', cancel_reason = 'withdrawn' WHERE id = $1`, [w.action]);
+    await sql(`UPDATE rental.rental SET start_on = $2, end_on = $3, rate_basis = $4 WHERE id = $1`, [w.rental, startOn, endOn, opts.basis ?? 'daily']);
+    await sql(`UPDATE rental.rental_line SET start_on = $2, end_on = $3, status = 'out', dispatched_at = now() WHERE rental_id = $1`, [w.rental, startOn, endOn]);
+    await sql(`UPDATE rental.reservation SET start_on = $2, end_on = $3, status = 'active' WHERE rental_id = $1`, [w.rental, startOn, endOn]);
+    await sql(`UPDATE rental.rental SET status = 'active' WHERE id = $1`, [w.rental]);
+    await sql(`UPDATE catalog.asset_unit SET state = 'out' WHERE id = ANY($1::uuid[])`, [w.assets]);
+    for (const [index, asset] of w.assets.entries()) {
+      await sql(
+        `INSERT INTO catalog.movement (org_id, asset_id, from_custody_type, to_custody_type, to_custody_ref, method, actor_id, command_id)
+         SELECT org_id, $1, 'stock_location', 'recipient', recipient_id, 'signature', $2, gen_random_uuid() FROM rental.rental_line WHERE id = $3`,
+        [asset, userA, w.lines[index]],
+      );
+    }
+    if (opts.timezone) await sql(`UPDATE identity.organization SET timezone = $2 WHERE org_id = $1`, [w.org, opts.timezone]);
+    const assignee = opts.assignee ?? (w.org === orgA ? userWarehouse : userA);
+    const ownerToken = w.org === orgA ? 'owner-a' : 'owner-b';
+    const proposed = await send('action.propose', { type: opts.type ?? 'RETURN', rental_id: w.rental, rental_line_ids: w.lines, assignee_id: assignee, due_at: new Date(Date.now() + 86_400_000).toISOString() }, { token: ownerToken });
+    if (proposed.status !== 'synced') throw new Error(`propose rejected: ${proposed.code} ${proposed.detail}`);
+    const action = String(proposed.result['action_id']);
+    if (w.org === orgA) {
+      const started = await send('action.start', { action_id: action, expected_version: Number(proposed.result['row_version']) }, { token: assignee === userWarehouse2 ? 'wh2-a' : 'wh-a' });
+      if (started.status !== 'synced') throw new Error(`start rejected: ${started.code} ${started.detail}`);
+    } else {
+      await sql(`UPDATE actions.smart_action SET state = 'executing' WHERE id = $1`, [action]);
+    }
+    return { ...w, action };
+  }
+
+  async function get(path: string, token = 'owner-a'): Promise<Reply> {
+    const res = await app.request(path, { method: 'GET', headers: token === '' ? {} : { authorization: `Bearer ${token}` } });
+    const text = await res.text();
+    let json: Record<string, unknown> = {};
+    try {
+      json = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      json = {};
+    }
+    return { status: res.status, json };
+  }
+
   const scan = (w: HandoverWorld, index: number, token = 'wh-a'): Promise<Outcome> =>
     send('handover.scanOut', { action_id: w.action, rental_line_id: w.lines[index], serial: w.serials[index], method: 'scan' }, { token });
 
@@ -312,6 +369,8 @@ export async function createHandoverHarness(options: HandoverHarnessOptions = {}
     sql,
     count,
     world,
+    returnWorld,
+    get,
     scan,
     evidence,
     ready,
