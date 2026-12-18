@@ -12,5 +12,7 @@
   "common.state.command.pending": "{verb, select, reserve {बुक हो रहा है…} other {सेव हो रहा है…}}",
   "common.state.command.queued": "इस फ़ोन में सेव है",
   "common.state.command.synced": "सिंक हो गया",
-  "common.state.command.rejected": "स्वीकार नहीं हुआ: {reason}"
+  "common.state.command.rejected": "स्वीकार नहीं हुआ: {reason}",
+  "common.otp.title": "अपना कोड डालें",
+  "common.otp.invalid": "यह कोड काम नहीं किया। इसे जाँचें और फिर कोशिश करें।"
 }

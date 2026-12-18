@@ -42,5 +42,10 @@
   "shl.locale.en": "English",
   "shl.locale.hi": "हिन्दी",
   "shl.link.invalid.title": "यह लिंक काम नहीं कर रहा",
-  "shl.link.invalid.body": "लिंक की समय सीमा खत्म हो गई हो सकती है या इसे बदला गया हो सकता है। भेजने वाले से मदद माँगें।"
+  "shl.link.invalid.body": "लिंक की समय सीमा खत्म हो गई हो सकती है या इसे बदला गया हो सकता है। भेजने वाले से मदद माँगें।",
+  "shl.link.loading": "आपका लिंक खुल रहा है…",
+  "shl.link.done.title": "हो गया",
+  "shl.link.offline.title": "कनेक्शन नहीं है",
+  "shl.link.offline.body": "अपना कनेक्शन जाँचें, फिर दोबारा कोशिश करें। कुछ भी भेजा नहीं गया है।",
+  "shl.link.footer.powered": "Gearlivo द्वारा संचालित"
 }

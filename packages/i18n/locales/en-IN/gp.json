@@ -368,5 +368,8 @@
   "gp.deposit.noReleasable": "No unit has a deposit to release.",
   "gp.contract.terms": "Terms version {version}",
   "gp.contract.preparing": "The contract PDF is being prepared.",
-  "gp.deposit.proposerUnknown": "a teammate"
+  "gp.deposit.proposerUnknown": "a teammate",
+  "gp.ack.forbidden": "This link can't confirm this device. Ask the person who sent it for help.",
+  "gp.ack.already": "This receipt is already recorded. There is nothing more to do.",
+  "gp.ack.failed": "That didn't go through. Check your connection and try again."
 }

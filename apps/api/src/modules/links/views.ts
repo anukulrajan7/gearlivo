@@ -7,7 +7,7 @@ import type { LinkRow } from './store.ts';
 // resource is gone resolves to nothing and the caller answers LINK_INVALID.
 export type ViewBuilder = (tx: Tx, orgId: string, link: LinkRow) => Promise<Record<string, unknown> | undefined>;
 
-// handover_ack (GP-017): the device of that one handover, its due date, the accessories to be packed and the pinned terms version. Nothing else of the rental.
+// handover_ack (GP-017): the device of that one handover, its due date, the accessories to be packed and the pinned terms version, and the id of the one line the link was issued for (the acknowledge payload names it again, LNK-002). Nothing else of the rental.
 const handoverAck: ViewBuilder = async (tx, orgId, link) => {
   const lineId = link.scope['rental_line_id'];
   const recipientId = link.scope['recipient_id'];
@@ -22,7 +22,7 @@ const handoverAck: ViewBuilder = async (tx, orgId, link) => {
     [orgId, lineId, recipientId],
   );
   const row = rows[0];
-  return row ? { device: { model: row.model, serial_last4: row.serial_last4 }, due_on: row.due_on, accessories: row.accessories, terms_version: row.terms_version } : undefined;
+  return row ? { rental_line_id: lineId, device: { model: row.model, serial_last4: row.serial_last4 }, due_on: row.due_on, accessories: row.accessories, terms_version: row.terms_version } : undefined;
 };
 
 export type ViewBuilders = Readonly<Partial<Record<LinkPurpose, ViewBuilder>>>;
