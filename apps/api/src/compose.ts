@@ -14,6 +14,7 @@ import type { AuthConfig, AuthModule, EmailPort, MembershipLookup } from './modu
 import { registerEvidenceReadRoute } from './modules/evidence/index.ts';
 import type { StoragePort } from './modules/evidence/index.ts';
 import { registerContractReadRoute } from './modules/rental/index.ts';
+import { registerDueReadRoute } from './modules/returns/index.ts';
 import { handoverAcknowledgeLink } from './modules/handover/index.ts';
 import { createLinksModule } from './modules/links/index.ts';
 import type { LinksConfig } from './modules/links/index.ts';
@@ -88,6 +89,8 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
   if (deps.evidenceStorage) registerEvidenceReadRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });
   // --- contract PDF (S2-T10): same object store as evidence ---
   if (deps.evidenceStorage) registerContractReadRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });
+  // --- return (S2-T8): the due list, computed at read time (GP-051) ---
+  registerDueReadRoute(app, pipeline);
   if (workspace && deps.workspace) {
     registerUserCommandRoute(app, {
       pool: deps.pool,

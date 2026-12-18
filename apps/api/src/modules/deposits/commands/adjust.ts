@@ -8,6 +8,7 @@ import {
   depositSource,
   discrepancyExists,
   fail,
+  findingExists,
   lineBalance,
   loadAdjustment,
   loadAdjustmentDecided,
@@ -40,13 +41,8 @@ export const depositAdjustPropose = defineCommand({
       return fail('VALIDATION_FAILED', refusal === 'exceeds_available' ? `Only ${String(balance.remainingPaise - pending)} paise of this line's deposit can still be deducted` : `Amount refused: ${refusal}`);
     }
 
-    let unverified = false;
-    if (input.discrepancy_id !== undefined) {
-      const state = await discrepancyExists(tx, actor.orgId, input.discrepancy_id);
-      if (state === 'missing') return fail('VALIDATION_FAILED', 'The discrepancy does not exist');
-      unverified = state === 'unverified';
-    }
-    if (input.finding_id !== undefined) unverified = true;
+    if (input.discrepancy_id !== undefined && !(await discrepancyExists(tx, actor.orgId, input.discrepancy_id))) return fail('VALIDATION_FAILED', 'The discrepancy does not exist');
+    if (input.finding_id !== undefined && !(await findingExists(tx, actor.orgId, input.finding_id))) return fail('VALIDATION_FAILED', 'The finding does not exist');
 
     const live = await tx.query(
       `SELECT 1 FROM finance.deposit_adjustment a
@@ -57,14 +53,14 @@ export const depositAdjustPropose = defineCommand({
     if (live.rows.length > 0) return fail('VALIDATION_FAILED', 'That discrepancy or finding already has a pending or approved deduction');
 
     const inserted = await tx.query<{ id: string }>(
-      `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, finding_id, proposed_by, command_id, detail)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb) RETURNING id`,
-      [actor.orgId, rental.id, found.id, amount.toString(), input.reason, input.discrepancy_id ?? null, input.finding_id ?? null, actor.userId, context.commandId, JSON.stringify(unverified ? { discrepancy_ref_unverified: true } : {})],
+      `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, finding_id, proposed_by, command_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [actor.orgId, rental.id, found.id, amount.toString(), input.reason, input.discrepancy_id ?? null, input.finding_id ?? null, actor.userId, context.commandId],
     );
     const id = inserted.rows[0]?.id;
     if (!id) return fail('INTERNAL');
     await publish(context, 'deposit.adjustment_proposed', id, { adjustment_id: id, rental_id: rental.id });
-    return ok({ adjustment_id: id, rental_id: rental.id, rental_line_id: found.id, amount_paise: input.amount_paise, discrepancy_ref_unverified: unverified });
+    return ok({ adjustment_id: id, rental_id: rental.id, rental_line_id: found.id, amount_paise: input.amount_paise });
   },
 });
 

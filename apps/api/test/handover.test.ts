@@ -285,6 +285,7 @@ describe('GP-043 / PRD 5.2 #2: the same handover twice produces one movement', (
     const second = synced(await ack(w, 0));
     expect(second).toMatchObject({ acknowledgement_id: first['acknowledgement_id'], movement_id: first['movement_id'], already_acknowledged: true });
     expect(await movementsOf(w, 'signature')).toBe(1);
+    expect(await h.count('rental.discrepancy', 'rental_line_id = $1', [w.lines[0]])).toBe(0);
     expect(await h.count('actions.action_event', `action_id = $1 AND kind = 'completed'`, [w.action])).toBe(1);
   });
 
@@ -293,6 +294,7 @@ describe('GP-043 / PRD 5.2 #2: the same handover twice produces one movement', (
     await h.ready(w, 0);
     synced(await ack(w, 0));
     expect(codeOf(await ack(w, 0, { signer_name: 'Another Person' }))).toBe('INVALID_TRANSITION');
+    expect(await h.count('rental.discrepancy', `kind = 'custody_fact_rejected' AND rental_line_id = $1`, [w.lines[0]])).toBe(1);
     const link = await h.insertLink(w, 0);
     const reply = await h.submitLink(link.token, { rental_line_id: w.lines[0], signer_name: 'Priya Sharma' });
     expect(reply.status).toBe(409);

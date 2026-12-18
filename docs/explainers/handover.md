@@ -10,7 +10,7 @@ A handover is the moment a laptop leaves the shop. Think of a courier's parcel s
 
 Staff scan each unit against its line on a DELIVER action. A wrong serial is refused. Accessories are answered "packed" or "missing"; a missing one needs an operations waiver. The recipient then acknowledges, on the staff device (typed name or drawn signature) or through a secure link. Each acknowledgement writes one custody movement (stock location to recipient), moves the unit to `out`, marks the line `out`, makes the rental `active` on its first dispatch, and completes the DELIVER when its last line is done. Doing it twice never makes a second movement.
 
-This task is the server only. The screens (GP-S12 counter handover, GP-S07 stepper) come later. The notice to the recipient is left as a TODO for S2-T11.
+This task is the server only. The screens (GP-S12 counter handover, GP-S07 stepper) come later. The notice to the recipient is queued through the notices module (S2-T11).
 
 ## 2. Requirement IDs
 
@@ -27,6 +27,7 @@ This task is the server only. The screens (GP-S12 counter handover, GP-S07 stepp
 | GP-OQ-07 | The first acknowledgement of a rental accepts its pinned terms | `apps/api/test/handover.test.ts` |
 | GP-OQ-13, SA-063, GP-045 | 100 units per action (tested at 20); the DELIVER completes with the last line | `apps/api/test/handover.test.ts` |
 | GP-OQ-17, STD-TEST-26 | Warehouse only for an action assigned to them; 401, 403, 429, two orgs, replay, mismatch, parallel | `apps/api/test/handover.test.ts` |
+| GP-043, CMD-022 | Different facts on an acknowledged line are `INVALID_TRANSITION` and, on the device path, write a `custody_fact_rejected` discrepancy (S2-T8) | `apps/api/test/handover.test.ts` |
 | SA-020, SA-OQ-11 | `action.complete` refuses DELIVER; completion belongs to the acknowledgement | `apps/api/test/handover.test.ts`, `apps/api/test/actions.test.ts` |
 | STD-TEST-12 | Movements, scans, removals, answers, waivers, acknowledgements: no UPDATE or DELETE as `app_user` | `apps/api/test/handover.test.ts` |
 
@@ -47,7 +48,7 @@ Acknowledgement, in one transaction (`acknowledge.ts`):
 
 1. **Screen / SDK:** n/a here. The client makes the `command_id`; one command per line (GP-073).
 2. **API gate:** `lockActionInScope` takes the DELIVER row `FOR UPDATE` after checking scope (a warehouse user must be the assignee).
-3. **Same facts?** If the line already has an acknowledgement from the same actor, signer and method, return it (GP-043). Different facts: `INVALID_TRANSITION`.
+3. **Same facts?** If the line already has an acknowledgement from the same actor, signer and method, return it (GP-043). Different facts: `INVALID_TRANSITION`; for `handover.acknowledgeOnDevice`, `onRejected` then writes a `custody_fact_rejected` row in `rental.discrepancy` in its own transaction (CMD-022, S2-T8). TODO: the link path has no `onRejected` hook yet, so a link with other facts is rejected without a discrepancy.
 4. **Checks:** action `executing`, line `reserved`, rental `reserved` or `active`, an active scan, first-ack terms, accessories resolved (`ACCESSORY_UNRESOLVED`), a stored photo or video of the line captured after the latest scan (`EVIDENCE_MISSING`). "After" compares device times (CMD-022): the evidence `captured_at` against the scan's `client_created_at`, falling back to the server `scanned_at`; accessory answers use their own `client_created_at` the same way. Evidence is per line, not per action: GP-068 and GP-S12 count photos per laptop, and GP-OQ-13 only caps the batch size, so an action-level photo does not satisfy other lines.
 5. **Writes:** movement (`catalog.movement`), unit `available` to `out` (the CAT-018 `transitionAsset` rule, and the SQL trigger), reservation `active`, line `out` with `dispatched_at`, rental `active` on the first line, the `rental.handover_ack` row, an `effect_recorded` event.
 6. **Completion:** when no line of the action is still open, `completeDeliver` (smart-actions) moves the action to `completed` with `delivered_acknowledged` (B20).

@@ -8,7 +8,7 @@ import { actionPropose } from './commands/propose.ts';
 import { actionStart } from './commands/start.ts';
 
 export { listMyActions, readAction } from './reads.ts';
-export { completeDeliver } from './completion.ts';
+export { completeDeliver, completeInspect, completeReturn } from './completion.ts';
 export type { CompletionContext } from './completion.ts';
 export { appendActionEvent, checkClientTime, isUniqueViolation, lockActionInScope, lockActionRow } from './shared.ts';
 export type { ActionRow, EventContext } from './shared.ts';

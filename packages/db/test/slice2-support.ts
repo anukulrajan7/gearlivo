@@ -15,6 +15,7 @@ export interface World {
   action: string;
   event: string;
   ledger: string;
+  discrepancy: string;
   adjustment: string;
 }
 
@@ -87,13 +88,19 @@ export async function buildWorld(db: pg.Pool, org: string): Promise<World> {
      VALUES ($1, 'deposit_held', 500000, $2, $3, $4, $5, gen_random_uuid()) RETURNING id`,
     [org, customer, rental, line, actor],
   );
+  const discrepancy = await one(
+    db,
+    `INSERT INTO rental.discrepancy (org_id, kind, rental_id, rental_line_id, asset_id, action_id, source_command_type, actor_id, command_id)
+     VALUES ($1, 'custody_fact_rejected', $2, $3, $4, $5, 'handover.acknowledgeOnDevice', $6, gen_random_uuid()) RETURNING id`,
+    [org, rental, line, asset, action, actor],
+  );
   const adjustment = await one(
     db,
     `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
-     VALUES ($1, $2, $3, 1000, 'missing_charger', gen_random_uuid(), $4, gen_random_uuid()) RETURNING id`,
-    [org, rental, line, actor],
+     VALUES ($1, $2, $3, 1000, 'missing_charger', $5, $4, gen_random_uuid()) RETURNING id`,
+    [org, rental, line, actor, discrepancy],
   );
-  return { org, customer, address, recipient, contactVersion, model, asset, rental, line, action, event, ledger, adjustment };
+  return { org, customer, address, recipient, contactVersion, model, asset, rental, line, action, event, ledger, discrepancy, adjustment };
 }
 
 export interface Seed {
@@ -195,6 +202,50 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
           SELECT $1, $5, $2, l.id, $3, $4, m.id, 'signature', $7, true, 'terms-seed', 'user', $6, gen_random_uuid() FROM l, m`,
     values: [org, w.rental, w.asset, w.recipient, w.action, actor, `Signer ${String(n)}`],
   }),
+  // --- return and inspection (S2-T8) ---
+  'rental.return_scan': (org, n, w) => ({
+    sql: `WITH l AS (
+            INSERT INTO rental.rental_line (org_id, rental_id, asset_id, recipient_id, start_on, end_on) VALUES ($1, $2, $3, $4, '2029-05-01', '2029-05-03') RETURNING id
+          ), m AS (
+            INSERT INTO catalog.movement (org_id, asset_id, from_custody_type, to_custody_type, method, actor_id, command_id) VALUES ($1, $3, 'recipient', 'stock_location', 'scan', $6, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO rental.return_scan (org_id, action_id, rental_id, rental_line_id, asset_id, movement_id, serial_entered, method, actor_id, command_id, returned_at, returned_on)
+          SELECT $1, $5, $2, l.id, $3, m.id, $7, 'scan', $6, gen_random_uuid(), now() - interval '1 second', '2029-05-03' FROM l, m`,
+    values: [org, w.rental, w.asset, w.recipient, w.action, actor, `SER-${String(n)}`],
+  }),
+  'rental.inspection': (org, _n, w) => ({
+    sql: `INSERT INTO rental.inspection (org_id, action_id, asset_id, grade, outcome, actor_id, command_id) VALUES ($1, $2, $3, 'B', 'ready', $4, gen_random_uuid())`,
+    values: [org, w.action, w.asset, actor],
+  }),
+  'rental.inspection_check': (org, _n, w) => ({
+    sql: `WITH a AS (
+            INSERT INTO actions.smart_action (org_id, type, state, origin, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $4) RETURNING id
+          ), i AS (
+            INSERT INTO rental.inspection (org_id, action_id, asset_id, grade, outcome, actor_id, command_id) SELECT $1, id, $3, 'B', 'ready', $4, gen_random_uuid() FROM a RETURNING id
+          )
+          INSERT INTO rental.inspection_check (org_id, inspection_id, check_key, result) SELECT $1, id, 'powers_on', 'pass' FROM i`,
+    values: [org, w.rental, w.asset, actor],
+  }),
+  'rental.inspection_finding': (org, _n, w) => ({
+    sql: `WITH a AS (
+            INSERT INTO actions.smart_action (org_id, type, state, origin, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $4) RETURNING id
+          ), i AS (
+            INSERT INTO rental.inspection (org_id, action_id, asset_id, grade, outcome, actor_id, command_id) SELECT $1, id, $3, 'C', 'needs_repair', $4, gen_random_uuid() FROM a RETURNING id
+          ), c AS (
+            INSERT INTO rental.inspection_check (org_id, inspection_id, check_key, result) SELECT $1, id, 'display', 'fail' FROM i RETURNING inspection_id
+          )
+          INSERT INTO rental.inspection_finding (org_id, inspection_id, check_key, finding_type) SELECT $1, inspection_id, 'display', 'screen_damage' FROM c`,
+    values: [org, w.rental, w.asset, actor],
+  }),
+  'rental.discrepancy_resolution': (org, _n, w) => ({
+    sql: `INSERT INTO rental.discrepancy_resolution (org_id, discrepancy_id, resolution, resolved_by, command_id) VALUES ($1, $2, 'found', $3, gen_random_uuid())`,
+    values: [org, w.discrepancy, actor],
+  }),
+  'rental.discrepancy': (org, _n, w) => ({
+    sql: `INSERT INTO rental.discrepancy (org_id, kind, rental_id, rental_line_id, asset_id, action_id, source_command_type, actor_id, command_id)
+          VALUES ($1, 'custody_fact_rejected', $2, $3, $4, $5, 'handover.acknowledgeOnDevice', $6, gen_random_uuid())`,
+    values: [org, w.rental, w.line, w.asset, w.action, actor],
+  }),
   'actions.smart_action': (org, _n, w) => ({
     sql: `INSERT INTO actions.smart_action (org_id, type, state, origin, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3)`,
     values: [org, w.rental, actor],
@@ -233,16 +284,16 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
   }),
   'finance.deposit_adjustment': (org, _n, w) => ({
     sql: `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
-          VALUES ($1, $2, $3, 100, 'scratch', gen_random_uuid(), $4, gen_random_uuid())`,
-    values: [org, w.rental, w.line, actor],
+          VALUES ($1, $2, $3, 100, 'scratch', $5, $4, gen_random_uuid())`,
+    values: [org, w.rental, w.line, actor, w.discrepancy],
   }),
   'finance.deposit_adjustment_decision': (org, _n, w) => ({
     sql: `WITH a AS (
             INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
-            VALUES ($1, $2, $3, 100, 'scratch', gen_random_uuid(), $4, gen_random_uuid()) RETURNING id
+            VALUES ($1, $2, $3, 100, 'scratch', $5, $4, gen_random_uuid()) RETURNING id
           )
           INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, reason_code, command_id) SELECT $1, id, 'rejected', $4, 'wrong_amount', gen_random_uuid() FROM a`,
-    values: [org, w.rental, w.line, actor],
+    values: [org, w.rental, w.line, actor, w.discrepancy],
   }),
   'links.secure_link': (org, n) => ({
     sql: `INSERT INTO links.secure_link (org_id, link_ref, token_hash, purpose, resource_key, scope, expires_at, issued_by, command_id)
@@ -301,4 +352,10 @@ export const appendOnlyTables = [
   'rental.handover_accessory',
   'rental.handover_waiver',
   'rental.handover_ack',
+  'rental.return_scan',
+  'rental.inspection',
+  'rental.inspection_check',
+  'rental.inspection_finding',
+  'rental.discrepancy',
+  'rental.discrepancy_resolution',
 ] as const;

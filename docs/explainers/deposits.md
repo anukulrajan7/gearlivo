@@ -58,7 +58,7 @@ Per line: `remaining = held - released - adjusted`, where a reversal of an entry
 
 ```
 finance.ledger_entry               deposit_held | deposit_released | deposit_adjusted (+ reversal); INSERT and SELECT only; trigger blocks UPDATE and DELETE
-finance.deposit_adjustment         the proposal: line, amount, reason, discrepancy_id or finding_id, detail jsonb (0640)
+finance.deposit_adjustment         the proposal: line, amount, reason, discrepancy_id or finding_id (foreign keys, 0634), detail jsonb (0640, now unused)
 finance.deposit_adjustment_decision  one row per adjustment (UNIQUE): approved (+ ledger_entry_id, solo fields) or rejected (+ reason_code, 0640)
 ```
 
@@ -74,8 +74,8 @@ Choices where the spec was not exact (founder review):
 - Deposit adjustment is always on (WSP-023), so every proposal needs approval. The approval point's `thresholdPaise` is not used for deposits.
 - Typed reasons: a proposal carries free text `reason` (3 to 200 characters) plus a discrepancy or finding id; a rejection carries `reason_code` of `wrong_amount`, `not_justified`, `duplicate` or `withdrawn`. The list is agent-proposed and now also a database CHECK in 0640; the founder confirms it in GP-OQ-30.
 - One item (discrepancy or finding) can have one live deduction (pending or approved); a rejected one frees it (RF-025 spirit).
-- `rental.discrepancy` is built in parallel (S2-T8). `discrepancyExists` in `shared.ts` uses `to_regclass`: no table means `discrepancy_ref_unverified: true` on the proposal; with the table, an unknown id is `VALIDATION_FAILED`. Findings are always unverified for now. The "no open discrepancy" condition of GP-030 also waits for S2-T8.
-- Follow-up: S2-T8 makes `discrepancy_id` a real foreign key and adds the GP-030 open-discrepancy block on release.
+- `discrepancy_id` and `finding_id` are real composite foreign keys (migration 0634) to `rental.discrepancy (org_id, id)` and `rental.inspection_finding (org_id, id)`. `discrepancyExists` and `findingExists` in `shared.ts` answer with a plain yes or no, so an unknown or foreign-org id is `VALIDATION_FAILED` before the insert. The old `discrepancy_ref_unverified` flag is gone from the proposal result.
+- GP-030: `deposit.release` is refused with `INVALID_TRANSITION` while the line has a discrepancy with no `rental.discrepancy_resolution` row (the spec names no code for it). No command writes a resolution yet (GP-OQ-33), so a line with any discrepancy cannot be released until that command exists, including after a deduction for it is approved. An undecided finding does not block a release yet, because a finding has no decision record.
 - Not built here: RF-032 duplicate payment reference check on deposit entries (waits for the shared payment-reference helper of `payment.record`).
 - The read returns, for a viewer who may approve, the pending items they did not propose, plus their own when they are the only possible approver. Operations gets an empty list (200), warehouse and technician 403.
 
@@ -109,6 +109,5 @@ To see a line's balance, list its entries in order: `SELECT type, amount_paise, 
 |---|---|---|---|
 | PostgreSQL advisory locks | 17 | https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS | `pg_advisory_xact_lock` queues transactions and releases at commit |
 | PostgreSQL `SELECT ... FOR SHARE` | 17 | https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE | Share lock on the rental row makes a concurrent cancel wait |
-| PostgreSQL `to_regclass` | 17 | https://www.postgresql.org/docs/17/functions-info.html | Returns NULL for a table that does not exist, no error |
 | Spec `rental-golden-path` | Approved 2026-12-18 | `docs/specs/rental-golden-path/spec.md` | GP-029..033, GP-055, GP-077, GP-079, GP-OQ-22 |
 | Spec `workspace-and-team` | Approved 2026-12-18 | `docs/specs/workspace-and-team/spec.md` | WSP-023, WSP-053..055, Appendix A.5 |

@@ -437,49 +437,46 @@ describe('assign, start, block, complete, cancel', () => {
     expect(codeOf(await h.send('action.cancel', { action_id: b.id, expected_version: Number(cancelled['row_version']), reason: 'rejected' }))).toBe('VALIDATION_FAILED');
   });
 
-  it('SA-013: complete needs the typed outcome for the type and stored evidence; EVIDENCE_MISSING lists what is missing', async () => {
+  it('SA-OQ-11, SA-020: the interim action.complete refuses INSPECT, COLLECT and DELIVER with the owning command named, and the action stays executing', async () => {
     const world = await freshWorld();
     await h.db.admin.query(`UPDATE catalog.asset_unit SET state = 'inspection' WHERE id = $1`, [world.assets[0]]);
-    const a = await proposeInspect(world.assets[0], { assignee_id: userTech, due_at: due });
-    const started = synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'tech-a' }));
-    const version = Number(started['row_version']);
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'returned' }, { token: 'ops-a' }))).toBe('VALIDATION_FAILED');
-    const missing = await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'inspection_passed' }, { token: 'ops-a' });
-    expect(codeOf(missing)).toBe('EVIDENCE_MISSING');
-    expect(missing.status === 'rejected' && missing.detail).toContain('inspection');
-    await addEvidence(world, a.id, 'inspection');
-    const done = synced(await h.send('action.complete', { action_id: a.id, expected_version: version, outcome_code: 'inspection_failed' }));
-    expect(done).toMatchObject({ state: 'completed', outcome_code: 'inspection_failed' });
-    expect(await row(a.id)).toMatchObject({ state: 'completed', outcome_code: 'inspection_failed' });
-    const last = (await events(a.id)).at(-1);
-    expect(last).toMatchObject({ kind: 'completed', from_state: 'executing', to_state: 'completed' });
-    await expect(h.db.admin.query(`UPDATE actions.smart_action SET assignee_id = $2 WHERE id = $1`, [a.id, userOps])).rejects.toThrow(/INVALID_TRANSITION/);
+    const inspect = await proposeInspect(world.assets[0], { assignee_id: userTech, due_at: due });
+    const inspectStarted = synced(await h.send('action.start', { action_id: inspect.id, expected_version: inspect.version }, { token: 'tech-a' }));
+    await addEvidence(world, inspect.id, 'inspection');
+    const refusedInspect = await h.send('action.complete', { action_id: inspect.id, expected_version: Number(inspectStarted['row_version']), outcome_code: 'inspection_passed' });
+    expect(codeOf(refusedInspect)).toBe('VALIDATION_FAILED');
+    expect(refusedInspect.status === 'rejected' && refusedInspect.detail).toContain('inspection.record');
+    expect((await row(inspect.id))['state']).toBe('executing');
+
+    const outWorld = await freshWorld();
+    await sendOut(outWorld);
+    const collect = await proposeCollect(outWorld, 0, { assignee_id: userWarehouse, due_at: due });
+    const collectStarted = synced(await h.send('action.start', { action_id: collect.id, expected_version: collect.version }, { token: 'wh-a' }));
+    await addEvidence(outWorld, collect.id, 'return');
+    const refusedCollect = await h.send('action.complete', { action_id: collect.id, expected_version: Number(collectStarted['row_version']), outcome_code: 'returned' });
+    expect(codeOf(refusedCollect)).toBe('VALIDATION_FAILED');
+    expect(refusedCollect.status === 'rejected' && refusedCollect.detail).toContain('return.scanIn');
+    expect((await row(collect.id))['state']).toBe('executing');
   });
 
-  it('SA-013, SA-020: the interim action.complete is for owner and operations only; the assignee, warehouse or technician is FORBIDDEN and audited', async () => {
+  it('SA-013, SA-020: action.complete is still for owner and operations only; the assignee, warehouse or technician is FORBIDDEN and audited', async () => {
     const world = await freshWorld();
     await h.db.admin.query(`UPDATE catalog.asset_unit SET state = 'inspection' WHERE id = $1`, [world.assets[0]]);
     const a = await proposeInspect(world.assets[0], { assignee_id: userTech, due_at: due });
     const started = synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'tech-a' }));
-    await addEvidence(world, a.id, 'inspection');
     const payload = { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'inspection_passed' };
     for (const token of ['tech-a', 'tech2-a', 'wh-a']) expect(codeOf(await h.send('action.complete', payload, { token })), token).toBe('FORBIDDEN');
     const { rows } = await h.db.admin.query(`SELECT 1 FROM platform.audit_log WHERE action = 'command.denied' AND command_type = 'action.complete' AND actor_id = $1`, [userTech]);
     expect(rows.length).toBeGreaterThanOrEqual(1);
     expect((await row(a.id))['state']).toBe('executing');
-    expect(codeOf(await h.send('action.complete', payload, { token: 'ops-a' }))).toBe('synced');
+    expect(codeOf(await h.send('action.complete', payload, { token: 'ops-a' }))).toBe('VALIDATION_FAILED');
   });
 
-  it('SA-013: complete is INVALID_TRANSITION unless the action is executing, and a stored item of another step does not count', async () => {
+  it('SA-013: action.complete still answers STALE_STATE for an old version', async () => {
     const world = await freshWorld();
-    await sendOut(world);
-    const a = await proposeCollect(world, 0, { assignee_id: userWarehouse, due_at: due });
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: a.version, outcome_code: 'returned' }))).toBe('INVALID_TRANSITION');
-    const started = synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'wh-a' }));
-    await addEvidence(world, a.id, 'handover');
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'returned' }))).toBe('EVIDENCE_MISSING');
-    await addEvidence(world, a.id, 'return');
-    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'returned' }))).toBe('synced');
+    const a = await proposeDeliver(world, 0, { assignee_id: userWarehouse, due_at: due });
+    synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'wh-a' }));
+    expect(codeOf(await h.send('action.complete', { action_id: a.id, expected_version: a.version, outcome_code: 'delivered_acknowledged' }))).toBe('STALE_STATE');
   });
 
   it('SA-OQ-11, SA-063: the interim action.complete refuses a DELIVER, which completes only through its last acknowledgement (S2-T7)', async () => {
@@ -490,40 +487,6 @@ describe('assign, start, block, complete, cancel', () => {
     const refused = await h.send('action.complete', { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'delivered_acknowledged' });
     expect(codeOf(refused)).toBe('VALIDATION_FAILED');
     expect((await row(a.id))['state']).toBe('executing');
-  });
-
-  it('SA-013, SA-020: a completion effect must exist in this org and point at the action target (EFFECT_REF_INVALID); two orgs cannot borrow each other\'s records', async () => {
-    const world = await freshWorld();
-    const other = await freshWorld();
-    const foreign = await freshWorld(orgB);
-    await sendOut(world);
-    await sendOut(other);
-    await sendOut(foreign);
-    const movement = async (org: string, asset: string): Promise<string> => {
-      const { rows } = await h.db.admin.query<{ id: string }>(
-        `INSERT INTO catalog.movement (org_id, asset_id, to_custody_type, method, actor_id, command_id) VALUES ($1, $2, 'stock_location', 'return', $3, gen_random_uuid()) RETURNING id`,
-        [org, asset, userA],
-      );
-      return str(rows[0]?.id);
-    };
-    const a = await proposeCollect(world, 0, { assignee_id: userWarehouse, due_at: due });
-    const started = synced(await h.send('action.start', { action_id: a.id, expected_version: a.version }, { token: 'wh-a' }));
-    await addEvidence(world, a.id, 'return');
-    const base = { action_id: a.id, expected_version: Number(started['row_version']), outcome_code: 'returned' };
-    const own = await movement(orgA, world.assets[0]);
-    const elsewhere = await movement(orgA, other.assets[0]);
-    const crossOrg = await movement(orgB, foreign.assets[0]);
-    const attempts: [string, unknown][] = [
-      ['unknown id', { kind: 'return', id: randomUUID() }],
-      ['another org record', { kind: 'return', id: crossOrg }],
-      ['another asset in this org', { kind: 'return', id: elsewhere }],
-      ['wrong kind for the type', { kind: 'handover', id: own }],
-      ['inspection id used as movement', { kind: 'inspection', id: own }],
-    ];
-    for (const [label, effect] of attempts) expect(codeOf(await h.send('action.complete', { ...base, effect })), label).toBe('EFFECT_REF_INVALID');
-    expect((await row(a.id))['state']).toBe('executing');
-    expect(codeOf(await h.send('action.complete', { ...base, effect: { kind: 'return', id: own } }))).toBe('synced');
-    expect((await events(a.id)).at(-1)?.['effect_ref']).toMatchObject({ effect: { kind: 'return', id: own } });
   });
 
   it('SA-019: completing or cancelling an action frees the line for a new action of the same group', async () => {

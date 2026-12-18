@@ -63,8 +63,28 @@ async function entries(lineId: string, type: string): Promise<Record<string, unk
   return h.sql('SELECT id, amount_paise::text AS amount_paise, payment_method FROM finance.ledger_entry WHERE rental_line_id = $1 AND type = $2 ORDER BY seq', [lineId, type]);
 }
 
-function propose(line: string, amount: number, token = 'ops-a', extra: Record<string, unknown> = {}): Promise<Outcome> {
-  return h.send('deposit.adjust.propose', { rental_line_id: line, amount_paise: amount, reason: 'Charger missing', discrepancy_id: randomUUID(), ...extra }, { token });
+async function newDiscrepancy(harness: RentalsHarness, lineId: string): Promise<string> {
+  const [row] = await harness.sql(
+    `INSERT INTO rental.discrepancy (org_id, kind, rental_id, rental_line_id, asset_id, item_name, source_command_type, actor_id, command_id)
+     SELECT org_id, 'accessory_missing', rental_id, id, asset_id, $2, 'return.recordAccessories', $3, gen_random_uuid() FROM rental.rental_line WHERE id = $1 RETURNING id`,
+    [lineId, `charger-${randomUUID().slice(0, 8)}`, userOps],
+  );
+  return str(row?.['id']);
+}
+
+async function resolveDiscrepancy(discrepancyId: string): Promise<void> {
+  await h.sql(`INSERT INTO rental.discrepancy_resolution (org_id, discrepancy_id, resolution, resolved_by, command_id) SELECT org_id, id, 'charged_via_deposit', $2, gen_random_uuid() FROM rental.discrepancy WHERE id = $1`, [discrepancyId, userOps]);
+}
+
+async function resolvedDiscrepancy(lineId: string): Promise<string> {
+  const id = await newDiscrepancy(h, lineId);
+  await resolveDiscrepancy(id);
+  return id;
+}
+
+async function propose(line: string, amount: number, token = 'ops-a', extra: Record<string, unknown> = {}): Promise<Outcome> {
+  const discrepancy_id = 'finding_id' in extra || 'discrepancy_id' in extra ? undefined : await newDiscrepancy(h, line);
+  return h.send('deposit.adjust.propose', { rental_line_id: line, amount_paise: amount, reason: 'Charger missing', ...(discrepancy_id === undefined ? {} : { discrepancy_id }), ...extra }, { token });
 }
 
 const ref = (out: Outcome): string => str(synced(out)['adjustment_id']);
@@ -150,6 +170,23 @@ describe('GP-030, GP-032: deposit.release and the repeated refund', () => {
     expect(await entries(w.lines[0] ?? '', 'deposit_released')).toHaveLength(0);
   });
 
+  it('GP-030: a returned line with an open discrepancy cannot be released; once a resolution row exists the release goes through', async () => {
+    const w = await reserved(2);
+    synced(await collect(w));
+    synced(await collect(w, EXPECTED, 'owner-a', 1));
+    const [first, second] = [w.lines[0] ?? '', w.lines[1] ?? ''];
+    await markReturned(first);
+    await markReturned(second);
+    const discrepancy = await newDiscrepancy(h, first);
+    const refused = await h.send('deposit.release', { rental_line_id: first, method: 'upi' });
+    expect(codeOf(refused)).toBe('INVALID_TRANSITION');
+    expect(refused.status === 'rejected' ? refused.detail : '').toContain('open discrepancy');
+    expect(await entries(first, 'deposit_released')).toHaveLength(0);
+    expect(codeOf(await h.send('deposit.release', { rental_line_id: second, method: 'upi' }))).toBe('synced');
+    await resolveDiscrepancy(discrepancy);
+    expect(codeOf(await h.send('deposit.release', { rental_line_id: first, method: 'upi' }))).toBe('synced');
+  });
+
   it('GP-033, GP-029: a deposit held on a reserved rental is refunded after the rental is cancelled; an active unreturned line is still refused', async () => {
     const w = await reserved();
     synced(await collect(w));
@@ -171,7 +208,7 @@ describe('GP-030, GP-032: deposit.release and the repeated refund', () => {
     const w = await reserved();
     synced(await collect(w));
     const line = w.lines[0] ?? '';
-    synced(await h.send('deposit.adjust.approve', { adjustment_id: ref(await propose(line, 120_000)) }));
+    synced(await h.send('deposit.adjust.approve', { adjustment_id: ref(await propose(line, 120_000, 'ops-a', { discrepancy_id: await resolvedDiscrepancy(line) })) }));
     await markReturned(line);
     const out = synced(await h.send('deposit.release', { rental_line_id: line, method: 'neft', reference: 'N-77' }));
     expect(out).toMatchObject({ released_paise: EXPECTED - 120_000, remaining_paise: 0 });
@@ -215,7 +252,7 @@ describe('GP-030, GP-032: deposit.release and the repeated refund', () => {
     synced(await collect(w));
     const line = w.lines[0] ?? '';
     await markReturned(line);
-    const adjustment = ref(await propose(line, 100_000));
+    const adjustment = ref(await propose(line, 100_000, 'ops-a', { discrepancy_id: await resolvedDiscrepancy(line) }));
     await ensureOwner2();
     const [release, approve] = await Promise.all([
       h.send('deposit.release', { rental_line_id: line, method: 'upi' }),
@@ -235,8 +272,8 @@ describe('GP-031, GP-OQ-22: adjustments', () => {
     synced(await collect(w));
     const line = w.lines[0] ?? '';
     const out = synced(await propose(line, 120_000));
-    expect(out['discrepancy_ref_unverified']).toBe(true);
-    expect(await h.sql('SELECT amount_paise::text AS a, proposed_by, detail FROM finance.deposit_adjustment WHERE id = $1', [out['adjustment_id']])).toEqual([{ a: '120000', proposed_by: userOps, detail: { discrepancy_ref_unverified: true } }]);
+    expect(out['discrepancy_ref_unverified']).toBeUndefined();
+    expect(await h.sql('SELECT amount_paise::text AS a, proposed_by, discrepancy_id IS NOT NULL AS linked FROM finance.deposit_adjustment WHERE id = $1', [out['adjustment_id']])).toEqual([{ a: '120000', proposed_by: userOps, linked: true }]);
     expect(await entries(line, 'deposit_adjusted')).toHaveLength(0);
   });
 
@@ -255,7 +292,10 @@ describe('GP-031, GP-OQ-22: adjustments', () => {
     synced(await collect(w));
     const line = w.lines[0] ?? '';
     expect(codeOf(await h.send('deposit.adjust.propose', { rental_line_id: line, amount_paise: 10, reason: 'No link' }, { token: 'ops-a' }))).toBe('VALIDATION_FAILED');
-    const discrepancy = randomUUID();
+    expect(codeOf(await propose(line, 10, 'ops-a', { discrepancy_id: randomUUID() }))).toBe('VALIDATION_FAILED');
+    expect(codeOf(await propose(line, 10, 'ops-a', { finding_id: randomUUID() }))).toBe('VALIDATION_FAILED');
+    expect(await h.sql('SELECT 1 FROM finance.deposit_adjustment WHERE rental_line_id = $1', [line])).toHaveLength(0);
+    const discrepancy = await newDiscrepancy(h, line);
     const first = ref(await propose(line, 10, 'ops-a', { discrepancy_id: discrepancy }));
     expect(codeOf(await propose(line, 10, 'ops-a', { discrepancy_id: discrepancy }))).toBe('VALIDATION_FAILED');
     synced(await h.send('deposit.adjust.reject', { adjustment_id: first, reason_code: 'withdrawn' }, { token: 'ops-a' }));
@@ -333,7 +373,7 @@ describe('WSP-053..055: solo-owner approval of a deposit adjustment', () => {
       const [row] = await solo.sql('SELECT id FROM rental.rental_line WHERE rental_id = $1', [created['rental_id']]);
       const line = str(row?.['id']);
       synced(await solo.send('deposit.record', { rental_id: created['rental_id'], method: 'upi', allocations: [{ rental_line_id: line, amount_paise: EXPECTED }] }));
-      const adjustment = str(synced(await solo.send('deposit.adjust.propose', { rental_line_id: line, amount_paise: 50_000, reason: 'Screen scratch', discrepancy_id: randomUUID() }))['adjustment_id']);
+      const adjustment = str(synced(await solo.send('deposit.adjust.propose', { rental_line_id: line, amount_paise: 50_000, reason: 'Screen scratch', discrepancy_id: await newDiscrepancy(solo, line) }))['adjustment_id']);
 
       const refused = await solo.send('deposit.adjust.approve', { adjustment_id: adjustment });
       expect(codeOf(refused)).toBe('FORBIDDEN');
@@ -403,7 +443,7 @@ describe('GP-079: GET /v1/deposits/pending-adjustments', () => {
       synced(await solo.send('rental.reserve', { rental_id: created['rental_id'], preview_hash: (created['preview'] as { preview_hash: string }).preview_hash }));
       const [row] = await solo.sql('SELECT id FROM rental.rental_line WHERE rental_id = $1', [created['rental_id']]);
       synced(await solo.send('deposit.record', { rental_id: created['rental_id'], method: 'upi', allocations: [{ rental_line_id: row?.['id'], amount_paise: EXPECTED }] }));
-      const adjustment = str(synced(await solo.send('deposit.adjust.propose', { rental_line_id: row?.['id'], amount_paise: 100, reason: 'Scratch', discrepancy_id: randomUUID() }))['adjustment_id']);
+      const adjustment = str(synced(await solo.send('deposit.adjust.propose', { rental_line_id: row?.['id'], amount_paise: 100, reason: 'Scratch', discrepancy_id: await newDiscrepancy(solo, str(row?.['id'])) }))['adjustment_id']);
       const res = await solo.app.request('/v1/deposits/pending-adjustments', { headers: { authorization: 'Bearer owner-a' } });
       expect(((await res.json()) as { items: unknown[] }).items).toMatchObject([{ adjustment_id: adjustment, solo_eligible: true }]);
     } finally {
