@@ -95,7 +95,7 @@ This slice builds the mechanism. The `handover.acknowledge` action is built by S
 | Symptom | Likely cause | Where to look |
 |---|---|---|
 | Link page always shows the neutral page in dev | The browser reached `/link/resolve` on another origin than `WEB_ORIGINS` allows, or the token was lost by a reload at `/l` | `apps/api/src/pipeline/middleware.ts` (CORS allows `authorization` and `x-link-grant`) |
-| No code email in the e2e stack | The worker is not running; the code rides `platform.outbox` | `tests/e2e-web/src/stack.ts` `startWorker` |
+| No code email in the e2e stack | The worker is not running or has a different `LINK_SEAL_KEY` than the API | `tests/e2e-web/src/stack.ts` `startWorker` |
 
 ## 6. How to debug it locally
 
