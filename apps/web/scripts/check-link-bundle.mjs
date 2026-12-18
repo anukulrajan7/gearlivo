@@ -3,6 +3,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 // SHL-035: the recipient entry (link.html) may ship at most 150 KB of JavaScript, gzipped, counting every chunk it loads before it renders.
+// Only static imports are followed. A dynamic import() is fetched later (for example the locale catalogues) and is not counted; the scan looks for `import"./x.js"` and `from"./x.js"` only.
 const limitBytes = 150 * 1024;
 const dist = path.resolve(import.meta.dirname, '../dist');
 const html = fs.readFileSync(path.join(dist, 'link.html'), 'utf8');

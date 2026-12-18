@@ -25,8 +25,8 @@ type Phase =
   | { readonly kind: 'limited'; readonly seconds: number }
   | { readonly kind: 'offline' };
 
-// The link zone is the organization's, but the page view does not carry it; Indian business hours are the default (same as the office app before sync).
-const linkTimeZone = 'Asia/Kolkata';
+// The organization's zone comes with the handover_ack view (time_zone). Before the view is open (code step, errors) nothing is formatted, so the default is only a fallback.
+const defaultTimeZone = 'Asia/Kolkata';
 
 // SHL-038: valid, OTP step-up, invalid, done. The offline and rate-limited cases are notices inside the same frame, not extra states of the link itself.
 export function LinkApp({ client, i18n, token, onLocaleChange }: LinkAppProps) {
@@ -41,7 +41,7 @@ export function LinkApp({ client, i18n, token, onLocaleChange }: LinkAppProps) {
     [i18n, onLocaleChange],
   );
   return (
-    <UiProvider i18n={i18n} orgTimeZone={linkTimeZone}>
+    <UiProvider i18n={i18n} orgTimeZone={defaultTimeZone}>
       <LinkPage client={client} token={token} locale={locale} onLocale={switchLocale} />
     </UiProvider>
   );
@@ -79,6 +79,7 @@ function LinkPage({ client, token, locale, onLocale }: LinkPageProps) {
         setPhase({ kind: 'offline' });
         return;
       case 'invalid':
+        grant.current = undefined;
         setPhase({ kind: 'invalid' });
     }
   }, [client, token]);
@@ -120,6 +121,7 @@ function LinkPage({ client, token, locale, onLocale }: LinkPageProps) {
             void load();
           }}
           onInvalid={() => {
+            grant.current = undefined;
             setPhase({ kind: 'invalid' });
           }}
           onOffline={() => {
@@ -135,16 +137,18 @@ function LinkPage({ client, token, locale, onLocale }: LinkPageProps) {
             grant={grant.current}
             view={phase.view}
             onDone={(outcome) => {
+              grant.current = undefined;
               setPhase({ kind: 'done', orgName: phase.orgName, already: outcome === 'already' });
             }}
             onInvalid={() => {
+              grant.current = undefined;
               setPhase({ kind: 'invalid' });
             }}
             onCodeRequired={() => {
               void load();
             }}
           />
-          <p className="text-caption text-muted-foreground">{t('lnk.page.validUntil', { datetime: formatOrgDate(phase.expiresAt, linkTimeZone, 'dateTime', locale) })}</p>
+          <p className="text-caption text-muted-foreground">{t('lnk.page.validUntil', { datetime: formatOrgDate(phase.expiresAt, phase.view.timeZone ?? defaultTimeZone, 'dateTime', locale) })}</p>
           <p className="text-caption text-muted-foreground">{t('lnk.page.contact', { org: phase.orgName })}</p>
         </>
       ) : null}

@@ -10,6 +10,7 @@ export interface HandoverAckView {
   readonly dueOn: string;
   readonly accessories: readonly { readonly name: string; readonly quantity: number }[];
   readonly termsVersion: string | null;
+  readonly timeZone: string | null;
 }
 
 export type LinkResolveResult =
@@ -107,7 +108,7 @@ function parseView(value: unknown): HandoverAckView | undefined {
     items.push({ name, quantity });
   }
   const terms = view?.['terms_version'];
-  return { rentalLineId: line, model, serialLast4: serial, dueOn, accessories: items, termsVersion: typeof terms === 'string' ? terms : null };
+  return { rentalLineId: line, model, serialLast4: serial, dueOn, accessories: items, termsVersion: typeof terms === 'string' ? terms : null, timeZone: text(view?.['time_zone']) ?? null };
 }
 
 export function createLinkClient(options: LinkClientOptions): LinkClient {

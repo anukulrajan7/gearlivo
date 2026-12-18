@@ -13,6 +13,22 @@
 	}
 }
 
+{$DOMAIN_APP} {
+	import hardening
+	encode zstd gzip
+	root * /srv/web
+	# SHL-035: the recipient pages are their own entry (link.html), never the staff app. Token URLs are never cached.
+	handle /l /l/* {
+		rewrite * /link.html
+		header Cache-Control no-store
+		file_server
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}
+
 {$DOMAIN_API} {
 	import hardening
 	encode zstd gzip

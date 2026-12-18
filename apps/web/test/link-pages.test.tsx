@@ -6,7 +6,9 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
+import { takeLinkToken, termsVersionInPath } from '../src/app/link-token.ts';
 import { LinkApp } from '../src/routes/link/-link-app.tsx';
+import { LinkTerms } from '../src/routes/link/-link-terms.tsx';
 
 const token = 'tok_AbC123-secretTokenValue_0123456789abcdefghi';
 const lineId = '66666666-6666-4666-8666-666666666666';
@@ -21,6 +23,7 @@ const view: HandoverAckView = {
     { name: 'Bag', quantity: 2 },
   ],
   termsVersion: 'v3',
+  timeZone: 'Asia/Kolkata',
 };
 
 const validResult: LinkResolveResult = { kind: 'valid', orgName: 'Acme Rentals', expiresAt: '2026-12-25T18:29:00.000Z', view };
@@ -72,7 +75,7 @@ async function open(script: Partial<Script>, locale = 'en-IN') {
 
 beforeEach(() => {
   missing.length = 0;
-  consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) => vi.spyOn(console, method).mockImplementation(() => undefined));
+  consoleSpies = (['log', 'info', 'warn', 'error', 'debug', 'trace', 'dir', 'table', 'group', 'groupCollapsed'] as const).map((method) => vi.spyOn(console, method).mockImplementation(() => undefined));
 });
 
 afterEach(() => {
@@ -97,10 +100,23 @@ describe('GP-S10, LNK-S01: the acknowledgement page', () => {
     expect(document.title).not.toContain(token);
   });
 
+  it('GP-018: the terms checkbox starts unticked, names the version, and an unticked page sends nothing', async () => {
+    const user = userEvent.setup();
+    const { client } = await open({});
+    const box = await screen.findByRole('checkbox', { name: 'I accept the terms (version v3)' });
+    expect(box).not.toBeChecked();
+    await user.type(screen.getByRole('textbox', { name: 'Your full name' }), 'Ravi');
+    await user.click(screen.getByRole('button', { name: 'I received this' }));
+    expect(client.acknowledge).not.toHaveBeenCalled();
+    const link = screen.getByRole('link', { name: 'Read the terms' });
+    expect(link).toHaveAttribute('href', '/l/terms/v3');
+    expect(link).toHaveAttribute('rel', 'noreferrer');
+  });
+
   it('SHL-036: the shell has no staff navigation, only the language switch and the footer', async () => {
     await open({});
     await screen.findByRole('heading', { name: 'Confirm you received this device' });
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getAllByRole('navigation')).toHaveLength(1);
     expect(screen.getByRole('navigation', { name: 'Language' })).toBeInTheDocument();
     expect(screen.getByText('Powered by Gearlivo')).toBeInTheDocument();
@@ -115,6 +131,11 @@ describe('GP-S10, LNK-S01: the acknowledgement page', () => {
     expect(client.acknowledge).not.toHaveBeenCalled();
 
     await user.type(screen.getByRole('textbox', { name: 'Your full name' }), '  Ravi Kumar ');
+    expect(screen.getByRole('button', { name: 'I received this' })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: 'I received this' }));
+    expect(client.acknowledge).not.toHaveBeenCalled();
+    expect(screen.getByText('Tick the box to accept the terms')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'I accept the terms (version v3)' }));
     await user.click(screen.getByRole('button', { name: 'I received this' }));
 
     await waitFor(() => {
@@ -139,6 +160,7 @@ describe('GP-S10, LNK-S01: the acknowledgement page', () => {
     const user = userEvent.setup();
     await open({ acknowledge: [result] });
     await user.type(await screen.findByRole('textbox', { name: 'Your full name' }), 'Ravi');
+    await user.click(screen.getByRole('checkbox', { name: 'I accept the terms (version v3)' }));
     await user.click(screen.getByRole('button', { name: 'I received this' }));
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'I received this' })).toBeInTheDocument();
@@ -148,6 +170,7 @@ describe('GP-S10, LNK-S01: the acknowledgement page', () => {
     const user = userEvent.setup();
     await open({ acknowledge: [{ kind: 'already-acknowledged' }] });
     await user.type(await screen.findByRole('textbox', { name: 'Your full name' }), 'Ravi');
+    await user.click(screen.getByRole('checkbox', { name: 'I accept the terms (version v3)' }));
     await user.click(screen.getByRole('button', { name: 'I received this' }));
     expect(await screen.findByText('This receipt is already recorded. There is nothing more to do.')).toBeInTheDocument();
   });
@@ -156,6 +179,7 @@ describe('GP-S10, LNK-S01: the acknowledgement page', () => {
     const user = userEvent.setup();
     await open({ acknowledge: [{ kind: 'invalid' }] });
     await user.type(await screen.findByRole('textbox', { name: 'Your full name' }), 'Ravi');
+    await user.click(screen.getByRole('checkbox', { name: 'I accept the terms (version v3)' }));
     await user.click(screen.getByRole('button', { name: 'I received this' }));
     expect(await screen.findByRole('heading', { name: "This link isn't working" })).toBeInTheDocument();
     expect(screen.queryByText('Acme Rentals')).not.toBeInTheDocument();
@@ -220,6 +244,7 @@ describe('LNK-S02: the code step', () => {
     const { client } = await open({ resolve: [otpResult, validResult], verifyOtp: [{ kind: 'granted', grant: 'grant-2' }] });
     await typeCode(user, '123456');
     await user.type(await screen.findByRole('textbox', { name: 'Your full name' }), 'Ravi');
+    await user.click(screen.getByRole('checkbox', { name: 'I accept the terms (version v3)' }));
     await user.click(screen.getByRole('button', { name: 'I received this' }));
     await waitFor(() => {
       expect(client.acknowledge).toHaveBeenCalled();
@@ -265,6 +290,7 @@ describe('LNK-S02: the code step', () => {
     const user = userEvent.setup();
     const { client } = await open({ resolve: [validResult, otpResult], acknowledge: [{ kind: 'code-required' }] });
     await user.type(await screen.findByRole('textbox', { name: 'Your full name' }), 'Ravi');
+    await user.click(screen.getByRole('checkbox', { name: 'I accept the terms (version v3)' }));
     await user.click(screen.getByRole('button', { name: 'I received this' }));
     expect(await screen.findByRole('textbox', { name: 'Enter your code' })).toBeInTheDocument();
     expect(client.requestOtp).toHaveBeenCalledTimes(1);
@@ -304,14 +330,60 @@ describe('SHL-059: English and Hindi', () => {
 });
 
 describe('LNK-001, LNK-033: the token stays out of the page', () => {
-  it('is never in the DOM, the title, or any console output across the states', async () => {
+  it('is never in the document, the title, the address or any console output across the states', async () => {
     const user = userEvent.setup();
-    const { container } = await open({ resolve: [otpResult, validResult], verifyOtp: [{ kind: 'granted', grant: 'g' }] });
+    await open({ resolve: [otpResult, validResult], verifyOtp: [{ kind: 'granted', grant: 'g' }] });
+    const everywhere = () => {
+      expect(document.documentElement.outerHTML).not.toContain(token);
+      expect(document.documentElement.outerHTML).not.toContain('tok_');
+      expect(document.title).not.toContain(token);
+      expect(globalThis.location.href).not.toContain(token);
+    };
+    everywhere();
     await user.type(await screen.findByRole('textbox', { name: 'Enter your code' }), '123456');
     await user.type(await screen.findByRole('textbox', { name: 'Your full name' }), 'Ravi');
+    everywhere();
+    await user.click(screen.getByRole('checkbox', { name: 'I accept the terms (version v3)' }));
     await user.click(screen.getByRole('button', { name: 'I received this' }));
     await screen.findByText('Thank you. Your receipt is recorded.');
-    expect(container.innerHTML).not.toContain(token);
-    expect(container.innerHTML).not.toContain('tok_');
+    everywhere();
+  });
+});
+
+describe('LNK-001, LNK-033: the address rewrite', () => {
+  it('takes the token from /l/<token>, rewrites the current entry to /l and leaves the history length alone', () => {
+    const calls: unknown[][] = [];
+    const history = { replaceState: (...args: unknown[]) => calls.push(args) };
+    expect(takeLinkToken({ pathname: `/l/${token}` }, history)).toBe(token);
+    expect(calls).toEqual([[null, '', '/l']]);
+    const before = globalThis.history.length;
+    window.history.pushState(null, '', `/l/${token}`);
+    const length = globalThis.history.length;
+    expect(takeLinkToken(globalThis.location, globalThis.history)).toBe(token);
+    expect(globalThis.location.pathname).toBe('/l');
+    expect(globalThis.history.length).toBe(length);
+    expect(length).toBe(before + 1);
+    expect(globalThis.location.href).not.toContain(token);
+  });
+
+  it('leaves /l, the terms page and other paths alone', () => {
+    const history = { replaceState: vi.fn() };
+    expect(takeLinkToken({ pathname: '/l' }, history)).toBeUndefined();
+    expect(takeLinkToken({ pathname: '/l/terms/v3' }, history)).toBeUndefined();
+    expect(history.replaceState).not.toHaveBeenCalled();
+    expect(termsVersionInPath({ pathname: '/l/terms/v3' })).toBe('v3');
+    expect(termsVersionInPath({ pathname: `/l/${token}` })).toBeUndefined();
+  });
+});
+
+describe('GP-052: the terms page', () => {
+  it('shows the clauses of a known version and a plain note for an unknown one', async () => {
+    const i18n = await makeI18n();
+    const known = render(<LinkTerms i18n={i18n} version="terms-2026-12" />);
+    expect(screen.getByRole('heading', { name: 'Equipment rental terms' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '3. Deposit' })).toBeInTheDocument();
+    known.unmount();
+    render(<LinkTerms i18n={i18n} version="nope" />);
+    expect(screen.getByText(/not available here/)).toBeInTheDocument();
   });
 });

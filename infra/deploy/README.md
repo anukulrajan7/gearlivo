@@ -12,7 +12,7 @@ internet ──443──> caddy ──┬──> api-1:3000 ─┐
 | File | Does |
 |---|---|
 | `docker-compose.yml` | The stack: `caddy`, `api-1`, `api-2`, `worker`, `valkey`, `postgres`, `powersync`, the one-shot `pg-certs-init`, and `migrator` behind the `tools` profile |
-| `Caddyfile` | TLS by ACME, security headers, round-robin over the two API containers with `/health` checks, unbuffered proxy to PowerSync |
+| `Caddyfile` | TLS by ACME, security headers, the web app from `apps/web/dist` (`DOMAIN_APP`: `/l` and `/l/*` serve `link.html` with `no-store`, everything else falls back to `index.html`), round-robin over the two API containers with `/health` checks, unbuffered proxy to PowerSync |
 | `powersync.yaml` | PowerSync config; all values come from `PS_*` variables that compose sets |
 | `.env.example` | Every variable the stack needs. Copy to `.env` on the host and fill it; never commit it |
 | `.env.powersync` | Written by `bootstrap.sh` (mode 600): `PS_PG_CACERT`, the Postgres certificate PowerSync verifies. Gitignored |
@@ -22,10 +22,11 @@ internet ──443──> caddy ──┬──> api-1:3000 ─┐
 ## First deploy
 
 1. A VPS with Docker Engine and Compose v2 (2.24 or newer, for `env_file: required: false`), ports 80 and 443 open, nothing else exposed.
-2. DNS: `DOMAIN_API` and `DOMAIN_SYNC` point at the VPS as **A records only**. Caddy needs that to get certificates. Publish AAAA records only after turning on `"ip6tables": true` in `/etc/docker/daemon.json`: without it Docker proxies IPv6 through its userland proxy and every IPv6 client reaches Caddy, and so the rate limiter (TEL-011), as one address.
+2. DNS: `DOMAIN_API`, `DOMAIN_SYNC` and `DOMAIN_APP` point at the VPS as **A records only**. Caddy needs that to get certificates. Publish AAAA records only after turning on `"ip6tables": true` in `/etc/docker/daemon.json`: without it Docker proxies IPv6 through its userland proxy and every IPv6 client reaches Caddy, and so the rate limiter (TEL-011), as one address.
 3. Clone the repo on the host, `cp infra/deploy/.env.example infra/deploy/.env`, `chmod 600 infra/deploy/.env`, fill every value (`openssl rand -hex 32` for secrets; passwords letters and digits only).
-4. `infra/deploy/bootstrap.sh`. It is idempotent; run it again after a failure.
-5. Check: `curl https://$DOMAIN_API/health` answers `{"status":"ok"}`; `docker compose ps` shows every service healthy.
+4. Build the web app on the VPS before the first start: `pnpm --filter @gearlivo/web build` writes `apps/web/dist`, which Caddy mounts read-only at `/srv/web`. Rebuild it on each web release (no restart needed; Caddy reads files per request). SHL-035: without this the recipient link `https://$DOMAIN_APP/l/<token>` has nothing to serve.
+5. `infra/deploy/bootstrap.sh`. It is idempotent; run it again after a failure.
+6. Check: `curl https://$DOMAIN_API/health` answers `{"status":"ok"}`; `docker compose ps` shows every service healthy.
 
 ## Later deploys
 

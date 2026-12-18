@@ -146,7 +146,7 @@ describe('link.resolve: safe GET (LNK-011)', () => {
     const grant = await h.passOtp(w, issued);
     const open = await h.resolve(issued.token, { ...fresh(), 'x-link-grant': grant });
     expect(open.json).toMatchObject({ status: 'valid', org: { name: 'Acme Rentals' }, purpose: 'handover_ack', uses_remaining: 1, requires_otp: true, code_required_for_actions: false });
-    expect(open.json['view']).toEqual({ rental_line_id: w.line, device: { model: expect.stringContaining('Dell Latitude') as unknown, serial_last4: '4821' }, due_on: '2029-01-05', accessories: [], terms_version: null });
+    expect(open.json['view']).toEqual({ rental_line_id: w.line, device: { model: expect.stringContaining('Dell Latitude') as unknown, serial_last4: '4821' }, due_on: '2029-01-05', accessories: [], terms_version: null, time_zone: expect.any(String) as unknown });
     expect(open.text).not.toContain(w.serial);
     expect(open.text).not.toContain(w.email);
   });
@@ -161,7 +161,7 @@ describe('link.resolve: safe GET (LNK-011)', () => {
     expect(view.text).not.toContain(w.email);
     expect(view.text).not.toContain(stranger.email);
     expect(JSON.stringify(view.json['view'])).not.toContain('customer');
-    expect(Object.keys(view.json['view'] as object).sort()).toEqual(['accessories', 'device', 'due_on', 'rental_line_id', 'terms_version']);
+    expect(Object.keys(view.json['view'] as object).sort()).toEqual(['accessories', 'device', 'due_on', 'rental_line_id', 'terms_version', 'time_zone']);
     const sideways = await h.insertLink(w, { scope: { rental_line_id: stranger.line, recipient_id: w.recipient, operations: ['acknowledge'] } });
     expect((await h.resolve(sideways.token, fresh())).status).toBe(404);
     const otherOperation = await h.insertLink(w, { scope: { rental_line_id: w.line, recipient_id: w.recipient, operations: ['view_everything'] } });

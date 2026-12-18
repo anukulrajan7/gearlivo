@@ -72,9 +72,11 @@ services:
     environment:
       DOMAIN_API: ${DOMAIN_API:?set DOMAIN_API in .env}
       DOMAIN_SYNC: ${DOMAIN_SYNC:?set DOMAIN_SYNC in .env}
+      DOMAIN_APP: ${DOMAIN_APP:?set DOMAIN_APP in .env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../apps/web/dist:/srv/web:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

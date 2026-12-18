@@ -19,19 +19,20 @@ type Problem = { readonly kind: 'name' | 'forbidden' | 'failed' | 'offline' } | 
 export function LinkAck({ client, token, grant, view, onDone, onInvalid, onCodeRequired }: LinkAckProps) {
   const t = useT();
   const [name, setName] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const commandId = useRef(globalThis.crypto.randomUUID());
 
   async function confirm(): Promise<void> {
-    if (pending) return;
+    if (pending || !accepted) return;
     if (name.trim() === '') {
       setProblem({ kind: 'name' });
       return;
     }
     setPending(true);
     setProblem(undefined);
-    const result = await client.acknowledge(token, { commandId: commandId.current, rentalLineId: view.rentalLineId, signerName: name.trim(), acceptTerms: true, grant });
+    const result = await client.acknowledge(token, { commandId: commandId.current, rentalLineId: view.rentalLineId, signerName: name.trim(), acceptTerms: accepted, grant });
     setPending(false);
     switch (result.kind) {
       case 'done':
@@ -79,6 +80,9 @@ export function LinkAck({ client, token, grant, view, onDone, onInvalid, onCodeR
     <div className="flex flex-col gap-4">
       <TermsAcceptance
         version={view.termsVersion ?? '-'}
+        {...(view.termsVersion === null ? {} : { termsHref: `/l/terms/${encodeURIComponent(view.termsVersion)}` })}
+        accepted={accepted}
+        onAcceptedChange={setAccepted}
         units={[{ id: view.rentalLineId, model: view.model, serial: `…${view.serialLast4}`, accessories }]}
         name={name}
         onNameChange={(next) => {

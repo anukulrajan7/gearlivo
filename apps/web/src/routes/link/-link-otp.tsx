@@ -1,6 +1,6 @@
 import type { LinkClient } from '@gearlivo/sdk/link';
 import { Button, Card, OtpInput, useT } from '@gearlivo/ui-web';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { minutesFor } from './-link-states.tsx';
 
 export interface LinkOtpProps {
@@ -28,7 +28,7 @@ export function LinkOtp({ client, token, orgName, maskedContact, onGranted, onIn
   const [secondsLeft, setSecondsLeft] = useState(0);
   const requested = useRef(false);
 
-  async function send(): Promise<void> {
+  const send = useCallback(async (): Promise<void> => {
     setBusy('sending');
     const result = await client.requestOtp(token);
     setBusy(undefined);
@@ -42,13 +42,13 @@ export function LinkOtp({ client, token, orgName, maskedContact, onGranted, onIn
       setLockedSeconds(result.retryAfterSeconds);
       setProblem('locked');
     } else setProblem(result.kind === 'contact-unavailable' ? 'unavailable' : 'failed');
-  }
+  }, [client, token, onInvalid, onOffline]);
 
   useEffect(() => {
     if (requested.current) return;
     requested.current = true;
     void send();
-  }, []);
+  }, [send]);
 
   useEffect(() => {
     if (secondsLeft <= 0) return undefined;

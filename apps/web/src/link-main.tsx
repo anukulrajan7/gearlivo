@@ -3,10 +3,10 @@ import type { ShippedLocale } from '@gearlivo/i18n';
 import { createLinkClient } from '@gearlivo/sdk/link';
 import { createRoot } from 'react-dom/client';
 import { readEnv } from './app/env.ts';
+import { takeLinkToken, termsVersionInPath } from './app/link-token.ts';
 import { LinkApp } from './routes/link/-link-app.tsx';
+import { LinkTerms } from './routes/link/-link-terms.tsx';
 import './styles.css';
-
-const tokenInPath = /^\/l\/([^/]+)\/?$/;
 
 function startLocale(): ShippedLocale {
   const preferred = globalThis.navigator.languages.length > 0 ? globalThis.navigator.languages : [globalThis.navigator.language];
@@ -18,11 +18,15 @@ function startLocale(): ShippedLocale {
 async function bootstrap(): Promise<void> {
   const container = document.getElementById('root');
   if (!container) throw new Error('link.html has no #root element');
-  const token = tokenInPath.exec(globalThis.location.pathname)?.[1];
-  if (token !== undefined) globalThis.history.replaceState(null, '', '/l');
+  const termsVersion = termsVersionInPath(globalThis.location);
+  const token = termsVersion === undefined ? takeLinkToken(globalThis.location, globalThis.history) : undefined;
   const i18n = await createI18n({ locale: startLocale(), hindiEnabled: true });
   await i18n.enterRoute(['lnk', 'gp']);
   document.documentElement.lang = i18n.locale.slice(0, 2);
+  if (termsVersion !== undefined) {
+    createRoot(container).render(<LinkTerms i18n={i18n} version={termsVersion} />);
+    return;
+  }
   const client = createLinkClient({ baseUrl: readEnv().apiBaseUrl });
   createRoot(container).render(
     <LinkApp

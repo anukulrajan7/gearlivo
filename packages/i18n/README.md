@@ -67,3 +67,5 @@ Checked with `npm view` on 2026-12-12.
 
 - The key extractor that produces `keys.txt` (`i18next-parser` or the i18next CLI) and `eslint-plugin-i18next`: they belong with the UI packages (T5, T6).
 - Translator context (max length, notes) is not stored in the JSON files; the specs hold it.
+
+`package.json` sets `sideEffects` to the polyfill folders only (`./polyfills/*`, `./src/polyfills/*`). Everything else is pure, so a bundler may drop unused i18n code (the recipient link entry has a 150 KB budget, SHL-035), and the Hermes polyfill import is never dropped.

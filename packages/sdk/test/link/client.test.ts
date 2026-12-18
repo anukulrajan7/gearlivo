@@ -21,7 +21,7 @@ const validBody = {
   org: { name: 'Acme Rentals' },
   purpose: 'handover_ack',
   expires_at: '2026-12-25T18:29:00.000Z',
-  view: { rental_line_id: line, device: { model: 'Dell Latitude 5440', serial_last4: '4821' }, due_on: '2026-12-30', accessories: [{ name: 'Charger', quantity: 1 }], terms_version: 'v3' },
+  view: { rental_line_id: line, device: { model: 'Dell Latitude 5440', serial_last4: '4821' }, due_on: '2026-12-30', accessories: [{ name: 'Charger', quantity: 1 }], terms_version: 'v3', time_zone: 'Asia/Kolkata' },
 };
 
 describe('LNK-011, LNK-028: the link client', () => {
@@ -43,7 +43,7 @@ describe('LNK-011, LNK-028: the link client', () => {
       kind: 'valid',
       orgName: 'Acme Rentals',
       expiresAt: '2026-12-25T18:29:00.000Z',
-      view: { rentalLineId: line, model: 'Dell Latitude 5440', serialLast4: '4821', dueOn: '2026-12-30', accessories: [{ name: 'Charger', quantity: 1 }], termsVersion: 'v3' },
+      view: { rentalLineId: line, model: 'Dell Latitude 5440', serialLast4: '4821', dueOn: '2026-12-30', accessories: [{ name: 'Charger', quantity: 1 }], termsVersion: 'v3', timeZone: 'Asia/Kolkata' },
     });
   });
 
