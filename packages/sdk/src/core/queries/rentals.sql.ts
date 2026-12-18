@@ -7,7 +7,7 @@ export interface RentalListFilters {
 }
 
 // A warehouse device has no customer table, so the customer name is NULL there (CUR-029); every money column on a line is NULL too (GP-051).
-const rentalColumns = `r.id, r.status, r.rate_basis, r.start_on, r.end_on, r.customer_id, r.row_version, r.created_at, r.updated_at, c.legal_name AS customer_name,
+const rentalColumns = `r.id, r.status, r.rate_basis, r.start_on, r.end_on, r.customer_id, r.terms_version, r.row_version, r.created_at, r.updated_at, c.legal_name AS customer_name,
   (SELECT COUNT(*) FROM rental_line l WHERE l.rental_id = r.id) AS line_count`;
 
 export function rentalListQuery(filters: RentalListFilters = {}): Query {
@@ -62,5 +62,5 @@ export function assetStateQuery(assetId: string): Query {
 }
 
 export function inspectionActionsQuery(assetId: string): Query {
-  return { sql: "SELECT id, state, created_at FROM smart_action WHERE asset_id = ? AND type = 'INSPECT' ORDER BY created_at, id", params: [assetId] };
+  return { sql: "SELECT id, state, row_version, created_at FROM smart_action WHERE asset_id = ? AND type = 'INSPECT' ORDER BY created_at, id", params: [assetId] };
 }

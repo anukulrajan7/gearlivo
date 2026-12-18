@@ -51,6 +51,10 @@ export interface ServerState {
   // What the server returns for a command type that succeeds (for example the new asset_id). Types not listed return {}.
   commandResults: Record<string, Record<string, unknown>>;
   minWebVersion: string;
+  // --- counter (S2-T18) --- a rejection for one command type, with the extensions the screen reads (for example `blockers`).
+  commandProblems: Record<string, { code: string; status: number; detail?: string; extensions?: Record<string, unknown> }>;
+  // CMD-010: how many sends of a command type get no answer at all (a dropped connection) before the server answers.
+  commandNetworkFailures: Record<string, number>;
 }
 
 export interface World {
@@ -62,6 +66,8 @@ export interface World {
   readonly requests: HttpRequest[];
   readonly missingKeys: MissingKeyReport[];
   readonly signOutCalls: { count: number };
+  // The SDK clock, in epoch milliseconds. A test moves it to separate a scan from a later one.
+  readonly clock: { ms: number };
   router: AppRouter | undefined;
   open(path: string): RenderResult;
 }
@@ -135,6 +141,11 @@ function handle(server: ServerState, request: HttpRequest): HttpResult {
     const body = request.body as { commands: { command_id: string; type: string; payload: { token?: string } }[] };
     const command = body.commands[0];
     if (command === undefined) return ok({}, 400);
+    const specific = server.commandProblems[command.type];
+    if (specific !== undefined) {
+      const problem = { ...(problemBody(specific.code, specific.status, specific.detail) as Record<string, unknown>), ...(specific.extensions === undefined ? {} : { extensions: specific.extensions }) };
+      return ok({ results: [{ index: 0, command_id: command.command_id, status: 'rejected', problem }] });
+    }
     if (server.commandRejection !== undefined) {
       const status = server.commandRejection === 'INVITE_EMAIL_MISMATCH' ? 403 : 409;
       return ok({ results: [{ index: 0, command_id: command.command_id, status: 'rejected', problem: problemBody(server.commandRejection, status, server.commandRejectionDetail) }] });
@@ -175,14 +186,25 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     commandRejectionDetail: undefined,
     commandResults: {},
     minWebVersion: options.minWebVersion ?? '0.0.0',
+    commandProblems: {},
+    commandNetworkFailures: {},
   };
   const requests: HttpRequest[] = [];
   const http: HttpTransport = {
     send(request) {
       requests.push(request);
+      if (request.path === '/v1/commands/batch') {
+        const type = (request.body as { commands: { type: string }[] }).commands[0]?.type ?? '';
+        const left = server.commandNetworkFailures[type] ?? 0;
+        if (left > 0) {
+          server.commandNetworkFailures[type] = left - 1;
+          return Promise.resolve({ kind: 'network-error' } as const);
+        }
+      }
       return Promise.resolve(handle(server, request));
     },
   };
+  const clockState = { ms: fixedNow };
   const clock = { now: () => new Date(fixedNow) };
   let counter = 0;
   const ids = {
@@ -213,7 +235,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     clockOffset,
     account,
     reads,
-    now: () => fixedNow,
+    now: () => clockState.ms,
     async signOut() {
       signOutCalls.count += 1;
       await session.signOut();
@@ -247,6 +269,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     requests,
     missingKeys,
     signOutCalls,
+    clock: clockState,
     router: undefined,
     open(path) {
       const router = createAppRouter(context, createMemoryHistory({ initialEntries: [path] }));

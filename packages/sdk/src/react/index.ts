@@ -18,3 +18,6 @@ export {
   useSlice2Commands,
 } from './slice2-hooks.ts';
 export type { Loaded, Proposals, ServerRead, Slice2Abilities } from './slice2-hooks.ts';
+// --- counter (S2-T18) ---
+export { useActionAccessories, useAssetEvidence, useEvidenceUpload } from './counter-hooks.ts';
+export type { EvidenceUpload } from './counter-hooks.ts';
