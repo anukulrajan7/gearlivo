@@ -1,0 +1,49 @@
+import { contractDownloadSchema, depositPendingAdjustmentsSchema } from '@gearlivo/contracts';
+import type { DepositPendingAdjustments } from '@gearlivo/contracts';
+import type { SessionPort } from '../auth/session.ts';
+import type { HttpTransport } from '../http.ts';
+
+export type ContractDownload = ReturnType<typeof contractDownloadSchema.parse>;
+
+// `offline` is a dead network, `forbidden` a 403 (hide the control, STD-WEB-09), `missing` a 404 (for the contract: not rendered yet, GP-035).
+export type ReadResult<T> =
+  | { readonly kind: 'ok'; readonly data: T }
+  | { readonly kind: 'offline' }
+  | { readonly kind: 'forbidden' }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'unauthenticated' }
+  | { readonly kind: 'unavailable' };
+
+export interface SchemaLike<T> {
+  safeParse(value: unknown): { readonly success: true; readonly data: T } | { readonly success: false };
+}
+
+// The staff online reads (route kind `staff-read`): they have no replica rows, so they go through the same bearer and transport as commands.
+export interface ReadApi {
+  get<T>(path: string, schema: SchemaLike<T>): Promise<ReadResult<T>>;
+  pendingDepositAdjustments(): Promise<ReadResult<DepositPendingAdjustments>>;
+  contractDownload(rentalId: string): Promise<ReadResult<ContractDownload>>;
+}
+
+export interface ReadApiDeps {
+  readonly http: HttpTransport;
+  readonly session: SessionPort;
+}
+
+export function createReadApi(deps: ReadApiDeps): ReadApi {
+  async function get<T>(path: string, schema: SchemaLike<T>): Promise<ReadResult<T>> {
+    const bearer = await deps.session.getAccessToken();
+    const result = await deps.http.send({ method: 'GET', path, bearer });
+    if (result.kind === 'network-error') return { kind: 'offline' };
+    if (result.status === 401) return { kind: 'unauthenticated' };
+    if (result.status === 403) return { kind: 'forbidden' };
+    if (result.status === 404) return { kind: 'missing' };
+    const parsed = result.status === 200 ? schema.safeParse(result.body) : undefined;
+    return parsed?.success ? { kind: 'ok', data: parsed.data } : { kind: 'unavailable' };
+  }
+  return {
+    get,
+    pendingDepositAdjustments: () => get('/v1/deposits/pending-adjustments', depositPendingAdjustmentsSchema),
+    contractDownload: (rentalId) => get(`/v1/rentals/${encodeURIComponent(rentalId)}/contract`, contractDownloadSchema),
+  };
+}

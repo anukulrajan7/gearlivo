@@ -7,6 +7,7 @@ import { createI18n } from '@gearlivo/i18n';
 import type { I18n, MissingKeyReport } from '@gearlivo/i18n';
 import {
   createAccountApi,
+  createReadApi,
   createAppFlags,
   createClockOffset,
   createCommandClient,
@@ -200,6 +201,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
   const uploader = createUploader({ adapter, http, session, flags, statusBook, clock, random: () => 0.5, sleep: () => Promise.resolve() });
   const commands = createCommandClient({ adapter, http, session, flags, statusBook, clock, ids, clockOffset, deviceId: 'device-test', uploader });
   const account = createAccountApi({ http, session });
+  const reads = createReadApi({ http, session });
   const signOutCalls = { count: 0 };
   const sdk: Sdk = {
     adapter,
@@ -210,6 +212,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     flags,
     clockOffset,
     account,
+    reads,
     now: () => fixedNow,
     async signOut() {
       signOutCalls.count += 1;
