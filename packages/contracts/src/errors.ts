@@ -69,6 +69,8 @@ const entries = [
   // --- handover (S2-T7): spec commands-and-sync section 5.2 rows for SERIAL_MISMATCH and ACCESSORY_UNRESOLVED (rental-golden-path) ---
   { code: 'SERIAL_MISMATCH', status: 409, title: 'Serial mismatch', copyKey: 'cmd.error.serialMismatch', retryable: false },
   { code: 'ACCESSORY_UNRESOLVED', status: 422, title: 'Accessory unresolved', copyKey: 'gp.error.accessoryUnresolved', retryable: false },
+  // --- deposits (S2-T9): spec commands-and-sync section 5.2 row for DEPOSIT_ALREADY_RELEASED (rental-golden-path) ---
+  { code: 'DEPOSIT_ALREADY_RELEASED', status: 409, title: 'Deposit already released', copyKey: 'gp.error.depositReleased', retryable: false },
 ] as const satisfies readonly ErrorEntry[];
 
 export const errorRegistry: readonly ErrorEntry[] = entries;

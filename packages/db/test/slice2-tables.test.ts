@@ -364,8 +364,8 @@ describe('RF-017: the ledger is append-only', () => {
           ? (await q.query<{ id: string }>(`INSERT INTO finance.ledger_entry (org_id, type, amount_paise, customer_id, rental_id, rental_line_id, actor_id, command_id) VALUES ($1, 'deposit_adjusted', 10, $2, $3, $4, $5, gen_random_uuid()) RETURNING id`, [orgA, worldA.customer, worldA.rental, worldA.line, actor])).rows[0]?.id ?? null
           : null;
         return q.query(
-          `INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, solo_approval, solo_reason, ledger_entry_id, command_id) VALUES ($1, $2, $3, $4, $5, $6, $7, gen_random_uuid())`,
-          [orgA, adj.rows[0]?.id, decision, actor, solo, reason, entry],
+          `INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, solo_approval, solo_reason, ledger_entry_id, reason_code, command_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, gen_random_uuid())`,
+          [orgA, adj.rows[0]?.id, decision, actor, solo, reason, entry, decision === 'rejected' ? 'wrong_amount' : null],
         );
       });
     await expect(decide(true, 'short', 'approved')).rejects.toThrow(/check constraint/);
@@ -377,7 +377,7 @@ describe('RF-017: the ledger is append-only', () => {
   it('GP-031: one decision per adjustment', async () => {
     const decide = () =>
       db.withOrg(orgA, (q) =>
-        q.query(`INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, command_id) VALUES ($1, $2, 'rejected', $3, gen_random_uuid())`, [orgA, worldA.adjustment, actor]),
+        q.query(`INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, reason_code, command_id) VALUES ($1, $2, 'rejected', $3, 'wrong_amount', gen_random_uuid())`, [orgA, worldA.adjustment, actor]),
       );
     await decide();
     await expect(decide()).rejects.toMatchObject({ code: '23505' });

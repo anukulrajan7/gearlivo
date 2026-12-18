@@ -85,6 +85,17 @@ finance.charge         (0570)  rental_id NOT NULL; state proposed|posted|rejecte
 finance.ledger_entry   (0530 + 0571)  append-only; + source, idempotency_key, posted_on; charge_id -> finance.charge
 ```
 
+Ledger entry types (a deposit entry always names a line; sign comes from the type, amounts are above zero):
+
+| Type | Written by | Counts in the customer net? |
+|---|---|---|
+| `charge_posted` | `postRentCharges` and later charge commands | yes (adds) |
+| `payment_recorded` | payment commands (later) | yes (subtracts) |
+| `reversal` | `reverseLedgerEntry`, `reverseCharge` | yes, undoes its target |
+| `deposit_held` | `deposit.record` (S2-T9, [deposits.md](deposits.md)) | no, shown apart (RF-038) |
+| `deposit_released` | `deposit.release` (S2-T9) | no |
+| `deposit_adjusted` | `deposit.adjust.approve` (S2-T9) | no |
+
 Database rules that back the API checks (the database is the last word):
 
 - One rent charge per rental line (`charge_one_rent_per_line`); one live charge per discrepancy or finding (RF-025).

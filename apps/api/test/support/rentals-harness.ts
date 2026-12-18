@@ -10,6 +10,7 @@ import { createApp } from '../../src/app.ts';
 import { createLogger } from '../../src/logger.ts';
 import { createCatalogCommands } from '../../src/modules/catalog/index.ts';
 import { createFinanceCommands, registerFinanceReadRoutes } from '../../src/modules/finance/index.ts';
+import { createDepositCommands, registerDepositReadRoutes } from '../../src/modules/deposits/index.ts';
 import { createRentalCommands } from '../../src/modules/rentals/index.ts';
 import { loadOrgSettings } from '../../src/modules/workspace/org-settings.ts';
 import { createCommandBook } from '../../src/pipeline/command-book.ts';
@@ -79,7 +80,7 @@ export async function createRentalsHarness(options: RentalsHarnessOptions = {}):
   const pipeline: PipelineDeps = {
     pool: db.app,
     authenticator: fakeAuthenticator(tokens),
-    book: createCommandBook(commandRegistry, [...createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }), ...createFinanceCommands(), ...createRentalCommands()]),
+    book: createCommandBook(commandRegistry, [...createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }), ...createFinanceCommands(), ...createRentalCommands(), ...createDepositCommands()]),
     can,
     orgSettings: (_orgId, tx) => loadOrgSettings(tx),
     payloadHash,
@@ -90,6 +91,7 @@ export async function createRentalsHarness(options: RentalsHarnessOptions = {}):
   const logger = createLogger({ level: 'error', destination: logs.destination });
   const app = createApp({ logger, pipeline });
   registerFinanceReadRoutes(app, pipeline, logger);
+  registerDepositReadRoutes(app, pipeline, logger);
 
   async function send(type: string, payload: unknown, sendOptions: SendOptions = {}): Promise<Outcome> {
     const token = sendOptions.token ?? 'owner-a';

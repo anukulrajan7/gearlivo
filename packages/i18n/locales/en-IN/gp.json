@@ -14,5 +14,6 @@
   "gp.handover.scanRemoved": "Removed from this handover",
   "gp.handover.saved": "Handed over. Custody moved to the recipient.",
   "gp.handover.waiting": "Waiting for {name} to confirm",
-  "gp.handover.needsOperations": "Needs operations to waive"
+  "gp.handover.needsOperations": "Needs operations to waive",
+  "gp.error.depositReleased": "There is no deposit left to release on this line."
 }
