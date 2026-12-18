@@ -48,7 +48,7 @@ Rules other modules call: `resolveContact` (send-time target), `requireVerifiedC
 |---|---|---|---|
 | `customers.customer` | Legal name, normalized name key, GSTIN, billing address (state is a GST code), preferences, `row_version` | `tenant_isolation` on `org_id` | no (no DELETE) |
 | `customers.customer_address` | Delivery addresses; `retired_at` retires one | `tenant_isolation` | no (no DELETE) |
-| `customers.recipient` | Employee ID, delivery address, active or inactive, preferences, `row_version` | `tenant_isolation` | no (no DELETE) |
+| `customers.recipient` | Employee ID, delivery address, `display_name`, active or inactive, preferences, `row_version`. `display_name` is the name of the current verified contact version (the proposed name until the first verification). `recipient.create`, `recipient.update` and `contact.verify` set it in the same transaction; a pending change never does. It exists so the warehouse sync stream can show a name without reading contact history (CUR-029) | `tenant_isolation` | no (no DELETE) |
 | `customers.contact_version` | One immutable row per contact change: name, email, phone, method (`code` or `carried`) | `tenant_isolation` | yes |
 | `customers.contact_event` | `proposed`, `verified`, `superseded`, `cancelled`, `expired`, `erased`. Status is derived from these | `tenant_isolation` | yes |
 | `customers.verification_code` | Salted hash, attempts, expiry, used or invalidated time. One row per issued code | `tenant_isolation` | no: `UPDATE` only on `attempts`, `used_at`, `invalidated_at`; no DELETE |

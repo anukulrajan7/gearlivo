@@ -25,9 +25,36 @@ const columns: Record<SyncedTable, string[]> = {
   approval_policy: ['org_id', 'version', 'points', 'created_by', 'created_at'],
 };
 
+export const slice2Tables = [
+  'customer', 'customer_address', 'recipient', 'contact_version', 'contact_event',
+  'rental', 'rental_line', 'reservation',
+  'smart_action', 'smart_action_line', 'action_event', 'action_note',
+  'evidence_item',
+] as const;
+export type Slice2Table = (typeof slice2Tables)[number];
+
+// The union of what the slice-2 streams select. The money columns of rental_line are declared on purpose: a warehouse device must hold them as null.
+export const slice2Columns: Record<Slice2Table, string[]> = {
+  customer: ['org_id', 'legal_name', 'legal_name_key', 'gstin', 'billing_address_lines', 'billing_city', 'billing_state', 'billing_pin', 'email_enabled', 'opted_out_notice_types', 'row_version', 'created_by', 'created_at', 'updated_at'],
+  customer_address: ['org_id', 'customer_id', 'label', 'lines', 'city', 'state', 'pin', 'retired_at', 'created_at'],
+  recipient: ['org_id', 'customer_id', 'employee_id', 'delivery_address_id', 'display_name', 'status', 'email_enabled', 'opted_out_notice_types', 'row_version', 'created_by', 'created_at', 'updated_at'],
+  contact_version: ['org_id', 'seq', 'owner_kind', 'owner_id', 'name', 'email', 'phone', 'verification_method', 'proposed_by', 'proposed_at'],
+  contact_event: ['org_id', 'seq', 'contact_version_id', 'kind', 'actor_id', 'occurred_at'],
+  rental: ['org_id', 'customer_id', 'status', 'rate_basis', 'start_on', 'end_on', 'row_version', 'created_by', 'created_at', 'updated_at'],
+  rental_line: ['org_id', 'rental_id', 'asset_id', 'recipient_id', 'status', 'start_on', 'end_on', 'policy_id', 'rate_basis', 'rate_paise', 'billable_periods', 'late_fee_bp', 'expected_deposit_paise', 'schedule_rule', 'anchor_on', 'period_count', 'dispatched_at', 'returned_at', 'created_at', 'updated_at'],
+  reservation: ['org_id', 'rental_id', 'rental_line_id', 'asset_id', 'start_on', 'end_on', 'status', 'created_by', 'created_at', 'updated_at'],
+  smart_action: ['org_id', 'type', 'state', 'origin', 'rental_id', 'asset_id', 'assignee_id', 'due_at', 'blocked_reason', 'resume_state', 'cancel_reason', 'approval_reason', 'approved_by', 'policy_version', 'proposed_by', 'row_version', 'created_at', 'updated_at'],
+  smart_action_line: ['org_id', 'action_id', 'rental_id', 'rental_line_id', 'removed_at', 'created_at'],
+  action_event: ['org_id', 'seq', 'action_id', 'kind', 'actor_type', 'actor_id', 'from_state', 'to_state', 'effect_ref', 'occurred_at', 'client_occurred_at'],
+  action_note: ['org_id', 'event_id', 'author_id', 'body', 'created_at'],
+  evidence_item: ['org_id', 'kind', 'step', 'status', 'checklist_item', 'rental_id', 'rental_line_id', 'action_id', 'asset_id', 'content_type', 'size_bytes_stored', 'captured_at', 'captured_by', 'supersedes_id', 'supersede_reason', 'created_at', 'updated_at'],
+};
+
+const columnsByTable: Record<SyncedTable | Slice2Table, string[]> = { ...columns, ...slice2Columns };
+
 const schema = new Schema({
   ...Object.fromEntries(
-    syncedTables.map((name) => [name, new Table(Object.fromEntries(columns[name].map((c) => [c, column.text])))]),
+    [...syncedTables, ...slice2Tables].map((name) => [name, new Table(Object.fromEntries(columnsByTable[name].map((c) => [c, column.text])))]),
   ),
   scratch: new Table({ note: column.text }, { localOnly: true }),
 });
@@ -60,7 +87,9 @@ export interface Device {
   db: PowerSyncDatabase;
   file: string;
   counts(): Promise<Record<SyncedTable, number>>;
-  rows(table: SyncedTable): Promise<Record<string, unknown>[]>;
+  rows(table: SyncedTable | Slice2Table): Promise<Record<string, unknown>[]>;
+  slice2Counts(): Promise<Record<Slice2Table, number>>;
+  storedKeys(table: SyncedTable | Slice2Table): Promise<string[]>;
   rawBytes(): Buffer;
   reconnect(): Promise<void>;
   waitFor(predicate: () => Promise<boolean>, timeoutMs?: number): Promise<void>;
@@ -118,6 +147,18 @@ export async function openDevice(options: {
       return result;
     },
     rows: (table) => db.getAll<Record<string, unknown>>(`SELECT * FROM ${table}`),
+    slice2Counts: async () => {
+      const result = {} as Record<Slice2Table, number>;
+      for (const table of slice2Tables) {
+        const row = await db.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`);
+        result[table] = row.n;
+      }
+      return result;
+    },
+    storedKeys: async (table) => {
+      const stored = await db.getAll<{ data: string }>(`SELECT data FROM ps_data__${table}`);
+      return [...new Set(stored.flatMap((row) => Object.keys(JSON.parse(row.data) as Record<string, unknown>)))].sort();
+    },
     rawBytes: () => {
       const parts = [file, `${file}-wal`].filter((f) => existsSync(f)).map((f) => readFileSync(f));
       return Buffer.concat(parts);

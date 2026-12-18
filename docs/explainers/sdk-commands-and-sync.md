@@ -86,6 +86,10 @@ The server tables and RLS are described in the API and sync explainers.
 | Ages are wrong on web | `Date` header not readable cross-origin. The API now exposes `date` in CORS `exposeHeaders`; check `apps/api/src/pipeline/middleware.ts` | `clock-offset.ts` | n/a |
 | More badge label shows raw key | The tab renderer must pass `name`, `index`, `total` with the `count` the selector gives | `more-badge.selector.ts` | n/a |
 | Probe waits forever | The adapter schema has another table name than `replicaTables` | `probes.ts`, adapter schema | `table`, `id` |
+| A warehouse device shows no recipient or an empty price column | By design (CUR-029, GP-051): the warehouse streams carry no money or contact column, and recipients (name from `recipient.display_name`) only through its own assigned actions | `customers_warehouse`, `rentals_warehouse` in `sync-config.yaml` | `stream`, `role` |
+| A technician sees no asset after being assigned | Only INSPECT actions assigned to the signed-in user pull in the asset and model; REPAIR and other types do not | `actions_technician` | `stream`, `assignee_id` |
+| Replication stops with `42501 permission denied` on a new table | PowerSync copies a table with `SELECT *`, so a column-only grant to `powersync_repl` fails; grant the table and limit columns with the publication column list | migration 0670 | `PSYNC_S1120` |
+| A role sees rows the stream was meant to hide after a change of assignee | The row only leaves at the next sync checkpoint; the token lifetime bounds it (CUR-033) | `actions_warehouse`, `actions_technician` | `user_id` |
 
 ## 6. How to debug it locally
 
@@ -148,3 +152,27 @@ Docs: PowerSync web SDK https://docs.powersync.com/client-sdk-references/javascr
 - **Search (CAT-033):** `assetListQuery` matches the business ID by prefix, the serial by prefix, the serial by suffix only when the trimmed search is 3 or more characters, and the model name and make by substring. Tags are not searched here; scan input resolves them (CTT-029). SQLite `LIKE` is case-insensitive. `%`, `_` and `\` in the text are escaped.
 - **Replica indexes** (`packages/sdk/src/web/schema.ts`: model, business ID, state, public code, serial key, tag key, event by subject and seq, movement by asset and seq): they speed up equality filters, scan lookups and the "latest movement" custody sub-query. They do not speed up search: `LIKE` with a leading `%`, or on a case-insensitive match, cannot use a BINARY index, so search is a scan of the replica.
 - **Timing:** the p95 assertions (scan under 300 ms, first page under 100 ms) run only with `PERF=1`; without it the results are still checked and only the two timing assertions are skipped.
+
+### Slice-2 sync streams (S2-T12, migration 0670, FOUNDER REVIEW REQUIRED)
+
+Analogy: a hotel key card system. The card (token claims org, role, user) opens only the doors the stream lists name; the stream list is the card programming, the leak test is the night auditor trying every card on every door.
+
+Every stream filters on `org_id = auth.parameter('org_id')` plus a role claim, and the assigned ones also on `assignee_id = auth.user_id()`. PowerSync cannot replicate a Postgres view, so column filtering is done by the select list of each stream, and by the publication column list on `rental.rental`, `contact_version`, `contact_event`, `action_event` and `evidence_item`. The ledger, charge and payment tables (RF-043), `secure_link` (`link.list` is an online query, LNK-022), `link_otp`, `link_grant`, `link_audit`, `verification_code`, `command_log` and `outbox` are not published.
+
+| Stream | Roles | Local tables | Column exclusions | Leak test (`tests/sync-leak/test/slice2-streams.test.ts`) |
+|---|---|---|---|---|
+| `customers_staff` | owner, operations | customer, customer_address, recipient, contact_version, contact_event | contact command id; no verification code table | `receives exactly the rows of the role`, `CUR-025 ... in full` |
+| `customers_warehouse` | warehouse | recipient (5 columns: id, org_id, delivery_address_id, display_name, status), customer_address | no mail, phone, employee id, GSTIN, billing, customer id; `contact_version` and `contact_event` are not read at all, because PowerSync cannot filter them to the current row and a device would receive every superseded name; the name is `recipient.display_name`; only recipients on actions assigned to the user | `only the name and delivery address of the recipient on its own assigned action` |
+| technician | none | none | no customer, recipient or contact table (CUR-030) | `exactly the rows of the role` (zero customer tables) |
+| `rentals_staff` | owner, operations | rental, rental_line, reservation | rental price check value | `in full`, `no secret` |
+| `rentals_warehouse` | warehouse | rental (8 columns), rental_line (12 columns), reservation | no `rate_paise`, `expected_deposit_paise`, `billable_periods`, `late_fee_bp`, `policy_id`, `rate_basis`, schedule columns; no customer id | `hold no money column at all, not even as null` |
+| `actions_staff` | owner, operations | smart_action, smart_action_line, action_event, action_note | none | `exactly the rows of the role` |
+| `actions_warehouse` | warehouse | same four | only actions assigned to the user (a deliberate choice, narrower than smart-actions A.1 `action.read`: founder question); no `effect_ref` on events; free-text `action_note.body` reaches every role that sees the action | `only actions assigned to it and no effect amounts`, `reassigned away` |
+| `actions_technician` | technician | same four, plus asset_unit and model of those actions | only INSPECT actions assigned to the user; no `effect_ref`; no asset cost; free-text `action_note.body` reaches the assigned technician | `only INSPECT actions assigned to it` |
+| `evidence` | owner, operations (all); warehouse, technician (their assigned actions) | evidence_item | no `storage_key`, sizes declared, checksums, upload deadline, command id | `metadata only, never the storage key or a checksum` |
+
+Run: `pnpm --filter @gearlivo/sync-leak-tests test`. Also asserted: every stream select list is free of secret, hash, code and storage-key column names, and a token with a partial claim set (no org, no role, or the unknown role `viewer`) syncs none of the slice-2 tables (CMD-027).
+
+Known limit (STD-DOC-10): PowerSync copies a published table with `SELECT *` on the first sync and its storage keeps the snapshot row (0402 precedent), so every column a publication list omits still reaches the service, not a device: `rental.preview_hash`; `evidence_item.storage_key`, `sha256_declared`, `sha256_computed`, `size_bytes_declared`, `upload_expires_at`, `command_id`; `contact_version.command_id`; `contact_event.command_id`; `action_event.command_id`. `storage_key` is a deterministic path, not a credential. `preview_hash` is a quote hash and a low risk (founder to confirm). The 0402 storage-scan test was not repeated for slice 2 (follow-up). The publication column lists keep these out of every later change record and the stream select lists keep them off every device.
+
+Known limit (not yet synced): tables merged after the T12 list are not in the 0670 publication or the sync config, so devices do not receive them yet: `rental.handover_scan`, `rental.handover_accessory`, `rental.handover_ack` (0620-0622), `finance.deposit_adjustment*` and the deposit decision tables (0640), and `rental.return_scan` if present. Adding them is a later lane with its own stream, leak test and publication migration; the db test that no slice-2 table is published outside the T12 list guards this.

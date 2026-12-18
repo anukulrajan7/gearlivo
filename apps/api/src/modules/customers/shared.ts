@@ -128,6 +128,11 @@ export async function insertVersion(context: BaseContext, input: NewVersion): Pr
   return id;
 }
 
+// CUR-029: the warehouse device reads the recipient name from the recipient row, never from contact_version history.
+export async function setRecipientDisplayName(context: BaseContext, recipientId: string, name: string): Promise<void> {
+  await context.tx.query('UPDATE customers.recipient SET display_name = $3 WHERE org_id = $1 AND id = $2', [context.actor.orgId, recipientId, name]);
+}
+
 export type CodePurpose = 'first' | 'change';
 
 // CUR-016: the code goes to the outbox row for the one email and is stored only as a salted hash. The relay strips it from the row after delivery.
@@ -186,6 +191,7 @@ export async function carryContact(context: BaseContext, kind: OwnerKind, ownerI
   const id = await insertVersion(context, { kind, ownerId, name, email: active.email, phone, method: 'carried' });
   await appendContactEvent(context, id, 'verified');
   await appendContactEvent(context, active.id, 'superseded');
+  if (kind === 'recipient') await setRecipientDisplayName(context, ownerId, name);
   return id;
 }
 
@@ -200,5 +206,6 @@ export async function reproposeFirst(context: BaseContext, deps: CustomerDeps, k
   await retireProposal(context, pending);
   const id = await insertVersion(context, { kind, ownerId, name, email: pending.email, phone, method: 'code' });
   await issueCode(context, deps, id, pending.email, 'first');
+  if (kind === 'recipient') await setRecipientDisplayName(context, ownerId, name);
   return id;
 }
