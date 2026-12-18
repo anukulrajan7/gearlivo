@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createServer } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -191,6 +192,37 @@ describe.skipIf(!needs)('contract-render (needs Chromium and pdftotext)', () => 
     expect(rows).toHaveLength(0);
   });
 
+  it('DS-060: a page that asks for an http image, script and font sends no request off the machine', async () => {
+    let hits = 0;
+    const server = createServer((_req, res) => {
+      hits += 1;
+      res.end('x');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const origin = `http://127.0.0.1:${String(typeof address === 'object' && address !== null ? address.port : 0)}`;
+    try {
+      const html = `<!doctype html><html><head><style>@font-face{font-family:Evil;src:url(${origin}/evil.woff2)}body{font-family:Evil}</style><script src="${origin}/evil.js"></script></head><body><img src="${origin}/evil.png"><p>offline</p></body></html>`;
+      const pdf = await renderer.render(html);
+      expect(Buffer.from(pdf.subarray(0, 4)).toString('latin1')).toBe('%PDF');
+      expect(hits).toBe(0);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('GP-037: a render that cannot finish in time fails with a timeout, so the job retries and no row is written', async () => {
+    const { rental } = await seedRental(orgA);
+    const slow = createChromiumRenderer({ fontsDir, timeoutMs: 1 });
+    try {
+      await expect(renderContract({ ...deps(), renderer: slow }, { orgId: orgA, rentalId: rental, termsVersion: version })).rejects.toThrow(/timed out|timeout/i);
+    } finally {
+      await slow.close();
+    }
+    const { rows } = await db.admin.query('SELECT 1 FROM rental.contract_document WHERE rental_id = $1', [rental]);
+    expect(rows).toHaveLength(0);
+  });
+
   it('GP-036: the outbox topic reaches the contract queue and the row is published', async () => {
     const { rental } = await seedRental(orgA);
     const worker = await startWorker({
@@ -210,6 +242,21 @@ describe.skipIf(!needs)('contract-render (needs Chromium and pdftotext)', () => 
       await waitFor('published', async () => ((await outboxRow(db.admin, outboxId)).published ? true : undefined));
     } finally {
       await worker.stop();
+    }
+  });
+});
+
+describe('contract-render lock', () => {
+  it('GP-037: while another worker holds the lock for the same key the job answers busy and renders nothing', async () => {
+    const ref = { orgId: orgA, rentalId: randomUUID(), termsVersion: version };
+    const holder = await pool.connect();
+    try {
+      await holder.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [contractStorageKey(ref)]);
+      const never: typeof renderer = { fontsUrl: 'file:///fonts/', render: () => Promise.reject(new Error('must not render')), close: () => Promise.resolve() };
+      expect(await renderContract({ ...deps(), renderer: never }, ref)).toBe('busy');
+    } finally {
+      await holder.query('SELECT pg_advisory_unlock_all()');
+      holder.release();
     }
   });
 });

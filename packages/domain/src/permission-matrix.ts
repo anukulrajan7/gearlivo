@@ -186,6 +186,10 @@ const MATRIX = {
   // --- smart-actions (S2-T5) ---
   // Interim completion path in slice 2 (SA-013, SA-020): owner and operations only, until the owning feature commands land.
   'action.complete': OWNER_OPS,
+
+  // --- contract (S2-T10) ---
+  // The contract PDF shows rates, deposit and totals, so warehouse is excluded (GP-S05).
+  'contract.read': OWNER_OPS,
 } as const satisfies Record<string, Row>;
 
 export type PermissionKey = keyof typeof MATRIX;

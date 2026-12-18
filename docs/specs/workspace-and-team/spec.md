@@ -962,6 +962,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `rental.amendDates.propose` | yes | yes | no | no | extensions (also covers `extension.decline`) |
 | `rental.amendDates.approve` | scoped: not proposer, or solo-owner exception (WSP-053) | scoped: approval policy, not proposer | no | no | extensions |
 | `contract.render` | yes | yes | no | no | rental-golden-path |
+| `contract.read` (download the stored contract PDF; the PDF carries rates, deposit and totals, so warehouse is excluded, GP-S05; added S2-T10) | yes | yes | no | no | rental-golden-path |
 | `handover.scanOut` | yes | yes | yes | no | rental-golden-path |
 | `handover.removeScan` (uses the `handover.scanOut` key; added 2026-10-30, GP-078) | yes | yes | yes | no | rental-golden-path |
 | `handover.recordCondition` | yes | yes | yes | no | rental-golden-path |

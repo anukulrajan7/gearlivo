@@ -46,7 +46,7 @@ function withTimeout<T>(work: Promise<T>, ms: number, what: string, onTimeout: (
 }
 
 // H-39, DS-060: headless Chromium prints HTML, because it shapes Indic scripts correctly and its PDF text round-trips. One long-lived browser, one
-// fresh offline context and page per job. Every request that is not file:, data: or about: is aborted, so a render can never reach the network.
+// fresh offline context and page per job, with page script off (the CSP already forbids it; page.evaluate still runs, so fonts.ready can be awaited). Every request that is not file:, data: or about: is aborted, so a render can never reach the network.
 export function createChromiumRenderer(options: ChromiumOptions): PdfRenderer {
   const fontsUrl = `${pathToFileURL(path.resolve(options.fontsDir)).href}/`;
   const recycleAfter = options.recycleAfter ?? 200;
@@ -57,14 +57,17 @@ export function createChromiumRenderer(options: ChromiumOptions): PdfRenderer {
     const started = chromium.launch({
       ...(options.executablePath === undefined ? {} : { executablePath: options.executablePath }),
       chromiumSandbox: options.sandbox ?? true,
-      args: ['--disable-gpu', '--font-render-hinting=none'],
+      args: ['--disable-gpu', '--font-render-hinting=none', '--disable-dev-shm-usage'],
       timeout: options.timeoutMs,
     });
-    void started.then((instance) => {
-      instance.on('disconnected', () => {
-        if (browser === started) browser = undefined;
-      });
-    });
+    void started.then(
+      (instance) => {
+        instance.on('disconnected', () => {
+          if (browser === started) browser = undefined;
+        });
+      },
+      () => undefined,
+    );
     return started;
   };
 
@@ -90,7 +93,7 @@ export function createChromiumRenderer(options: ChromiumOptions): PdfRenderer {
       const instance = await current();
       jobs += 1;
       const dir = await mkdtemp(path.join(tmpdir(), 'contract-'));
-      const context = await instance.newContext({ offline: true });
+      const context = await instance.newContext({ offline: true, javaScriptEnabled: false });
       try {
         await context.route('**/*', async (route) => {
           const url = route.request().url();

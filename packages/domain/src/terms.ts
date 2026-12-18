@@ -17,6 +17,7 @@ export interface TermsTemplate {
 
 export type TermsValues = Readonly<Record<TermsPlaceholder, string>>;
 
+// DRAFT: legal review pending (PLAN H-40)
 export const TERMS_V1: TermsTemplate = {
   version: 'terms-2026-12',
   title: 'Equipment rental terms',

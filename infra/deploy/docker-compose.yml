@@ -128,8 +128,9 @@ services:
       CONTRACT_RENDER_TIMEOUT_MS: ${CONTRACT_RENDER_TIMEOUT_MS:-30000}
       CHROMIUM_SANDBOX: 'false'
     read_only: true
+    shm_size: 256m
     tmpfs:
-      - /tmp
+      - /tmp:size=128m
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     volumes:

@@ -35,14 +35,14 @@ interface Row {
 }
 
 // GP-035: the PDF is made by the worker after reserve (S2-T10). Until a contract_document row exists the answer is 404, never a half-made file.
-// The row is read under the caller's own organization (RLS), so another org's rental looks missing. A role without rental.read is refused first (403).
+// The row is read under the caller's own organization (RLS), so another org's rental looks missing. A role without contract.read (warehouse, technician: the PDF carries money, GP-S05) is refused first (403).
 // When a rental has more than one document (a later terms version), the newest is served.
 export function registerContractReadRoute(app: OpenAPIHono<AppEnv>, deps: ContractRouteDeps): void {
   app.openapi(route, async (c) => {
     const { rental_id: rentalId } = c.req.valid('param');
     const actor = c.get('actor');
 
-    if (!deps.can(actor.role, 'rental.read')) throw new HTTPException(403);
+    if (!deps.can(actor.role, 'contract.read')) throw new HTTPException(403);
 
     const row = await withOrgTx(deps.pool, { orgId: actor.orgId, userId: actor.userId }, async (tx) => {
       const { rows } = await tx.query<Row>(

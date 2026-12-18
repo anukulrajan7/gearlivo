@@ -8,7 +8,7 @@
 
 When a rental is reserved, the system prints a contract. Think of a print shop in the back room: the front desk (the API) drops an order slip in a tray (the outbox) and carries on. The print shop (the worker) picks the slip, fills a standard form with the rental's facts, prints it and files one copy in a locked cabinet (object storage). Unlike a real print shop, it never prints a second copy for the same order, and a copy in the cabinet is never changed.
 
-Staff then ask the API for the contract. The API checks they may see rentals and hands over a link that works for 120 seconds. Until the print shop has finished, the answer is "not found". A failed print never blocks reserve, handover or return (GP-037).
+Staff then ask the API for the contract. The API checks they may read contracts (owner and operations) and hands over a link that works for 120 seconds. Until the print shop has finished, the answer is "not found". A failed print never blocks reserve, handover or return (GP-037).
 
 The text is one platform template in English (`TERMS_V1`, version `terms-2026-12`). It is not per organization (GP-OQ-11, GP-OQ-14).
 
@@ -20,7 +20,7 @@ The text is one platform template in English (`TERMS_V1`, version `terms-2026-12
 | GP-036 | The terms version is part of the key; an existing document is never re-rendered | `apps/worker/test/contract.test.ts`, `packages/domain/test/terms.test.ts` |
 | GP-037 | A repeated or concurrent job creates one document; failures and missing templates do not touch other commands | `apps/worker/test/contract.test.ts`, `apps/worker/test/env.test.ts` |
 | DS-060 | Shaped PDF from headless Chromium, self-hosted fonts, no network; a Devanagari name renders | `apps/worker/test/contract.test.ts` |
-| STD-TEST-26 | Download route: 401, 403, 404 (also other org), 429 | `apps/api/test/contract-download.test.ts` |
+| STD-TEST-26 | Download route: 401, 403 (warehouse, technician), 404 (also other org), 429; operations 200 | `apps/api/test/contract-download.test.ts` |
 | STD-DB-02 | New table has `org_id`, FORCE RLS and a policy; insert-only | `packages/db/test/slice2-tables.test.ts` |
 
 ## 3. The step-by-step flow
@@ -29,9 +29,9 @@ The text is one platform template in English (`TERMS_V1`, version `terms-2026-12
 2. **Trigger:** `rental.reserve` (S2-T6, not built yet) writes an outbox row with topic `rental.contract.render` and payload `{ rentalId, termsVersion }` in its own transaction. Tests use `addContractOutbox` in `apps/worker/test/support.ts`.
 3. **Relay:** `apps/worker/src/notifications.ts` lists the topic in `RELAY_TOPICS`; `startWorker` in `src/worker.ts` polls it only when it was given storage and a renderer. The relay hands the row to pg-boss queue `contract-render`, `singletonKey = org:rental:terms_version`.
 4. **Job:** `src/contract/render.ts` `renderContract`. In one transaction under `app.org_id` it takes an advisory lock on the object key, returns `exists` if a row is there, loads the rental, lines, customer, recipient name and organization, and skips drafts, unknown terms versions and rentals of another organization.
-5. **Render:** `src/contract/template.ts` builds one escaped HTML page; `src/contract/chromium.ts` prints it. One long-lived browser, a fresh offline context per job, every request that is not `file:`, `data:` or `about:` aborted, a page CSP with no script. Timeout `CONTRACT_RENDER_TIMEOUT_MS`.
+5. **Render:** `src/contract/template.ts` builds one escaped HTML page; `src/contract/chromium.ts` prints it. One long-lived browser, a fresh offline context per job, every request that is not `file:`, `data:` or `about:` aborted, a page CSP with no script, and page JavaScript disabled on the context (`page.evaluate` still runs, so `document.fonts.ready` works). Chromium runs with `--disable-dev-shm-usage`; compose gives the worker `shm_size: 256m` and a 128 MB `/tmp`. Timeout `CONTRACT_RENDER_TIMEOUT_MS`.
 6. **Store:** `src/contract/storage.ts` writes `org/<org_id>/contracts/<rental_id>/<terms_version>.pdf`, then the job inserts `rental.contract_document` (SHA-256, size, snapshot hash) and commits.
-7. **Read:** `apps/api/src/modules/rental/contract-route.ts`: `can('rental.read')` (the matrix key; the task text said `rental.view`), row lookup under RLS, `presignGet` for 120 s, `cache-control: no-store`. 404 until a row exists.
+7. **Read:** `apps/api/src/modules/rental/contract-route.ts`: `can('contract.read')` (owner and operations; warehouse and technician get 403 because the PDF carries rates, deposit and totals, GP-S05), row lookup under RLS, `presignGet` for 120 s, `cache-control: no-store`. 404 until a row exists.
 
 ## 4. Where the data lives
 
@@ -90,5 +90,7 @@ Image size (measured 2026-12-18, `docker build --target worker`, arm64): **1.28 
 
 - S2-T6 must write the outbox row `rental.contract.render` at reserve and pin `terms_version` on the rental.
 - Revisions on acceptance change (GP-037) and the "accepted by" line (GP-035).
-- Legal review of the `TERMS_V1` wording before real use.
-- Decide whether warehouse (which has `rental.read`) may see the money on the contract (GP-S05 says "no money" on the screen).
+- Legal review of the `TERMS_V1` wording before the first real contract: release gate PLAN H-40, GP-OQ-27. The constant carries a `DRAFT` comment until then.
+- Founder call: warehouse gets 403 on the contract today (`contract.read`). A money-free handover printout for warehouse (no rates, deposit or totals) would be a separate document and key.
+- Base images (`node:24.15-alpine`, `node:24.15-bookworm-slim`) are pinned by tag, not digest. Pin by digest once the release pipeline can refresh them.
+- Render holds one database transaction open, with the advisory lock, while Chromium prints (up to the timeout, default 30 s). Acceptable at batchSize 1 (one job per worker at a time); raising it needs the render moved outside the transaction.

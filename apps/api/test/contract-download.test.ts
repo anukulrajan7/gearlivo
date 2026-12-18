@@ -20,6 +20,7 @@ import type { TestStore } from './support/rustfs.ts';
 const tokens: Record<string, AuthenticatedActor> = {
   'owner-a': { userId: userA, orgId: orgA, role: 'owner' },
   'wh-a': { userId: '00000000-0000-4000-8000-0000000000e2', orgId: orgA, role: 'warehouse' },
+  'ops-a': { userId: '00000000-0000-4000-8000-0000000000e4', orgId: orgA, role: 'operations' },
   'tech-a': { userId: '00000000-0000-4000-8000-0000000000e3', orgId: orgA, role: 'technician' },
   'owner-b': { userId: userA, orgId: orgB, role: 'owner' },
 };
@@ -111,12 +112,13 @@ describe('contract download (presigned GET)', () => {
     const { rental } = await rentalWithContract(orgA);
     expect((await get(app, rental, 'owner-b')).status).toBe(404);
     expect((await get(app, randomUUID(), 'owner-a')).status).toBe(404);
-    expect((await get(app, rental, 'wh-a')).status).toBe(200);
+    expect((await get(app, rental, 'ops-a')).status).toBe(200);
   });
 
-  it('STD-TEST-26: no token is 401, a technician without rental.read is 403, a bad id is 422', async () => {
+  it('STD-TEST-26: no token is 401, a warehouse or technician caller without contract.read is 403, a bad id is 422', async () => {
     const { rental } = await rentalWithContract(orgA);
     expect((await get(app, rental)).status).toBe(401);
+    expect((await get(app, rental, 'wh-a')).status).toBe(403);
     expect((await get(app, rental, 'tech-a')).status).toBe(403);
     expect((await get(app, 'not-a-uuid', 'owner-a')).status).toBeGreaterThanOrEqual(400);
   });

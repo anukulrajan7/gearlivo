@@ -102,8 +102,9 @@ services:
       # Docker's default seccomp profile stops Chromium's own sandbox (spikes/pdf-shaping/RESULT.md); the container is hardened instead.
       CHROMIUM_SANDBOX: 'false'
     read_only: true
+    shm_size: 256m
     tmpfs:
-      - /tmp
+      - /tmp:size=128m
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     mem_limit: 768m
