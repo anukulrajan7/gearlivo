@@ -32,6 +32,8 @@ export type SubmitOutcome =
 export interface SubmitOptions {
   // Pass the id of the first attempt to retry the same user action (CMD-010).
   readonly commandId?: string;
+  // GP-064: the web counter queues nothing. An offline-capable command is sent now, answers with the server's result, and needs the connection.
+  readonly online?: boolean;
 }
 
 export interface CommandClientDeps {
@@ -154,6 +156,7 @@ export function createCommandClient(deps: CommandClientDeps): CommandClient {
       const session = deps.session.store.getSnapshot();
       if (session.state === 'signed-out' || session.userId === undefined) return { kind: 'not-signed-in' };
       const kind = registry[type];
+      if (options.online === true && kind === 'offline-capable' && !deps.adapter.status().getSnapshot().connected) return { kind: 'needs-connection' };
       // CMD-010: a new user action gets a new command_id; a retry passes the first one back.
       const commandId = options.commandId ?? deps.ids.next();
       const input = {
@@ -167,7 +170,7 @@ export function createCommandClient(deps: CommandClientDeps): CommandClient {
         createdAt: deps.clock.now(),
       };
       const envelope = buildEnvelope(input);
-      if (kind === 'offline-capable') {
+      if (kind === 'offline-capable' && options.online !== true) {
         await deps.adapter.enqueueCommand({
           commandId,
           orgId: session.orgId,

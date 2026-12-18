@@ -99,3 +99,9 @@ export { selectProposals } from './selectors/proposal.selector.ts';
 export type { ProposalItem } from './selectors/proposal.selector.ts';
 export { DUE_SOON_DAYS, lineDueState, orgToday, rentalStatusLabelKey, selectDueList, selectRentalDetail, selectRentalLines, selectRentalList, toRentalLine, toRentalListItem } from './selectors/rental.selector.ts';
 export type { DueLine, DueList, LineDueState, RentalDetail, RentalLine, RentalListItem } from './selectors/rental.selector.ts';
+// --- counter (S2-T18) ---
+export { actionAccessoriesQuery, assetEvidenceQuery } from './queries/counter.sql.ts';
+export { selectLineAccessories } from './selectors/counter.selector.ts';
+export type { LineAccessories, LineAccessory } from './selectors/counter.selector.ts';
+export { createEvidenceUploader, sha256Hex } from './evidence/upload.ts';
+export type { EvidenceFile, EvidenceStep, EvidenceTarget, EvidenceUploadDeps, EvidenceUploadOutcome } from './evidence/upload.ts';
