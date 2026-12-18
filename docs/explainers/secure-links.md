@@ -83,6 +83,20 @@ This slice builds the mechanism. The `handover.acknowledge` action is built by S
 | Valid link answers `LINK_INVALID` | Handover line moved or returned, or link revoked as `reissued` | `links.secure_link.revoke_reason` | `request_id`, `org_id` |
 | 403 `FORBIDDEN` on `handover.acknowledge` | The payload `rental_line_id` is not the line the link was issued for, or its recipient changed | `links.secure_link.scope`, `handover/link-acknowledge.ts` | `request_id`, `link_ref` |
 
+### The recipient pages (web, S2-T19)
+
+`apps/web/link.html` is a second Vite entry (`src/link-main.tsx`, components in `src/routes/link/-*.tsx`). A host serves it for `/l` and `/l/*`; the dev server does the same. It loads no staff router, no SDK sync and no local database (SHL-035), and `apps/web/scripts/check-link-bundle.mjs` fails the web build when that entry passes 150 KB gzipped JavaScript.
+
+1. The page reads the token from `/l/:token` once, keeps it in memory, and rewrites the address bar to `/l` (LNK-001). A reload at `/l` has no token and shows the neutral page.
+2. `packages/sdk/src/link` (`@gearlivo/sdk/link`) is the only client: it sends `Authorization: Link <token>` (and `X-Link-Grant` after the code step), with no cookies, no queue and no retry of its own.
+3. States: loading, code step (the code is requested once on first show), acknowledgement form, done, neutral invalid, rate-limited, and "No connection" with a retry button (SHL-040). The language switch (English and हिन्दी) is on every state; the page starts in Hindi when the browser prefers it.
+4. The acknowledgement sends the line id from the view (`rental_line_id`, added to the `handover_ack` view), the typed full name and `accept_terms: true`. The command id is made once per page, so a retry after a lost answer replays the stored result (LNK-026). The signature pad is not used: the link command takes a name only (method `link_ack`).
+
+| Symptom | Likely cause | Where to look |
+|---|---|---|
+| Link page always shows the neutral page in dev | The browser reached `/link/resolve` on another origin than `WEB_ORIGINS` allows, or the token was lost by a reload at `/l` | `apps/api/src/pipeline/middleware.ts` (CORS allows `authorization` and `x-link-grant`) |
+| No code email in the e2e stack | The worker is not running; the code rides `platform.outbox` | `tests/e2e-web/src/stack.ts` `startWorker` |
+
 ## 6. How to debug it locally
 
 ```sh

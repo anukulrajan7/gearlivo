@@ -94,6 +94,8 @@ export async function startApi(): Promise<ChildProcess | undefined> {
       INVITE_LINK_BASE: `${urls.web}/invite`,
       ...storageEnv,
       S3_PREPARE_BUCKET: 'true',
+      LINK_SEAL_KEY: passwords.linkSealKey,
+      LINK_BASE_URL: `${urls.web}/l`,
     },
   });
   await waitFor('the API', () => answers(`${urls.api}/health`), 60_000);
@@ -117,6 +119,7 @@ export async function startWorker(): Promise<ChildProcess | undefined> {
       SMTP_HOST: 'localhost',
       SMTP_PORT: String(ports.smtp),
       RELAY_POLL_SECONDS: '1',
+      LINK_SEAL_KEY: passwords.linkSealKey,
       ...storageEnv,
     },
   });
