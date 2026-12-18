@@ -2,13 +2,14 @@ import { createRoute } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { priceSnapshotSchema, pricingPreviewSchema, problemFor, problemSchema } from '@gearlivo/contracts';
 import type { ErrorCode } from '@gearlivo/contracts';
-import { buildRentalPreview } from '@gearlivo/domain';
-import type { PreviewError, RateBasis } from '@gearlivo/domain';
+import { buildRentalPreview, err, ok } from '@gearlivo/domain';
+import type { PreviewError, PriceSnapshot, RateBasis, RentalPreviewInput, Result } from '@gearlivo/domain';
 import type pg from 'pg';
 import type { Logger } from '../../logger.ts';
 import type { AppEnv } from '../../pipeline/context.ts';
 import { withOrgTx } from '../../pipeline/db.ts';
 import type { OrgScope, Tx } from '../../pipeline/db.ts';
+import type { DomainError } from '../../pipeline/define-command.ts';
 import type { PipelineDeps } from '../../pipeline/deps.ts';
 import { policyColumns, toPricePolicy } from './shared.ts';
 import type { PolicyRow } from './shared.ts';
@@ -49,6 +50,19 @@ function previewProblem(error: PreviewError): { code: ErrorCode; detail: string 
     case 'amount_too_large':
       return { code: 'VALIDATION_FAILED', detail: 'The total is too large.' };
   }
+}
+
+/**
+ * RF-007, RF-008, RF-015: the one pricing computation that `pricing.preview` and the rental commands share, so a draft and a reserve hash the same inputs the same way.
+ * Reads the policies effective on the start date; writes nothing. A refusal is a typed domain error ready for a command to return.
+ */
+export async function computeRentalPreview(tx: Tx, orgId: string, input: RentalPreviewInput): Promise<Result<PriceSnapshot, DomainError>> {
+  const modelIds = [...new Set(input.lines.map((line) => line.modelId))];
+  const policies = await tx.query<PolicyRow>(`SELECT ${policyColumns} FROM finance.price_policy WHERE org_id = $1 AND model_id = ANY($2::uuid[]) AND rate_basis = $3`, [orgId, modelIds, input.rateBasis satisfies RateBasis]);
+  const result = buildRentalPreview(input, policies.rows.map(toPricePolicy));
+  if (result.ok) return ok(result.value);
+  const refused = previewProblem(result.error);
+  return err({ code: refused.code, detail: refused.detail });
 }
 
 export function withReadOnlyOrgTx<T>(pool: pg.Pool, scope: OrgScope, fn: (tx: Tx) => Promise<T>): Promise<T> {

@@ -4,7 +4,7 @@ import type { Tx } from './db.ts';
 
 export type StoredOutcome =
   | { status: 'synced'; result: Record<string, unknown> }
-  | { status: 'rejected'; code: ErrorCode; detail?: string; fieldErrors?: FieldError[] };
+  | { status: 'rejected'; code: ErrorCode; detail?: string; fieldErrors?: FieldError[]; extensions?: Record<string, unknown> };
 
 interface LoggedRow {
   actor_id: string;
@@ -45,6 +45,7 @@ export async function findLogged(tx: Tx, commandId: string): Promise<Logged | un
           code: asErrorCode(row.error_code),
           ...(typeof row.result['detail'] === 'string' ? { detail: row.result['detail'] } : {}),
           ...(Array.isArray(row.result['field_errors']) ? { fieldErrors: row.result['field_errors'] as FieldError[] } : {}),
+          ...(typeof row.result['extensions'] === 'object' && row.result['extensions'] !== null ? { extensions: row.result['extensions'] as Record<string, unknown> } : {}),
         };
   return { actorId: row.actor_id, type: row.type, payloadHash: row.payload_hash, outcome };
 }
@@ -56,7 +57,7 @@ export function replayOutcome(logged: Logged, envelope: CommandEnvelope, actorId
 }
 
 export async function insertLogged(tx: Tx, envelope: CommandEnvelope, outcome: StoredOutcome, redact?: (payload: unknown) => unknown, redactResult?: (result: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
-  const result = outcome.status === 'synced' ? (redactResult ? redactResult(outcome.result) : outcome.result) : { ...(outcome.detail ? { detail: outcome.detail } : {}), ...(outcome.fieldErrors ? { field_errors: outcome.fieldErrors } : {}) };
+  const result = outcome.status === 'synced' ? (redactResult ? redactResult(outcome.result) : outcome.result) : { ...(outcome.detail ? { detail: outcome.detail } : {}), ...(outcome.fieldErrors ? { field_errors: outcome.fieldErrors } : {}), ...(outcome.extensions ? { extensions: outcome.extensions } : {}) };
   await tx.query(
     `INSERT INTO platform.command_log (org_id, command_id, actor_id, device_id, type, schema_version, payload_hash, payload, client_created_at, status, result, error_code)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11::jsonb, $12)`,
