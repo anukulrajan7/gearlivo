@@ -24,12 +24,14 @@ Nothing is ever edited in place. Every contact change is a new row (a version) p
 | CUR-031, CUR-032, CUR-033, CUR-035, CUR-044 | Other org is `NOT_FOUND`; audit without personal values; permissions; no personal value in `command_log`; phone verification unavailable | `apps/api/test/customers.test.ts` |
 | CUR-016, CUR-022 (mail) | The two email templates render | `apps/worker/test/customers-notifications.test.ts` |
 
+Screens (S2-T15) test files: `apps/web/test/customers-list-form.test.tsx`, `apps/web/test/customers-detail.test.tsx`, `packages/sdk/test/core/customers.test.ts`, and the real-stack proof `tests/e2e-web/specs/cur-s03-s07-customer-recipient-verify.e2e.ts`.
+
 Out of this task: CUR-025..027 and CUR-029/030 reads (served by sync in S2-T12), CUR-034 and CUR-049 pseudonymisation (privacy task), CUR-041..043, 045..047 (v1.x).
 
 ## 3. The step-by-step flow
 
-1. **Screen:** not built yet (S2 web tasks). It will send commands through the SDK.
-2. **SDK:** n/a yet. Every command carries a client `command_id`.
+1. **Screen (S2-T15):** `apps/web/src/routes/_app/customers/**` and `apps/web/src/app/customers/`. Routes: `/customers` (CUR-S01), `/customers/new` and `/customers/$customerId/edit` (CUR-S03), `/customers/$customerId` (CUR-S02, with the dialogs CUR-S05, S06, S07), `/customers/$customerId/recipients/$recipientId` (CUR-S04, with S05 and S08). `/customers/$customerId?verify=1` opens the verify step right after a create. Copy is `packages/i18n/locales/en-IN/cur.json` (office web is English only, SHL-059).
+2. **SDK:** every command carries a client `command_id` (the screens send through `useAction`, which keeps one id for a retry of the same payload). Reads are replica hooks in `packages/sdk/src/react/slice2-hooks.ts` (`useCustomers`, `useCustomer`, `useCustomerRecipients`, `useRecipient`, `useRecipientDevices`, `useCustomerDevices`, `useContactHistory`, `useDuplicateCustomers`, `useCustomerAbilities`) over `customer.sql.ts` queries and `customer.selector.ts`. A contact version's status is derived from its events with the domain `contactVersionStatus`, never read from a column. `useSlice2Commands()` also carries typed wrappers (`customer.*`, `recipient.*`, `contact.*`).
 3. **API:** `apps/api/src/modules/customers/commands/*.ts`. Pipeline order is fixed by `process-command.ts`: authenticate, org check, replay lookup, `can()`, validate, transaction. Permissions: `customer.manage`, `recipient.manage`, `contact.change` (owner and operations).
 4. **DB:** inside one transaction with `SET LOCAL app.org_id`: lock the owner row (`FOR UPDATE`), read versions, write versions and events, write the audit row, add outbox rows, then the `command_log` row.
 5. **Outbox:** `contact.verification.email` (carries the code until sent) and `contact.changed.email`. `apps/worker/src/notifications.ts` renders them; the relay removes `code` from the row after delivery (`secretPayloadKeys`).
@@ -65,6 +67,9 @@ A 6-digit code has only a million values, so the hash alone would not stop an at
 | Customer shows "No verified contact" | First code never confirmed, or the recipient is inactive | `contact_event` for the owner | same |
 | Verification email not received | Outbox row not relayed: worker down, or topic missing from `RELAY_TOPICS` | `platform.outbox` (`published_at`, `attempts`) | `outboxId`, `topic` |
 | A proposal stays "pending" after 24 hours in a raw query | `expired` is appended on the next command that touches the contact; screens must derive status with `contactVersionStatus` | `packages/domain/src/customer-rules.ts` | n/a |
+| The new customer page shows "We can't find that." for a second after Save | The create committed but the replica has not synced the new `customer` row yet; the page reads only the replica | `useCustomer` in `slice2-hooks.ts` | `customer_id` |
+| The verify step says "No code is waiting" | The proposal row has not synced yet, or the proposal expired (24 hours) | `useContactHistory`, `contact_version` and `contact_event` in the replica | `owner_id` |
+| Customers is missing from the sidebar | The role is warehouse or technician: `customer.read` is scoped for them and the screens are hidden (CUR-029, CUR-030) | `canSeeEntry` in `packages/sdk/src/core/can.ts` | n/a |
 | `RECIPIENT_HOLDS_DEVICES` | Latest custody movement is to the recipient, or a `reserved` or `out` line names them | `catalog.movement`, `rental.rental_line` | same |
 | `VALIDATION_FAILED` with `cur.field.stateRequired` | Billing or delivery state is not a GST table code or name | `GST_STATES` in `customer-rules.ts` | same |
 | Two admins change a contact at the same time | The owner row is locked; the second waits, then sees the first result | `lockOwner` in `shared.ts` | same |
