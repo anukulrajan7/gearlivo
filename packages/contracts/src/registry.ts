@@ -49,6 +49,13 @@ export const commandTypes = [
   'contact.change.propose',
   'contact.verify',
   'contact.resendVerification',
+  // --- secure-links (S2-T3) ---
+  'link.issue',
+  'link.revoke',
+  'link.resolve',
+  'link.otp.request',
+  'link.otp.verify',
+  'handover.acknowledge',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -106,6 +113,13 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'contact.change.propose': 'online-only',
   'contact.verify': 'online-only',
   'contact.resendVerification': 'online-only',
+  // --- secure-links (S2-T3) ---
+  'link.issue': 'online-only',
+  'link.revoke': 'online-only',
+  'link.resolve': 'link-api',
+  'link.otp.request': 'link-api',
+  'link.otp.verify': 'link-api',
+  'handover.acknowledge': 'link-api',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

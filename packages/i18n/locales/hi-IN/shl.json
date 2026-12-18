@@ -40,5 +40,7 @@
   "shl.phone.vibrationHelp": "स्कैन पढ़ने पर फ़ोन हल्का कंपन करता है।",
   "shl.locale.label": "भाषा",
   "shl.locale.en": "English",
-  "shl.locale.hi": "हिन्दी"
+  "shl.locale.hi": "हिन्दी",
+  "shl.link.invalid.title": "यह लिंक काम नहीं कर रहा",
+  "shl.link.invalid.body": "लिंक की समय सीमा खत्म हो गई हो सकती है या इसे बदला गया हो सकता है। भेजने वाले से मदद माँगें।"
 }
