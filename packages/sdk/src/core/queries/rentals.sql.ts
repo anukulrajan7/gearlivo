@@ -28,8 +28,9 @@ export function rentalDetailQuery(rentalId: string): Query {
   return { sql: `SELECT ${rentalColumns} FROM rental r LEFT JOIN customer c ON c.id = r.customer_id WHERE r.id = ? LIMIT 1`, params: [rentalId] };
 }
 
+// CUR-029: the warehouse stream carries recipient.display_name and no contact_version; the staff stream carries contact_version and no display_name. The newest version is the current name.
 const lineColumns = `l.id, l.rental_id, l.asset_id, l.recipient_id, l.status, l.start_on, l.end_on, l.dispatched_at, l.returned_at, l.rate_basis, l.rate_paise, l.expected_deposit_paise,
-  a.business_id, a.serial, a.state AS asset_state, m.make, m.name AS model_name, rc.display_name AS recipient_name, rs.id AS reservation_id, rs.status AS reservation_status`;
+  a.business_id, a.serial, a.state AS asset_state, m.make, m.name AS model_name, COALESCE(rc.display_name, (SELECT cv.name FROM contact_version cv WHERE cv.owner_kind = 'recipient' AND cv.owner_id = rc.id ORDER BY cv.seq DESC LIMIT 1)) AS recipient_name, rs.id AS reservation_id, rs.status AS reservation_status`;
 
 const lineJoins = `FROM rental_line l
   LEFT JOIN asset_unit a ON a.id = l.asset_id
