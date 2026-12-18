@@ -89,7 +89,8 @@ describe('parseEnv', () => {
   });
 
   it('EVD-013: production refuses to start without all four S3 variables; development may leave them unset', () => {
-    const production = { ...valid, NODE_ENV: 'production', WEB_ORIGINS: 'https://app.example.com' };
+    // LINK_SEAL_KEY is supplied so only the S3 rule is under test (LNK-009 has its own test).
+    const production = { ...valid, NODE_ENV: 'production', WEB_ORIGINS: 'https://app.example.com', LINK_SEAL_KEY: Buffer.alloc(32, 7).toString('base64') };
     expect(parseEnv({ ...production, ...s3 }).S3_BUCKET).toBe('gearlivo');
     expect(() => parseEnv(production)).toThrow(/S3_ENDPOINT/);
     expect(() => parseEnv({ ...production, ...s3, S3_SECRET_KEY: undefined })).toThrow(/S3_ENDPOINT/);

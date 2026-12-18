@@ -15,7 +15,9 @@ describe('link environment', () => {
   });
 
   it('LNK-009: production refuses to start without LINK_SEAL_KEY', () => {
-    const production = { ...base, NODE_ENV: 'production', WEB_COOKIE_SECURE: 'true', WEB_ORIGINS: 'https://app.example.com' };
+    // S3 variables are supplied so only the seal-key rule is under test (EVD-013 has its own test).
+    const s3 = { S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com', S3_BUCKET: 'gearlivo', S3_ACCESS_KEY: 'key', S3_SECRET_KEY: 'secret' };
+    const production = { ...base, ...s3, NODE_ENV: 'production', WEB_COOKIE_SECURE: 'true', WEB_ORIGINS: 'https://app.example.com' };
     expect(() => parseEnv(production)).toThrow('LINK_SEAL_KEY');
     expect(parseEnv({ ...production, LINK_SEAL_KEY: key }).LINK_SEAL_KEY).toBe(key);
   });
