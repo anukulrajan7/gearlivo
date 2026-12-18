@@ -59,6 +59,7 @@ const EXPECTED: readonly (readonly [string, string])[] = [
   ['deposit.release', 'yynn'],
   ['deposit.adjust.propose', 'yynn'],
   ['deposit.adjust.approve', 'snnn'],
+  ['deposit.adjust.reject', 'ysnn'],
   ['payment.record', 'ysnn'],
   ['link.issue', 'yynn'],
   ['link.revoke', 'yynn'],

@@ -96,6 +96,8 @@ const MATRIX = {
   'deposit.release': OWNER_OPS,
   'deposit.adjust.propose': OWNER_OPS,
   'deposit.adjust.approve': APPROVE_OWNER_ONLY,
+  // Amendment A2 (GP-OQ-22): owner rejects any pending adjustment; operations may only withdraw their own proposal.
+  'deposit.adjust.reject': [Y, s('own_proposal'), N, N],
   'payment.record': [Y, s('rental_named'), N, N],
 
   'link.issue': OWNER_OPS,

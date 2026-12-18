@@ -67,6 +67,13 @@ export const commandTypes = [
   'handover.recordAccessories',
   'handover.waive',
   'handover.acknowledgeOnDevice',
+  // --- deposits (S2-T9) ---
+  'deposit.record',
+  'deposit.release',
+  'deposit.adjust.propose',
+  'deposit.adjust.approve',
+  'deposit.adjust.reject',
+  'deposits.pendingAdjustments',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -142,6 +149,13 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'handover.recordAccessories': 'offline-capable',
   'handover.waive': 'online-only',
   'handover.acknowledgeOnDevice': 'offline-capable',
+  // --- deposits (S2-T9) ---
+  'deposit.record': 'online-only',
+  'deposit.release': 'online-only',
+  'deposit.adjust.propose': 'online-only',
+  'deposit.adjust.approve': 'online-only',
+  'deposit.adjust.reject': 'online-only',
+  'deposits.pendingAdjustments': 'read',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

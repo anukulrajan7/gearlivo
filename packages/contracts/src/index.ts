@@ -134,3 +134,15 @@ export type {
   HandoverScanOut,
   HandoverWaive,
 } from './handover-commands.ts';
+// --- deposits (S2-T9) ---
+export {
+  depositAdjustApproveSchema,
+  depositAdjustProposeSchema,
+  depositAdjustRejectSchema,
+  depositPendingAdjustmentsSchema,
+  depositRecordSchema,
+  depositReleaseSchema,
+  depositRejectReasons,
+  maxDepositAllocations,
+} from './deposit-commands.ts';
+export type { DepositAdjustApprove, DepositAdjustPropose, DepositAdjustReject, DepositPendingAdjustments, DepositRecord, DepositRelease } from './deposit-commands.ts';

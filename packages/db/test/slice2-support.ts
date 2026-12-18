@@ -241,7 +241,7 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
             INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
             VALUES ($1, $2, $3, 100, 'scratch', gen_random_uuid(), $4, gen_random_uuid()) RETURNING id
           )
-          INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, command_id) SELECT $1, id, 'rejected', $4, gen_random_uuid() FROM a`,
+          INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, reason_code, command_id) SELECT $1, id, 'rejected', $4, 'wrong_amount', gen_random_uuid() FROM a`,
     values: [org, w.rental, w.line, actor],
   }),
   'links.secure_link': (org, n) => ({
