@@ -20,6 +20,7 @@ Slice 2 adds the tables for customers, rentals, actions, money, secure links and
 | SA-015, SA-016, SA-043, SA-005 | Seven action types; no free-text fields; one note per event; no duplicate event per command | `packages/db/test/slice2-tables.test.ts` |
 | LNK-001, LNK-008, LNK-013, LNK-024 | Hash only; one live link per purpose and resource; no state column; narrow UPDATE grant | `packages/db/test/slice2-tables.test.ts` |
 | EVD-010, EVD-012, EVD-013, EVD-016 | Key under the org prefix; stored records immutable; only matching hashes become `stored` | `packages/db/test/slice2-tables.test.ts` |
+| GP-043, GP-078, GP-019 | One acknowledgement per line; scans and removals insert-only (S2-T7) | `apps/api/test/handover.test.ts` |
 | STD-TEST-11, STD-TEST-12, STD-DB-02 | Two-org loop, append-only grants, FORCE RLS catalog over the new schemas | `packages/db/test/slice2-tables.test.ts` |
 
 ## 3. The step-by-step flow
@@ -42,11 +43,13 @@ rental.rental ◄── rental_line ──► catalog.asset_unit
 finance.ledger_entry ──► customer, rental, rental_line, reverses_entry_id (self)
 finance.deposit_adjustment ◄── deposit_adjustment_decision (one per adjustment)
 finance.price_policy ──► catalog.model   EXCLUDE (org_id, model_id, rate_basis, daterange(effective_from,effective_to,'[]'))
+rental.handover_scan ◄── handover_scan_removal      (S2-T7, insert-only)
+rental_line ◄── handover_accessory, handover_waiver, handover_ack (one ack per line) ──► catalog.movement
 links.secure_link   (token_hash, purpose, resource_key, scope, expiry, revoked_at, use_count)
 evidence.evidence_item ──► rental / rental_line / smart_action / asset_unit, supersedes_id (self)
 ```
 
-Append-only (app_user has `SELECT` and `INSERT` only): `customers.contact_version`, `customers.contact_event`, `actions.action_event`, `actions.action_note`, `finance.ledger_entry` (also a trigger that blocks `UPDATE` and `DELETE` for every role), `finance.deposit_adjustment`, `finance.deposit_adjustment_decision`.
+Append-only (app_user has `SELECT` and `INSERT` only): `rental.handover_scan`, `rental.handover_scan_removal`, `rental.handover_accessory`, `rental.handover_waiver`, `rental.handover_ack` (migrations 0620 to 0622, S2-T7), `customers.contact_version`, `customers.contact_event`, `actions.action_event`, `actions.action_note`, `finance.ledger_entry` (also a trigger that blocks `UPDATE` and `DELETE` for every role), `finance.deposit_adjustment`, `finance.deposit_adjustment_decision`.
 
 Narrow `UPDATE` (column grants, no `DELETE`): `finance.price_policy(effective_to)` plus a trigger; `links.secure_link(use_count, revoked_at, revoke_reason)`; `evidence.evidence_item(status, size_bytes_stored, sha256_computed, updated_at)` plus an immutability trigger; `actions.smart_action_line(removed_at)`.
 
