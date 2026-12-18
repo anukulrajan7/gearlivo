@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>storage-put</title>
+<script>
+window.putFile = async (url, name, contentType) => {
+  const bytes = await (await fetch('/files/' + name)).blob()
+  const body = new Blob([bytes], { type: contentType })
+  const t0 = performance.now()
+  try {
+    const res = await fetch(url, { method: 'PUT', body, headers: { 'Content-Type': contentType } })
+    return { ok: res.ok, status: res.status, size: body.size, ms: Math.round(performance.now() - t0), etag: res.headers.get('etag') }
+  } catch (e) {
+    return { ok: false, status: 0, size: body.size, error: String(e), ms: Math.round(performance.now() - t0) }
+  }
+}
+window.postFile = async (post, name, contentType) => {
+  const bytes = await (await fetch('/files/' + name)).blob()
+  const form = new FormData()
+  for (const [k, v] of Object.entries(post.fields)) form.append(k, v)
+  form.append('file', new Blob([bytes], { type: contentType }), 'photo')
+  const t0 = performance.now()
+  try {
+    const res = await fetch(post.url, { method: 'POST', body: form })
+    return { ok: res.ok, status: res.status, size: bytes.size, ms: Math.round(performance.now() - t0), body: (await res.text()).slice(0, 200) }
+  } catch (e) {
+    return { ok: false, status: 0, size: bytes.size, error: String(e), ms: Math.round(performance.now() - t0) }
+  }
+}
+window.getUrl = async (url) => {
+  try { const r = await fetch(url); return { ok: r.ok, status: r.status, size: (await r.arrayBuffer()).byteLength } }
+  catch (e) { return { ok: false, status: 0, error: String(e) } }
+}
+</script>
