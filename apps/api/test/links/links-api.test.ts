@@ -161,7 +161,7 @@ describe('link.resolve: safe GET (LNK-011)', () => {
     expect(view.text).not.toContain(w.email);
     expect(view.text).not.toContain(stranger.email);
     expect(JSON.stringify(view.json['view'])).not.toContain('customer');
-    expect(Object.keys(view.json['view'] as object).sort()).toEqual(['accessories', 'device', 'due_on', 'terms_version']);
+    expect(Object.keys(view.json['view'] as object).sort()).toEqual(['accessories', 'device', 'due_on', 'rental_line_id', 'terms_version']);
     const sideways = await h.insertLink(w, { scope: { rental_line_id: stranger.line, recipient_id: w.recipient, operations: ['acknowledge'] } });
     expect((await h.resolve(sideways.token, fresh())).status).toBe(404);
     const otherOperation = await h.insertLink(w, { scope: { rental_line_id: w.line, recipient_id: w.recipient, operations: ['view_everything'] } });
