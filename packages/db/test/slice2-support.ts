@@ -153,6 +153,7 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
           INSERT INTO rental.contract_document (org_id, rental_id, terms_version, storage_key, sha256, snapshot_hash, byte_size)
           SELECT $1::uuid, $2::uuid, v, 'org/' || $1::text || '/contracts/' || $2::text || '/' || v || '.pdf', ${hash32(org, n)}, ${hash32(org, n + 1)}, 1000 FROM k`,
     values: [org, w.rental, String(n)],
+  }),
   'rental.cancellation_proposal': (org, _n, w) => ({
     sql: `INSERT INTO rental.cancellation_proposal (org_id, rental_id, proposed_by, command_id) VALUES ($1, $2, $3, gen_random_uuid())`,
     values: [org, w.rental, actor],
