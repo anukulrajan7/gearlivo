@@ -103,6 +103,8 @@ export async function seedCounterRental(orgName: string, ownerEmail: string): Pr
 // After the handover the rental is active and the unit is out; the return action is what the "Receive return" button of the rentals screen would have proposed.
 export async function seedReturnAction(rental: CounterRental): Promise<string> {
   return withAdmin((client) => startAction(client, { orgId: rental.orgId, ownerId: rental.ownerId, type: 'RETURN', rentalId: rental.rentalId, lineId: rental.lineId }));
+}
+
 // No worker runs in the e2e stack, so the verification code (CUR-016) is read from the outbox row the command wrote, before a relay would strip it.
 export async function verificationCodeFor(email: string, timeoutMs = 20_000): Promise<string> {
   const deadline = Date.now() + timeoutMs;
