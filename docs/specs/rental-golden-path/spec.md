@@ -294,7 +294,8 @@ All commands follow [Commands & sync](../commands-and-sync/spec.md). The **Path*
 | `inspection.record` | offline-capable | `inspection.record` | Inspection + findings | `VALIDATION_FAILED` | GP-026 |
 | `inspection.markReady` | online-only | `inspection.markReady` | Asset `available` | `INVALID_TRANSITION` | GP-027, GP-054 |
 | `deposit.record` | online-only | `deposit.record` | `deposit_held` entry | `VALIDATION_FAILED` | GP-029 |
-| `deposit.release` | online-only | `deposit.release` | `deposit_released` entry | `INVALID_TRANSITION`, `VALIDATION_FAILED` | GP-030, GP-032 |
+| `deposit.release` | online-only | `deposit.release` | `deposit_released` entry; no amount means the whole remaining balance of the line | `INVALID_TRANSITION`, `VALIDATION_FAILED`, `DEPOSIT_ALREADY_RELEASED` (2026-12-18, S2-T9) | GP-030, GP-032 |
+| `deposit.adjust.reject` *(A2, GP-OQ-22, S2-T9, 2026-12-18)* | online-only | `deposit.adjust.reject` (owner; operations only for their own proposal) | Appends a rejection record with a typed reason code (`wrong_amount`, `not_justified`, `duplicate`, `withdrawn`); never touches the ledger | `FORBIDDEN`, `STALE_STATE`, `VALIDATION_FAILED` | GP-OQ-22, GP-031 |
 | `deposit.adjust.propose` / `.approve` (`.approve` takes optional `soloApproval`, Wave 7) | online-only | `deposit.adjust.propose` / `.approve` (not proposer, or solo-owner exception WSP-053) | Pending → `deposit_adjusted`; a solo approval is flagged `self_approved` | `APPROVAL_REQUIRED`, `FORBIDDEN` (detail `solo_eligible`), `VALIDATION_FAILED` (solo reason) | GP-031, GP-032, GP-055, GP-077 |
 
 Notes:
@@ -321,6 +322,7 @@ New codes registered in the Commands & sync registry earlier: `SERIAL_MISMATCH`,
 | 2026-10-30, `_vocabulary.md` | Add `scan_removed` to `action_event.kind` (owner rental-golden-path): the removal record of GP-078, shown on the action timeline as "Removed from this handover". No other enum value; the manual-scan reason list stays `label unreadable` (GP-011, GP-OQ-24). |
 | 2026-12-01 (integration), CMD §5.1 reads | Add the online read `deposits.pendingAdjustments` (permission `deposit.adjust.approve`, viewer-filtered, returns `solo_eligible`; GP-079). No new command, error code or permission key. GP-080 changes no command contract (it narrows which records `handover.complete` counts); GP-081 adds the line column `returned_on` (set once) |
 | 2026-12-18 (S2-T7), CMD §5.1 | `handover.recordAccessories` (offline-capable, key `handover.recordCondition`) and `handover.waive` (online-only, key `accessory.waiveAtDispatch`): the accessory step and waiver of GP-012 had no named command. `handover.scanOut`, `handover.removeScan`, `handover.acknowledgeOnDevice` and link-api `handover.acknowledge` are registered as named above. No new permission key. §5.2 codes `SERIAL_MISMATCH` and `ACCESSORY_UNRESOLVED` are registered in code (rows already in commands-and-sync §5.2). Choices: one acknowledgement command per line (GP-073); the custody movement is one hop, stock location to recipient, because `handover.complete` (the staff hop of GP-015) is not built; the `custody_fact_rejected` discrepancy of GP-043 waits for the discrepancy table (S2-T8). |
+| 2026-12-18 (S2-T9), CMD §5.1 / §5.2 / Appendix A.5 | `deposit.adjust.reject` (amendment A2, GP-OQ-22) is registered, with permission key `deposit.adjust.reject` (owner yes, operations scoped: own proposal, warehouse and technician no). §5.2 gains `409 DEPOSIT_ALREADY_RELEASED` (`gp.error.depositReleased`) for a repeated release of a paid-out line. The online read `deposits.pendingAdjustments` is `GET /v1/deposits/pending-adjustments`. Choices: the spec names the commands `deposit.record` and `deposit.release` and the ledger types `deposit_held` and `deposit_released` (not collect/refund); a pending deduction holds back its amount from release and from a second proposal; a discrepancy or finding id is verified only once `rental.discrepancy` exists (S2-T8), until then the proposal records `discrepancy_ref_unverified`; the open-discrepancy check of GP-030 waits for S2-T8 too. |
 | 2026-10-30, everything else | GP-S13 uses `deposit.adjust.approve`; GP-S14 and "Receive return" use `action.propose`, `action.assign`, `action.start`, `return.scanIn`, `return.recordAccessories`; the share link uses `link.issue`; grouped confirmation uses one `handover.acknowledgeOnDevice` per line; scan carry uses `handover.scanOut` / `return.scanIn`. All as registered. |
 
 ### 5.y Design-system requests
@@ -1016,6 +1018,7 @@ Rules: sentence case; state only verified facts; AI wording is "Possible …, ne
 | `gp.deposit.approving` | Approving… | Pending verb | 15 | — |
 | `gp.deposit.approved` | Deduction approved | Toast | 25 | — |
 | `gp.deposit.alreadyDecided` | This deduction was already decided. | Conflict | 45 | — |
+| `gp.error.depositReleased` | There is no deposit left to release on this line. | New code (S2-T9) | 55 | — |
 | `gp.counter.stepUnits` | Check laptops | GP-S12 step name | 28 | — |
 | `gp.counter.stepProof` | Photos and signature | GP-S12 step name | 32 | — |
 | `gp.counter.stepReceipt` | Receipt | GP-S12 step name | 12 | — |

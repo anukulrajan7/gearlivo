@@ -219,6 +219,7 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 | `deposit.release` | online-only | rental-golden-path | no | none | money |  |
 | `deposit.adjust.propose` | online-only | rental-golden-path | no | none | money | Approval flow, separation of duties |
 | `deposit.adjust.approve` | online-only | rental-golden-path | no | none | money | Not the proposer |
+| `deposit.adjust.reject` | online-only | rental-golden-path | no | none | money | Amendment A2 (GP-OQ-22, 2026-12-18): owner rejects, the proposer withdraws their own; reason code required; never touches the ledger |
 | `deposits.pendingAdjustments` | read | rental-golden-path | no | none | read | Key `deposit.adjust.approve`; GP-079 (added 2026-12-01, review; amended 2026-12-01, founder-accepted) |
 | `payment.record` | online-only | rental-finance | no | none | money | Money command, `command_id` required |
 | `action.propose` | online-only | smart-actions | no | none | custody | Accepts `supersedes_action_id` (queue #20); also called in-process by `ai.proposal.accept` |
@@ -603,6 +604,7 @@ Rows from the initial registry come first, then shared codes, then codes added b
 | 409 | `PRICE_CHANGED` | Price differs from the preview hash | Re-preview, then show the delta (queue #11) | `rf.error.priceChanged` | rental-finance |
 | 409 | `DUPLICATE_PAYMENT_REFERENCE` | Payment reference already recorded | `rejected` | `rf.error.duplicateReference` | rental-finance |
 | 409 | `OVERPAYMENT_NEEDS_CONFIRMATION` | Payment exceeds the balance and was not confirmed | `rejected`; ask for confirmation | `rf.error.overpayment` | rental-finance |
+| 409 | `DEPOSIT_ALREADY_RELEASED` | The line's deposit is already paid out (refund repeated, PRD 5.2 #10) | `rejected`; no entry is posted | `gp.error.depositReleased` | rental-golden-path |
 | 409 | `ALREADY_REVERSED` | Entry already reversed | `rejected` | `rf.error.alreadyReversed` | rental-finance |
 | 409 | `CHARGE_DUPLICATE_LINK` | Charge is already linked to that source | `rejected` | `rf.error.chargeDuplicateLink` | rental-finance |
 | 422 | `CHARGE_LINK_REQUIRED` | Charge needs a linked source | `rejected` with field error | `rf.error.chargeLinkRequired` | rental-finance |

@@ -996,6 +996,7 @@ Separation of duties applies to every `*.approve` key: the proposer can never ap
 | `deposit.release` | yes | yes | no | no | rental-golden-path |
 | `deposit.adjust.propose` | yes | yes | no | no | rental-golden-path |
 | `deposit.adjust.approve` | scoped: not proposer, or solo-owner exception (WSP-053) | no | no | no | rental-golden-path |
+| `deposit.adjust.reject` | yes | scoped: own proposal only (withdraw) | no | no | rental-golden-path (amendment A2, GP-OQ-22) |
 | `payment.record` | yes | scoped: must name a rental | no | no | rental-finance |
 
 ### A.6 Links, evidence, AI
