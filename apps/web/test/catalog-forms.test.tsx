@@ -165,56 +165,55 @@ describe('add and edit asset (CAT-S03)', () => {
 });
 
 describe('unsaved changes guard (CAT-S03)', () => {
-  const unsaved = 'You have unsaved changes. Leave this page?';
-
-  it('CTT-045: leaving a dirty form asks first and stays put when the person declines', async () => {
+  it('CTT-045: leaving a dirty form opens a dialog first, and Keep editing stays put', async () => {
     const user = userEvent.setup();
     const world = await createWorld();
     seedCatalog(world);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     world.open('/assets/new');
     await screen.findByRole('heading', { level: 1, name: 'Add asset' });
     await user.type(screen.getByRole('textbox', { name: /Serial number/ }), 'DIRTY-1');
     void world.router?.navigate({ to: '/assets' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Leave without saving?' });
+    expect(within(dialog).getByText('Your changes to this form will be lost.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => {
-      expect(confirm).toHaveBeenCalledWith(unsaved);
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     });
     expect(world.router?.state.location.pathname).toBe('/assets/new');
+    expect(screen.getByRole('textbox', { name: /Serial number/ })).toHaveValue('DIRTY-1');
   });
 
-  it('CTT-045: leaving a dirty form goes ahead when the person accepts', async () => {
+  it('CTT-045: Discard changes in the dialog lets the navigation go ahead', async () => {
     const user = userEvent.setup();
     const world = await createWorld();
     seedCatalog(world);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     world.open('/assets/new');
     await screen.findByRole('heading', { level: 1, name: 'Add asset' });
     await user.type(screen.getByRole('textbox', { name: /Serial number/ }), 'DIRTY-2');
-    await world.router?.navigate({ to: '/assets' });
-    expect(confirm).toHaveBeenCalledWith(unsaved);
+    void world.router?.navigate({ to: '/assets' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Leave without saving?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
     await waitFor(() => {
       expect(world.router?.state.location.pathname).toBe('/assets');
     });
   });
 
-  it('CTT-045: a clean form leaves without a prompt', async () => {
+  it('CTT-045: a clean form leaves without a dialog', async () => {
     const world = await createWorld();
     seedCatalog(world);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     world.open('/assets/new');
     await screen.findByRole('heading', { level: 1, name: 'Add asset' });
     await world.router?.navigate({ to: '/assets' });
     await waitFor(() => {
       expect(world.router?.state.location.pathname).toBe('/assets');
     });
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
-  it('CTT-045: after a successful save the form opens the new asset without a prompt', async () => {
+  it('CTT-045: after a successful save the form opens the new asset without a dialog', async () => {
     const user = userEvent.setup();
     const world = await createWorld();
     seedCatalog(world);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     world.server.commandResults['asset.create'] = { asset_id: newAssetId, row_version: 1 };
     world.open('/assets/new');
     await screen.findByRole('heading', { level: 1, name: 'Add asset' });
@@ -228,7 +227,7 @@ describe('unsaved changes guard (CAT-S03)', () => {
     await waitFor(() => {
       expect(world.router?.state.location.pathname).toBe(`/assets/${newAssetId}`);
     });
-    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 });
 

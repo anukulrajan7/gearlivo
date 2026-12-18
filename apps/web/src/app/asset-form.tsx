@@ -2,7 +2,7 @@ import { assetCreateSchema, assetUpdateSchema } from '@gearlivo/contracts';
 import { modelListQuery, selectModelList, serialClashQuery } from '@gearlivo/sdk';
 import type { AssetDetail, Category, ModelListItem } from '@gearlivo/sdk';
 import { useCan, useQuery } from '@gearlivo/sdk/react';
-import { Button, Input, Label, RadioGroup, RadioGroupItem, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StateBadge, useT } from '@gearlivo/ui-web';
+import { Button, ConfirmDangerous, Input, Label, RadioGroup, RadioGroupItem, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, StateBadge, useT } from '@gearlivo/ui-web';
 import { Link, useBlocker } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller } from 'react-hook-form';
@@ -167,12 +167,10 @@ export function AssetForm({ asset, costPaise, category, onDone }: AssetFormProps
   const leaving = target !== undefined;
   const dirty = form.formState.isDirty;
 
-  useBlocker({
-    shouldBlockFn: () => {
-      if (!dirty || leaving) return false;
-      return !window.confirm(t('cat.form.unsaved'));
-    },
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty && !leaving,
     enableBeforeUnload: dirty && !leaving,
+    withResolver: true,
   });
 
   useEffect(() => {
@@ -421,6 +419,20 @@ export function AssetForm({ asset, costPaise, category, onDone }: AssetFormProps
           {asset === undefined ? <Link to="/assets">{t('common.action.cancel')}</Link> : <Link to="/assets/$assetId" params={{ assetId: asset.id }}>{t('common.action.cancel')}</Link>}
         </Button>
       </div>
+      <ConfirmDangerous
+        open={blocker.status === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset?.();
+        }}
+        onConfirm={() => {
+          blocker.proceed?.();
+        }}
+      >
+        <ConfirmDangerous.Title>{t('cat.form.leaveTitle')}</ConfirmDangerous.Title>
+        <ConfirmDangerous.Consequence>{t('cat.form.leaveBody')}</ConfirmDangerous.Consequence>
+        <ConfirmDangerous.Cancel>{t('cat.form.leaveCancel')}</ConfirmDangerous.Cancel>
+        <ConfirmDangerous.Confirm>{t('cat.form.leaveConfirm')}</ConfirmDangerous.Confirm>
+      </ConfirmDangerous>
     </form>
   );
 }
