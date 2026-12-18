@@ -39,3 +39,19 @@ export { assertNever } from './never.ts';
 export type { Clock, IdGenerator, RandomSource } from './ports.ts';
 export { err, isErr, isOk, ok } from './result.ts';
 export type { Err, Ok, Result } from './result.ts';
+export { ACTION_STATES, ACTION_TYPES, ENABLED_ACTION_TYPES, TERMINAL_ACTION_STATES, isActionTypeEnabled, isOpenActionState, isValidActionTransition, transitionAction } from './action-transition.ts';
+export type { ActionMove, ActionState, ActionType, EnabledActionType, InvalidActionTransition } from './action-transition.ts';
+export {
+  ASSIGNEE_ROLES,
+  BLOCK_REASONS,
+  COMPLETION_EVIDENCE_STEP,
+  INSPECT_REASONS,
+  OUTCOMES_BY_TYPE,
+  USER_CANCEL_REASONS,
+  autoApprovalReason,
+  canExecuteType,
+  dueBucket,
+  evaluateEligibility,
+  isOutcomeForType,
+} from './action-rules.ts';
+export type { BlockReason, DueBucket, EligibilityTarget, Ineligible, IneligibleReason, InspectReason, OutcomeCode, RentalLineStatus, RentalStatus, UserCancelReason } from './action-rules.ts';

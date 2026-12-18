@@ -182,6 +182,10 @@ const MATRIX = {
   'supportAccess.read': OWNER_ONLY,
   'serviceOrder.read': OWNER_OPS,
   'serviceOrder.confirm': OWNER_ONLY,
+
+  // --- smart-actions (S2-T5) ---
+  // Completion of an action by the lifecycle service in slice 2 (SA-013). Same scope as action.start: the assignee, or owner and operations.
+  'action.complete': OWNER_OPS_ASSIGNED,
 } as const satisfies Record<string, Row>;
 
 export type PermissionKey = keyof typeof MATRIX;

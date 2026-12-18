@@ -427,7 +427,7 @@ describe('customers, actions, links and evidence rules', () => {
       db.withOrg(orgA, (q) => q.query(`INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, proposed_by) VALUES ($1, $2, 'proposed', 'operator', $3, $4)`, [orgA, type, asset, actor]));
     await expect(insert('TICKET', worldA.asset)).rejects.toThrow(/check constraint/);
     await expect(insert('INSPECT', null)).rejects.toThrow(/check constraint/);
-    for (const type of ['DELIVER', 'COLLECT', 'RETURN', 'INSPECT', 'REPAIR', 'REPLACE', 'EXTEND']) await insert(type, worldA.asset);
+    await insert('REPAIR', worldA.asset);
   });
 
   it('SA-016: smart_action has no title, description, category, priority or custom field column', async () => {

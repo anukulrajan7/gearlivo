@@ -73,8 +73,8 @@ export async function buildWorld(db: pg.Pool, org: string): Promise<World> {
   const line = await newLine(db, { org, rental, recipient }, asset, '2029-01-01', '2029-01-05');
   const action = await one(
     db,
-    `INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3) RETURNING id`,
-    [org, asset, actor],
+    `INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3, $4) RETURNING id`,
+    [org, asset, rental, actor],
   );
   const event = await one(
     db,
@@ -142,8 +142,8 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
     values: [org, w.rental, w.line, w.asset, day(n), day(n, 3), actor],
   }),
   'actions.smart_action': (org, _n, w) => ({
-    sql: `INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3)`,
-    values: [org, w.asset, actor],
+    sql: `INSERT INTO actions.smart_action (org_id, type, state, origin, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3)`,
+    values: [org, w.rental, actor],
   }),
   'actions.smart_action_line': (org, _n, w) => ({
     sql: `WITH l AS (

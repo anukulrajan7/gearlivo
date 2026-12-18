@@ -132,6 +132,8 @@ const EXPECTED: readonly (readonly [string, string])[] = [
   ['supportAccess.read', 'ynnn'],
   ['serviceOrder.read', 'yynn'],
   ['serviceOrder.confirm', 'ynnn'],
+  // --- smart-actions (S2-T5) ---
+  ['action.complete', 'yyss'],
 ];
 
 function letterOf(role: Role, key: PermissionKey): Letter {
