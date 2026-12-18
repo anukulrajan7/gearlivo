@@ -55,6 +55,9 @@ export interface ServerState {
   commandProblems: Record<string, { code: string; status: number; detail?: string; extensions?: Record<string, unknown> }>;
   // CMD-010: how many sends of a command type get no answer at all (a dropped connection) before the server answers.
   commandNetworkFailures: Record<string, number>;
+  // --- actions (S2-T17) ---
+  // Bodies for GET paths (server reads such as /v1/deposits/pending-adjustments); a path not listed answers 404.
+  getBodies: Record<string, unknown>;
 }
 
 export interface World {
@@ -156,6 +159,8 @@ function handle(server: ServerState, request: HttpRequest): HttpResult {
     }
     return ok({ results: [{ index: 0, command_id: command.command_id, status: 'synced', result: server.commandResults[command.type] ?? {} }] });
   }
+  const body = request.method === 'GET' ? server.getBodies[path] : undefined;
+  if (body !== undefined) return ok(body);
   return ok({}, 404);
 }
 
@@ -188,6 +193,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     minWebVersion: options.minWebVersion ?? '0.0.0',
     commandProblems: {},
     commandNetworkFailures: {},
+    getBodies: {},
   };
   const requests: HttpRequest[] = [];
   const http: HttpTransport = {

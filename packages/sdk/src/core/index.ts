@@ -106,3 +106,7 @@ export { selectLineAccessories } from './selectors/counter.selector.ts';
 export type { LineAccessories, LineAccessory } from './selectors/counter.selector.ts';
 export { createEvidenceUploader, sha256Hex } from './evidence/upload.ts';
 export type { EvidenceFile, EvidenceStep, EvidenceTarget, EvidenceUploadDeps, EvidenceUploadOutcome } from './evidence/upload.ts';
+// --- actions (S2-T17) ---
+export { openActionsQuery, targetActionsQuery } from './queries/actions.sql.ts';
+export { completionTarget, evidenceStepOf, groupActions, overdueDays, selectActionRows, selectActionSteps, selectAssignableMembers, toActionRow } from './selectors/action-screens.selector.ts';
+export type { ActionGroup, ActionGroupBy, ActionRow, ActionStepStatus, ActionStepView, AssignableMember, CompletionKind, CompletionTarget, DueGroupKey } from './selectors/action-screens.selector.ts';

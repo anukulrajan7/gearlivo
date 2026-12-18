@@ -44,3 +44,20 @@ export function evidenceForLineQuery(lineId: string): Query {
 export function proposedActionsQuery(): Query {
   return { sql: `SELECT ${actionColumns} FROM smart_action a WHERE a.state = 'proposed' ORDER BY a.created_at, a.id`, params: [] };
 }
+
+// --- actions (S2-T17) ---
+// SA-048: the team's open actions with the target labels the table needs. The stream already narrows a warehouse or technician device to its own rows (SA-050); the customer name is NULL on a warehouse device (CUR-029).
+const rowColumns = `${actionColumns}, (SELECT COUNT(*) FROM smart_action_line sl WHERE sl.action_id = a.id AND sl.removed_at IS NULL) AS line_count, au.business_id AS asset_business_id, c.legal_name AS customer_name`;
+const rowJoins = 'FROM smart_action a LEFT JOIN asset_unit au ON au.id = a.asset_id LEFT JOIN rental r ON r.id = a.rental_id LEFT JOIN customer c ON c.id = r.customer_id';
+
+export function openActionsQuery(): Query {
+  return { sql: `SELECT ${rowColumns} ${rowJoins} WHERE a.state NOT IN ('completed', 'cancelled') ORDER BY a.due_at IS NULL, a.due_at, a.created_at, a.id`, params: [] };
+}
+
+export function targetActionsQuery(target: { readonly assetId?: string | undefined; readonly rentalId?: string | undefined }): Query {
+  const byAsset = target.assetId !== undefined;
+  return {
+    sql: `SELECT ${rowColumns} ${rowJoins} WHERE ${byAsset ? 'a.asset_id' : 'a.rental_id'} = ? AND a.state NOT IN ('completed', 'cancelled') ORDER BY a.created_at, a.id`,
+    params: [target.assetId ?? target.rentalId ?? ''],
+  };
+}
