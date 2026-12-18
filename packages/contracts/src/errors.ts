@@ -45,6 +45,11 @@ const entries = [
   { code: 'EFFECT_REF_INVALID', status: 422, title: 'Effect reference not valid', copyKey: 'sa.error.effectRefInvalid', retryable: false },
   { code: 'SCOPE_CHECK_MISSING', status: 500, title: 'Internal error', copyKey: 'common.error.internal', retryable: false },
   { code: 'INTERNAL', status: 500, title: 'Internal error', copyKey: 'common.error.internal', retryable: true },
+  // --- rental-finance (S2-T2) ---
+  { code: 'POLICY_WINDOW_OVERLAP', status: 409, title: 'Price window overlaps', copyKey: 'rf.error.policyOverlap', retryable: false },
+  { code: 'POLICY_DATE_INVALID', status: 422, title: 'Price start date not allowed', copyKey: 'rf.error.policyDateInvalid', retryable: false },
+  { code: 'NO_PRICE_POLICY', status: 422, title: 'No price for this model and basis', copyKey: 'rf.error.noPolicy', retryable: false },
+  { code: 'ALREADY_REVERSED', status: 409, title: 'Already reversed', copyKey: 'rf.error.alreadyReversed', retryable: false },
 ] as const satisfies readonly ErrorEntry[];
 
 export const errorRegistry: readonly ErrorEntry[] = entries;

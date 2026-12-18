@@ -1,0 +1,9 @@
+{
+  "rf.error.policyOverlap": "A price already covers these dates for this model and rate basis. Use Change rate to start a new price.",
+  "rf.error.policyDateInvalid": "A new price must start today or later, and after the current price starts.",
+  "rf.error.noPolicy": "No price is set for {count, plural, one {# item} other {# items}} on the start date. Add a rate under Settings, Rates and deposits.",
+  "rf.error.alreadyReversed": "This has already been reversed.",
+  "rf.preview.total": "Total (excl. GST)",
+  "rf.preview.deposit": "Expected deposit",
+  "rf.preview.periods": "{count, plural, one {# billable period} other {# billable periods}}"
+}
