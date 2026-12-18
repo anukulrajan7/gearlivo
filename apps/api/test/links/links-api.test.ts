@@ -146,7 +146,7 @@ describe('link.resolve: safe GET (LNK-011)', () => {
     const grant = await h.passOtp(w, issued);
     const open = await h.resolve(issued.token, { ...fresh(), 'x-link-grant': grant });
     expect(open.json).toMatchObject({ status: 'valid', org: { name: 'Acme Rentals' }, purpose: 'handover_ack', uses_remaining: 1, requires_otp: true, code_required_for_actions: false });
-    expect(open.json['view']).toEqual({ device: { model: expect.stringContaining('Dell Latitude') as unknown, serial_last4: '4821' }, due_on: '2029-01-05' });
+    expect(open.json['view']).toEqual({ device: { model: expect.stringContaining('Dell Latitude') as unknown, serial_last4: '4821' }, due_on: '2029-01-05', accessories: [], terms_version: null });
     expect(open.text).not.toContain(w.serial);
     expect(open.text).not.toContain(w.email);
   });
@@ -161,7 +161,7 @@ describe('link.resolve: safe GET (LNK-011)', () => {
     expect(view.text).not.toContain(w.email);
     expect(view.text).not.toContain(stranger.email);
     expect(JSON.stringify(view.json['view'])).not.toContain('customer');
-    expect(Object.keys(view.json['view'] as object).sort()).toEqual(['device', 'due_on']);
+    expect(Object.keys(view.json['view'] as object).sort()).toEqual(['accessories', 'device', 'due_on', 'terms_version']);
     const sideways = await h.insertLink(w, { scope: { rental_line_id: stranger.line, recipient_id: w.recipient, operations: ['acknowledge'] } });
     expect((await h.resolve(sideways.token, fresh())).status).toBe(404);
     const otherOperation = await h.insertLink(w, { scope: { rental_line_id: w.line, recipient_id: w.recipient, operations: ['view_everything'] } });
@@ -551,23 +551,23 @@ describe('logs and headers (LNK-033, LNK-034)', () => {
   });
 });
 
-describe('the handover.acknowledge stub (until S2-T7)', () => {
-  it('LNK-022: the production endpoint is registered with its purpose, passes the checks, answers a typed 501 and spends no use', async () => {
-    const { handoverAcknowledge } = await import('../../src/modules/links/handover-acknowledge.ts');
-    const stubbed = await createLinksHarness({ limits: wide, actions: [handoverAcknowledge] });
+describe('the production handover.acknowledge endpoint (S2-T7)', () => {
+  it('LNK-022: the production endpoint is registered with its purpose, passes the checks, rejects a line with no open handover and spends no use', async () => {
+    const { handoverAcknowledgeLink } = await import('../../src/modules/handover/index.ts');
+    const real = await createLinksHarness({ limits: wide, actions: [handoverAcknowledgeLink] });
     try {
-      const sw = await stubbed.world(orgA);
-      const issued = await stubbed.issue(sw);
-      const reply = await stubbed.submit(issued.token, {});
-      expect(reply.status).toBe(501);
-      expect(reply.json).toMatchObject({ code: 'LINK_ACTION_NOT_AVAILABLE', status: 501, type: 'https://gearlivo.com/problems/link_action_not_available' });
-      expect(await stubbed.count('links.secure_link', 'id = $1 AND use_count = 0 AND revoked_at IS NULL', [issued.linkId])).toBe(1);
-      expect((await stubbed.resolve(issued.token)).status).toBe(200);
-      const unauthenticated = await stubbed.submit(randomBytes(32).toString('base64url'), {});
+      const rw = await real.world(orgA);
+      const issued = await real.issue(rw);
+      const reply = await real.submit(issued.token, { rental_line_id: rw.line, signer_name: 'Priya' });
+      expect(reply.status).toBe(409);
+      expect(reply.json).toMatchObject({ code: 'INVALID_TRANSITION' });
+      expect(await real.count('links.secure_link', 'id = $1 AND use_count = 0 AND revoked_at IS NULL', [issued.linkId])).toBe(1);
+      expect((await real.resolve(issued.token)).status).toBe(200);
+      const unauthenticated = await real.submit(randomBytes(32).toString('base64url'), {});
       expect(unauthenticated.status).toBe(404);
-      expect((await stubbed.submit(issued.token, { surprise: true })).status).toBe(422);
+      expect((await real.submit(issued.token, { surprise: true })).status).toBe(422);
     } finally {
-      await stubbed.close();
+      await real.close();
     }
   });
 });

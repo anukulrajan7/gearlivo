@@ -12,7 +12,6 @@ import { defaultLinkLimits } from './config.ts';
 import type { LinksConfig } from './config.ts';
 import { deriveLinkKeys } from './crypto.ts';
 import type { AnyLinkCommand } from './define-link-command.ts';
-import { handoverAcknowledge } from './handover-acknowledge.ts';
 import { createValkeyLinkLimiter } from './limiter.ts';
 import type { LinkLimiter } from './limiter.ts';
 import { createLinkRoutes } from './routes.ts';
@@ -34,7 +33,7 @@ export interface LinksModuleDeps {
   logger: Logger;
   config: LinksConfig;
   clientIp: (c: Context<AppEnv>) => string | undefined;
-  /** Purpose endpoints. Slice 2 ships only the handover.acknowledge stub; owning tasks pass their own. */
+  /** Purpose endpoints, passed by the owning module (handover.acknowledge comes from the handover module, S2-T7). */
   actions?: readonly AnyLinkCommand[];
   views?: ViewBuilders;
   limiter?: LinkLimiter;
@@ -62,6 +61,6 @@ export function createLinksModule(deps: LinksModuleDeps): LinksModule {
   };
   return {
     commands: [createLinkIssue({ random: deps.config.random, keys, baseUrl: deps.config.baseUrl }), linkRevoke],
-    routes: createLinkRoutes({ ...runtime, actions: deps.actions ?? [handoverAcknowledge], views: deps.views ?? defaultViewBuilders }),
+    routes: createLinkRoutes({ ...runtime, actions: deps.actions ?? [], views: deps.views ?? defaultViewBuilders }),
   };
 }
