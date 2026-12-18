@@ -28,11 +28,16 @@ export function requestIdMiddleware(): Middleware {
   });
 }
 
+// LNK-033: a link page path holds the token, so the log records the route template and never the path.
+function loggedPath(pathname: string): string {
+  return pathname.startsWith('/l/') ? '/l/:token' : pathname;
+}
+
 export function loggerMiddleware(logger: Logger): Middleware {
   return named('logger', async (c, next) => {
     const started = performance.now();
     await next();
-    logger.info({ request_id: c.get('requestId'), method: c.req.method, path: new URL(c.req.url).pathname, status: c.res.status, latency_ms: Math.round(performance.now() - started) }, 'request');
+    logger.info({ request_id: c.get('requestId'), method: c.req.method, path: loggedPath(new URL(c.req.url).pathname), status: c.res.status, latency_ms: Math.round(performance.now() - started) }, 'request');
   });
 }
 
@@ -46,7 +51,7 @@ export function corsMiddleware(origins: readonly string[]): Middleware {
     origin: (origin) => (origins.includes(origin) ? origin : undefined),
     credentials: true,
     allowMethods: ['GET', 'POST', 'OPTIONS'],
-    allowHeaders: ['authorization', 'content-type', 'x-request-id', 'x-app-version'],
+    allowHeaders: ['authorization', 'content-type', 'x-request-id', 'x-app-version', 'x-link-grant'],
     // CMD-038: a browser reads the Date header (clock offset) and Retry-After only when they are exposed.
     exposeHeaders: ['date', 'retry-after', 'x-request-id'],
     maxAge: 600,

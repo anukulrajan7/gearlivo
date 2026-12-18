@@ -58,6 +58,12 @@ const entries = [
   { code: 'POLICY_DATE_INVALID', status: 422, title: 'Price start date not allowed', copyKey: 'rf.error.policyDateInvalid', retryable: false },
   { code: 'NO_PRICE_POLICY', status: 422, title: 'No price for this model and basis', copyKey: 'rf.error.noPolicy', retryable: false },
   { code: 'ALREADY_REVERSED', status: 409, title: 'Already reversed', copyKey: 'rf.error.alreadyReversed', retryable: false },
+  // --- secure-links (S2-T3). LNK-012, LNK-023, spec section 5.2 additions. ---
+  { code: 'LINK_INVALID', status: 404, title: 'Link not valid', copyKey: 'shl.link.invalid.body', retryable: false },
+  { code: 'LINK_OTP_REQUIRED', status: 401, title: 'Code required', copyKey: 'lnk.error.otpRequired', retryable: false },
+  { code: 'LINK_CONTACT_UNAVAILABLE', status: 409, title: 'No verified contact', copyKey: 'lnk.error.contactUnavailable', retryable: false },
+  // Not in spec section 5.2 yet: the typed answer of a purpose endpoint whose owning task has not shipped (handover.acknowledge until S2-T7).
+  { code: 'LINK_ACTION_NOT_AVAILABLE', status: 501, title: 'Action not available yet', copyKey: 'lnk.error.actionNotAvailable', retryable: false },
 ] as const satisfies readonly ErrorEntry[];
 
 export const errorRegistry: readonly ErrorEntry[] = entries;

@@ -28,6 +28,25 @@ export const redactPaths = [
   'headers.cookie',
   'req.headers.authorization',
   'req.headers.cookie',
+  'headers["x-link-grant"]',
+  'req.headers["x-link-grant"]',
+  '*.grant',
+  // OTP codes travel only inside a payload; a bare `code` is an error code and must stay readable (STD-API-20).
+  'payload.code',
+  '*.payload.code',
+  'body.code',
+  '*.body.code',
+  '*.sealedUrl',
+  '*.sealedCode',
+  'grant',
+  'sealedUrl',
+  'sealedCode',
+  'error.grant',
+  'error.sealedUrl',
+  'error.sealedCode',
+  'err.grant',
+  'err.sealedUrl',
+  'err.sealedCode',
 ];
 
 export function createLogger(options: LoggerOptions = {}): Logger {

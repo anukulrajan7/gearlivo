@@ -201,6 +201,31 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
           VALUES ($1, $2, ${hash32(org, n)}, 'handover_ack', $3, '{}'::jsonb, now() + interval '1 day', $4, gen_random_uuid())`,
     values: [org, `ref-${String(n)}`, `res-${String(n)}`, actor],
   }),
+  // --- secure-links (S2-T3) ---
+  'links.link_otp': (org, n) => ({
+    sql: `WITH l AS (
+            INSERT INTO links.secure_link (org_id, link_ref, token_hash, purpose, resource_key, scope, expires_at, issued_by, command_id)
+            VALUES ($1, $2, ${hash32(org, n + 1000)}, 'handover_ack', $3, '{}'::jsonb, now() + interval '1 day', $4, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO links.link_otp (org_id, link_id, contact_version_id, code_hash, expires_at) SELECT $1, id, gen_random_uuid(), ${hash32(org, n + 2000)}, now() + interval '10 minutes' FROM l`,
+    values: [org, `otp-ref-${String(n)}`, `otp-res-${String(n)}`, actor],
+  }),
+  'links.link_grant': (org, n) => ({
+    sql: `WITH l AS (
+            INSERT INTO links.secure_link (org_id, link_ref, token_hash, purpose, resource_key, scope, expires_at, issued_by, command_id)
+            VALUES ($1, $2, ${hash32(org, n + 3000)}, 'handover_ack', $3, '{}'::jsonb, now() + interval '1 day', $4, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO links.link_grant (org_id, link_id, contact_version_id, grant_hash, expires_at) SELECT $1, id, gen_random_uuid(), ${hash32(org, n + 4000)}, now() + interval '15 minutes' FROM l`,
+    values: [org, `grant-ref-${String(n)}`, `grant-res-${String(n)}`, actor],
+  }),
+  'links.link_audit': (org, n) => ({
+    sql: `WITH l AS (
+            INSERT INTO links.secure_link (org_id, link_ref, token_hash, purpose, resource_key, scope, expires_at, issued_by, command_id)
+            VALUES ($1, $2, ${hash32(org, n + 5000)}, 'handover_ack', $3, '{}'::jsonb, now() + interval '1 day', $4, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO links.link_audit (org_id, link_id, link_ref, kind, actor_kind, actor_id) SELECT $1, id, $2, 'issued', 'user', $4 FROM l`,
+    values: [org, `audit-ref-${String(n)}`, `audit-res-${String(n)}`, actor],
+  }),
   'evidence.evidence_item': (org, n, w) => ({
     sql: `WITH i AS (SELECT gen_random_uuid() AS id)
           INSERT INTO evidence.evidence_item (org_id, id, kind, step, rental_id, storage_key, content_type, size_bytes_declared, sha256_declared, captured_at, captured_by, upload_expires_at, command_id)
@@ -219,4 +244,5 @@ export const appendOnlyTables = [
   'finance.ledger_entry',
   'finance.deposit_adjustment',
   'finance.deposit_adjustment_decision',
+  'links.link_audit',
 ] as const;

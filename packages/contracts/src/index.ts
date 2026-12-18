@@ -109,3 +109,5 @@ export type {
   RecipientDeactivate,
   RecipientUpdate,
 } from './customer-commands.ts';
+export { linkActionEnvelopeSchema, linkIssueSchema, linkOtpVerifySchema, linkRevokeReasons, linkRevokeSchema } from './link-commands.ts';
+export type { LinkActionEnvelope, LinkIssue, LinkOtpVerify, LinkRevoke } from './link-commands.ts';

@@ -6,7 +6,7 @@ import type { EvidenceStorage } from './evidence/storage.ts';
 import { createHealthServer } from './health.ts';
 import type { Logger } from './logger.ts';
 import { listPendingOutbox, outboxRelayQueue, outboxRelayQueueOptions, relayJobKey, relayOutboxRow } from './outbox-relay.ts';
-import { RELAY_TOPICS, isEmailTopic } from './notifications.ts';
+import { LINK_TOPICS, RELAY_TOPICS, isEmailTopic } from './notifications.ts';
 import type { OutboxRef } from './outbox-relay.ts';
 import type { NotificationPort } from './ports.ts';
 
@@ -21,6 +21,8 @@ export interface WorkerOptions {
   jobExpireSeconds?: number;
   superviseSeconds?: number;
   relayEmail?: boolean;
+  /** True when LINK_SEAL_KEY is set, so link topics can be opened. Off by default: those rows stay pending instead of burning attempts. */
+  linkTopics?: boolean;
   stopTimeoutMs?: number;
   /** Object storage for evidence (S2-T4). Absent: the evidence queue, the topic and the expiry sweep are off. */
   evidenceStorage?: EvidenceStorage;
@@ -40,7 +42,8 @@ export interface RunningWorker {
 export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
   const { logger } = options;
   const maxAttempts = options.maxAttempts ?? 10;
-  const emailTopics = (options.relayEmail ?? true) ? RELAY_TOPICS : RELAY_TOPICS.filter((topic) => !isEmailTopic(topic));
+  const sendable = (options.linkTopics ?? false) ? RELAY_TOPICS : RELAY_TOPICS.filter((topic) => !LINK_TOPICS.includes(topic));
+  const emailTopics = (options.relayEmail ?? true) ? sendable : sendable.filter((topic) => !isEmailTopic(topic));
   const topics = options.evidenceStorage ? [...emailTopics, uploadCompletedTopic] : emailTopics;
   const pool = new pg.Pool({ connectionString: options.databaseUrl, max: 6 });
   pool.on('error', (error) => {

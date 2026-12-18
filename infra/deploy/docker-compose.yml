@@ -28,6 +28,8 @@ x-api: &api
     AUTH_BASE_URL: https://${DOMAIN_API:?set DOMAIN_API in .env}
     AUTH_LINK_BASE_URL: ${AUTH_LINK_BASE_URL:?set AUTH_LINK_BASE_URL in .env}
     INVITE_LINK_BASE: ${INVITE_LINK_BASE:?set INVITE_LINK_BASE in .env}
+    LINK_SEAL_KEY: ${LINK_SEAL_KEY:?set LINK_SEAL_KEY in .env (openssl rand -base64 32)}
+    LINK_BASE_URL: ${LINK_BASE_URL:?set LINK_BASE_URL in .env}
     AUTH_JWT_LIFETIME_SECONDS: ${AUTH_JWT_LIFETIME_SECONDS:-300}
     AUTH_CODE_LIFETIME_SECONDS: ${AUTH_CODE_LIFETIME_SECONDS:-600}
     AUTH_CODE_REQUESTS_PER_HOUR: ${AUTH_CODE_REQUESTS_PER_HOUR:-5}
@@ -121,6 +123,7 @@ services:
       S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET in .env}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      LINK_SEAL_KEY: ${LINK_SEAL_KEY:?set LINK_SEAL_KEY in .env (openssl rand -base64 32)}
     volumes:
       - pg-certs:/certs:ro
     depends_on:

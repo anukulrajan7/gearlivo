@@ -8,6 +8,9 @@ import { startWorker } from './worker.ts';
 const env = parseEnv(process.env);
 const logger = createLogger({ level: env.LOG_LEVEL });
 
+const linkSealKey = env.LINK_SEAL_KEY === undefined ? undefined : Buffer.from(env.LINK_SEAL_KEY, 'base64');
+if (linkSealKey === undefined) logger.warn({}, 'LINK_SEAL_KEY is not set: link emails stay pending in platform.outbox');
+
 const relayEmail = env.MAIL_SINK === 'mailpit';
 if (!relayEmail) logger.warn({}, 'No email sender is configured: email topics stay pending in platform.outbox');
 const email = createSmtpEmail({ host: env.SMTP_HOST, port: env.SMTP_PORT, from: env.MAIL_FROM });
@@ -20,7 +23,7 @@ if (!evidenceStorage) logger.warn({}, 'S3_* is not set: evidence verification an
 
 const worker = await startWorker({
   databaseUrl: env.DATABASE_URL,
-  port: createNotificationPort(email),
+  port: createNotificationPort(email, { linkSealKey }),
   logger,
   healthPort: env.PORT,
   pollSeconds: env.RELAY_POLL_SECONDS,
@@ -32,6 +35,7 @@ const worker = await startWorker({
   relayEmail,
   evidenceSweepSeconds: env.EVIDENCE_SWEEP_SECONDS,
   ...(evidenceStorage ? { evidenceStorage } : {}),
+  linkTopics: linkSealKey !== undefined,
 });
 
 let closing = false;

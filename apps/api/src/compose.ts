@@ -12,6 +12,8 @@ import { createAuthModule, resolveClientIp } from './modules/identity/auth/index
 import type { AuthConfig, AuthModule, EmailPort, MembershipLookup } from './modules/identity/auth/index.ts';
 import { registerEvidenceReadRoute } from './modules/evidence/index.ts';
 import type { StoragePort } from './modules/evidence/index.ts';
+import { createLinksModule } from './modules/links/index.ts';
+import type { LinksConfig } from './modules/links/index.ts';
 import { createLiveRoleAuthenticator, createWorkspaceCommands, loadOrgSettings, registerAccountReadRoutes, registerUserCommandRoute } from './modules/workspace/index.ts';
 import type { WorkspaceDeps } from './modules/workspace/index.ts';
 import { createCommandBook } from './pipeline/command-book.ts';
@@ -42,6 +44,8 @@ export interface ServerDeps {
   clientConfig?: ClientConfig;
   /** Object storage for evidence downloads (S2-T4). Absent: the download route is not mounted. */
   evidenceStorage?: StoragePort;
+  /** Secure links (S2-T3). Absent: no link commands and no link routes are mounted. */
+  links?: LinksConfig;
 }
 
 export interface ServerApp {
@@ -56,7 +60,10 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
   const logger = deps.logger ?? createLogger();
   const auth = createAuthModule({ databaseUrl: deps.databaseUrl, valkey: deps.valkey, email: deps.email, memberships: deps.memberships, config: deps.authConfig, clock, trustProxyHops: deps.trustProxyHops ?? 0, web: { origins: deps.corsOrigins ?? [], cookieSecure: deps.webCookieSecure ?? true } });
   const workspace = deps.workspace ? createWorkspaceCommands({ ...deps.workspace, sessions: auth }) : undefined;
-  const book = deps.book ?? createCommandBook(commandRegistry, [...(workspace?.staff ?? []), ...(deps.extraCommands ?? [])]);
+  const links = deps.links
+    ? createLinksModule({ pool: deps.pool, valkey: deps.valkey, clock, logger, config: deps.links, clientIp: (c) => resolveClientIp(c, deps.trustProxyHops ?? 0) })
+    : undefined;
+  const book = deps.book ?? createCommandBook(commandRegistry, [...(workspace?.staff ?? []), ...(links?.commands ?? []), ...(deps.extraCommands ?? [])]);
   const baseAuthenticator = { authenticate: (request: Request) => auth.authenticate(request) };
   const pipeline: PipelineDeps = {
     pool: deps.pool,
@@ -70,7 +77,7 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
     rateLimits: deps.rateLimits,
     corsOrigins: deps.corsOrigins,
   };
-  const app = createApp({ logger, pipeline, authRoutes: auth.routes, ...(deps.clientConfig ? { clientConfig: deps.clientConfig } : {}) });
+  const app = createApp({ logger, pipeline, authRoutes: auth.routes, ...(links ? { linkRoutes: links.routes } : {}), ...(deps.clientConfig ? { clientConfig: deps.clientConfig } : {}) });
   // --- rental-finance (S2-T2) ---
   registerFinanceReadRoutes(app, pipeline, logger);
   if (deps.evidenceStorage) registerEvidenceReadRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });

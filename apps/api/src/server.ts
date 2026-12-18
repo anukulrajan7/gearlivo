@@ -5,6 +5,7 @@ import pg from 'pg';
 import { buildServerApp } from './compose.ts';
 import { parseEnv } from './env.ts';
 import { createLogger } from './logger.ts';
+import { parseLinkSealKey } from './modules/links/index.ts';
 import { createCatalogCommands } from './modules/catalog/index.ts';
 import { createActionCommands } from './modules/actions/index.ts';
 import { createFinanceCommands } from './modules/finance/index.ts';
@@ -24,6 +25,8 @@ const valkey = new Valkey(env.VALKEY_URL);
 pool.on('error', (error) => {
   logger.error({ error }, 'idle postgres client error');
 });
+
+if (env.LINK_SEAL_KEY === undefined) logger.warn({}, 'LINK_SEAL_KEY is not set: secure links are off (no link commands, no link routes)');
 
 const email =
   env.MAIL_SINK === 'mailpit'
@@ -50,6 +53,9 @@ const server = buildServerApp({
   webCookieSecure: env.WEB_COOKIE_SECURE,
   clientConfig: { min_app_version: { android: env.MIN_APP_VERSION_ANDROID, ios: env.MIN_APP_VERSION_IOS, web: env.MIN_APP_VERSION_WEB } },
   trustProxyHops: env.TRUST_PROXY ? env.TRUST_PROXY_HOPS : 0,
+  ...(env.LINK_SEAL_KEY === undefined
+    ? {}
+    : { links: { sealKey: parseLinkSealKey(env.LINK_SEAL_KEY), baseUrl: env.LINK_BASE_URL, random: { bytes: (length: number) => randomBytes(length) } } }),
   extraCommands: [
     ...createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }),
     ...createActionCommands(),

@@ -118,3 +118,5 @@ export {
   resolveGstState,
 } from './customer-rules.ts';
 export type { ContactVersionStatus } from './customer-rules.ts';
+export { LINK_PURPOSES, LINK_PURPOSE_CATALOG, computeLinkExpiry, deriveLinkState, endOfDayIn, isLinkPurpose, maskEmail } from './link.ts';
+export type { LinkExpiryInput, LinkExpiryInvalid, LinkPurpose, LinkPurposeRule, LinkState, LinkStateInput } from './link.ts';

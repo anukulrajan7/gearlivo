@@ -80,7 +80,7 @@ describe('parseEnv', () => {
   });
 
   it('WEB_ORIGINS in production accepts https origins only, and development may use http', () => {
-    const production = { ...valid, NODE_ENV: 'production', ...s3 };
+    const production = { ...valid, NODE_ENV: 'production', ...s3, LINK_SEAL_KEY: Buffer.alloc(32, 7).toString('base64') };
     expect(parseEnv({ ...production, WEB_ORIGINS: 'https://app.example.com' }).WEB_ORIGINS).toEqual(['https://app.example.com']);
     expect(parseEnv({ ...production }).WEB_ORIGINS).toEqual([]);
     expect(() => parseEnv({ ...production, WEB_ORIGINS: 'http://localhost:5173' })).toThrow(/WEB_ORIGINS/);
@@ -89,7 +89,8 @@ describe('parseEnv', () => {
   });
 
   it('EVD-013: production refuses to start without all four S3 variables; development may leave them unset', () => {
-    const production = { ...valid, NODE_ENV: 'production', WEB_ORIGINS: 'https://app.example.com' };
+    // LINK_SEAL_KEY is supplied so only the S3 rule is under test (LNK-009 has its own test).
+    const production = { ...valid, NODE_ENV: 'production', WEB_ORIGINS: 'https://app.example.com', LINK_SEAL_KEY: Buffer.alloc(32, 7).toString('base64') };
     expect(parseEnv({ ...production, ...s3 }).S3_BUCKET).toBe('gearlivo');
     expect(() => parseEnv(production)).toThrow(/S3_ENDPOINT/);
     expect(() => parseEnv({ ...production, ...s3, S3_SECRET_KEY: undefined })).toThrow(/S3_ENDPOINT/);

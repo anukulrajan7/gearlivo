@@ -7,6 +7,7 @@ import { withOrgTx } from './db.ts';
 import type { OrgScope, Tx } from './db.ts';
 import { defaultMaxOfflineAgeMs } from './deps.ts';
 import type { PipelineDeps } from './deps.ts';
+import { transientResultKey } from './define-command.ts';
 import type { AnyCommand, BaseContext, DomainError, PreparedCommand } from './define-command.ts';
 import { findLogged, insertLogged, lockCommand, replayOutcome } from './idempotency.ts';
 import type { StoredOutcome } from './idempotency.ts';
@@ -36,6 +37,7 @@ interface Processed {
   outcome: StoredOutcome;
   replayed: boolean;
   envelope?: CommandEnvelope;
+  transient?: Record<string, unknown>;
 }
 
 function reject(code: ErrorCode, detail?: string, fieldErrors?: FieldError[]): Processed {
@@ -44,6 +46,10 @@ function reject(code: ErrorCode, detail?: string, fieldErrors?: FieldError[]): P
 
 function rejected(error: DomainError): StoredOutcome {
   return { status: 'rejected', code: error.code, ...(error.detail ? { detail: error.detail } : {}) };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function idOf(raw: unknown): string | null {
@@ -176,9 +182,10 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
         if (!result.ok) throw new RuleRejected(result.error);
         if (command.deferredScopes !== undefined && command.deferredScopes.length > 0 && !guard.passed()) throw new ScopeCheckMissing(command.type);
         deps.trace?.('tx:command-log');
-        const outcome: StoredOutcome = { status: 'synced', result: result.value };
+        const { [transientResultKey]: transient, ...stored } = result.value;
+        const outcome: StoredOutcome = { status: 'synced', result: stored };
         await insertLogged(tx, envelope, outcome, command.redact, command.redactResult);
-        return { outcome, replayed: false };
+        return { outcome, replayed: false, ...(isRecord(transient) ? { transient } : {}) };
       }),
     );
   } catch (error) {
@@ -214,7 +221,7 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
 
 export async function processCommand(deps: PipelineDeps, logger: Logger, request: RequestInfo, index: number, raw: unknown): Promise<CommandResult> {
   const started = performance.now();
-  const { outcome, replayed, envelope } = await run(deps, request, raw);
+  const { outcome, replayed, envelope, transient } = await run(deps, request, raw);
   const commandId = envelope?.command_id ?? idOf(raw);
   if (outcome.status === 'rejected' && outcome.code === 'SCOPE_CHECK_MISSING') {
     logger.error(
@@ -235,7 +242,7 @@ export async function processCommand(deps: PipelineDeps, logger: Logger, request
     },
     'command',
   );
-  if (outcome.status === 'synced') return { index, command_id: commandId ?? '', status: 'synced', result: outcome.result };
+  if (outcome.status === 'synced') return { index, command_id: commandId ?? '', status: 'synced', result: transient ? { ...outcome.result, ...transient } : outcome.result };
   return {
     index,
     command_id: commandId,
