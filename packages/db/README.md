@@ -10,7 +10,7 @@ Migrations, the migration runner, lint and the Postgres test harness.
 
 Run its tests (Docker must be running): `pnpm --filter @gearlivo/db test`.
 
-Slice 2 (`0500` to `0550`, plus `0103`): `btree_gist`, the schemas `customers`, `rental`, `actions`, `finance`, `links`, `evidence` and `pgboss`, 18 tenant tables, the reservation and price-policy exclusion constraints, and `platform.pending_outbox_refs` for the worker. Not published to devices yet. See [`docs/explainers/slice-2-schema.md`](../../docs/explainers/slice-2-schema.md) and [`docs/explainers/worker.md`](../../docs/explainers/worker.md).
+Slice 2 (`0500` to `0609`, plus `0103`): `btree_gist`, the schemas `customers`, `rental`, `actions`, `finance`, `links`, `evidence` and `pgboss`, 18 tenant tables, the reservation and price-policy exclusion constraints, and `platform.pending_outbox_refs` for the worker. Not published to devices yet. See [`docs/explainers/slice-2-schema.md`](../../docs/explainers/slice-2-schema.md) and [`docs/explainers/worker.md`](../../docs/explainers/worker.md).
 
 Platform tables of the command pipeline (`0100` to `0102`): `platform.command_log` (primary key `(org_id, command_id)`, append-only, `payload` nullable for the retention job), `platform.outbox` (side effects written in the business transaction) and `platform.audit_log` (append-only, holds denied commands). All three have FORCE RLS and are not published to devices.
 

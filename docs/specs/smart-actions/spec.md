@@ -746,6 +746,7 @@ Rules from the template apply. Observation text is user content and is never use
 | SA-OQ-08 | Do owner and operations get a "whole team" scope on the mobile Actions tab? | No in P0: mobile is "My actions". The team view is on web and on each record. | |
 | SA-OQ-09 | Max length of the note | 500 characters | |
 | SA-OQ-10 | Should a technician be allowed to propose an INSPECT or REPAIR from a fault they find? | No in P0; they report through the owning flow and operations proposes. | |
+| SA-OQ-11 | Interim deviation (S2-T5, 2026-12-18): SA-013, SA-020 and SA-063 say the owning feature commands complete an action. Until `handover.acknowledge`, `return.scanIn` and `inspection.record` exist, slice 2 ships `action.complete` (online-only) so an action can reach `completed`. | It is restricted to owner and operations (Appendix A row), requires the typed outcome and stored evidence (SA-013), and when `effect` is given it must be a custody movement (handover, return) or asset event (inspection) of this organization on the action's target, else `EFFECT_REF_INVALID`. It is removed, with its permission key, when the three owning commands land and call the same completion rules. | Interim; not a change to SA-020 |
 
 ### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
 
@@ -783,6 +784,7 @@ The workspace-and-team Appendix A is the single source (WSP-019). This table is 
 | `action.block` | yes | yes | scoped: assigned to them | scoped: assigned to them | new |
 | `action.unblock` | yes | yes | scoped: assigned to them | scoped: assigned to them | new |
 | `action.amend` | yes | yes | no | no | new |
+| `action.complete` | yes | yes | no | no | interim deviation (S2-T5; SA-OQ-11), removed when `handover.acknowledge`, `return.scanIn` and `inspection.record` land |
 
 "Assigned to them" is evaluated at the time of the recorded event for offline commands; a note stays valid on the author's own event.
 

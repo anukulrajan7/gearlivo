@@ -427,7 +427,27 @@ describe('customers, actions, links and evidence rules', () => {
       db.withOrg(orgA, (q) => q.query(`INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, proposed_by) VALUES ($1, $2, 'proposed', 'operator', $3, $4)`, [orgA, type, asset, actor]));
     await expect(insert('TICKET', worldA.asset)).rejects.toThrow(/check constraint/);
     await expect(insert('INSPECT', null)).rejects.toThrow(/check constraint/);
-    for (const type of ['DELIVER', 'COLLECT', 'RETURN', 'INSPECT', 'REPAIR', 'REPLACE', 'EXTEND']) await insert(type, worldA.asset);
+    await insert('REPAIR', worldA.asset);
+  });
+
+  it('SA-015: every one of the seven types passes the type CHECK; the deferred lines rule is held back and the transaction rolls back', async () => {
+    const types = ['DELIVER', 'COLLECT', 'RETURN', 'INSPECT', 'REPAIR', 'REPLACE', 'EXTEND'];
+    const assets = await Promise.all(types.map(() => newUnit(db.admin, orgA, worldA.model)));
+    const client = await db.admin.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET CONSTRAINTS ALL DEFERRED');
+      for (const [i, type] of types.entries()) {
+        const { rowCount } = await client.query(
+          `INSERT INTO actions.smart_action (org_id, type, state, origin, rental_id, asset_id, proposed_by) VALUES ($1, $2, 'proposed', 'operator', $3, $4, $5)`,
+          [orgA, type, worldA.rental, assets[i], actor],
+        );
+        expect(rowCount, type).toBe(1);
+      }
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
   });
 
   it('SA-016: smart_action has no title, description, category, priority or custom field column', async () => {

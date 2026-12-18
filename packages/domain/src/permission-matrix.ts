@@ -182,6 +182,10 @@ const MATRIX = {
   'supportAccess.read': OWNER_ONLY,
   'serviceOrder.read': OWNER_OPS,
   'serviceOrder.confirm': OWNER_ONLY,
+
+  // --- smart-actions (S2-T5) ---
+  // Interim completion path in slice 2 (SA-013, SA-020): owner and operations only, until the owning feature commands land.
+  'action.complete': OWNER_OPS,
 } as const satisfies Record<string, Row>;
 
 export type PermissionKey = keyof typeof MATRIX;

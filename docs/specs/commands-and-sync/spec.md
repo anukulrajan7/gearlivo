@@ -490,6 +490,8 @@ Local-replica selectors and hooks (`selectAssetList`, `useRentals`, `home.tiles`
 
 Feature specs own each command's payload, permission and rules. A new command type must be added to this registry first (CMD-004).
 
+> **Note (2026-12-18, smart-actions S2-T5 review):** the `action.addObservation` row above lists `offline-capable` as the v1.x target. In v1 it is **online-only** (SA-073, SVC-062) and the code registers it that way; only `action.start` is offline-capable among the `action.*` commands. `action.complete` is an interim online-only command (SA-013, SA-020), removed when `handover.acknowledge`, `return.scanIn` and `inspection.record` complete actions themselves.
+
 **Resolutions** (naming conflicts settled while merging the Wave 2 to 4 requests):
 
 - `preference.optOut` replaces `notice.preference.optOut` (notifications, secure-links purpose `preference_opt_out`).
@@ -584,6 +586,8 @@ Rows from the initial registry come first, then shared codes, then codes added b
 | 409 | `ACTION_TARGET_INELIGIBLE` | Target not eligible for this action type or step | `rejected` | `sa.error.targetIneligible` | smart-actions |
 | 422 | `ASSIGNEE_INELIGIBLE` | Assignee cannot take this action | `rejected` with field error | `sa.error.assigneeIneligible` | smart-actions |
 | 409 | `OBSERVATION_EXISTS` | The event already has an observation | `rejected` | `sa.error.observationExists` | smart-actions |
+| 422 | `EFFECT_REF_INVALID` | The effect named on `action.complete` does not exist in this organization or does not point at the action's target | `rejected` | `sa.error.effectRefInvalid` | smart-actions |
+| 500 | `SCOPE_CHECK_MISSING` | A command declared a deferred scope and its handler never checked it; the transaction was rolled back (a server bug, never a user error) | `rejected`; not stored in `command_log`, so a retry after the fix runs again | `common.error.internal` | commands-and-sync |
 | 422 | `TERMS_TEMPLATE_MISSING` | No active terms template when rendering a contract | `rejected`; owner sees where to set it | `gp.error.termsMissing` | rental-golden-path |
 | 422 | `ACCESSORY_UNRESOLVED` | A required accessory is neither issued nor waived at `handover.complete` | `rejected`; list the accessories | `gp.error.accessoryUnresolved` | rental-golden-path |
 | 409 | `NO_REPLACEMENT_AVAILABLE` | No eligible replacement unit | `rejected` | `svc.error.noReplacement` | service-and-replacement |

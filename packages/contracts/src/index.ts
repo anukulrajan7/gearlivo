@@ -51,3 +51,24 @@ export {
 export type { ApprovalPolicyPoints, OrgCreateInput } from './workspace.ts';
 export { accountMeSchema, clientConfigSchema, invitePreviewSchema } from './account.ts';
 export type { AccountMe, ClientConfig, InvitePreview } from './account.ts';
+export {
+  actionAddObservationSchema,
+  actionTypeValues,
+  actionAssignSchema,
+  actionBlockSchema,
+  actionCancelSchema,
+  actionCompleteSchema,
+  actionProposeSchema,
+  actionStartSchema,
+  actionUnblockSchema,
+} from './action-commands.ts';
+export type {
+  ActionAddObservation,
+  ActionAssign,
+  ActionBlock,
+  ActionCancel,
+  ActionComplete,
+  ActionPropose,
+  ActionStart,
+  ActionUnblock,
+} from './action-commands.ts';
