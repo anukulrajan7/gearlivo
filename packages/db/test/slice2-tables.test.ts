@@ -6,6 +6,23 @@ import type { TestDatabase } from '../src/testing/index.ts';
 import { actor, appendOnlyTables, buildWorld, newLine, newSchemas, newUnit, seeds } from './slice2-support.ts';
 import type { World } from './slice2-support.ts';
 
+const publishedSlice2Tables = [
+  'actions.action_event',
+  'actions.action_note',
+  'actions.smart_action',
+  'actions.smart_action_line',
+  'customers.contact_event',
+  'customers.contact_version',
+  'customers.customer',
+  'customers.customer_address',
+  'customers.recipient',
+  'evidence.evidence_item',
+  'links.secure_link',
+  'rental.rental',
+  'rental.rental_line',
+  'rental.reservation',
+];
+
 const { orgA, orgB } = seedTwoOrgs();
 const fullUpdate = new Set([
   'customers.customer',
@@ -89,13 +106,19 @@ describe('slice 2 tables: RLS and grants', () => {
          FROM information_schema.role_table_grants WHERE table_schema = ANY ($1::text[])`,
       [[...newSchemas]],
     );
-    expect(rows.filter((r) => r.grantee === 'PUBLIC' || r.grantee === 'powersync_repl')).toEqual([]);
+    expect(rows.filter((r) => r.grantee === 'PUBLIC')).toEqual([]);
+    const replicationGrants = [...new Set(rows.filter((r) => r.grantee === 'powersync_repl').map((r) => r.table_name))].sort();
+    expect(replicationGrants).toEqual(publishedSlice2Tables);
+    expect(rows.filter((r) => r.grantee === 'powersync_repl' && r.privilege_type !== 'SELECT')).toEqual([]);
     expect(rows.filter((r) => r.grantee === 'app_user' && (r.privilege_type === 'DELETE' || r.privilege_type === 'TRUNCATE'))).toEqual([]);
   });
 
-  it('STD-DB-37: no slice 2 table is in a publication yet (sync streams come with S2-T12)', async () => {
-    const { rows } = await db.admin.query<{ n: string }>(`SELECT count(*)::text AS n FROM pg_publication_tables WHERE schemaname = ANY ($1::text[])`, [[...newSchemas]]);
-    expect(rows[0]?.n).toBe('0');
+  it('STD-DB-37: exactly the 14 tables the S2-T12 streams read are published, and finance, link secrets and verification codes are not', async () => {
+    const { rows } = await db.admin.query<{ name: string }>(
+      `SELECT schemaname || '.' || tablename AS name FROM pg_publication_tables WHERE schemaname = ANY ($1::text[]) ORDER BY 1`,
+      [[...newSchemas]],
+    );
+    expect(rows.map((r) => r.name)).toEqual(publishedSlice2Tables);
   });
 });
 

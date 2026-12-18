@@ -104,3 +104,226 @@ streams:
         FROM identity.approval_policy AS approval_policy
        WHERE org_id = auth.parameter('org_id')
          AND auth.parameter('role') = 'owner'
+
+  # S2-T12: customer, address, recipient and contact data for roles with customer.read in full (CUR-025, CUR-029, CUR-030). The verification code table is never published.
+  customers_staff:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, legal_name, legal_name_key, gstin, billing_address_lines, billing_city, billing_state, billing_pin, email_enabled, opted_out_notice_types, row_version, created_by, created_at, updated_at
+          FROM customers.customer
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, customer_id, label, lines, city, state, pin, retired_at, created_at
+          FROM customers.customer_address
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, customer_id, employee_id, delivery_address_id, status, email_enabled, opted_out_notice_types, row_version, created_by, created_at, updated_at
+          FROM customers.recipient
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, seq, owner_kind, owner_id, name, email, phone, verification_method, proposed_by, proposed_at
+          FROM customers.contact_version
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, seq, contact_version_id, kind, actor_id, occurred_at
+          FROM customers.contact_event
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+
+  # Warehouse sees only the name and delivery address of recipients on actions assigned to it (CUR-029): no mail address, phone, employee id, billing data or contact history columns.
+  # Technician has no customer stream at all (CUR-030).
+  customers_warehouse:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, delivery_address_id, status
+          FROM customers.recipient
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+           AND id IN (SELECT recipient_id FROM rental.rental_line WHERE org_id = auth.parameter('org_id') AND id IN (SELECT rental_line_id FROM actions.smart_action_line WHERE org_id = auth.parameter('org_id') AND removed_at IS NULL AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id())))
+      - |
+        SELECT id, org_id, owner_kind, owner_id, name
+          FROM customers.contact_version
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+           AND owner_kind = 'recipient'
+           AND owner_id IN (SELECT recipient_id FROM rental.rental_line WHERE org_id = auth.parameter('org_id') AND id IN (SELECT rental_line_id FROM actions.smart_action_line WHERE org_id = auth.parameter('org_id') AND removed_at IS NULL AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id())))
+      - |
+        SELECT id, org_id, label, lines, city, state, pin
+          FROM customers.customer_address
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+           AND id IN (SELECT delivery_address_id FROM customers.recipient WHERE org_id = auth.parameter('org_id') AND id IN (SELECT recipient_id FROM rental.rental_line WHERE org_id = auth.parameter('org_id') AND id IN (SELECT rental_line_id FROM actions.smart_action_line WHERE org_id = auth.parameter('org_id') AND removed_at IS NULL AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id()))))
+
+  # Rentals, lines and reservations in full for owner and operations. Ledger, charge and payment tables are never synced (RF-043). The price check column on the rental is not published.
+  rentals_staff:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, customer_id, status, rate_basis, start_on, end_on, row_version, created_by, created_at, updated_at
+          FROM rental.rental
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, rental_id, asset_id, recipient_id, status, start_on, end_on, policy_id, rate_basis, rate_paise, billable_periods, late_fee_bp, expected_deposit_paise, schedule_rule, anchor_on, period_count, dispatched_at, returned_at, created_at, updated_at
+          FROM rental.rental_line
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, rental_id, rental_line_id, asset_id, start_on, end_on, status, created_by, created_at, updated_at
+          FROM rental.reservation
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+
+  # Warehouse sees every rental of the org for handover and return, with no money and no price snapshot columns (rate, deposit, late fee, periods, policy).
+  rentals_warehouse:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, status, start_on, end_on, row_version, created_at, updated_at
+          FROM rental.rental
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+      - |
+        SELECT id, org_id, rental_id, asset_id, recipient_id, status, start_on, end_on, dispatched_at, returned_at, created_at, updated_at
+          FROM rental.rental_line
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+      - |
+        SELECT id, org_id, rental_id, rental_line_id, asset_id, start_on, end_on, status, created_by, created_at, updated_at
+          FROM rental.reservation
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+
+  # Smart actions, their lines, timeline events and notes for owner and operations (SA-051).
+  actions_staff:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, type, state, origin, rental_id, asset_id, assignee_id, due_at, blocked_reason, resume_state, cancel_reason, approval_reason, approved_by, policy_version, proposed_by, row_version, created_at, updated_at
+          FROM actions.smart_action
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, action_id, rental_id, rental_line_id, removed_at, created_at
+          FROM actions.smart_action_line
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, seq, action_id, kind, actor_type, actor_id, from_state, to_state, effect_ref, occurred_at, client_occurred_at
+          FROM actions.action_event
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, event_id, author_id, body, created_at
+          FROM actions.action_note
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+
+  # Warehouse: only actions assigned to the signed-in user (SA-050, SA-051). Event effect references are left out because they can carry amounts.
+  actions_warehouse:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, type, state, origin, rental_id, asset_id, assignee_id, due_at, blocked_reason, resume_state, cancel_reason, approval_reason, approved_by, policy_version, proposed_by, row_version, created_at, updated_at
+          FROM actions.smart_action
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+           AND assignee_id = auth.user_id()
+      - |
+        SELECT id, org_id, action_id, rental_id, rental_line_id, removed_at, created_at
+          FROM actions.smart_action_line
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+           AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id())
+      - |
+        SELECT id, org_id, seq, action_id, kind, actor_type, actor_id, from_state, to_state, occurred_at, client_occurred_at
+          FROM actions.action_event
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+           AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id())
+      - |
+        SELECT id, org_id, event_id, author_id, body, created_at
+          FROM actions.action_note
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+           AND event_id IN (SELECT id FROM actions.action_event WHERE org_id = auth.parameter('org_id') AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id()))
+
+  # Technician: only INSPECT actions assigned to the signed-in user, plus the asset and model rows those actions point at (SA-051).
+  actions_technician:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, type, state, origin, rental_id, asset_id, assignee_id, due_at, blocked_reason, resume_state, cancel_reason, approval_reason, approved_by, policy_version, proposed_by, row_version, created_at, updated_at
+          FROM actions.smart_action
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'technician'
+           AND assignee_id = auth.user_id()
+           AND type = 'INSPECT'
+      - |
+        SELECT id, org_id, action_id, rental_id, rental_line_id, removed_at, created_at
+          FROM actions.smart_action_line
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'technician'
+           AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id() AND type = 'INSPECT')
+      - |
+        SELECT id, org_id, seq, action_id, kind, actor_type, actor_id, from_state, to_state, occurred_at, client_occurred_at
+          FROM actions.action_event
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'technician'
+           AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id() AND type = 'INSPECT')
+      - |
+        SELECT id, org_id, event_id, author_id, body, created_at
+          FROM actions.action_note
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'technician'
+           AND event_id IN (SELECT id FROM actions.action_event WHERE org_id = auth.parameter('org_id') AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id() AND type = 'INSPECT'))
+      - |
+        SELECT id, org_id, model_id, business_id, public_code, serial, serial_key, asset_tag, asset_tag_key, state, state_before_lost, lost_note, retire_reason, condition_grade, grade_verified_at, grade_source, purchase_date, warranty_end, specs, extra_specs, row_version, created_at, updated_at
+          FROM catalog.asset_unit
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'technician'
+           AND id IN (SELECT asset_id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id() AND type = 'INSPECT')
+      - |
+        SELECT id, org_id, category, make, name, name_key, specs, extra_specs, required_accessories, archived_at, row_version, created_at, updated_at
+          FROM catalog.model
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'technician'
+           AND id IN (SELECT model_id FROM catalog.asset_unit WHERE org_id = auth.parameter('org_id') AND id IN (SELECT asset_id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id() AND type = 'INSPECT'))
+
+  # Evidence metadata only: the storage key, the declared sizes and the media checksums are not published, so no replica can build a download address (EVD).
+  evidence:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, kind, step, status, checklist_item, rental_id, rental_line_id, action_id, asset_id, content_type, size_bytes_stored, captured_at, captured_by, supersedes_id, supersede_reason, created_at, updated_at
+          FROM evidence.evidence_item
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
+      - |
+        SELECT id, org_id, kind, step, status, checklist_item, rental_id, rental_line_id, action_id, asset_id, content_type, size_bytes_stored, captured_at, captured_by, supersedes_id, supersede_reason, created_at, updated_at
+          FROM evidence.evidence_item
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'warehouse'
+           AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id())
+      - |
+        SELECT id, org_id, kind, step, status, checklist_item, rental_id, rental_line_id, action_id, asset_id, content_type, size_bytes_stored, captured_at, captured_by, supersedes_id, supersede_reason, created_at, updated_at
+          FROM evidence.evidence_item
+         WHERE org_id = auth.parameter('org_id')
+           AND auth.parameter('role') = 'technician'
+           AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id() AND type = 'INSPECT')
+
+  # Link list for owner and operations (link.read): purpose, expiry and revocation only. The secret columns, the resource key and the scope are not published.
+  links_staff:
+    auto_subscribe: true
+    queries:
+      - |
+        SELECT id, org_id, purpose, expires_at, revoked_at, revoke_reason, use_count, max_uses, created_at
+          FROM links.secure_link
+         WHERE org_id = auth.parameter('org_id')
+           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
