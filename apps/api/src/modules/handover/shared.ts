@@ -41,12 +41,15 @@ export interface ActiveScan {
   asset_id: string;
   method: string;
   scanned_at: Date;
+  client_created_at: Date | null;
+  /** GP-080, CMD-022: the scan's device time, or the server time when the scan carried none. Later records are compared with this, in the device's own time. */
+  effective_at: Date;
 }
 
 // GP-044, GP-078: a line is scanned while it has a scan that no removal closed. A re-scan of a scanned line adds nothing (see scan-out), so there is at most one.
 export async function activeScan(tx: Tx, orgId: string, lineId: string): Promise<ActiveScan | undefined> {
   const { rows } = await tx.query<ActiveScan>(
-    `SELECT s.id, s.asset_id, s.method, s.scanned_at FROM rental.handover_scan s
+    `SELECT s.id, s.asset_id, s.method, s.scanned_at, s.client_created_at, coalesce(s.client_created_at, s.scanned_at) AS effective_at FROM rental.handover_scan s
       WHERE s.org_id = $1 AND s.rental_line_id = $2
         AND NOT EXISTS (SELECT 1 FROM rental.handover_scan_removal r WHERE r.org_id = s.org_id AND r.scan_id = s.id)
       ORDER BY s.seq DESC LIMIT 1`,
@@ -57,6 +60,8 @@ export async function activeScan(tx: Tx, orgId: string, lineId: string): Promise
 
 // The one gate every staff handover command shares: the action is a DELIVER the actor may act on (a warehouse user only when it is assigned to them, GP-OQ-17;
 // requireScope is called inside, SA-050) and it is executing.
+// There is no handover.* assigned scope of its own: the gate borrows the action.start cell, which is assigned for a warehouse user (GP-OQ-17). Making the handover.* warehouse cells
+// assigned in Appendix A would replace the borrow (GP-OQ-29).
 export async function lockExecutingDeliver(context: BaseContext, actionId: string): Promise<Result<ActionRow, DomainError>> {
   const found = await lockActionInScope(context, 'action.start', actionId);
   if (!found.ok) return found;
@@ -68,8 +73,9 @@ export async function lockExecutingDeliver(context: BaseContext, actionId: strin
 // The outbox of a link grant: the link has no session, so its actor id is the link id (LNK-024).
 export function linkOutbox(tx: Tx, orgId: string, linkId: string, commandId: string): Outbox {
   return {
-    add: async (event) => {
-      await tx.query(`INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key) VALUES ($1, $2, $3, $4, $5::jsonb, $6)`, [
+    add: async (event, options) => {
+      const conflict = options?.onConflict === 'ignore' ? ' ON CONFLICT (org_id, topic, idempotency_key) DO NOTHING' : '';
+      const inserted = await tx.query(`INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key) VALUES ($1, $2, $3, $4, $5::jsonb, $6)${conflict}`, [
         orgId,
         commandId,
         linkId,
@@ -77,6 +83,7 @@ export function linkOutbox(tx: Tx, orgId: string, linkId: string, commandId: str
         JSON.stringify(event.payload),
         event.idempotencyKey,
       ]);
+      return (inserted.rowCount ?? 0) > 0;
     },
   };
 }

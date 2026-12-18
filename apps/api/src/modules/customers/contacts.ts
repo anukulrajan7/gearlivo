@@ -1,10 +1,9 @@
 import { ok } from '@gearlivo/domain';
 import type { ContactVersionStatus } from '@gearlivo/domain';
-import type { BaseContext } from '../../pipeline/define-command.ts';
 import { activeVersion, fail, loadVersions } from './shared.ts';
-import type { OwnerKind } from './shared.ts';
+import type { OwnerKind, ReadContext } from './shared.ts';
 
-export type ReadContext = Pick<BaseContext, 'tx' | 'actor' | 'clock'>;
+export type { ReadContext } from './shared.ts';
 
 export interface ResolvedContact {
   email: string;

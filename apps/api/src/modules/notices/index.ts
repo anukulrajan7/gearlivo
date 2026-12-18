@@ -1,4 +1,5 @@
 import { resolveContact } from '../customers/index.ts';
+import type { ReadContext } from '../customers/index.ts';
 import type { BaseContext } from '../../pipeline/define-command.ts';
 import type { Tx } from '../../pipeline/db.ts';
 
@@ -28,11 +29,14 @@ interface NoticeFacts {
   line_count: number;
 }
 
+// A link grant has no role, so the notice helper asks only for the org, the actor id, the command id and the outbox.
+export type NoticeContext = Pick<BaseContext, 'commandId' | 'outbox'> & ReadContext;
+
 export const noticeTopic = (type: NoticeType): string => `notice.${type}.email`;
 
 // GP-034: one transactional email per (rental, type) to the customer's verified billing contact. Facts only: ids and display values, never money or a token.
 // The outbox key is deterministic, so a repeat call for the same rental and type inserts nothing (outbox.add with onConflict 'ignore').
-export async function enqueueNotice(tx: Tx, context: BaseContext, notice: { type: NoticeType; rentalId: string; commandType: string }): Promise<NoticeOutcome> {
+export async function enqueueNotice(tx: Tx, context: NoticeContext, notice: { type: NoticeType; rentalId: string; commandType: string }): Promise<NoticeOutcome> {
   const { actor } = context;
   const { rows } = await tx.query<NoticeFacts>(
     `SELECT r.customer_id, r.start_on::text AS start_on, r.end_on::text AS end_on, c.email_enabled, c.opted_out_notice_types,
@@ -67,7 +71,7 @@ export function rentalRefInterim(rentalId: string): string {
   return `R-${rentalId.slice(0, 8).toUpperCase()}`;
 }
 
-async function skip(tx: Tx, context: BaseContext, notice: { type: NoticeType; rentalId: string; commandType: string }, reason: NoticeSkipReason): Promise<NoticeOutcome> {
+async function skip(tx: Tx, context: NoticeContext, notice: { type: NoticeType; rentalId: string; commandType: string }, reason: NoticeSkipReason): Promise<NoticeOutcome> {
   await tx.query(
     `INSERT INTO platform.audit_log (org_id, actor_id, action, command_id, command_type, reason, request_id, detail) VALUES ($1, $2, 'notice.skipped', $3, $7, $4, $6, $5::jsonb)`,
     [context.actor.orgId, context.actor.userId, context.commandId, reason, JSON.stringify({ rental_id: notice.rentalId, notice_type: notice.type }), context.commandId, notice.commandType],

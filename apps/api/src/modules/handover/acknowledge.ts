@@ -2,7 +2,8 @@ import { ok, transitionAsset } from '@gearlivo/domain';
 import type { Clock, Result } from '@gearlivo/domain';
 import type { Tx } from '../../pipeline/db.ts';
 import type { DomainError, Outbox } from '../../pipeline/define-command.ts';
-import { appendActionEvent, completeDeliver, lockActionRow } from '../actions/index.ts';
+import { appendActionEvent, completeDeliver, isUniqueViolation, lockActionRow } from '../actions/index.ts';
+import { enqueueNotice } from '../notices/index.ts';
 import { lockRental } from '../rentals/index.ts';
 import { activeScan, fail, loadActionLine } from './shared.ts';
 
@@ -77,11 +78,12 @@ interface Unresolved {
   accessories: string[];
 }
 
-// GP-012, GP-080: only answers and waivers recorded after the line's latest accepted scan count.
+// GP-012, GP-080, CMD-022: only answers and waivers recorded after the line's latest accepted scan count. An answer is placed by its device time (client_created_at) and the scan
+// by its own, so an offline answer that syncs late keeps its true order; a record with no device time is placed by the server time. A waiver is online-only (GP-OQ-10): server time.
 async function unresolvedAccessories(tx: Tx, orgId: string, lineId: string, required: readonly string[], since: Date): Promise<Unresolved> {
   if (required.length === 0) return { accessories: [] };
   const answers = await tx.query<{ item_name: string; answer: string }>(
-    `SELECT DISTINCT ON (item_name) item_name, answer FROM rental.handover_accessory WHERE org_id = $1 AND rental_line_id = $2 AND recorded_at > $3 ORDER BY item_name, seq DESC`,
+    `SELECT DISTINCT ON (item_name) item_name, answer FROM rental.handover_accessory WHERE org_id = $1 AND rental_line_id = $2 AND coalesce(client_created_at, recorded_at) > $3 ORDER BY item_name, seq DESC`,
     [orgId, lineId, since],
   );
   const waived = await tx.query<{ item_name: string }>('SELECT DISTINCT item_name FROM rental.handover_waiver WHERE org_id = $1 AND rental_line_id = $2 AND waived_at > $3', [orgId, lineId, since]);
@@ -90,13 +92,14 @@ async function unresolvedAccessories(tx: Tx, orgId: string, lineId: string, requ
   return { accessories: required.filter((name) => !packed.has(name) && !waivedNames.has(name)) };
 }
 
-// GP-013, GP-080: at least one stored photo or video for this line (or for the whole action) made after the line's latest accepted scan. A signature image is not handover evidence.
-async function hasHandoverEvidence(tx: Tx, orgId: string, actionId: string, lineId: string, since: Date): Promise<boolean> {
+// GP-013, GP-080, CMD-022: at least one stored photo or video of this line, captured after the line's latest accepted scan. The spec counts evidence per laptop (GP-068, GP-S12 "photos per laptop"),
+// so evidence of another line or of the whole action does not stand in for this one. captured_at is the device time of the capture and the scan is placed by its device time, so a photo
+// stored before a late scan arrives still counts. A signature image is not handover evidence.
+async function hasHandoverEvidence(tx: Tx, orgId: string, lineId: string, since: Date): Promise<boolean> {
   const { rows } = await tx.query(
     `SELECT 1 FROM evidence.evidence_item
-      WHERE org_id = $1 AND step = 'handover' AND status = 'stored' AND kind IN ('photo', 'video') AND created_at > $4
-        AND (rental_line_id = $3 OR (action_id = $2 AND rental_line_id IS NULL)) LIMIT 1`,
-    [orgId, actionId, lineId, since],
+      WHERE org_id = $1 AND step = 'handover' AND status = 'stored' AND kind IN ('photo', 'video') AND captured_at > $3 AND rental_line_id = $2 LIMIT 1`,
+    [orgId, lineId, since],
   );
   return rows.length > 0;
 }
@@ -121,6 +124,8 @@ export async function acknowledgeLine(env: AcknowledgeEnv, request: AcknowledgeR
 
   const rental = await lockRental(tx, orgId, line.rental_id);
   if (!rental) return fail('NOT_FOUND', 'rental');
+  const locked = await tx.query<{ status: string }>('SELECT status FROM rental.rental_line WHERE org_id = $1 AND id = $2 FOR UPDATE', [orgId, line.id]);
+  if (locked.rows[0]?.status !== 'reserved') return fail('INVALID_TRANSITION', `A ${locked.rows[0]?.status ?? 'missing'} line cannot be acknowledged`);
   if (rental.status !== 'reserved' && rental.status !== 'active') return fail('INVALID_TRANSITION', `A ${rental.status} rental takes no handover`);
 
   const scan = await activeScan(tx, orgId, line.id);
@@ -135,9 +140,9 @@ export async function acknowledgeLine(env: AcknowledgeEnv, request: AcknowledgeR
     if ((evidence.rowCount ?? 0) === 0) return fail('VALIDATION_FAILED', 'Invalid fields: signature_evidence_id');
   }
 
-  const unresolved = await unresolvedAccessories(tx, orgId, line.id, line.required_accessories.map((item) => item.name), scan.scanned_at);
+  const unresolved = await unresolvedAccessories(tx, orgId, line.id, line.required_accessories.map((item) => item.name), scan.effective_at);
   if (unresolved.accessories.length > 0) return fail('ACCESSORY_UNRESOLVED', `Unresolved: ${unresolved.accessories.join(', ')}`, { accessories: unresolved.accessories });
-  if (!(await hasHandoverEvidence(tx, orgId, action.id, line.id, scan.scanned_at))) return fail('EVIDENCE_MISSING', 'Missing: handover evidence');
+  if (!(await hasHandoverEvidence(tx, orgId, line.id, scan.effective_at))) return fail('EVIDENCE_MISSING', 'Missing: handover evidence');
 
   const unit = await tx.query<{ state: Parameters<typeof transitionAsset>[0] }>('SELECT state FROM catalog.asset_unit WHERE org_id = $1 AND id = $2 FOR UPDATE', [orgId, line.asset_id]);
   const unitState = unit.rows[0]?.state;
@@ -151,6 +156,7 @@ export async function acknowledgeLine(env: AcknowledgeEnv, request: AcknowledgeR
     [orgId, line.asset_id],
   );
   const from = custody.rows[0] ?? { to_custody_type: 'stock_location', to_custody_ref: null };
+  await tx.query('SAVEPOINT acknowledge_line');
   const movement = await tx.query<{ id: string }>(
     `INSERT INTO catalog.movement (org_id, asset_id, from_custody_type, from_custody_ref, to_custody_type, to_custody_ref, method, actor_id, command_id, occurred_at, client_created_at)
      VALUES ($1, $2, $3, $4, 'recipient', $5, $6, $7, $8, $9, $10) RETURNING id`,
@@ -164,32 +170,39 @@ export async function acknowledgeLine(env: AcknowledgeEnv, request: AcknowledgeR
 
   const terms = await tx.query<{ terms_version: string | null }>('SELECT terms_version FROM rental.rental WHERE org_id = $1 AND id = $2', [orgId, rental.id]);
   const termsVersion = terms.rows[0]?.terms_version ?? 'unpinned';
-  const inserted = await tx.query<AckRow>(
-    `INSERT INTO rental.handover_ack (org_id, action_id, rental_id, rental_line_id, asset_id, recipient_id, movement_id, method, signer_name, signature_evidence_id, typed_confirmed,
-                                      terms_version, terms_accepted, actor_type, actor_id, command_id, client_created_at, acknowledged_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-     RETURNING id, action_id, rental_id, asset_id, movement_id, method, signer_name, actor_id`,
-    [
-      orgId,
-      action.id,
-      rental.id,
-      line.id,
-      line.asset_id,
-      line.recipient_id,
-      movementId,
-      request.method,
-      request.signerName,
-      request.signatureEvidenceId ?? null,
-      request.typedConfirmed,
-      termsVersion,
-      firstAck,
-      env.actor.type,
-      env.actor.id,
-      env.commandId,
-      request.occurredAt ?? null,
-      now,
-    ],
-  );
+  let inserted;
+  try {
+      inserted = await tx.query<AckRow>(
+      `INSERT INTO rental.handover_ack (org_id, action_id, rental_id, rental_line_id, asset_id, recipient_id, movement_id, method, signer_name, signature_evidence_id, typed_confirmed,
+                                        terms_version, terms_accepted, actor_type, actor_id, command_id, client_created_at, acknowledged_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+       RETURNING id, action_id, rental_id, asset_id, movement_id, method, signer_name, actor_id`,
+      [
+        orgId,
+        action.id,
+        rental.id,
+        line.id,
+        line.asset_id,
+        line.recipient_id,
+        movementId,
+        request.method,
+        request.signerName,
+        request.signatureEvidenceId ?? null,
+        request.typedConfirmed,
+        termsVersion,
+        firstAck,
+        env.actor.type,
+        env.actor.id,
+        env.commandId,
+        request.occurredAt ?? null,
+        now,
+      ],
+    );
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    await tx.query('ROLLBACK TO SAVEPOINT acknowledge_line');
+    return (await existingAck(env, request)) ?? fail('INVALID_TRANSITION', 'This line is already acknowledged');
+  }
   const ack = inserted.rows[0];
   if (!ack) return fail('INTERNAL');
 
@@ -221,8 +234,12 @@ export async function acknowledgeLine(env: AcknowledgeEnv, request: AcknowledgeR
     if ((rendered.rowCount ?? 0) === 0) {
       await env.outbox.add({ topic: 'rental.contract.render', payload: { rentalId: rental.id, termsVersion }, idempotencyKey: `${env.commandId}:${rental.id}` });
     }
+    await enqueueNotice(
+      tx,
+      { tx, commandId: env.commandId, outbox: env.outbox, clock: env.clock, actor: { orgId, userId: env.actor.id } },
+      { type: 'handover_done', rentalId: rental.id, commandType: env.actor.type === 'link' ? 'handover.acknowledge' : 'handover.acknowledgeOnDevice' },
+    );
   }
-  // TODO(S2-T11): call enqueueNotice here for the handover receipt once the notices module exists on this branch.
 
   return ok(summary(ack, line.id, actionState, rental.status === 'reserved' ? 'active' : rental.status, false));
 }

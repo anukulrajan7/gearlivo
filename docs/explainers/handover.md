@@ -48,10 +48,10 @@ Acknowledgement, in one transaction (`acknowledge.ts`):
 1. **Screen / SDK:** n/a here. The client makes the `command_id`; one command per line (GP-073).
 2. **API gate:** `lockActionInScope` takes the DELIVER row `FOR UPDATE` after checking scope (a warehouse user must be the assignee).
 3. **Same facts?** If the line already has an acknowledgement from the same actor, signer and method, return it (GP-043). Different facts: `INVALID_TRANSITION`.
-4. **Checks:** action `executing`, line `reserved`, rental `reserved` or `active`, an active scan, first-ack terms, accessories resolved (`ACCESSORY_UNRESOLVED`), a stored photo made after the latest scan (`EVIDENCE_MISSING`).
+4. **Checks:** action `executing`, line `reserved`, rental `reserved` or `active`, an active scan, first-ack terms, accessories resolved (`ACCESSORY_UNRESOLVED`), a stored photo or video of the line captured after the latest scan (`EVIDENCE_MISSING`). "After" compares device times (CMD-022): the evidence `captured_at` against the scan's `client_created_at`, falling back to the server `scanned_at`; accessory answers use their own `client_created_at` the same way. Evidence is per line, not per action: GP-068 and GP-S12 count photos per laptop, and GP-OQ-13 only caps the batch size, so an action-level photo does not satisfy other lines.
 5. **Writes:** movement (`catalog.movement`), unit `available` to `out` (the CAT-018 `transitionAsset` rule, and the SQL trigger), reservation `active`, line `out` with `dispatched_at`, rental `active` on the first line, the `rental.handover_ack` row, an `effect_recorded` event.
 6. **Completion:** when no line of the action is still open, `completeDeliver` (smart-actions) moves the action to `completed` with `delivered_acknowledged` (B20).
-7. **Outbox:** on the first acknowledgement of a rental, `rental.contract.render` `{ rentalId, termsVersion }` if no contract exists; `action.state_changed` on completion. TODO(S2-T11): enqueue the recipient notice.
+7. **Outbox:** on the first acknowledgement of a rental, `rental.contract.render` `{ rentalId, termsVersion }` if no contract exists; `action.state_changed` on completion; and `notice.handover_done.email` through `enqueueNotice` (one per rental, deduped by the outbox key, so later lines add nothing).
 
 Link path: `links/routes.ts` runs the eight link checks, then `handover/link-acknowledge.ts` compares the payload line with the link scope (`FORBIDDEN` on any mismatch), finds the DELIVER that holds the line, and calls the same `acknowledgeLine`. The link id is the actor id.
 
@@ -66,7 +66,7 @@ Link path: `links/routes.ts` runs the eight link checks, then `handover/link-ack
 | `rental.handover_ack` | one acknowledgement per line (`UNIQUE (org_id, rental_line_id)`), signer, method, terms | `tenant_isolation` | yes |
 | `catalog.movement` | the custody chain (reused, from asset-catalog) | `tenant_isolation` | yes |
 
-A line counts as scanned while it has a scan with no removal. Records made before the line's latest scan do not count (GP-080); order uses `clock_timestamp()` columns written by the database.
+A line counts as scanned while it has a scan with no removal. Records made before the line's latest scan do not count (GP-080). The order is by device time when the record has one (`client_created_at`, evidence `captured_at`), else by the `clock_timestamp()` the database wrote. A second device that races to insert the same line's acknowledgement gets SQLSTATE 23505 on `UNIQUE (org_id, rental_line_id)`; the handler rolls back to its savepoint and answers as for any repeat (same facts: the original result; other facts: `INVALID_TRANSITION`), never a 500.
 
 ## 5. Known failure modes
 
@@ -74,8 +74,9 @@ A line counts as scanned while it has a scan with no removal. Records made befor
 |---|---|---|---|
 | 409 `SERIAL_MISMATCH` | The serial is not the line's reserved unit; detail names the expected business id | `commands/scan-out.ts`, `catalog.asset_unit.serial_key` | `request_id`, `org_id`, `command_id` |
 | 422 `ACCESSORY_UNRESOLVED` | A required accessory is missing, unanswered, or was answered before the latest scan | `rental.handover_accessory`, `rental.handover_waiver` | same |
-| 422 `EVIDENCE_MISSING` | No stored photo for the line made after its latest scan (a signature image does not count) | `evidence.evidence_item` (step `handover`) | same |
+| 422 `EVIDENCE_MISSING` | No stored photo or video of this line captured (device time) after the scan's device time; a signature image or another line's photo does not count | `evidence.evidence_item` (step `handover`) | same |
 | 409 `INVALID_TRANSITION` on acknowledge | No active scan, action not `executing`, unit not `available`, or the line is acknowledged with other facts | `rental.handover_scan`, `rental.handover_ack` | same |
+| 409 `INVALID_TRANSITION` / 422 `VALIDATION_FAILED` / 403 `FORBIDDEN` on a late-arriving acknowledgement (CMD-022) | The command was made offline and synced after the action was cancelled, the unit retired, or the action reassigned (or `occurred_at` is more than 7 days off server time). Nothing moves; reassignment writes a `scope_denied` audit row | `actions.smart_action`, `catalog.asset_unit.state`, `platform.audit_log` | `command_id`, `actor_id` |
 | 403 `FORBIDDEN` for a warehouse user | The action is not assigned to them (GP-OQ-17), or they tried to waive | `actions.smart_action.assignee_id`, `platform.audit_log` | `actor_id` |
 | 403 `FORBIDDEN` on the link | The payload line is not the line the link was issued for | `links.secure_link.scope` | `link_ref` |
 | 404 on the link after success | The single use was spent (neutral answer by design) | `links.secure_link.use_count` | `link_ref` |

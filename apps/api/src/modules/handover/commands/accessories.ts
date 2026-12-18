@@ -29,7 +29,7 @@ export const handoverRecordAccessories = defineCommand({
       return fail('VALIDATION_FAILED', 'Invalid fields: items (must answer each required accessory once)');
     }
     for (const item of input.items) {
-      await tx.query(`INSERT INTO rental.handover_accessory (org_id, action_id, rental_line_id, item_name, answer, actor_id, command_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
+      await tx.query(`INSERT INTO rental.handover_accessory (org_id, action_id, rental_line_id, item_name, answer, actor_id, command_id, client_created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [
         actor.orgId,
         input.action_id,
         line.id,
@@ -37,6 +37,7 @@ export const handoverRecordAccessories = defineCommand({
         item.answer,
         actor.userId,
         context.commandId,
+        input.occurred_at ?? null,
       ]);
     }
     return ok({ rental_line_id: line.id, recorded: input.items.length, missing: input.items.filter((item) => item.answer === 'missing').map((item) => item.name) });

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandRegistry } from '@gearlivo/contracts';
-import { codeOf, createHandoverHarness, orgA, orgB, roleTokens, str, synced, userWarehouse2 } from './support/handover-harness.ts';
-import type { HandoverHarness, HandoverWorld } from './support/handover-harness.ts';
+import { codeOf, createHandoverHarness, orgA, orgB, roleTokens, str, synced, userA, userWarehouse, userWarehouse2 } from './support/handover-harness.ts';
+import type { HandoverHarness, HandoverWorld, Outcome } from './support/handover-harness.ts';
 import type { RateLimiter } from '../src/pipeline/rate-limit.ts';
 
 let h: HandoverHarness;
@@ -520,5 +520,170 @@ describe('STD-TEST-12 / GP-019: custody and handover records are insert-only', (
       const rows = await h.db.withOrg(orgB, (q) => q.query(`SELECT 1 FROM ${table}`));
       expect(rows.rows, table).toHaveLength(0);
     }
+  });
+});
+
+const hoursAgo = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString();
+
+describe('GP-034: the handover receipt notice', () => {
+  it('GP-034: the first acknowledgement of a rental queues exactly one notice.handover_done.email; later lines of it add nothing', async () => {
+    const w = await h.world({ lines: 2 });
+    const [version] = await h.sql(
+      `INSERT INTO customers.contact_version (org_id, owner_kind, owner_id, name, email, verification_method, proposed_by, command_id) VALUES ($1, 'customer', $2, 'Meera Rao', 'billing@acme.test', 'code', $3, $4) RETURNING id`,
+      [w.org, w.customer, userA, randomUUID()],
+    );
+    await h.sql(`INSERT INTO customers.contact_event (org_id, contact_version_id, kind) VALUES ($1, $2, 'proposed'), ($1, $2, 'verified')`, [w.org, version?.['id']]);
+    await h.ready(w, 0);
+    await h.ready(w, 1);
+    const ref = `R-${w.rental.slice(0, 8).toUpperCase()}`;
+    const rows = () => h.sql(`SELECT payload FROM platform.outbox WHERE topic = 'notice.handover_done.email' AND payload->>'rentalRefInterim' = $1`, [ref]);
+    synced(await ack(w, 0));
+    expect(await rows()).toHaveLength(1);
+    synced(await ack(w, 1, { accept_terms: undefined }));
+    const after = await rows();
+    expect(after).toHaveLength(1);
+    expect(after[0]?.['payload']).toMatchObject({ to: 'billing@acme.test', customerName: 'Meera Rao', lineCount: 2 });
+  });
+});
+
+describe('GP-080 / GP-014 / CMD-022: records are ordered by device time, not arrival time', () => {
+  it('CMD-022: a photo stored before a late scan arrives still counts when the scan happened earlier on the device', async () => {
+    const w = await h.world();
+    await h.evidence(w, 0);
+    synced(await h.send('handover.scanOut', { action_id: w.action, rental_line_id: w.lines[0], serial: w.serials[0], method: 'scan', occurred_at: hoursAgo(1) }, { token: 'wh-a' }));
+    expect(codeOf(await ack(w, 0))).toBe('synced');
+  });
+
+  it('CMD-022: a photo captured on the device before the scan is EVIDENCE_MISSING even though it was stored after the scan arrived', async () => {
+    const w = await h.world();
+    synced(await h.send('handover.scanOut', { action_id: w.action, rental_line_id: w.lines[0], serial: w.serials[0], method: 'scan', occurred_at: hoursAgo(1) }, { token: 'wh-a' }));
+    await h.evidence(w, 0, 'photo', new Date(Date.now() - 2 * 3_600_000));
+    expect(codeOf(await ack(w, 0))).toBe('EVIDENCE_MISSING');
+    expect(await h.count('rental.handover_ack', 'rental_id = $1', [w.rental])).toBe(0);
+  });
+
+  it('CMD-022: an accessory answer made on the device before the scan does not count; one made after it does', async () => {
+    const w = await h.world({ accessories: ['charger'] });
+    synced(await h.send('handover.scanOut', { action_id: w.action, rental_line_id: w.lines[0], serial: w.serials[0], method: 'scan', occurred_at: hoursAgo(1) }, { token: 'wh-a' }));
+    await h.evidence(w, 0);
+    const answer = (occurredAt: string) =>
+      h.send('handover.recordAccessories', { action_id: w.action, rental_line_id: w.lines[0], items: [{ name: 'charger', answer: 'packed' }], occurred_at: occurredAt }, { token: 'wh-a' });
+    synced(await answer(hoursAgo(2)));
+    expect(codeOf(await ack(w, 0))).toBe('ACCESSORY_UNRESOLVED');
+    synced(await answer(hoursAgo(0.5)));
+    expect(codeOf(await ack(w, 0))).toBe('synced');
+  });
+
+  it('GP-013: a photo of another line does not satisfy this line', async () => {
+    const w = await h.world({ lines: 2 });
+    synced(await h.scan(w, 0));
+    await h.evidence(w, 1);
+    expect(codeOf(await ack(w, 0))).toBe('EVIDENCE_MISSING');
+  });
+});
+
+describe('CMD-022: an offline acknowledgement that arrives late', () => {
+  it('CMD-022: an occurred_at more than 7 days from server time is VALIDATION_FAILED and writes nothing', async () => {
+    const w = await h.world();
+    await h.ready(w, 0);
+    expect(codeOf(await ack(w, 0, { occurred_at: hoursAgo(24 * 8) }))).toBe('VALIDATION_FAILED');
+    expect(await movementsOf(w, 'signature')).toBe(0);
+  });
+
+  it('CMD-022: an acknowledgement for a cancelled action is INVALID_TRANSITION and moves nothing', async () => {
+    const w = await h.world();
+    await h.ready(w, 0);
+    await h.sql(`UPDATE actions.smart_action SET state = 'cancelled', cancel_reason = 'withdrawn' WHERE id = $1`, [w.action]);
+    expect(codeOf(await ack(w, 0))).toBe('INVALID_TRANSITION');
+    expect(await movementsOf(w, 'signature')).toBe(0);
+    expect(await h.count('rental.handover_ack', 'rental_id = $1', [w.rental])).toBe(0);
+  });
+
+  it('CMD-022: an acknowledgement after the unit was retired is INVALID_TRANSITION and writes no movement', async () => {
+    const w = await h.world();
+    await h.ready(w, 0);
+    await h.sql(`UPDATE catalog.asset_unit SET state = 'retired', retire_reason = 'sold' WHERE id = $1`, [w.assets[0]]);
+    expect(codeOf(await ack(w, 0))).toBe('INVALID_TRANSITION');
+    expect(await movementsOf(w, 'signature')).toBe(0);
+    const [unit] = await h.sql('SELECT state FROM catalog.asset_unit WHERE id = $1', [w.assets[0]]);
+    expect(unit?.['state']).toBe('retired');
+  });
+
+  it('CMD-022: an acknowledgement after the action was reassigned is FORBIDDEN with a scope_denied audit row and moves nothing', async () => {
+    const w = await h.world();
+    await h.ready(w, 0);
+    await h.sql('UPDATE actions.smart_action SET assignee_id = $2 WHERE id = $1', [w.action, userWarehouse2]);
+    const before = await h.count('platform.audit_log', `action = 'command.denied' AND command_type = 'handover.acknowledgeOnDevice' AND reason = 'scope_denied'`);
+    expect(codeOf(await ack(w, 0))).toBe('FORBIDDEN');
+    expect(await h.count('platform.audit_log', `action = 'command.denied' AND command_type = 'handover.acknowledgeOnDevice' AND reason = 'scope_denied'`)).toBe(before + 1);
+    expect(await movementsOf(w, 'signature')).toBe(0);
+  });
+
+  it('GP-043, CMD-022: the link acknowledges first; a device command for the same line is INVALID_TRANSITION (a different actor is different facts) and the line keeps one movement', async () => {
+    const w = await h.world();
+    await h.ready(w, 0);
+    const link = await h.insertLink(w, 0);
+    expect((await h.submitLink(link.token, { rental_line_id: w.lines[0], signer_name: 'Priya Sharma', accept_terms: true })).status).toBe(200);
+    expect(codeOf(await ack(w, 0))).toBe('INVALID_TRANSITION');
+    expect(await h.count('catalog.movement', 'asset_id = $1 AND method IN ($2, $3)', [w.assets[0], 'signature', 'link_ack'])).toBe(1);
+  });
+
+  it('GP-043: the same device actor again with a new command id gets the original result, with one movement', async () => {
+    const w = await h.world();
+    await h.ready(w, 0);
+    const first = synced(await ack(w, 0));
+    const again = synced(await ack(w, 0));
+    expect(again).toMatchObject({ acknowledgement_id: first['acknowledgement_id'], movement_id: first['movement_id'], already_acknowledged: true });
+    expect(await movementsOf(w, 'signature')).toBe(1);
+  });
+});
+
+describe('GP-043: a second writer racing on one line (SQLSTATE 23505)', () => {
+  // The action row lock normally serializes two writers. To reach the unique constraint, a second writer is held at the unit lock (after the replay lookup found nothing),
+  // inserts its acknowledgement with foreign-key triggers off, and commits; the first writer then hits SQLSTATE 23505 on its own insert.
+  async function raceWith(w: HandoverWorld, actor: string, signer: string): Promise<Outcome> {
+    const rows = await h.sql('SELECT recipient_id FROM rental.rental_line WHERE id = $1', [w.lines[0]]);
+    const client = await h.db.admin.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL session_replication_role = replica');
+      await client.query('SELECT 1 FROM catalog.asset_unit WHERE id = $1 FOR UPDATE', [w.assets[0]]);
+      const pending = ack(w, 0, { signer_name: signer });
+      for (let waited = 0; waited < 50; waited += 1) {
+        const blocked = await h.sql(`SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+        if (blocked.length > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      const movement = await client.query<{ id: string }>(
+        `INSERT INTO catalog.movement (org_id, asset_id, from_custody_type, to_custody_type, to_custody_ref, method, actor_id, command_id) VALUES ($1, $2, 'stock_location', 'recipient', $3, 'signature', $4, gen_random_uuid()) RETURNING id`,
+        [w.org, w.assets[0], rows[0]?.['recipient_id'], actor],
+      );
+      await client.query(
+        `INSERT INTO rental.handover_ack (org_id, action_id, rental_id, rental_line_id, asset_id, recipient_id, movement_id, method, signer_name, typed_confirmed, terms_version, actor_type, actor_id, command_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'signature', $8, true, 'platform-terms-test', 'user', $9, gen_random_uuid())`,
+        [w.org, w.action, w.rental, w.lines[0], w.assets[0], rows[0]?.['recipient_id'], movement.rows[0]?.id, signer, actor],
+      );
+      await client.query('COMMIT');
+      return await pending;
+    } finally {
+      client.release();
+    }
+  }
+
+  it('GP-043: the loser of a race with other facts is INVALID_TRANSITION, not a 500, and leaves one movement', async () => {
+    const w = await h.world();
+    await h.ready(w, 0);
+    const outcome = await raceWith(w, userA, 'Someone Else');
+    expect(codeOf(outcome)).toBe('INVALID_TRANSITION');
+    expect(await movementsOf(w, 'signature')).toBe(1);
+    expect(await h.count('rental.handover_ack', 'rental_line_id = $1', [w.lines[0]])).toBe(1);
+  });
+
+  it('GP-043: the loser of a race with the same actor, signer and method gets the winner\'s result', async () => {
+    const w = await h.world();
+    await h.ready(w, 0);
+    const outcome = await raceWith(w, userWarehouse, 'Priya Sharma');
+    expect(synced(outcome)).toMatchObject({ already_acknowledged: true });
+    expect(await movementsOf(w, 'signature')).toBe(1);
   });
 });

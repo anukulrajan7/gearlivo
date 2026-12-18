@@ -77,7 +77,7 @@ export interface HandoverHarness {
   count(table: string, where?: string, values?: unknown[]): Promise<number>;
   world(options?: WorldOptions): Promise<HandoverWorld>;
   scan(world: HandoverWorld, index: number, token?: string): Promise<Outcome>;
-  evidence(world: HandoverWorld, index: number, kind?: 'photo' | 'signature'): Promise<string>;
+  evidence(world: HandoverWorld, index: number, kind?: 'photo' | 'signature', capturedAt?: Date): Promise<string>;
   ready(world: HandoverWorld, index: number): Promise<string>;
   ackPayload(world: HandoverWorld, index: number, extra?: Record<string, unknown>): Record<string, unknown>;
   insertLink(world: HandoverWorld, index: number): Promise<{ token: string; linkId: string }>;
@@ -234,14 +234,14 @@ export async function createHandoverHarness(options: HandoverHarnessOptions = {}
   const scan = (w: HandoverWorld, index: number, token = 'wh-a'): Promise<Outcome> =>
     send('handover.scanOut', { action_id: w.action, rental_line_id: w.lines[index], serial: w.serials[index], method: 'scan' }, { token });
 
-  async function evidence(w: HandoverWorld, index: number, kind: 'photo' | 'signature' = 'photo'): Promise<string> {
+  async function evidence(w: HandoverWorld, index: number, kind: 'photo' | 'signature' = 'photo', capturedAt: Date = new Date()): Promise<string> {
     const id = randomUUID();
     const hash = Buffer.alloc(32, 7);
     await sql(
       `INSERT INTO evidence.evidence_item (org_id, id, kind, step, status, rental_id, rental_line_id, action_id, storage_key, content_type, size_bytes_declared, sha256_declared, size_bytes_stored, sha256_computed,
           captured_at, captured_by, upload_expires_at, command_id)
-       VALUES ($1, $2, $3, 'handover', 'stored', $4, $5, $6, $7, 'image/jpeg', 10, $8, 10, $8, now(), $9, now(), gen_random_uuid())`,
-      [w.org, id, kind, w.rental, w.lines[index], w.action, `org/${w.org}/evidence/${id}/p.jpg`, hash, userA],
+       VALUES ($1, $2, $3, 'handover', 'stored', $4, $5, $6, $7, 'image/jpeg', 10, $8, 10, $8, $10, $9, now(), gen_random_uuid())`,
+      [w.org, id, kind, w.rental, w.lines[index], w.action, `org/${w.org}/evidence/${id}/p.jpg`, hash, userA, capturedAt],
     );
     return id;
   }

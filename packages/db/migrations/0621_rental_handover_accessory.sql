@@ -2,6 +2,7 @@
 -- requirements: GP-012, GP-072, GP-080, GP-OQ-10, STD-DB-20
 -- The accessory answers of a handover and the waivers of a required accessory, insert-only. An answer is "packed" or "missing" per required item of the unit's model
 -- (catalog.model.required_accessories). The latest answer per line and item counts, and only when it was recorded after the line's latest accepted scan (GP-080).
+-- Both sides of that comparison use the device time when there is one (client_created_at, else the server time), so an answer or scan that syncs late keeps its true order (CMD-022).
 -- A waiver names the item and carries a reason of 10 to 200 characters; operations waive online only (GP-OQ-10). Both tables name the action, so a line's history reads as one list.
 
 CREATE TABLE rental.handover_accessory (
@@ -14,6 +15,7 @@ CREATE TABLE rental.handover_accessory (
   answer text NOT NULL CHECK (answer IN ('packed', 'missing')),
   actor_id uuid NOT NULL,
   command_id uuid NOT NULL,
+  client_created_at timestamptz,
   recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (org_id, id),
   UNIQUE (org_id, command_id, item_name),

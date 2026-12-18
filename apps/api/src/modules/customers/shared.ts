@@ -52,7 +52,10 @@ export interface VersionRow {
 type RawVersion = Omit<VersionRow, 'status'>;
 
 // Newest first. The status comes from the appended events (CUR-013), never from a column.
-export async function loadVersions(context: Pick<BaseContext, 'tx' | 'actor' | 'clock'>, kind: OwnerKind, ownerId: string): Promise<VersionRow[]> {
+// A read that needs only the org and the actor id, so a secure-link grant (which has no role) can run it too.
+export type ReadContext = Pick<BaseContext, 'tx' | 'clock'> & { actor: Pick<BaseContext['actor'], 'orgId' | 'userId'> & Partial<Pick<BaseContext['actor'], 'role'>> };
+
+export async function loadVersions(context: ReadContext, kind: OwnerKind, ownerId: string): Promise<VersionRow[]> {
   const { rows } = await context.tx.query<RawVersion>(
     `SELECT v.id, v.name, v.email, v.phone, v.verification_method, v.proposed_by, v.proposed_at,
             coalesce(array_agg(e.kind ORDER BY e.seq) FILTER (WHERE e.kind IS NOT NULL), '{}') AS kinds
