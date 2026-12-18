@@ -10,6 +10,7 @@ import { createActionCommands } from './modules/actions/index.ts';
 import { createFinanceCommands } from './modules/finance/index.ts';
 import { createEvidenceCommands, createS3Storage, prepareBucket } from './modules/evidence/index.ts';
 import type { S3Config } from './modules/evidence/index.ts';
+import { createCustomerCommands } from './modules/customers/index.ts';
 import { createCaptureEmail, createMailpitEmail, parseAuthConfig } from './modules/identity/auth/index.ts';
 import { createPostgresMemberships } from './modules/identity/auth/adapters/postgres-memberships.ts';
 import { createUnlimitedLimits, newInviteToken } from './modules/workspace/index.ts';
@@ -18,7 +19,7 @@ const env = parseEnv(process.env);
 const authConfig = parseAuthConfig(process.env);
 const logger = createLogger({ level: env.LOG_LEVEL });
 
-const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+const pool = new pg.Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000 });
 const valkey = new Valkey(env.VALKEY_URL);
 pool.on('error', (error) => {
   logger.error({ error }, 'idle postgres client error');
@@ -54,6 +55,8 @@ const server = buildServerApp({
     ...createActionCommands(),
     ...createFinanceCommands(),
     ...(evidenceStorage ? createEvidenceCommands(evidenceStorage) : []),
+    // --- customers (S2-T1) ---
+    ...createCustomerCommands({ pool, random: { bytes: (length) => randomBytes(length) } }),
   ],
   ...(evidenceStorage ? { evidenceStorage } : {}),
   memberships: createPostgresMemberships(pool),

@@ -19,6 +19,7 @@ export type PipelineStep =
   | 'tx:outbox'
   | 'tx:command-log'
   | 'tx:rollback'
+  | 'tx:on-rejected'
   | 'tx:rejection-log'
   | 'audit-denied'
   | 'respond';

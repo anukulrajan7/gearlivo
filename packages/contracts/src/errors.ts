@@ -48,6 +48,10 @@ const entries = [
   { code: 'MEDIA_LIMIT_EXCEEDED', status: 413, title: 'Media limit exceeded', copyKey: 'cmd.error.mediaLimitExceeded', retryable: false },
   { code: 'UPLOAD_INCOMPLETE', status: 422, title: 'Upload incomplete', copyKey: 'cmd.error.uploadIncomplete', retryable: true },
   { code: 'UPLOAD_EXPIRED', status: 410, title: 'Upload expired', copyKey: 'cmd.error.uploadExpired', retryable: false },
+  // --- customers (S2-T1) ---
+  { code: 'CONTACT_UNVERIFIED', status: 409, title: 'Contact not verified', copyKey: 'cur.error.contactUnverified', retryable: false },
+  { code: 'RECIPIENT_HOLDS_DEVICES', status: 409, title: 'Recipient holds devices', copyKey: 'cur.error.recipientHoldsDevices', retryable: false },
+  { code: 'RECIPIENT_INACTIVE', status: 409, title: 'Recipient inactive', copyKey: 'cur.error.recipientInactive', retryable: false },
   { code: 'INTERNAL', status: 500, title: 'Internal error', copyKey: 'common.error.internal', retryable: true },
   // --- rental-finance (S2-T2) ---
   { code: 'POLICY_WINDOW_OVERLAP', status: 409, title: 'Price window overlaps', copyKey: 'rf.error.policyOverlap', retryable: false },

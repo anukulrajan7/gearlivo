@@ -87,3 +87,25 @@ export {
 export type { PricePolicyCreate, PricePolicySupersede, PriceSnapshotJson, PricingPreview } from './finance-commands.ts';
 export { evidenceCompleteUploadSchema, evidenceCreateUploadSchema, evidenceDownloadSchema, evidenceLimits, evidenceSteps, photoContentTypes } from './evidence.ts';
 export type { EvidenceCompleteUpload, EvidenceCreateUpload } from './evidence.ts';
+export {
+  contactChangeProposeSchema,
+  contactResendVerificationSchema,
+  contactVerifySchema,
+  customerCreateSchema,
+  customerUpdateSchema,
+  optOutNoticeTypes,
+  ownerKinds,
+  recipientCreateSchema,
+  recipientDeactivateSchema,
+  recipientUpdateSchema,
+} from './customer-commands.ts';
+export type {
+  ContactChangePropose,
+  ContactResendVerification,
+  ContactVerify,
+  CustomerCreate,
+  CustomerUpdate,
+  RecipientCreate,
+  RecipientDeactivate,
+  RecipientUpdate,
+} from './customer-commands.ts';

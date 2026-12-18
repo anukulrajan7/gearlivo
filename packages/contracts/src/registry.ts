@@ -40,6 +40,15 @@ export const commandTypes = [
   'evidence.createUpload',
   'evidence.completeUpload',
   'evidence.download',
+  // --- customers (S2-T1) ---
+  'customer.create',
+  'customer.update',
+  'recipient.create',
+  'recipient.update',
+  'recipient.deactivate',
+  'contact.change.propose',
+  'contact.verify',
+  'contact.resendVerification',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -88,6 +97,15 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'evidence.createUpload': 'online-only',
   'evidence.completeUpload': 'online-only',
   'evidence.download': 'read',
+  // --- customers (S2-T1) ---
+  'customer.create': 'online-only',
+  'customer.update': 'online-only',
+  'recipient.create': 'online-only',
+  'recipient.update': 'online-only',
+  'recipient.deactivate': 'online-only',
+  'contact.change.propose': 'online-only',
+  'contact.verify': 'online-only',
+  'contact.resendVerification': 'online-only',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;
