@@ -14,12 +14,14 @@ Needs Docker running and Chromium (`pnpm --filter @gearlivo/e2e-web-tests exec p
 
 Playwright's `webServer` starts two things and stops them at the end.
 
-1. `src/run-stack.ts`: `docker compose` project `gearlivo-e2e` from `infra/docker-compose.yml` (own volume, never your dev data) with Postgres, Valkey and Mailpit; migrations as the superuser, the way `packages/db` does; role passwords; the PowerSync storage database; then the API from source (`apps/api`, `tsx`) with `MAIL_SINK=mailpit`, `WEB_ORIGINS=http://localhost:5173` and an invite link base on the web app; then PowerSync. It answers on port 3999 when all of that is ready. On stop it removes what it started (`E2E_KEEP_STACK=1` keeps it). A stack or API that is already up is reused.
+1. `src/run-stack.ts`: `docker compose` project `gearlivo-e2e` from `infra/docker-compose.yml` (own volume, never your dev data) with Postgres, Valkey and Mailpit; migrations as the superuser, the way `packages/db` does; role passwords; the PowerSync storage database; then RustFS, the API from source (`apps/api`, `tsx`) with `MAIL_SINK=mailpit`, `WEB_ORIGINS=http://localhost:5173` and an invite link base on the web app; then PowerSync. It answers on port 3999 when all of that is ready. On stop it removes what it started (`E2E_KEEP_STACK=1` keeps it). A stack or API that is already up is reused.
 2. `pnpm --filter @gearlivo/web dev` on `http://localhost:5173` (`localhost`, because the session cookie is SameSite=Strict). A dev server that is already up is reused.
 
 `src/warm-up.ts` loads the sign-in page once, so Vite's first dependency pre-bundle cannot reload a page in the middle of a test.
 
-Ports used: 3000 (API), 5173 (web), 3999 (ready), 15432, 16379, 18025, 11025, 18080. Stop a dev stack on those ports first. The e2e passwords in `src/config.ts` belong to the throwaway stack only.
+Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 18025, 11025, 18080, 19000 (RustFS). Stop a dev stack on those ports first. The e2e passwords in `src/config.ts` belong to the throwaway stack only.
+
+- Counter flows (S2-T18): `specs/gp-s12-s14-s09-counter.e2e.ts` seeds a reserved rental and an executing DELIVER with `seedCounterRental` (superuser SQL in `src/database.ts`), then walks handover, return, inspection and mark ready. The photo needs RustFS and the worker, which the stack starts (`startWorker` in `src/stack.ts`).
 
 ## Files
 
