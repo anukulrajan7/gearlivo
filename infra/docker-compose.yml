@@ -98,6 +98,16 @@ services:
       S3_BUCKET: ${S3_BUCKET:-gearlivo-evidence}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
+      CONTRACT_RENDER_TIMEOUT_MS: ${CONTRACT_RENDER_TIMEOUT_MS:-30000}
+      # Docker's default seccomp profile stops Chromium's own sandbox (spikes/pdf-shaping/RESULT.md); the container is hardened instead.
+      CHROMIUM_SANDBOX: 'false'
+    read_only: true
+    shm_size: 256m
+    tmpfs:
+      - /tmp:size=128m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 768m
     ports:
       - '127.0.0.1:13100:3100'
 

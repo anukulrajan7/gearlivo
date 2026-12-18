@@ -3,6 +3,10 @@ import { PgBoss } from 'pg-boss';
 import { evidenceVerifyQueue, sweepExpiredUploads, uploadCompletedTopic, verifyEvidence } from './evidence/verify.ts';
 import type { EvidenceRef } from './evidence/verify.ts';
 import type { EvidenceStorage } from './evidence/storage.ts';
+import type { PdfRenderer } from './contract/chromium.ts';
+import { contractJobKey, contractRenderQueue, contractRenderTopic, renderContract } from './contract/render.ts';
+import type { ContractStorage } from './contract/storage.ts';
+import type { ContractRef } from './contract/types.ts';
 import { createHealthServer } from './health.ts';
 import type { Logger } from './logger.ts';
 import { listPendingOutbox, outboxRelayQueue, outboxRelayQueueOptions, relayJobKey, relayOutboxRow } from './outbox-relay.ts';
@@ -27,6 +31,8 @@ export interface WorkerOptions {
   /** Object storage for evidence (S2-T4). Absent: the evidence queue, the topic and the expiry sweep are off. */
   evidenceStorage?: EvidenceStorage;
   evidenceSweepSeconds?: number;
+  /** Contract PDFs (S2-T10). Absent: the contract-render queue is off and the topic stays pending. */
+  contract?: { storage: ContractStorage; renderer: PdfRenderer; timeoutMs: number };
 }
 
 export interface RunningWorker {
@@ -44,7 +50,8 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   const maxAttempts = options.maxAttempts ?? 10;
   const sendable = (options.linkTopics ?? false) ? RELAY_TOPICS : RELAY_TOPICS.filter((topic) => !LINK_TOPICS.includes(topic));
   const emailTopics = (options.relayEmail ?? true) ? sendable : sendable.filter((topic) => !isEmailTopic(topic));
-  const topics = options.evidenceStorage ? [...emailTopics, uploadCompletedTopic] : emailTopics;
+  const relayable = options.contract ? emailTopics : emailTopics.filter((topic) => topic !== contractRenderTopic);
+  const topics = options.evidenceStorage ? [...relayable, uploadCompletedTopic] : relayable;
   const pool = new pg.Pool({ connectionString: options.databaseUrl, max: 6 });
   pool.on('error', (error) => {
     logger.error({ error }, 'idle postgres client error');
@@ -74,6 +81,14 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   // The evidence topic is handed to the evidence-verify queue; every other topic goes to the notification port (ADR-0010).
   const port: NotificationPort = {
     deliver: async (message) => {
+      if (message.topic === contractRenderTopic) {
+        const rentalId = message.payload['rentalId'];
+        const termsVersion = message.payload['termsVersion'];
+        if (typeof rentalId !== 'string' || typeof termsVersion !== 'string') throw new Error('rental.contract.render needs rentalId and termsVersion');
+        const ref: ContractRef = { orgId: message.orgId, rentalId, termsVersion };
+        await boss.send(contractRenderQueue, ref, { singletonKey: contractJobKey(ref) });
+        return 'delivered';
+      }
       if (message.topic !== uploadCompletedTopic) return options.port.deliver(message);
       const evidenceId = message.payload['evidenceId'];
       if (typeof evidenceId !== 'string') throw new Error('evidence.upload_completed has no evidenceId');
@@ -95,6 +110,22 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
     await boss.work<EvidenceRef>(evidenceVerifyQueue, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs) => {
       for (const job of jobs) {
         await verifyEvidence({ pool, storage: evidenceStorage, logger }, job.data);
+      }
+    });
+  }
+
+  const contract = options.contract;
+  if (contract) {
+    await boss.createQueue(contractRenderQueue, {
+      policy: 'short',
+      retryLimit: 3,
+      retryDelay: 5,
+      retryBackoff: true,
+      expireInSeconds: Math.max(options.jobExpireSeconds ?? 300, Math.ceil((contract.timeoutMs * 3) / 1000)),
+    });
+    await boss.work<ContractRef>(contractRenderQueue, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs) => {
+      for (const job of jobs) {
+        await renderContract({ pool, storage: contract.storage, renderer: contract.renderer, logger }, job.data);
       }
     });
   }
@@ -150,6 +181,7 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
       clearInterval(timer);
       if (sweepTimer) clearInterval(sweepTimer);
       await boss.stop({ graceful: true, timeout: options.stopTimeoutMs ?? 15_000 });
+      await contract?.renderer.close();
       await health.close();
       await pool.end();
       logger.info({}, 'worker stopped');

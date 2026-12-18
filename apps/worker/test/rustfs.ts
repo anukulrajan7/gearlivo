@@ -1,4 +1,4 @@
-import { CreateBucketCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CreateBucketCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { GenericContainer, Wait } from 'testcontainers';
 import type { StartedTestContainer } from 'testcontainers';
 import { createS3EvidenceStorage } from '../src/evidence/storage.ts';
@@ -8,6 +8,7 @@ export interface TestStore {
   storage: EvidenceStorage;
   config: S3Config;
   put(key: string, body: Buffer, contentType?: string): Promise<void>;
+  get(key: string): Promise<Uint8Array | undefined>;
   exists(key: string): Promise<boolean>;
   stop(): Promise<void>;
 }
@@ -40,6 +41,14 @@ export async function startRustfs(): Promise<TestStore> {
     config,
     put: async (key, body, contentType = 'image/jpeg') => {
       await client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: body, ContentType: contentType }));
+    },
+    get: async (key) => {
+      try {
+        const object = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
+        return await object.Body?.transformToByteArray();
+      } catch {
+        return undefined;
+      }
     },
     exists: async (key) => {
       try {

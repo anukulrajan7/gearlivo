@@ -134,6 +134,8 @@ const EXPECTED: readonly (readonly [string, string])[] = [
   ['serviceOrder.confirm', 'ynnn'],
   // --- smart-actions (S2-T5) ---
   ['action.complete', 'yynn'],
+  // --- contract (S2-T10) ---
+  ['contract.read', 'yynn'],
 ];
 
 function letterOf(role: Role, key: PermissionKey): Letter {

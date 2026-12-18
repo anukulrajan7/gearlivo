@@ -12,6 +12,7 @@ import { createAuthModule, resolveClientIp } from './modules/identity/auth/index
 import type { AuthConfig, AuthModule, EmailPort, MembershipLookup } from './modules/identity/auth/index.ts';
 import { registerEvidenceReadRoute } from './modules/evidence/index.ts';
 import type { StoragePort } from './modules/evidence/index.ts';
+import { registerContractReadRoute } from './modules/rental/index.ts';
 import { createLinksModule } from './modules/links/index.ts';
 import type { LinksConfig } from './modules/links/index.ts';
 import { createLiveRoleAuthenticator, createWorkspaceCommands, loadOrgSettings, registerAccountReadRoutes, registerUserCommandRoute } from './modules/workspace/index.ts';
@@ -81,6 +82,8 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
   // --- rental-finance (S2-T2) ---
   registerFinanceReadRoutes(app, pipeline, logger);
   if (deps.evidenceStorage) registerEvidenceReadRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });
+  // --- contract PDF (S2-T10): same object store as evidence ---
+  if (deps.evidenceStorage) registerContractReadRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });
   if (workspace && deps.workspace) {
     registerUserCommandRoute(app, {
       pool: deps.pool,

@@ -124,6 +124,15 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
       LINK_SEAL_KEY: ${LINK_SEAL_KEY:?set LINK_SEAL_KEY in .env (openssl rand -base64 32)}
+      # Contract PDFs (S2-T10): headless Chromium is in this image. Docker's default seccomp profile stops its own sandbox, so the container is hardened instead.
+      CONTRACT_RENDER_TIMEOUT_MS: ${CONTRACT_RENDER_TIMEOUT_MS:-30000}
+      CHROMIUM_SANDBOX: 'false'
+    read_only: true
+    shm_size: 256m
+    tmpfs:
+      - /tmp:size=128m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     volumes:
       - pg-certs:/certs:ro
     depends_on:
@@ -133,7 +142,8 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256m
+          # One warm Chromium page is about 230 MiB (spikes/pdf-shaping/RESULT.md); the worker was 256m before contract PDFs.
+          memory: 768m
     logging: *logging
 
   valkey:

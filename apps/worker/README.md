@@ -43,3 +43,9 @@ Tests: `pnpm --filter @gearlivo/worker test` (Docker must be running). Full expl
 ## Evidence jobs (S2-T4)
 
 With `S3_*` set, the worker also runs the `evidence-verify` queue (streams the uploaded object into SHA-256 and moves the item to `stored`, `integrity_failed` or `invalid_media`) and an expiry sweep for uploads nobody completed (`EVIDENCE_SWEEP_SECONDS`). Code: `src/evidence/`. See [`docs/explainers/evidence.md`](../../docs/explainers/evidence.md).
+
+## Contract PDF (S2-T10)
+
+With `S3_*` set, the worker also runs the `contract-render` queue. The outbox topic `rental.contract.render` (payload `{ rentalId, termsVersion }`, written by `rental.reserve` in S2-T6) becomes one job per `(org, rental, terms version)`. The job reads the rental, lines, customer and organization under `app.org_id`, fills the English terms template `TERMS_V1` (`packages/domain/src/terms.ts`), prints the HTML with headless Chromium (`src/contract/chromium.ts`, `playwright-core` 1.66.0, fonts from `assets/fonts/`, no network), stores `org/<org_id>/contracts/<rental_id>/<terms_version>.pdf` and inserts the insert-only row `rental.contract_document`. The API serves it at `GET /v1/rentals/{rental_id}/contract` as a 120 second presigned URL.
+
+Settings: `CONTRACT_RENDER_TIMEOUT_MS` (default 30000), `CHROMIUM_EXECUTABLE_PATH` (optional), `CHROMIUM_SANDBOX` (`false` only inside the hardened container), `FONTS_DIR` (the image sets it). Local run needs Chromium once: `pnpm --filter @gearlivo/worker exec playwright-core install chromium-headless-shell`. The render tests skip when Chromium or `pdftotext` is missing. Docs: [`docs/explainers/contract-pdf.md`](../../docs/explainers/contract-pdf.md).

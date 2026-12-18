@@ -162,3 +162,14 @@ export async function outboxRow(admin: pg.Pool, id: string): Promise<{ published
   if (!row) throw new Error(`outbox row ${id} not found`);
   return row;
 }
+
+// What S2-T6 will write at reserve: the outbox row that asks the worker for a contract PDF (GP-035, GP-036).
+export async function addContractOutbox(db: TestDatabase, org: string, rentalId: string, termsVersion: string): Promise<string> {
+  return db.withOrg(org, async (q) => {
+    const { rows } = await q.query<{ id: string }>(
+      `INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key) VALUES ($1, gen_random_uuid(), $2, 'rental.contract.render', $3::jsonb, $4) RETURNING id`,
+      [org, actor, JSON.stringify({ rentalId, termsVersion }), `contract:${rentalId}:${termsVersion}`],
+    );
+    return rows[0]?.id ?? '';
+  });
+}
