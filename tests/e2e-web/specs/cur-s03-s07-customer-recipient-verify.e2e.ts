@@ -49,7 +49,7 @@ test('CUR-S03, CUR-S05, CUR-S07: create a customer, verify its contact, add a re
   await recipients.getByRole('link', { name: 'Dev Patel' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Dev Patel' })).toBeVisible();
   await expect(page.locator('[data-record-header]')).toContainText('Active');
-  await expect(page.getByRole('heading', { name: 'Contact' }).locator('xpath=ancestor::section[1]')).toContainText('Verified', { timeout: 45_000 });
+  await expect(page.getByRole('region', { name: 'Contact', exact: true })).toContainText('Verified', { timeout: 45_000 });
 
   await page.goto('/customers');
   const table = page.getByRole('table', { name: 'Customers' });
