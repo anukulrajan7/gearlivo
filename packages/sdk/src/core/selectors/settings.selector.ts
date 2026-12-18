@@ -1,4 +1,5 @@
-import { approvalPoints, weekdays, workingHoursSchema } from '@gearlivo/contracts';
+import { approvalPoints, workingHoursSchema } from '@gearlivo/contracts';
+import type { weekdays } from '@gearlivo/contracts';
 import { canDo } from '../can.ts';
 import type { Role } from '../can.ts';
 import { memoizeLast } from '../memoize.ts';

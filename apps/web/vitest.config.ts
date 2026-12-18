@@ -9,6 +9,8 @@ export default mergeConfig(
       environment: 'jsdom',
       include: ['test/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
       setupFiles: ['./test/setup.ts'],
+      // The first test of a file pays for the lazy route imports; under a parallel turbo run that can pass 5 s.
+      testTimeout: 20_000,
     },
   }),
 );
