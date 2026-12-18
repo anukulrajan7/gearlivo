@@ -1,10 +1,4 @@
-<<<<<<< HEAD
-export const PREFIXES = ['common', 'shl', 'wsp', 'cat', 'cmd', 'sa'] as const;
-||||||| parent of 3040fe7 (feat(contracts,i18n): price policy commands, preview read, finance errors and rf copy)
-export const PREFIXES = ['common', 'shl', 'wsp', 'cat', 'cmd'] as const;
-=======
-export const PREFIXES = ['common', 'shl', 'wsp', 'cat', 'cmd', 'rf'] as const;
->>>>>>> 3040fe7 (feat(contracts,i18n): price policy commands, preview read, finance errors and rf copy)
+export const PREFIXES = ['common', 'shl', 'wsp', 'cat', 'cmd', 'sa', 'rf'] as const;
 export type Prefix = (typeof PREFIXES)[number];
 
 export const BASE_PREFIXES: readonly Prefix[] = ['common', 'shl'];

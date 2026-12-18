@@ -7,6 +7,7 @@ import type { ClientConfig } from '@gearlivo/contracts';
 import { createApp } from './app.ts';
 import { createLogger } from './logger.ts';
 import type { Logger } from './logger.ts';
+import { registerFinanceReadRoutes } from './modules/finance/index.ts';
 import { createAuthModule, resolveClientIp } from './modules/identity/auth/index.ts';
 import type { AuthConfig, AuthModule, EmailPort, MembershipLookup } from './modules/identity/auth/index.ts';
 import { createLiveRoleAuthenticator, createWorkspaceCommands, loadOrgSettings, registerAccountReadRoutes, registerUserCommandRoute } from './modules/workspace/index.ts';
@@ -66,6 +67,8 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
     corsOrigins: deps.corsOrigins,
   };
   const app = createApp({ logger, pipeline, authRoutes: auth.routes, ...(deps.clientConfig ? { clientConfig: deps.clientConfig } : {}) });
+  // --- rental-finance (S2-T2) ---
+  registerFinanceReadRoutes(app, pipeline, logger);
   if (workspace && deps.workspace) {
     registerUserCommandRoute(app, {
       pool: deps.pool,
