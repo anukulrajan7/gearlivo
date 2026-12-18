@@ -38,7 +38,7 @@ async function effectPointsAtTarget(context: BaseContext, action: ActionRow, eff
 }
 
 // B20 executing -> completed with a typed outcome and the evidence the type mandates (SA-011, SA-013).
-// INTERIM (SA-020, SA-063): the owning commands (handover.acknowledge, return.scanIn, inspection.record) complete an action themselves once they land; this owner and operations path is removed then.
+// INTERIM (SA-020, SA-063, SA-OQ-11): handover.acknowledge now completes a DELIVER itself, so this path refuses DELIVER. It stays for COLLECT, RETURN and INSPECT until return.scanIn and inspection.record land.
 export const actionComplete = defineCommand({
   type: 'action.complete',
   permission: 'action.complete',
@@ -50,6 +50,7 @@ export const actionComplete = defineCommand({
     if (!action) return fail('NOT_FOUND');
     if (action.row_version !== input.expected_version) return fail('STALE_STATE');
     if (!isActionTypeEnabled(action.type)) return fail('ACTION_TYPE_DISABLED');
+    if (action.type === 'DELIVER') return fail('VALIDATION_FAILED', 'Invalid fields: action_id (a DELIVER completes through its last acknowledgement)');
     const move = transitionAction({ type: action.type, from: action.state, to: 'completed' });
     if (!move.ok) return fail('INVALID_TRANSITION', `${action.state} to completed`);
     if (!isOutcomeForType(action.type, input.outcome_code)) return fail('VALIDATION_FAILED', `Invalid fields: outcome_code (not an outcome of ${action.type})`);

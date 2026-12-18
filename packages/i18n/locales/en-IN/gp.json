@@ -8,5 +8,11 @@
   "gp.cancel.approvalRequired": "Cancelling a reserved rental needs approval. A request was sent.",
   "gp.cancel.pending": "Cancellation waiting for approval",
   "gp.cancel.saved": "Rental cancelled. Reserved units are free again.",
-  "gp.cancel.dispatched": "A unit has already left. Return it before cancelling."
+  "gp.cancel.dispatched": "A unit has already left. Return it before cancelling.",
+  "gp.error.accessoryUnresolved": "A required accessory is not packed and has no waiver.",
+  "gp.handover.scanAccepted": "{unit} scanned.",
+  "gp.handover.scanRemoved": "Removed from this handover",
+  "gp.handover.saved": "Handed over. Custody moved to the recipient.",
+  "gp.handover.waiting": "Waiting for {name} to confirm",
+  "gp.handover.needsOperations": "Needs operations to waive"
 }

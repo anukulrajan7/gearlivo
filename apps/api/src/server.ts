@@ -9,6 +9,7 @@ import { parseLinkSealKey } from './modules/links/index.ts';
 import { createCatalogCommands } from './modules/catalog/index.ts';
 import { createActionCommands } from './modules/actions/index.ts';
 import { createFinanceCommands } from './modules/finance/index.ts';
+import { createHandoverCommands } from './modules/handover/index.ts';
 import { createRentalCommands } from './modules/rentals/index.ts';
 import { createEvidenceCommands, createS3Storage, prepareBucket } from './modules/evidence/index.ts';
 import type { S3Config } from './modules/evidence/index.ts';
@@ -62,6 +63,7 @@ const server = buildServerApp({
     ...createActionCommands(),
     ...createFinanceCommands(),
     ...createRentalCommands(),
+    ...createHandoverCommands(),
     ...(evidenceStorage ? createEvidenceCommands(evidenceStorage) : []),
     // --- customers (S2-T1) ---
     ...createCustomerCommands({ pool, random: { bytes: (length) => randomBytes(length) } }),

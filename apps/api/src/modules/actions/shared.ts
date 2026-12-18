@@ -17,7 +17,9 @@ export type EventKind =
   | 'blocked'
   | 'unblocked'
   | 'completed'
-  | 'cancelled';
+  | 'cancelled'
+  | 'effect_recorded'
+  | 'scan_removed';
 
 export interface ActionRow {
   id: string;
@@ -36,9 +38,13 @@ export interface ActionRow {
 const actionColumns = `id, type, state, rental_id, asset_id, assignee_id, due_at, blocked_reason, resume_state, proposed_by, row_version`;
 
 // FOR UPDATE: a second command on the same action waits here, then reads the new row_version and gets STALE_STATE (SA-006).
-export async function lockAction(context: BaseContext, actionId: string): Promise<ActionRow | undefined> {
-  const { rows } = await context.tx.query<ActionRow>(`SELECT ${actionColumns} FROM actions.smart_action WHERE org_id = $1 AND id = $2 FOR UPDATE`, [context.actor.orgId, actionId]);
+export async function lockActionRow(tx: Tx, orgId: string, actionId: string): Promise<ActionRow | undefined> {
+  const { rows } = await tx.query<ActionRow>(`SELECT ${actionColumns} FROM actions.smart_action WHERE org_id = $1 AND id = $2 FOR UPDATE`, [orgId, actionId]);
   return rows[0];
+}
+
+export function lockAction(context: BaseContext, actionId: string): Promise<ActionRow | undefined> {
+  return lockActionRow(context.tx, context.actor.orgId, actionId);
 }
 
 export async function loadAction(tx: Tx, orgId: string, actionId: string): Promise<ActionRow | undefined> {
@@ -73,11 +79,14 @@ export interface EventInput {
   fromState: ActionState | null;
   toState: ActionState;
   effect?: Record<string, unknown>;
-  actorType?: 'user' | 'system';
+  actorType?: 'user' | 'system' | 'link';
   clientOccurredAt?: string;
 }
 
-export async function appendActionEvent(context: BaseContext, event: EventInput): Promise<string> {
+// What an event write and a state-change record need. A link grant has no session: its caller passes the link id as actor.userId and actorType 'link'.
+export type EventContext = Pick<BaseContext, 'tx' | 'commandId' | 'clock'> & { actor: { orgId: string; userId: string } };
+
+export async function appendActionEvent(context: EventContext, event: EventInput): Promise<string> {
   const actorType = event.actorType ?? 'user';
   const { rows } = await context.tx.query<{ id: string }>(
     `INSERT INTO actions.action_event (org_id, action_id, kind, actor_type, actor_id, from_state, to_state, command_id, effect_ref, occurred_at, client_occurred_at)
@@ -87,7 +96,7 @@ export async function appendActionEvent(context: BaseContext, event: EventInput)
       event.actionId,
       event.kind,
       actorType,
-      actorType === 'user' ? context.actor.userId : null,
+      actorType === 'system' ? null : context.actor.userId,
       event.fromState,
       event.toState,
       context.commandId,
@@ -101,7 +110,7 @@ export async function appendActionEvent(context: BaseContext, event: EventInput)
 
 // SA-053: one action.state_changed record per transition. It sends nothing itself; notifications decides.
 export async function publishStateChanged(
-  context: BaseContext,
+  context: Pick<BaseContext, 'outbox' | 'commandId'>,
   action: { id: string; type: ActionType; assigneeId: string | null },
   from: ActionState | null,
   to: ActionState,

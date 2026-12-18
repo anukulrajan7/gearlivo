@@ -165,6 +165,36 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
           INSERT INTO rental.cancellation_decision (org_id, proposal_id, decision, decided_by, command_id) SELECT $1, id, 'approved', $3, gen_random_uuid() FROM p`,
     values: [org, w.rental, actor],
   }),
+  // --- handover (S2-T7) ---
+  'rental.handover_scan': (org, n, w) => ({
+    sql: `INSERT INTO rental.handover_scan (org_id, action_id, rental_line_id, asset_id, serial_entered, method, actor_id, command_id) VALUES ($1, $2, $3, $4, $5, 'scan', $6, gen_random_uuid())`,
+    values: [org, w.action, w.line, w.asset, `SER-${String(n)}`, actor],
+  }),
+  'rental.handover_scan_removal': (org, _n, w) => ({
+    sql: `WITH s AS (
+            INSERT INTO rental.handover_scan (org_id, action_id, rental_line_id, asset_id, serial_entered, method, actor_id, command_id) VALUES ($1, $2, $3, $4, 'SER-R', 'scan', $5, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO rental.handover_scan_removal (org_id, scan_id, action_id, rental_line_id, actor_id, command_id) SELECT $1, id, $2, $3, $5, gen_random_uuid() FROM s`,
+    values: [org, w.action, w.line, w.asset, actor],
+  }),
+  'rental.handover_accessory': (org, n, w) => ({
+    sql: `INSERT INTO rental.handover_accessory (org_id, action_id, rental_line_id, item_name, answer, actor_id, command_id) VALUES ($1, $2, $3, $4, 'packed', $5, gen_random_uuid())`,
+    values: [org, w.action, w.line, `charger ${String(n)}`, actor],
+  }),
+  'rental.handover_waiver': (org, _n, w) => ({
+    sql: `INSERT INTO rental.handover_waiver (org_id, action_id, rental_line_id, item_name, reason, actor_id, command_id) VALUES ($1, $2, $3, 'charger', 'Customer has their own', $4, gen_random_uuid())`,
+    values: [org, w.action, w.line, actor],
+  }),
+  'rental.handover_ack': (org, n, w) => ({
+    sql: `WITH l AS (
+            INSERT INTO rental.rental_line (org_id, rental_id, asset_id, recipient_id, start_on, end_on) VALUES ($1, $2, $3, $4, '2029-04-01', '2029-04-03') RETURNING id
+          ), m AS (
+            INSERT INTO catalog.movement (org_id, asset_id, from_custody_type, to_custody_type, to_custody_ref, method, actor_id, command_id) VALUES ($1, $3, 'stock_location', 'recipient', $4, 'signature', $6, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO rental.handover_ack (org_id, action_id, rental_id, rental_line_id, asset_id, recipient_id, movement_id, method, signer_name, typed_confirmed, terms_version, actor_type, actor_id, command_id)
+          SELECT $1, $5, $2, l.id, $3, $4, m.id, 'signature', $7, true, 'terms-seed', 'user', $6, gen_random_uuid() FROM l, m`,
+    values: [org, w.rental, w.asset, w.recipient, w.action, actor, `Signer ${String(n)}`],
+  }),
   'actions.smart_action': (org, _n, w) => ({
     sql: `INSERT INTO actions.smart_action (org_id, type, state, origin, rental_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3)`,
     values: [org, w.rental, actor],
@@ -266,4 +296,9 @@ export const appendOnlyTables = [
   'rental.cancellation_decision',
   'links.link_audit',
   'rental.contract_document',
+  'rental.handover_scan',
+  'rental.handover_scan_removal',
+  'rental.handover_accessory',
+  'rental.handover_waiver',
+  'rental.handover_ack',
 ] as const;

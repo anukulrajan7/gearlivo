@@ -10,7 +10,7 @@ A secure link is like a coat-check ticket. The ticket proves nothing about who y
 
 Staff issue a link for one handover. The recipient opens it, sees only that handover, and can act on it once. We keep only a fingerprint (hash) of the token, so a database leak cannot reopen a link. A bad, expired, revoked or used link always gets the same neutral answer, so nobody can probe which tokens exist.
 
-This slice builds the mechanism. The `handover.acknowledge` action itself is a stub that answers 501 until S2-T7.
+This slice builds the mechanism. The `handover.acknowledge` action is built by S2-T7 (`modules/handover/link-acknowledge.ts`, see [`handover.md`](handover.md)): it acknowledges only the link's own line, and the view also shows the accessories and the pinned terms version.
 
 ## 2. Requirement IDs
 
@@ -81,7 +81,7 @@ This slice builds the mechanism. The `handover.acknowledge` action itself is a s
 | API refuses to start in production | `LINK_SEAL_KEY` missing or not 32 bytes | `apps/api/src/env.ts` | none |
 | Recipient gets "code required" again | Verified email changed since the grant | `links.link_grant.contact_version_id` | `request_id`, `org_id` |
 | Valid link answers `LINK_INVALID` | Handover line moved or returned, or link revoked as `reissued` | `links.secure_link.revoke_reason` | `request_id`, `org_id` |
-| 501 `LINK_ACTION_NOT_AVAILABLE` | Expected until S2-T7 | `handover-acknowledge.ts` | `request_id` |
+| 403 `FORBIDDEN` on `handover.acknowledge` | The payload `rental_line_id` is not the line the link was issued for, or its recipient changed | `links.secure_link.scope`, `handover/link-acknowledge.ts` | `request_id`, `link_ref` |
 
 ## 6. How to debug it locally
 

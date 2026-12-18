@@ -563,3 +563,41 @@ describe('customers, actions, links and evidence rules', () => {
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE evidence.evidence_item SET status = 'uploading' WHERE id = $1`, [id]))).rejects.toThrow(/final/);
   });
 });
+
+describe('handover tables (S2-T7)', () => {
+  it('GP-078: the action event kind scan_removed is allowed; an unknown kind is still refused', async () => {
+    const insert = (kind: string) =>
+      db.admin.query(`INSERT INTO actions.action_event (org_id, action_id, kind, actor_type, actor_id, command_id) VALUES ($1, $2, $3, 'user', $4, gen_random_uuid())`, [orgA, worldA.action, kind, actor]);
+    await expect(insert('scan_removed')).resolves.toBeDefined();
+    await expect(insert('scan_deleted')).rejects.toThrow(/check constraint/);
+  });
+
+  it('GP-078: a scan has at most one removal', async () => {
+    const scan = await db.admin.query<{ id: string }>(
+      `INSERT INTO rental.handover_scan (org_id, action_id, rental_line_id, asset_id, serial_entered, method, actor_id, command_id) VALUES ($1, $2, $3, $4, 'S', 'scan', $5, gen_random_uuid()) RETURNING id`,
+      [orgA, worldA.action, worldA.line, worldA.asset, actor],
+    );
+    const removal = () =>
+      db.admin.query(`INSERT INTO rental.handover_scan_removal (org_id, scan_id, action_id, rental_line_id, actor_id, command_id) VALUES ($1, $2, $3, $4, $5, gen_random_uuid())`, [
+        orgA,
+        scan.rows[0]?.id,
+        worldA.action,
+        worldA.line,
+        actor,
+      ]);
+    await expect(removal()).resolves.toBeDefined();
+    await expect(removal()).rejects.toThrow(/duplicate key/);
+  });
+
+  it('GP-011, GP-OQ-24: a manual scan needs the reason label unreadable, and no other reason is stored', async () => {
+    const insert = (method: string, reason: string | null) =>
+      db.admin.query(
+        `INSERT INTO rental.handover_scan (org_id, action_id, rental_line_id, asset_id, serial_entered, method, manual_reason, actor_id, command_id) VALUES ($1, $2, $3, $4, 'S', $5, $6, $7, gen_random_uuid())`,
+        [orgA, worldA.action, worldA.line, worldA.asset, method, reason, actor],
+      );
+    await expect(insert('manual', null)).rejects.toThrow(/check constraint/);
+    await expect(insert('scan', 'label unreadable')).rejects.toThrow(/check constraint/);
+    await expect(insert('manual', 'other')).rejects.toThrow(/check constraint/);
+    await expect(insert('manual', 'label unreadable')).resolves.toBeDefined();
+  });
+});

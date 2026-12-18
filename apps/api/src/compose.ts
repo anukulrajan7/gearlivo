@@ -13,6 +13,7 @@ import type { AuthConfig, AuthModule, EmailPort, MembershipLookup } from './modu
 import { registerEvidenceReadRoute } from './modules/evidence/index.ts';
 import type { StoragePort } from './modules/evidence/index.ts';
 import { registerContractReadRoute } from './modules/rental/index.ts';
+import { handoverAcknowledgeLink } from './modules/handover/index.ts';
 import { createLinksModule } from './modules/links/index.ts';
 import type { LinksConfig } from './modules/links/index.ts';
 import { createLiveRoleAuthenticator, createWorkspaceCommands, loadOrgSettings, registerAccountReadRoutes, registerUserCommandRoute } from './modules/workspace/index.ts';
@@ -62,7 +63,7 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
   const auth = createAuthModule({ databaseUrl: deps.databaseUrl, valkey: deps.valkey, email: deps.email, memberships: deps.memberships, config: deps.authConfig, clock, trustProxyHops: deps.trustProxyHops ?? 0, web: { origins: deps.corsOrigins ?? [], cookieSecure: deps.webCookieSecure ?? true } });
   const workspace = deps.workspace ? createWorkspaceCommands({ ...deps.workspace, sessions: auth }) : undefined;
   const links = deps.links
-    ? createLinksModule({ pool: deps.pool, valkey: deps.valkey, clock, logger, config: deps.links, clientIp: (c) => resolveClientIp(c, deps.trustProxyHops ?? 0) })
+    ? createLinksModule({ pool: deps.pool, valkey: deps.valkey, clock, logger, config: deps.links, actions: [handoverAcknowledgeLink], clientIp: (c) => resolveClientIp(c, deps.trustProxyHops ?? 0) })
     : undefined;
   const book = deps.book ?? createCommandBook(commandRegistry, [...(workspace?.staff ?? []), ...(links?.commands ?? []), ...(deps.extraCommands ?? [])]);
   const baseAuthenticator = { authenticate: (request: Request) => auth.authenticate(request) };

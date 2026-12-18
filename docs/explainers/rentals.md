@@ -8,7 +8,7 @@
 
 A rental is a booking of specific laptops for a date range. It starts as a **draft**, which holds nothing: it is a priced plan. **Reserve** is the moment the units are really held. Think of a cinema seat map: a draft is looking at the map, a reserve is the seat being marked taken. The database itself refuses two bookings of one unit for overlapping dates, so two staff clicking at once cannot double-book. **Cancel** frees the units again. If the organization turned on "Cancel after reserve" in Settings, a cancel of a reserved rental becomes a request that a second person approves.
 
-This task builds draft, reserve, cancel and the cancel approval. Handover, return, deposits and the contract PDF come in later tasks.
+This task builds draft, reserve, cancel and the cancel approval. Handover is in [`handover.md`](handover.md) (S2-T7): the first acknowledged line turns a `reserved` rental `active`, and a dispatched line blocks cancel. Return and deposits come in later tasks.
 
 ## 2. Requirement IDs
 
@@ -90,7 +90,7 @@ Choices where the spec was not exact (founder review):
 | 403 `APPROVAL_REQUIRED` | "Cancel after reserve" is on | `extensions.proposal_id`; `rental.cancellation_proposal` | same |
 | 403 `FORBIDDEN`, detail `solo_eligible: true` | The proposer is the only owner who can approve | resend `rental.cancel.approve` with `soloApproval` | same |
 | `INVALID_TRANSITION: rental X to Y` raised by Postgres (500) | A raw UPDATE skipped the handler | trigger `rental_guard` (0610) | same |
-| `INVALID_TRANSITION` on cancel | A line was dispatched, or the rental is not draft or reserved | `rental.rental_line.status`, `dispatched_at` | same |
+| `INVALID_TRANSITION` on cancel | A line was dispatched (`handover.acknowledgeOnDevice` or the link set it `out`), or the rental is not draft or reserved | `rental.rental_line.status`, `dispatched_at` | same |
 | 40P01 deadlock | Reservations inserted outside the command, not in unit order | `reserve.ts` locks and inserts sorted by unit id | same |
 | `VALIDATION_FAILED` naming a unit and a state | The unit is inspection, repair, lost or retired, or is out and overdue | `catalog.asset_unit.state`, active `rental.reservation` | same |
 | 409 `ASSET_HAS_RESERVATIONS` on retire | The unit still has a held or active reservation | `extensions.reservations`; release or cancel those rentals first | same |
