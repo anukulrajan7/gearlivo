@@ -11,6 +11,7 @@ import { withOrgTx } from '../../pipeline/db.ts';
 import type { OrgScope, Tx } from '../../pipeline/db.ts';
 import type { DomainError } from '../../pipeline/define-command.ts';
 import type { PipelineDeps } from '../../pipeline/deps.ts';
+import { registerPolicyReadRoute } from './policies-read.ts';
 import { policyColumns, toPricePolicy } from './shared.ts';
 import type { PolicyRow } from './shared.ts';
 
@@ -77,6 +78,8 @@ export function withReadOnlyOrgTx<T>(pool: pg.Pool, scope: OrgScope, fn: (tx: Tx
  * A model of another organization is invisible under row-level security and answers NOT_FOUND (RF-050).
  */
 export function registerFinanceReadRoutes(app: OpenAPIHono<AppEnv>, deps: PipelineDeps, _logger: Logger): void {
+  // --- rates (S2-T16): the policy list of RF-S01 ---
+  registerPolicyReadRoute(app, deps);
   app.openapi(previewRoute, async (c) => {
     const actor = c.get('actor');
     const instance = new URL(c.req.url).pathname;

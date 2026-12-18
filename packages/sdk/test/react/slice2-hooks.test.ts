@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Session } from '../../src/core/auth/session.ts';
 import { createReadApi } from '../../src/core/read/read-api.ts';
 import { createStore } from '../../src/core/store.ts';
-import { useContractUrl, useInspection, usePendingDeposits, useRentalDue, useReturnLine, useSlice2Abilities } from '../../src/react/slice2-hooks.ts';
+import { useContractUrl, useEligibleUnits, useInspection, usePendingDeposits, usePricingPreview, useRentalDeposit, useRentalDue, useReturnLine, useSlice2Abilities } from '../../src/react/slice2-hooks.ts';
 import { SdkProvider } from '../../src/react/provider.ts';
 import type { Sdk } from '../../src/react/provider.ts';
 import { createHarness, networkError, respond, stubSession } from '../support/harness.ts';
+import type { PricingPreview } from '@gearlivo/contracts';
 import type { Role } from '@gearlivo/domain';
 
 afterEach(cleanup);
@@ -116,5 +117,44 @@ describe('slice-2 hooks (STD-SDK-07, STD-WEB-09)', () => {
     const sdk = sdkFor(createHarness());
     expect(renderHook(() => useReturnLine('l1'), { wrapper: wrapperFor(sdk) }).result.current.data).toBeUndefined();
     expect(renderHook(() => useInspection('u1'), { wrapper: wrapperFor(sdk) }).result.current.data).toBeUndefined();
+  });
+});
+
+// --- rates and rentals (S2-T16) ---
+describe('rates and rentals hooks (GP-040, GP-039, GP-S11)', () => {
+  const model = '00000000-0000-4000-8000-0000000000aa';
+  const input: PricingPreview = { start_on: '2026-12-20', end_on: '2026-12-21', rate_basis: 'daily', lines: [{ model_id: model }] };
+
+  it('GP-040: the preview is not requested while its input is incomplete, and is requested once it is', async () => {
+    const h = createHarness({ script: [respond(422, { type: 't', title: 'x', status: 422, detail: 'line 1', instance: '/v1/pricing/preview', code: 'NO_PRICE_POLICY', request_id: 'r' })] });
+    const { result, rerender } = renderHook(({ value }: { value: typeof input | undefined }) => usePricingPreview(value), { wrapper: wrapperFor(sdkFor(h)), initialProps: { value: undefined as typeof input | undefined } });
+    expect(result.current.loading).toBe(false);
+    expect(h.http.requests).toEqual([]);
+    rerender({ value: input });
+    await waitFor(() => {
+      expect(result.current.result).toEqual({ kind: 'ok', data: { kind: 'refused', code: 'NO_PRICE_POLICY', detail: 'line 1' } });
+    });
+    expect(h.http.requests).toHaveLength(1);
+  });
+
+  it('GP-S11: the deposit balance loads for the rental, and a forbidden read stays forbidden', async () => {
+    const h = createHarness({ script: [respond(403)] });
+    const { result } = renderHook(() => useRentalDeposit(model), { wrapper: wrapperFor(sdkFor(h)) });
+    await waitFor(() => {
+      expect(result.current.result).toEqual({ kind: 'forbidden' });
+    });
+  });
+
+  it('GP-039: eligible units mark a clash with a reservation of the same dates and give the calendar its blocked days', async () => {
+    const h = createHarness();
+    const unitsOf = [{ id: 'u1', business_id: 'GL-1', serial: 'S1', state: 'available', condition_grade: 'A' }];
+    h.adapter.onQuery(/FROM asset_unit a WHERE a\.model_id/, () => unitsOf);
+    h.adapter.onQuery(/FROM reservation rs/, () => [{ asset_id: 'u1', rental_id: 'r1', start_on: '2026-12-20', end_on: '2026-12-22' }]);
+    h.adapter.onQuery(/FROM organization/, () => [{ id: 'o', name: 'Acme', currency: 'INR', timezone: 'Asia/Kolkata' }]);
+    const { result } = renderHook(() => useEligibleUnits(model, { startOn: '2026-12-21', endOn: '2026-12-23' }), { wrapper: wrapperFor(sdkFor(h)) });
+    await waitFor(() => {
+      expect(result.current.units[0]?.ineligible?.kind).toBe('reserved');
+    });
+    expect(result.current.blocked.some((range) => range.start <= '2026-12-21' && '2026-12-21' <= range.end)).toBe(true);
   });
 });

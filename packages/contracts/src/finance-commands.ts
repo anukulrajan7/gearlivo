@@ -71,3 +71,23 @@ export type PricePolicyCreate = z.output<typeof pricePolicyCreateSchema>;
 export type PricePolicySupersede = z.output<typeof pricePolicySupersedeSchema>;
 export type PricingPreview = z.output<typeof pricingPreviewSchema>;
 export type PriceSnapshotJson = z.output<typeof priceSnapshotSchema>;
+
+// --- rates (S2-T16) ---
+// GET /v1/pricing/policies (RF-S01): every policy window of the organization, newest first. Amounts are integer paise as JSON numbers (RF-010).
+export const pricePolicyListSchema = z.object({
+  items: z.array(
+    z.object({
+      policy_id: uuid,
+      model_id: uuid,
+      rate_basis: z.enum(rateBases),
+      rate_paise: z.number().int().min(1),
+      expected_deposit_paise: z.number().int().min(0).nullable(),
+      late_fee_bp: z.number().int().min(0),
+      effective_from: isoDate,
+      effective_to: isoDate.nullable(),
+      version: z.number().int().min(1),
+    }),
+  ),
+});
+
+export type PricePolicyList = z.output<typeof pricePolicyListSchema>;

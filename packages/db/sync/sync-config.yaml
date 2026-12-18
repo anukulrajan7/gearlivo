@@ -5,7 +5,7 @@ streams:
   org_state:
     auto_subscribe: true
     query: |
-      SELECT org_id AS id, org_id, name, kind, lifecycle_state, currency, timezone
+      SELECT org_id AS id, org_id, name, kind, lifecycle_state, currency, timezone, operations_can_set_rates
         FROM identity.organization
        WHERE org_id = auth.parameter('org_id')
          AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations' OR auth.parameter('role') = 'warehouse')

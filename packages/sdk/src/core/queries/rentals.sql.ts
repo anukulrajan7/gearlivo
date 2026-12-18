@@ -64,3 +64,25 @@ export function assetStateQuery(assetId: string): Query {
 export function inspectionActionsQuery(assetId: string): Query {
   return { sql: "SELECT id, state, row_version, created_at FROM smart_action WHERE asset_id = ? AND type = 'INSPECT' ORDER BY created_at, id", params: [assetId] };
 }
+
+// --- rentals (S2-T16) ---
+// GP-S02: the customer and recipient pickers read the replica. A warehouse device has no customer table and never opens the wizard.
+export function customerPickQuery(): Query {
+  return { sql: 'SELECT c.id, c.legal_name FROM customer c ORDER BY c.legal_name_key, c.id', params: [] };
+}
+
+export function recipientPickQuery(customerId: string): Query {
+  return { sql: "SELECT rc.id, rc.display_name FROM recipient rc WHERE rc.customer_id = ? AND rc.status = 'active' ORDER BY rc.display_name COLLATE NOCASE, rc.id", params: [customerId] };
+}
+
+// GP-S03, GP-039: every unit of the model that is not retired; the selector says which are free for the dates and why the others are not.
+export function modelUnitsQuery(modelId: string): Query {
+  return { sql: "SELECT a.id, a.business_id, a.serial, a.state, a.condition_grade FROM asset_unit a WHERE a.model_id = ? AND a.state <> 'retired' ORDER BY a.business_id", params: [modelId] };
+}
+
+export function modelReservationsQuery(modelId: string): Query {
+  return {
+    sql: "SELECT rs.asset_id, rs.rental_id, rs.start_on, rs.end_on FROM reservation rs JOIN asset_unit a ON a.id = rs.asset_id WHERE a.model_id = ? AND rs.status IN ('held', 'active') ORDER BY rs.start_on, rs.id",
+    params: [modelId],
+  };
+}

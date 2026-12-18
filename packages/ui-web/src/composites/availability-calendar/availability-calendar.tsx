@@ -62,7 +62,7 @@ export function AvailabilityCalendar({ month, onMonthChange, value, onChange, bl
 
   function pick(day: string): void {
     const { start, end } = value;
-    if (start === undefined || end !== undefined || day <= start || overlapsBlocked(start, day, blocked)) onChange({ start: day });
+    if (start === undefined || end !== undefined || day < start || overlapsBlocked(start, day, blocked)) onChange({ start: day });
     else onChange({ start, end: day });
   }
 

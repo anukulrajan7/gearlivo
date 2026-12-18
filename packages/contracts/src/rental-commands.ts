@@ -36,3 +36,9 @@ export type RentalCreateDraft = z.output<typeof rentalCreateDraftSchema>;
 export type RentalReserve = z.output<typeof rentalReserveSchema>;
 export type RentalCancel = z.output<typeof rentalCancelSchema>;
 export type RentalCancelApprove = z.output<typeof rentalCancelApproveSchema>;
+
+// --- rentals (S2-T16) ---
+// GET /v1/rentals/{rental_id}/cancellation (GP-S05): the undecided cancellation proposal of a rental, so a reload still shows "waiting for approval" (GP-007).
+export const rentalCancellationSchema = z.object({ rental_id: uuid, pending_proposal_id: uuid.nullable() });
+
+export type RentalCancellation = z.output<typeof rentalCancellationSchema>;

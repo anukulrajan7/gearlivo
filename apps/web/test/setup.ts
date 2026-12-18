@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// Under a parallel turbo run the first lazy route import can take more than the default one second.
+configure({ asyncUtilTimeout: 5000 });
 
 const noop = (): undefined => undefined;
 

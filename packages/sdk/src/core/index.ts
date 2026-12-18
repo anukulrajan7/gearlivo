@@ -36,7 +36,7 @@ export { assetCostQuery, assetCountQuery, assetDetailQuery, assetHistoryQuery, a
 export type { AssetListFilters, AssetSortKey } from './queries/assets.sql.ts';
 export { modelDetailQuery, modelListQuery, modelStateCountsQuery } from './queries/models.sql.ts';
 export type { ModelListOptions } from './queries/models.sql.ts';
-export { approvalPolicyQuery, orgSettingsQuery } from './queries/settings.sql.ts';
+export { approvalPolicyQuery, orgSettingsQuery, ratesSettingQuery } from './queries/settings.sql.ts';
 export { memberDetailQuery, memberListQuery, meQuery, orgBasicsQuery, ownerCountQuery, pendingInviteQuery } from './queries/team.sql.ts';
 export type { MemberListFilters } from './queries/team.sql.ts';
 export { rowProbeQuery } from './queries/probe.sql.ts';
@@ -78,7 +78,7 @@ export { createStore } from './store.ts';
 export type { MutableStore, Store } from './store.ts';
 export type { QueueEntry, QueuePatch, QueueRow, QueueRowStatus, QueueStore, Row, SqlParam, SyncAdapter, SyncAuth, SyncStatus } from './sync-adapter.ts';
 export { createUuidV7Generator } from './uuid7.ts';
-export { selectApprovalAccess, selectApprovalPolicy, selectOrgSettings, selectSettingsAccess } from './selectors/settings.selector.ts';
+export { selectApprovalAccess, selectApprovalPolicy, selectOperationsCanSetRates, selectOrgSettings, selectSettingsAccess } from './selectors/settings.selector.ts';
 export type { ApprovalPointId, ApprovalPolicy, ApprovalPoint, DayHours, OrgSettings, SettingsAccess, Weekday } from './selectors/settings.selector.ts';
 export { createReadApi } from './read/read-api.ts';
 export type { ContractDownload, ReadApi, ReadApiDeps, ReadResult } from './read/read-api.ts';
@@ -110,3 +110,11 @@ export type { EvidenceFile, EvidenceStep, EvidenceTarget, EvidenceUploadDeps, Ev
 export { openActionsQuery, targetActionsQuery } from './queries/actions.sql.ts';
 export { completionTarget, evidenceStepOf, groupActions, overdueDays, selectActionRows, selectActionSteps, selectAssignableMembers, toActionRow } from './selectors/action-screens.selector.ts';
 export type { ActionGroup, ActionGroupBy, ActionRow, ActionStepStatus, ActionStepView, AssignableMember, CompletionKind, CompletionTarget, DueGroupKey } from './selectors/action-screens.selector.ts';
+// --- rates (S2-T16) ---
+export type { PreviewOutcome } from './read/read-api.ts';
+// --- rentals (S2-T16) ---
+export { customerPickQuery, modelReservationsQuery, modelUnitsQuery, recipientPickQuery } from './queries/rentals.sql.ts';
+export { conflictsOf, priceChangeOf, proposalIdOf, selectBlockedRanges, selectCustomerOptions, selectEligibleUnits, selectRecipientOptions } from './selectors/rental-wizard.selector.ts';
+export type { BlockedRange, ConflictAlternative, DateRange, EligibleUnit, PickOption, ReservationConflictItem } from './selectors/rental-wizard.selector.ts';
+export { RENTAL_STATUSES } from '@gearlivo/domain';
+export type { RentalStatus } from '@gearlivo/domain';

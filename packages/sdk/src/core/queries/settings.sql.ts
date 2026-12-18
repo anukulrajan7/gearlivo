@@ -8,6 +8,11 @@ export function orgSettingsQuery(): Query {
   };
 }
 
+// WSP-064: the switch rides on the organization row that owner, operations and warehouse already receive; it is read for the rates gate (RF-065).
+export function ratesSettingQuery(): Query {
+  return { sql: 'SELECT operations_can_set_rates FROM organization LIMIT 1', params: [] };
+}
+
 // WSP-S10, WSP-025: the highest version is the current policy; the saver is read from the member rows by user id.
 export function approvalPolicyQuery(): Query {
   return {

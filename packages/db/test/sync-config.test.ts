@@ -71,6 +71,13 @@ describe('sync config and publication', () => {
     }
   });
 
+  it('WSP-064, RF-065: org_state carries operations_can_set_rates to owner, operations and warehouse only, and no other stream selects it', () => {
+    const state = syncConfig.slice(syncConfig.indexOf('org_state:'), syncConfig.indexOf('org_basics:'));
+    expect(state).toContain('timezone, operations_can_set_rates\n');
+    expect(state).not.toContain("'technician'");
+    expect(syncConfig.match(/operations_can_set_rates/g)?.length).toBe(1);
+  });
+
   it('SHL-042: org_basics reaches every role and selects only id, name, timezone and lifecycle state', () => {
     const basics = syncConfig.slice(syncConfig.indexOf('org_basics:'), syncConfig.indexOf('me:'));
     expect(basics).toContain('SELECT org_id AS id, org_id, name, timezone, lifecycle_state\n');

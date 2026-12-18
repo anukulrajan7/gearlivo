@@ -159,4 +159,17 @@ describe('team list and org state', () => {
     await device.waitFor(async () => (await device.rows('organization'))[0]?.['lifecycle_state'] === 'trial');
     expect(findStrings(device.rawBytes(), ['contact-orga@private.test', 'PHONE-orga'])).toEqual([]);
   });
+
+  it('WSP-064, RF-065: operations receives operations_can_set_rates with the org row and sees it change; a technician has no org row at all', async () => {
+    const ops = await deviceFor('operations', orgA);
+    await settled(ops, 'operations');
+    expect(String((await ops.rows('organization'))[0]?.['operations_can_set_rates'])).toBe('0');
+    await admin.query('UPDATE identity.organization SET operations_can_set_rates = true WHERE org_id = $1', [orgA]);
+    await ops.waitFor(async () => String((await ops.rows('organization'))[0]?.['operations_can_set_rates']) === '1');
+    await admin.query('UPDATE identity.organization SET operations_can_set_rates = false WHERE org_id = $1', [orgA]);
+    await ops.waitFor(async () => String((await ops.rows('organization'))[0]?.['operations_can_set_rates']) === '0');
+    const tech = await deviceFor('technician', orgA);
+    await settled(tech, 'technician');
+    expect(await tech.rows('organization')).toEqual([]);
+  });
 });

@@ -64,6 +64,12 @@ export const selectOrgSettings: (rows: readonly Row[]) => OrgSettings | undefine
   };
 });
 
+// WSP-064: `undefined` until the organization row has synced, so a gate waits instead of guessing.
+export function selectOperationsCanSetRates(rows: readonly Row[]): boolean | undefined {
+  const row = rows[0];
+  return row === undefined ? undefined : num(row, 'operations_can_set_rates') === 1;
+}
+
 function pointOf(raw: unknown, id: ApprovalPointId): ApprovalPoint {
   const entry = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>)[id] : undefined;
   const record = entry !== null && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};

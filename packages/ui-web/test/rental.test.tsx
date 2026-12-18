@@ -163,14 +163,19 @@ function Picker({ initial }: { initial: PickedRange }) {
 }
 
 describe('DateRangePicker', () => {
-  it('GP-S02: typed dates show an error tied to the end field when the end is not after the start', async () => {
-    const { container } = renderUi(<Picker initial={{ start: '2026-12-05', end: '2026-12-05' }} />, i18n);
+  it('GP-S02: typed dates show an error tied to the end field when the end is before the start, and a one-day range is allowed', async () => {
+    const { container } = renderUi(<Picker initial={{ start: '2026-12-05', end: '2026-12-04' }} />, i18n);
     const end = screen.getByLabelText('End date');
     expect(end).toHaveAttribute('aria-invalid', 'true');
     const message = screen.getByText('The end date must be after the start date');
     expect(end.getAttribute('aria-describedby')).toContain(message.id);
     expect(message).toHaveAttribute('role', 'alert');
     await expectAxeClean(container);
+  });
+
+  it('GP-S02: a one-day range (end on the start date) shows no error', () => {
+    renderUi(<Picker initial={{ start: '2026-12-05', end: '2026-12-05' }} />, i18n);
+    expect(screen.getByLabelText('End date')).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('GP-S02: a range that crosses a blocked day is refused with a message', () => {

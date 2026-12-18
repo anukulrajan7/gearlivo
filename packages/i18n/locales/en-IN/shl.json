@@ -96,5 +96,6 @@
   "shl.nav.settingsTeam": "Team",
   "shl.nav.settingsSections": "Settings sections",
   "shl.link.invalid.title": "This link isn't working",
-  "shl.link.invalid.body": "The link may have expired or been replaced. Ask the person who sent it for help."
+  "shl.link.invalid.body": "The link may have expired or been replaced. Ask the person who sent it for help.",
+  "shl.nav.settingsRates": "Rates and deposits"
 }

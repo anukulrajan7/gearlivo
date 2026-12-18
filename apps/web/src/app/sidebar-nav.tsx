@@ -1,4 +1,4 @@
-import { ClipboardList, House, Laptop, Menu, Settings } from 'lucide-react';
+import { CalendarRange, ClipboardList, House, Laptop, Menu, Settings } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Button,
@@ -26,21 +26,23 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { Logo } from './logo.tsx';
 
 // Plan section 7, point 3: only the entries whose screens are approved and built are registered.
-const registered: ReadonlySet<SidebarItemId> = new Set<SidebarItemId>(['home', 'assets', 'settings', 'actions']);
-const registeredSections: ReadonlySet<SettingsSectionId> = new Set<SettingsSectionId>(['general', 'approvals', 'team']);
+const registered: ReadonlySet<SidebarItemId> = new Set<SidebarItemId>(['home', 'assets', 'settings', 'actions', 'rentals']);
+const registeredSections: ReadonlySet<SettingsSectionId> = new Set<SettingsSectionId>(['general', 'approvals', 'team', 'rates']);
 
 interface Target {
-  readonly to: '/' | '/assets' | '/settings/general' | '/actions';
+  readonly to: '/' | '/assets' | '/settings/general' | '/actions' | '/rentals';
   readonly icon: LucideIcon;
 }
 
-const sectionTargets = { general: '/settings/general', approvals: '/settings/approvals', team: '/settings/team' } as const;
+const sectionTargets = { general: '/settings/general', approvals: '/settings/approvals', team: '/settings/team', rates: '/settings/rates' } as const;
 
 function targetOf(id: SidebarItemId): Target {
   if (id === 'assets') return { to: '/assets', icon: Laptop };
   // --- actions (S2-T17) ---
   if (id === 'actions') return { to: '/actions', icon: ClipboardList };
   if (id === 'settings') return { to: '/settings/general', icon: Settings };
+  // --- rentals (S2-T16) ---
+  if (id === 'rentals') return { to: '/rentals', icon: CalendarRange };
   return { to: '/', icon: House };
 }
 

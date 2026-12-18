@@ -54,3 +54,10 @@ export function failureOf(outcome: SubmitOutcome): Failure | undefined {
       return { kind: 'unavailable', copyKey: 'wsp.error.generic' };
   }
 }
+
+// --- rentals (S2-T16) ---
+// The copy key of a problem code that arrives without a full Problem (a refused preview answers with the code only).
+export function copyKeyForCode(code: string): string {
+  const key = errorRegistry.find((entry) => entry.code === code)?.copyKey ?? 'wsp.error.generic';
+  return copyKeys[key] ?? key;
+}
