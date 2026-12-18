@@ -6,11 +6,12 @@ The production stack for the one Mumbai VPS from [ADR-0011](../../docs/architect
 internet ──443──> caddy ──┬──> api-1:3000 ─┐
                           ├──> api-2:3000 ─┼──> postgres:5432 (TLS)   valkey:6379
                           └──> powersync:8080 ──> postgres (replication + storage db)
+                                     worker ──> postgres:5432 (TLS, direct)   no published port
 ```
 
 | File | Does |
 |---|---|
-| `docker-compose.yml` | The stack: `caddy`, `api-1`, `api-2`, `valkey`, `postgres`, `powersync`, the one-shot `pg-certs-init`, and `migrator` behind the `tools` profile |
+| `docker-compose.yml` | The stack: `caddy`, `api-1`, `api-2`, `worker`, `valkey`, `postgres`, `powersync`, the one-shot `pg-certs-init`, and `migrator` behind the `tools` profile |
 | `Caddyfile` | TLS by ACME, security headers, round-robin over the two API containers with `/health` checks, unbuffered proxy to PowerSync |
 | `powersync.yaml` | PowerSync config; all values come from `PS_*` variables that compose sets |
 | `.env.example` | Every variable the stack needs. Copy to `.env` on the host and fill it; never commit it |

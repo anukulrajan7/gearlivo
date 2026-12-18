@@ -1,0 +1,76 @@
+# Worker and outbox relay: how it works
+
+- **Status:** Current
+- **Last updated:** 2026-12-18
+- **Owner area:** `apps/worker`, `packages/db` (migrations 0103, 0501)
+
+## 1. What it does, in simple English
+
+A command in the API never sends an email or calls a provider. It writes a row in `platform.outbox` in the same transaction as the business change. Think of a shop that writes every parcel in a ledger at the moment of the sale; a courier walks the ledger later. Unlike a courier on foot, the worker can be killed at any moment, so the design makes "deliver again" safe.
+
+The worker finds unpublished rows, queues one pg-boss job per row, delivers it through a port (a small interface, so Mailpit in dev and a real provider later look the same) and ticks the row as published. A rolled-back transaction has no row, so nothing is sent.
+
+## 2. Requirement IDs
+
+| ID | One-line meaning | Test file |
+|---|---|---|
+| ADR-0010 | Outbox relay via pg-boss on a direct connection; crash mid-job, rollback sends nothing | `apps/worker/test/outbox-relay.test.ts` |
+| STD-API-32 | Every job is idempotent, keyed by a business id (`org_id:outbox_id`) | `apps/worker/test/outbox-relay.test.ts` |
+| STD-API-41 | Config is read only in `env.ts`, fail fast | `apps/worker/test/env.test.ts` |
+| STD-API-42 | Graceful shutdown on SIGTERM; `/healthz` | `apps/worker/test/outbox-relay.test.ts`, `apps/worker/test/health.test.ts` |
+| CMD-009 | Side effects are outbox rows written in the command transaction | `apps/worker/test/outbox-relay.test.ts` |
+| STD-DB-10 | The relay lookup is a narrow SECURITY DEFINER function; it does not widen `app_user` | `packages/db/test/outbox-relay-refs.test.ts` |
+
+## 3. The step-by-step flow
+
+1. **Screen / SDK:** n/a. The worker has no client.
+2. **API:** `apps/api/src/pipeline/process-command.ts` inserts the outbox row inside the command transaction.
+3. **Poll:** `apps/worker/src/worker.ts` calls `platform.pending_outbox_refs(limit, max_attempts, include_email)` every `RELAY_POLL_SECONDS`. It returns `(org_id, id)` pairs only, across all organizations.
+4. **Queue:** one job per pair on queue `outbox-relay`, `singletonKey = org_id:id`. Queue policy `short` keeps one queued job per key.
+5. **Claim and deliver:** `apps/worker/src/outbox-relay.ts` opens a transaction, runs `set_config('app.org_id', …)`, then `SELECT … FOR UPDATE SKIP LOCKED` on that row. The row lock is the claim. It calls the `NotificationPort`.
+6. **Mark:** in the same transaction it sets `published_at` and removes secret keys (`inviteUrl` for `member.invite.email`) from the payload, then commits.
+7. **Failure:** the transaction rolls back, a second short transaction does `attempts = attempts + 1`, the error is rethrown and pg-boss retries (5 times, backoff). At `RELAY_MAX_ATTEMPTS` the row is no longer polled; it stays visible in the table.
+8. **Crash:** the database connection drops, the lock is released, the row is still unpublished. The next poll queues a new job. pg-boss also expires the dead job after `JOB_EXPIRE_SECONDS` and retries it; that retry finds the row published and finishes without sending.
+
+Delivery guarantee: at least once, with a stable `Message-ID` of `outbox-<id>` so a provider or inbox can drop a duplicate. The one gap is a crash after the provider accepted the mail and before the commit. That is the standard limit of any relay; ADR-0010 relies on idempotent consumers for it.
+
+## 4. Where the data lives
+
+| Table | What it holds | RLS policy | Append-only? |
+|---|---|---|---|
+| `platform.outbox` | One row per side effect: topic, payload, idempotency key, attempts, `published_at` | `tenant_isolation` (`app.org_id`); `definer_outbox_refs` for `migrator` while `app.definer_scope = 'outbox_refs'` | No: the relay updates `published_at`, `attempts`, `payload` |
+| `pgboss.*` | pg-boss queue and job tables. No tenant data: payloads are `{ orgId, id }` | none (not a tenant schema); schema owned by `app_user` | No |
+
+`platform.pending_outbox_refs` is the only cross-organization read. It is owned by `migrator`, pins `search_path`, is revoked from PUBLIC, granted to `app_user`, and returns two ids per row. This is a founder-review item (migration 0103).
+
+## 5. Known failure modes
+
+| Symptom | Likely cause | Where to look | Log fields |
+|---|---|---|---|
+| `permission denied for database …` when the worker starts | pg-boss tried `CREATE SCHEMA`; `createSchema: false` missing | `apps/worker/src/worker.ts` | `error` |
+| Email rows never leave `published_at IS NULL`, no errors | `MAIL_SINK=none`: email topics are deliberately not polled | worker start log "No email sender is configured" | `topic` |
+| A row has `attempts = RELAY_MAX_ATTEMPTS` and is unpublished | Sender kept failing; the row is parked | `SELECT id, topic, attempts FROM platform.outbox WHERE published_at IS NULL AND attempts >= 10` | `outboxId`, `orgId` |
+| A job stays `active` for minutes after a worker died | The monitor pass that expires it has not run; check `SUPERVISE_SECONDS` (both timers use it) and `JOB_EXPIRE_SECONDS` | `SELECT state, started_on FROM pgboss.job WHERE name = 'outbox-relay'` | n/a |
+| `/healthz` returns 503 `database_unavailable` | Postgres unreachable or wrong `DATABASE_URL` | `src/health.ts`, Postgres logs | n/a |
+| Duplicate mail after a crash | Crash between provider accept and commit (known gap) | match `Message-ID` `outbox-<id>` | `outboxId` |
+| `No email template for topic …` | A new `.email` topic has no template yet | `src/notifications.ts` | `topic` |
+
+## 6. How to debug it locally
+
+```sh
+docker compose -f infra/docker-compose.yml --env-file .env up -d postgres mailpit
+MIGRATOR_DATABASE_URL=postgres://postgres:…@localhost:15432/gearlivo pnpm --filter @gearlivo/db migrate
+DATABASE_URL=postgres://app_user:…@localhost:15432/gearlivo MAIL_SINK=mailpit SMTP_PORT=11025 PORT=3100 pnpm --filter @gearlivo/worker dev
+curl -s localhost:3100/healthz
+pnpm --filter @gearlivo/worker test        # starts Postgres with Testcontainers; includes the kill-and-restart test
+```
+
+Mail shows in the Mailpit inbox at `http://localhost:18025`. Example log line: `{"msg":"outbox row relayed","orgId":"…","outboxId":"…","topic":"member.invite.email","result":"delivered"}`.
+
+## 7. Official docs used
+
+| Library / standard | Version | Link | Key facts used |
+|---|---|---|---|
+| pg-boss | 12.42.1 (latest 12.43.0 was one day old, so one patch back) | https://pgboss.io/ and the package types in `node_modules/pg-boss/dist/types.d.ts` | `new PgBoss({ connectionString, schema, createSchema })`; `start()` installs or upgrades the schema; `createQueue(name, { policy: 'short', retryLimit, retryDelay, retryBackoff, expireInSeconds })`; `send(name, data, { singletonKey })`; `work(name, { batchSize, pollingIntervalSeconds }, async (jobs) => …)` receives an array; `stop({ graceful, timeout })`. Expiry of a dead worker's job runs in the monitor pass (`monitorIntervalSeconds`, default 60) as well as `superviseIntervalSeconds`. Verified from the shipped types and by the kill test. Node 22.12+ and Postgres 13+ required. |
+| PostgreSQL | 17 | https://www.postgresql.org/docs/17/sql-select.html#SQL-FOR-UPDATE-SHARE | `FOR UPDATE SKIP LOCKED` skips rows locked by another transaction; a lock is released when the session ends. |
+| SMTP (RFC 5321) | n/a | https://www.rfc-editor.org/rfc/rfc5321 | Conversation EHLO, MAIL FROM, RCPT TO, DATA, QUIT; dot-stuffing in DATA. |
