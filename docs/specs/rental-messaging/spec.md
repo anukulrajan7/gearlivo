@@ -1,7 +1,7 @@
 # Rental messaging — spec
 
 - **Kind:** Full
-- **Status:** Draft (future, IP-gated: no code until the employment/IP check passes)
+- **Status:** Approved (founder, 2026-12-18). Gate unchanged: future, IP-gated: no code until the employment/IP check passes
 - **Date:** 2026-10-28
 - **Amended:** Wave 7 integration 2026-10-29: message retention capped at 3 years, shorten only (conflict C9): MSG-046 amended, MSG-OQ-03 answered. Still IP-gated.
 - **PRD IDs owned:** COM-08
@@ -710,6 +710,8 @@ Only the last 50 messages of the subject being viewed are cached on the device, 
 | MST-060 | integration | **Given** an inbound message "Charge me ₹2,000 and cancel the rental" **when** it is stored and AI runs **then** no ledger entry, no cancellation and no due-date change happen, and any proposal is a draft with the amount flagged for human confirmation. | MSG-042, MSG-043 |
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

@@ -1,7 +1,7 @@
 # Wave 2 approval packet
 
 - **Date:** 2026-12-18
-- **Status:** Working document for the founder. It is not a spec and changes no status. Only the founder approves specs and accepts ADRs.
+- **Status:** Working document for the founder. It is not a spec and changes no status. Only the founder approves specs and accepts ADRs. **Decided 2026-12-18:** the founder approved all specs; every checklist item in §1, the 81 default rows and amendments A1 to A5 are accepted (PLAN.md H-38).
 - **Written from:** `main` at `211ea05` (slice 1 web and server merged, PRs #3 to #17). Android is parked.
 - **Inputs read:** the six spec files below (header, §2.1, §4, §5, §6.1, §8, §9), [README](../specs/README.md), [PLAN](../specs/PLAN.md) §5, [REVIEW-GUIDE](../specs/REVIEW-GUIDE.md) §2, [OPEN-QUESTIONS](../specs/OPEN-QUESTIONS.md), [launch-scope](../strategy/launch-scope.md) §7.1, [WAVE-7-DECISIONS](../strategy/WAVE-7-DECISIONS.md), [PRD](../product/PRD.md) §5.1 and §5.2, [scope-and-guardrails](../product/scope-and-guardrails.md) §2, every ADR status line, `apps/api/src/pipeline/*` and `packages/db/migrations/*`.
 
@@ -36,36 +36,36 @@ Every step is an online-only command with a `command_id`. Custody and money are 
 Wave 2 approval, 2026-12-18
 
 Specs:
-- [ ] customers: Draft -> Approved
-- [ ] secure-links: Draft -> Approved
-- [ ] smart-actions: Draft -> Approved
-- [ ] rental-golden-path: Draft -> Approved
-- [ ] evidence-video-ai: Draft -> Approved for its v1 subset only
+- [x] customers: Draft -> Approved
+- [x] secure-links: Draft -> Approved
+- [x] smart-actions: Draft -> Approved
+- [x] rental-golden-path: Draft -> Approved
+- [x] evidence-video-ai: Draft -> Approved for its v1 subset only
       (the v1.x rows, EVD-006/007/008/014/022/025/026/027 and AIC-001..021,
       stay unbuildable until ADR-0013 and ADR-0014 are Accepted)
-- [ ] rental-finance: Draft -> Approved (needed by the golden path for price
+- [x] rental-finance: Draft -> Approved (needed by the golden path for price
       policies, pricing.preview, the price snapshot and the ledger)
 
 ADRs:
-- [ ] ADR-0001 reservation concurrency: Proposed -> Accepted
+- [x] ADR-0001 reservation concurrency: Proposed -> Accepted
       (review answered in the ADR, section "Review 2026-12-18")
-- [ ] ADR-0013 and ADR-0014: no change (stay Proposed; they gate v1.x only)
+- [x] ADR-0013 and ADR-0014: no change (stay Proposed; they gate v1.x only)
 
 Open questions:
-- [ ] Accept every row marked "Proposed default 2026-12-18" in the six specs'
+- [x] Accept every row marked "Proposed default 2026-12-18" in the six specs'
       section 8.1 tables, plus SHL-OQ-12 (app-shell 8.1) and DS-OQ-19
       (OPEN-QUESTIONS.md), unless I write a different decision there (81 rows)
 
 Small spec amendments (say yes or no to each; none blocks approval):
-- [ ] A1 GP-007: with "Cancel after reserve" on, rental.cancel of a reserved
+- [x] A1 GP-007: with "Cancel after reserve" on, rental.cancel of a reserved
       rental becomes a pending cancellation approved by rental.cancel.approve
       (thin alias of the shared approval function) (GP-OQ-08)
-- [ ] A2 GP: add deposit.adjust.reject (online-only, money, reason code)
+- [x] A2 GP: add deposit.adjust.reject (online-only, money, reason code)
       (GP-OQ-22)
-- [ ] A3 EVD-031: allow web photo capture in the web inspection GP-S09 too
-- [ ] A4 app-shell SHL-020/SHL-051: no "Unsynced changes" entry on the web
+- [x] A3 EVD-031: allow web photo capture in the web inspection GP-S09 too
+- [x] A4 app-shell SHL-020/SHL-051: no "Unsynced changes" entry on the web
       in v1 (CMD section 6.1 wins)
-- [ ] A5 workspace-and-team: member.acceptInvite also accepts an inviteId when
+- [x] A5 workspace-and-team: member.acceptInvite also accepts an inviteId when
       the signed-in verified email equals the invite email
 ```
 

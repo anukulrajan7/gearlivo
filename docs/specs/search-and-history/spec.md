@@ -1,7 +1,7 @@
 # Search & history — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28
 - **Amended:** Wave 7 integration 2026-10-29: SRH-OQ-10 answered by the single retention schedule (conflict C6). No requirement changed.
 - **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) row SC-SRH-01 (research F5; app-shell SHC-05 keyboard model): the palette opens with Recent records before typing, and scan bursts land here as a lookup. Changed requirements are marked "(amended 2026-10-30, design)"; new requirements SRH-046 and SRH-047 carry the tag `v1.x` (the palette's slice); new tests are SRT-053 and SRT-054. No new command, error code or permission key. Status stays Draft.
@@ -543,6 +543,8 @@ Slice of the tests (amended 2026-12-01, slice audit): a test runs in the slice o
 Tests cover: the happy path and every failure path (SRT-018, 041, 044); offline behaviour (SRT-001, 024, 037, 040); a revoked permission (SRT-045, 051); tenant isolation (SRT-007, 041); the UI states from §6.4 (SRT-001, 024, 037, 040, 046); and the §5.2 scenarios #3 and #10 as supporting checks only (SRT-033). The sync-rule changes in §5.x need leak tests (SRT-002, 003, 004, 034, 035).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

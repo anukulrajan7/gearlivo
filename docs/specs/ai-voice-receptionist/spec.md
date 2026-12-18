@@ -1,7 +1,7 @@
 # AI voice receptionist — spec
 
 - **Kind:** Full
-- **Status:** Draft (future, IP-gated: no code until the employment/IP check passes)
+- **Status:** Approved (founder, 2026-12-18). Gate unchanged: future, IP-gated: no code until the employment/IP check passes
 - **Date:** 2026-10-28
 - **Amended:** Wave 7 integration 2026-10-29: AVR-OQ-07 answered by the single retention schedule (conflict C1); the requirements already match. Still IP-gated.
 - **PRD IDs owned:** AI-07
@@ -649,6 +649,8 @@ Voice tests run in a **scripted-call harness**: recorded or synthesized caller a
 Tests cover the happy path (AVT-025–027), failure paths (AVT-007, 013, 020, 029, 031, 033, 042, 051, 052), offline (AVT-064, AVT-060), a revoked permission (AVT-046), tenant isolation (AVT-005, AVT-035, AVT-063), the §5.2 scenario #8 support (AVT-031) and the UI states from §6.4 (AVT-062, AVT-064). A language evaluation set per locale (ADR-0018 rule 5) is a release gate, not a test here (AVR-OQ-01).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

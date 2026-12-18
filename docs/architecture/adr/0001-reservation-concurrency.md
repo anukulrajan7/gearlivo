@@ -1,6 +1,6 @@
 # ADR-0001: Reservation concurrency
 
-- **Status:** Proposed. Waiting on the author's review question below.
+- **Status:** Accepted (founder, 2026-12-18), Option C; see Review 2026-12-18
 - **Date:** 2026-10-22
 - **PRD drivers:** §5.1 #1, #2; §5.2 "Two staff reserve same device", "Rent extended while unit reserved for next renter"; RNT-02, AST-08
 
@@ -50,7 +50,7 @@ Range type is `daterange` with `[)` bounds, in the org's timezone (CFG-01). The 
 
 ## Review 2026-12-18
 
-Written for the founder by the wave 2 approval packet ([2026-12-18-wave-2-approval-packet](../../plans/2026-12-18-wave-2-approval-packet.md)). The Status line above is unchanged; only the founder accepts.
+Written for the founder by the wave 2 approval packet ([2026-12-18-wave-2-approval-packet](../../plans/2026-12-18-wave-2-approval-packet.md)). The founder accepted Option C on 2026-12-18; the review question above is answered here.
 
 **Recommendation: accept Option C**, with the five precise points under "What to build" below. They tighten the Decision and change none of it.
 

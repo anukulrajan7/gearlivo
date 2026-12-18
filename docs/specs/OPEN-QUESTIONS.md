@@ -480,4 +480,4 @@ Added by hand from the [wave 2 approval packet](../plans/2026-12-18-wave-2-appro
 
 | Spec | ID | Proposed default | Reason |
 |---|---|---|---|
-| [design-system](design-system/spec.md) | DS-OQ-19 | Proposed default 2026-12-18: (a) keep the two entries in `apps/workbench/gates/axe-allowlist.json` with the stale check, so the gate fails once upstream fixes Radix (#4250, #4212) | Focus is trapped in the open popup, so no user can reach the trigger; `modal={false}` would give up the focus trap and outside-click blocking |
+| [design-system](design-system/spec.md) | DS-OQ-19 | Decided 2026-12-18 (founder: all defaults accepted): (a) keep the two entries in `apps/workbench/gates/axe-allowlist.json` with the stale check, so the gate fails once upstream fixes Radix (#4250, #4212) | Focus is trapped in the open popup, so no user can reach the trigger; `modal={false}` would give up the focus trap and outside-click blocking |

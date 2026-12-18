@@ -1,6 +1,7 @@
 # ADR-0014: AI condition comparison (before vs after)
 
 - **Status:** Proposed. Model/provider OPEN (decision #12); needs spike `spikes/ai-condition-compare/`.
+- **Founder note (2026-12-18):** Founder approved all specs on 2026-12-18; this ADR still needs its spike before acceptance.
 - **Date:** 2026-10-27
 - **PRD drivers:** AI-09 (pulled forward and extended to video), HND-02, HND-04, HND-05, VND-05, §6.3 safety matrix, §6.4 evaluation + cost
 - **Spec:** [Evidence, video upload & AI condition comparison](../../specs/evidence-video-ai/spec.md)

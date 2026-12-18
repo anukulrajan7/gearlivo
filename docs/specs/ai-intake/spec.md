@@ -1,7 +1,7 @@
 # AI intake — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28
 - **PRD IDs owned:** AI-01, AI-02, AI-03, AI-04
 - **PRD IDs contributed:** SRV-01 (free-text report becomes an AI-assisted proposal), SRV-02 (the proposal becomes a typed REPAIR or REPLACE), ACT-01 (a proposal accepted by a human becomes a proposed action), ACT-06 (suggested next action on a reported record reuses the eligibility rules). Rules applied: PRD §6.1, §6.3 safety matrix, §6.4 evaluation and cost controls, §9.2 AI isolation, §9.4 privacy; H-23, H-24.
@@ -614,6 +614,8 @@ Tests cover: the happy path and failures (ITT-027 … ITT-034), offline (ITT-047
 Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y). The injection corpus and the per-locale labelled set also run as the evaluation gate (ADR-0017), not only as unit tests.
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

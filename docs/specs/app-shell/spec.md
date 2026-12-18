@@ -1025,13 +1025,13 @@ Tools: Vitest, Playwright (web), Maestro (mobile), axe (a11y).
 | SHL-OQ-13 | The mobile pill (SHL-026) lists All synced, Sending N…, N waiting, N not accepted and Sign in to send, but has no state for offline with nothing waiting. | Keep "Offline" for that case, as on web; confirm with the mobile designer | |
 | SHL-OQ-14 | Wave 7 specs asked app-shell for entries that are not applied yet: plans-and-subscription (Settings → Plan and billing on web; More → Plan, owner, read-only on mobile; a `PlanBanner` host), platform-admin-and-support ("Help and support"; its `SupportSessionBar` slot is now applied as SHL-069), platform-operations-and-trust ("Service status" in Help and More), mobile-release-and-versioning ("About this app" under More → Settings) and product-telemetry (usage-data link in Settings → Privacy, v1.x). The mobile ones conflict with the founder-accepted v1 More list (SHL-010, SHL-C3), which has no Settings or Plan row. (added 2026-12-01, integration) | Web: add Settings → Plan and billing to §6.1.1 and §6.3 when those specs are next integrated (the `PlanBanner` host stays off field flows, DS-052). Mobile v1: no new More row; "Service status" and "Help and support" sit behind the Help row, "About this app" sits at the end of This phone (SHL-S15), and More → Plan is v1.x | Decided (founder, 2026-12-01): proposed default |
 
-### 8.1 Proposed defaults 2026-12-18 (wave 2 approval packet)
+### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
 
-Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §3 item 2. Additive: the question and its Decision cell above are unchanged, and the founder decides.
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §3 item 2. Founder decision 2026-12-18: the proposed default is accepted (Decided). The Decision cell above is unchanged.
 
 | OQ | Proposed default | Reason |
 |---|---|---|
-| SHL-OQ-12 | Proposed default 2026-12-18: on mobile, keep the default above (the unit card, as slice-1 client plan §7 point 7 already applies). On the web, `/q/:code` sends signed-in staff with `asset.read` to `/assets/:assetId` (CAT-S02); anyone else sees the neutral page "Nothing to show for this label" (the SVC-003 text) with a quiet "Staff sign in" that continues to the unit after sign-in (SHL-008) | The web has the asset detail; the public report page (SRV-01) is v1.x, so a stranger who scans a label sees nothing |
+| SHL-OQ-12 | Decided 2026-12-18 (founder: all defaults accepted): on mobile, keep the default above (the unit card, as slice-1 client plan §7 point 7 already applies). On the web, `/q/:code` sends signed-in staff with `asset.read` to `/assets/:assetId` (CAT-S02); anyone else sees the neutral page "Nothing to show for this label" (the SVC-003 text) with a quiet "Staff sign in" that continues to the unit after sign-in (SHL-008) | The web has the asset detail; the public report page (SRV-01) is v1.x, so a stranger who scans a label sees nothing |
 
 ## 9. Traceability
 

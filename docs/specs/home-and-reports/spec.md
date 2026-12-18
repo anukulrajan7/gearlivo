@@ -1,7 +1,7 @@
 # Home & reports — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28
 - **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendation 9): a bottom Scan button on HOM-S02 (HOM-046). Also 2026-10-29 (Wave 7 integration): the exception row X22 "Rent not posted" requested by [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) (RF-C13) and the export dataset `posted_charges` requested by [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) §5.z (HOM-047, HOM-048). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; the new ones carry the tag `v1`.
 - **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-HOM-01…04 and the mobile rows HOM-C1…C6 (founder decisions H-31, H-33 and the rulings of 2026-10-30: "Needs you" above the fleet tiles; a charge approved from Home in a side sheet; the owner approves on the phone; merged field Today with the Scan button as the ink primary on Today only). Changed requirements are marked "(amended 2026-10-30, design)"; new requirements HOM-049…057 carry the tag `v1`; new tests are HMT-060…069. Same change seen twice and applied once: DSC-13 and HOM-C6 (HOM-057). No new command, error code or permission key. Status stays Draft.
@@ -690,6 +690,8 @@ Tests cover the happy path and every failure path (HMT-038..047), offline (HMT-0
 Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

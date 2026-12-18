@@ -1,6 +1,7 @@
 # ADR-0013: Video evidence with resumable multipart upload to R2
 
 - **Status:** Proposed (needs spike: `spikes/rn-multipart-upload/`)
+- **Founder note (2026-12-18):** Founder approved all specs on 2026-12-18; this ADR still needs its spike before acceptance.
 - **Date:** 2026-10-27
 - **PRD drivers:** HND-02, HND-04, VND-03, VND-05, AST-07, §9.2 connectivity + cost discipline
 - **Spec:** [Evidence, video upload & AI condition comparison](../../specs/evidence-video-ai/spec.md)

@@ -1,6 +1,7 @@
 # ADR-0020: Payment gateway (v1.x)
 
 - **Status:** Proposed (stub). Only the founder accepts. **Not needed for v1**: v1 collects manually (the founder records the invoice and the UPI or NEFT payment, SUB-021…026; operators record their own customer payments, rental-finance).
+- **Founder note (2026-12-18):** Founder approved all specs on 2026-12-18; this ADR still needs its spike before acceptance.
 - **Date:** 2026-12-01
 - **Founder direction (2026-12-01):** online customer payments are planned for v1.x, with the money going straight to the operator's own account (D-12), and only after a CA or lawyer confirms the RBI payment-aggregator position in writing. This is a direction, not an acceptance: the ADR stays **Proposed** and v1 stays manual.
 - **PRD drivers:** BIZ-12, BIZ-14 (Gearlivo subscription checkout); FIN-07 (an operator's customer pays rental dues by link); §5.1 #7 (retries never double-commit), #9 (money is append-only), #10 (links scoped, expiring, revocable). Founder decision **D-12** (H-31): Gearlivo never receives operators' customer money. Specs: [plans-and-subscription](../../specs/plans-and-subscription/spec.md) SUB-027, SUB-028, SUB-OQ-06; [payments-and-tax-invoices](../../specs/payments-and-tax-invoices/spec.md) PTI-101…113, PTI-OQ-01. Integration queue #69.

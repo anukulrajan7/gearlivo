@@ -1,7 +1,7 @@
 # Rental golden path: rent → handover → return — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-27
 - **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1, 2, 3 and 9): web counter handover GP-S12, "Hand over now", quick mode for GP-S02, continuous scan, capture preflight. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones (GP-062…068) carry a tag `v1` or `v1.x`. No PRD §5.1 invariant is weakened (see §4.15). Also 2026-10-29 (Wave 7 integration): the solo-owner approval exception of [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055 on `deposit.adjust.approve` (GP-031, GP-055; D-1, H-31), and the rent-posting wording aligned with [rental-finance](../rental-finance/spec.md) RF-018 and RF-058 and [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) (GP-007, GP-061). New test GPT-080.
 - **Amended:** 2026-10-30 (design, [spec-change-list](../../design/spec-change-list.md) §3 SC-GP-01…11 and §9 GP-C1…C12, with the founder's rulings of 2026-10-30 and H-33): one-page new rental at `md` and above (wizard as the narrow fallback), conflict inline, action types as words, "Hand over" / "Receive return" as context primaries, the web counter return **GP-S14**, the mobile deposit-approval sheet **GP-S13**, one confirmation per recipient with one acknowledgement and one custody movement per laptop, one-way link sharing, scan carry (same session, under 2 minutes), honest receipts, context accessory words, one-tap manual reason, and the undo of a wrong committed scan on the web counter (GP-078, new command `handover.removeScan`, §5.x). Changed requirements are marked "(amended 2026-10-30, design)"; new ones are GP-069…078 and GPT-081…096. No PRD §5.1 invariant is weakened (see §4.16).
@@ -1258,33 +1258,33 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y), P
 | GP-OQ-25 | Which clock gives an **offline** return its return time and so its `returned_on` (GP-022, GP-081): the phone's scan time or the server's commit time? The two differ when a return syncs after midnight, and the date decides whether a monthly period is billed (RBS-021) | An offline return's `returned_on` is the phone's scan time corrected by the measured device-to-server clock offset (as CMD-038 does for ages), and never later than the server commit time (GP-081, GPT-102). The server commit time is kept beside it on the movement | Decided (founder, 2026-12-01) |
 | GP-OQ-26 | How is a wrongly accepted **return** scan corrected on the web counter (GP-S14)? GP-078 covers handover only; a `return.scanIn` has already moved custody and set `returned_on`, so it cannot be removed the same way | No undo in v1: the scan path needs the physical label and the typed path needs the reason of GP-011, so the case is rare; the laptop stays `inspection` and cannot pass GP-S09 if it is not on the bench. A v1.x online-only `return.correct` command (custody gate, reason required, owner or operations) would append a reversing movement and a correction record, never edit the original. Founder to decide whether v1 needs it | Decided (founder, 2026-12-01): proposed default |
 
-### 8.1 Proposed defaults 2026-12-18 (wave 2 approval packet)
+### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
 
-Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.4. Additive: the questions and their Decision cells above are unchanged, and the founder decides. "Keep" repeats the default above; "Changed" proposes a different one.
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.4. Founder decision 2026-12-18: every proposed default below is accepted (Decided). Decision cells above are unchanged.
 
 | OQ | Proposed default | Reason |
 |---|---|---|
-| GP-OQ-01 | Proposed default 2026-12-18: Keep: 72 hours | Covers a weekend; shorter than the 30-day link maximum (LNK-OQ-11) |
-| GP-OQ-02 | Proposed default 2026-12-18: Keep: on-device signature by default, link as fallback | The person is usually present; the link covers absent recipients |
-| GP-OQ-03 | Proposed default 2026-12-18: Keep: equal split, editable before recording; the leftover paise go to the first line so the lines add up exactly | Integer paise (GP-002) cannot always split evenly |
-| GP-OQ-04 | Proposed default 2026-12-18: **Changed:** no cut-off hour in v1. The end date is inclusive (RF-OQ-01), so any return on the end date is on time; a later return is late by whole periods (RF-013). A cut-off hour becomes an org setting in v1.x | One rule, matching the reservation range of ADR-0001; no hour logic until hourly rentals |
-| GP-OQ-06 | Proposed default 2026-12-18: Accept ADR-0001 as reviewed in its "Review 2026-12-18" section | The exclusion constraint was shown safe at `READ COMMITTED` on Postgres 17 |
-| GP-OQ-07 | Proposed default 2026-12-18: Keep: the first handover acknowledgement records acceptance of the terms | No extra pre-dispatch step; the terms version is pinned at reserve (GP-036) |
-| GP-OQ-08 | Proposed default 2026-12-18: Keep "yes", made concrete as amendment A1: with the point on, `rental.cancel` of a `reserved` rental returns `APPROVAL_REQUIRED` and creates a pending cancellation; `rental.cancel.approve` (thin alias of the shared approval function, like `rental.amendDates.approve`) executes it; the solo-owner rule applies (WSP-053) | The setting already shows on Settings > Approvals ("Cancel after reserve"); it must not be silently ignored |
-| GP-OQ-09 | Proposed default 2026-12-18: Keep: silent success, no discrepancy | Same facts twice is a retry, not a disagreement (PRD §5.1 #7) |
-| GP-OQ-10 | Proposed default 2026-12-18: Keep: operations waives online before the trip; warehouse sees "Needs operations to waive" | A waiver is a decision with a reason; it stays online |
-| GP-OQ-11 | Proposed default 2026-12-18: Keep: one platform terms template seeded in code, versioned by release | Per-org editing is CFG-02 (P1) |
-| GP-OQ-13 | Proposed default 2026-12-18: Keep: 100 units per action, tested at 20 | Above any v1 delivery size |
-| GP-OQ-14 | Proposed default 2026-12-18: Keep: contract PDF in English only in v1 | English app at launch (D-4, H-31) |
-| GP-OQ-15 | Proposed default 2026-12-18: Keep: no COLLECT creation on mobile | Creating is online and on web; the mobile Due tab is read-only |
-| GP-OQ-17 | Proposed default 2026-12-18: Keep: yes, a warehouse user may run GP-S12 for an assigned DELIVER, with the mobile limits (no waiver, no money) | This is the field path while Android is parked |
-| GP-OQ-18 | Proposed default 2026-12-18: Keep: typed name first when the device has no touch input | Drawing with a mouse is poor; both stay reachable (GP-047) |
-| GP-OQ-19 | Proposed default 2026-12-18: Keep: no video on the web in v1 | Video is v1.x everywhere (launch-scope §7.1) |
-| GP-OQ-20 | Proposed default 2026-12-18: Keep: `/open/action/:actionId` with the plain id | The link grants nothing; the server checks `can()` on every call |
-| GP-OQ-21 | Proposed default 2026-12-18: Keep: the mobile stepper does not remove a synced scan in v1 | Web has the removal (GP-078); mobile waits for field feedback |
-| GP-OQ-22 | Proposed default 2026-12-18: Add `deposit.adjust.reject` (amendment A2): online-only, gate class money, reason code required, `ConfirmDangerous`; any holder of `deposit.adjust.approve` may reject, and the proposer may withdraw their own; it appends a rejection record and never touches the ledger | Without it a wrong proposal can only sit pending forever on the deposit panel |
-| GP-OQ-23 | Proposed default 2026-12-18: Keep: no reason code on a scan removal | The removal record names actor, time and scan; it closes before custody moves |
-| GP-OQ-24 | Proposed default 2026-12-18: Keep: only `label unreadable` in v1 | GP-011 already fixes the list; each new value is a vocabulary change |
+| GP-OQ-01 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 72 hours | Covers a weekend; shorter than the 30-day link maximum (LNK-OQ-11) |
+| GP-OQ-02 | Decided 2026-12-18 (founder: all defaults accepted): Keep: on-device signature by default, link as fallback | The person is usually present; the link covers absent recipients |
+| GP-OQ-03 | Decided 2026-12-18 (founder: all defaults accepted): Keep: equal split, editable before recording; the leftover paise go to the first line so the lines add up exactly | Integer paise (GP-002) cannot always split evenly |
+| GP-OQ-04 | Decided 2026-12-18 (founder: all defaults accepted): **Changed:** no cut-off hour in v1. The end date is inclusive (RF-OQ-01), so any return on the end date is on time; a later return is late by whole periods (RF-013). A cut-off hour becomes an org setting in v1.x | One rule, matching the reservation range of ADR-0001; no hour logic until hourly rentals |
+| GP-OQ-06 | Decided 2026-12-18 (founder: all defaults accepted): Accept ADR-0001 as reviewed in its "Review 2026-12-18" section | The exclusion constraint was shown safe at `READ COMMITTED` on Postgres 17 |
+| GP-OQ-07 | Decided 2026-12-18 (founder: all defaults accepted): Keep: the first handover acknowledgement records acceptance of the terms | No extra pre-dispatch step; the terms version is pinned at reserve (GP-036) |
+| GP-OQ-08 | Decided 2026-12-18 (founder: all defaults accepted): Keep "yes", made concrete as amendment A1: with the point on, `rental.cancel` of a `reserved` rental returns `APPROVAL_REQUIRED` and creates a pending cancellation; `rental.cancel.approve` (thin alias of the shared approval function, like `rental.amendDates.approve`) executes it; the solo-owner rule applies (WSP-053) | The setting already shows on Settings > Approvals ("Cancel after reserve"); it must not be silently ignored |
+| GP-OQ-09 | Decided 2026-12-18 (founder: all defaults accepted): Keep: silent success, no discrepancy | Same facts twice is a retry, not a disagreement (PRD §5.1 #7) |
+| GP-OQ-10 | Decided 2026-12-18 (founder: all defaults accepted): Keep: operations waives online before the trip; warehouse sees "Needs operations to waive" | A waiver is a decision with a reason; it stays online |
+| GP-OQ-11 | Decided 2026-12-18 (founder: all defaults accepted): Keep: one platform terms template seeded in code, versioned by release | Per-org editing is CFG-02 (P1) |
+| GP-OQ-13 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 100 units per action, tested at 20 | Above any v1 delivery size |
+| GP-OQ-14 | Decided 2026-12-18 (founder: all defaults accepted): Keep: contract PDF in English only in v1 | English app at launch (D-4, H-31) |
+| GP-OQ-15 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no COLLECT creation on mobile | Creating is online and on web; the mobile Due tab is read-only |
+| GP-OQ-17 | Decided 2026-12-18 (founder: all defaults accepted): Keep: yes, a warehouse user may run GP-S12 for an assigned DELIVER, with the mobile limits (no waiver, no money) | This is the field path while Android is parked |
+| GP-OQ-18 | Decided 2026-12-18 (founder: all defaults accepted): Keep: typed name first when the device has no touch input | Drawing with a mouse is poor; both stay reachable (GP-047) |
+| GP-OQ-19 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no video on the web in v1 | Video is v1.x everywhere (launch-scope §7.1) |
+| GP-OQ-20 | Decided 2026-12-18 (founder: all defaults accepted): Keep: `/open/action/:actionId` with the plain id | The link grants nothing; the server checks `can()` on every call |
+| GP-OQ-21 | Decided 2026-12-18 (founder: all defaults accepted): Keep: the mobile stepper does not remove a synced scan in v1 | Web has the removal (GP-078); mobile waits for field feedback |
+| GP-OQ-22 | Decided 2026-12-18 (founder: all defaults accepted): Add `deposit.adjust.reject` (amendment A2): online-only, gate class money, reason code required, `ConfirmDangerous`; any holder of `deposit.adjust.approve` may reject, and the proposer may withdraw their own; it appends a rejection record and never touches the ledger | Without it a wrong proposal can only sit pending forever on the deposit panel |
+| GP-OQ-23 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no reason code on a scan removal | The removal record names actor, time and scan; it closes before custody moves |
+| GP-OQ-24 | Decided 2026-12-18 (founder: all defaults accepted): Keep: only `label unreadable` in v1 | GP-011 already fixes the list; each new value is a vocabulary change |
 
 ## 9. Traceability
 

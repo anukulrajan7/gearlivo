@@ -1,7 +1,7 @@
 # Onboarding & import — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28
 - **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 2, 3 and 5): eight-item checklist with `set_rates`, first-rental quick start ONB-S10, import fast lane, `.xlsx`. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones (ONB-047…055) carry a tag `v1` or `v1.x`. Recommendation 4 (WSP-S03 merge, start choices) belongs to workspace-and-team and is not applied here. Also 2026-10-29 (Wave 7 integration): the asks of [marketing-site-and-free-tools](../marketing-site-and-free-tools/spec.md) §5.z (a published column manifest, `Asset tag` and `Label code` columns, system mapping templates, a staged first import with the batch key, the "Start with" line, a quick start read from a `quote` payload) and the demo time to live of [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A row R18 (conflict C11). New requirements ONB-056…061 carry the tag `v1`; new tests are ONT-070…076. ONB-013 stays CSV-only in v1; `.xlsx` (ONB-053) stays `v1.x`.
 - **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-ONB-01…07 (founder decisions H-31, H-33). Changed requirements are marked "(amended 2026-10-30, design)"; new requirements ONB-062…068 carry the tag `v1`; new tests are ONT-077…083. No new command, error code or permission key. Status stays Draft.
@@ -1006,6 +1006,8 @@ Stored under `packages/domain/fixtures/import/`.
 Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

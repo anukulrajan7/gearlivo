@@ -1,7 +1,7 @@
 # Recurring billing and swaps: monthly billing schedule (v1 slice) — spec
 
 - **Kind:** Full for the v1 slice (RNT-13). Everything marked **not in v1 slice** stays outline content (v1.x / P1) inside this file and is not buildable until promoted.
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-29
 - **Amended (integration):** 2026-12-01: RBS-036 says the schedule preview sits in the new-rental price summary (GP-082), not a "review step". No behaviour change. Status stays Draft.
 - **PRD IDs owned:** RNT-13 (P0, v1 slice, per [prd-addendum-proposal](../../strategy/prd-addendum-proposal.md)) · RNT-10 (P1, narrowed to proration and mid-term changes: not in v1 slice) · RNT-11 (P1: not in v1 slice) · FIN-06 (P1: not in v1 slice)
@@ -538,6 +538,8 @@ Coverage of the required areas:
 Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 Outline questions keep their IDs. New ones are appended.
 

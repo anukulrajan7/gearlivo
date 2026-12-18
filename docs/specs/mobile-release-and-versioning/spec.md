@@ -1,7 +1,7 @@
 # Mobile release and versioning — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-29
 - **Amended (integration):** 2026-12-01, queue #105: `platform_app_update` is registered as a platform notice in notifications Appendix A.2 (no opt-out, no quiet hours, recipients as OPS-027). Changed text is marked "(amended 2026-12-01, integration)". No requirement changes. Status stays Draft.
 - **Amended after 2026-12-03 (founder, launch re-plan):** launch moved from 2026-12-29 to mid-January 2027 (re-planned 2026-12-03, founder); the go/no-go and the first-build dates in REL-035, RLT-035 and the dates table are now relative to launch and marked "to re-date". Changed text is marked "(amended 2026-12-03, founder, launch re-plan)". No requirement changes. Status stays Draft.
@@ -331,6 +331,8 @@ Types: `unit`, `integration`, `e2e-web`, `e2e-mobile`, `a11y`, `ci` (a pipeline 
 Tests cover: the happy path and failure paths (RLT-018, 019, 029), offline behaviour (RLT-016, 039), a revoked permission (RLT-019), tenant isolation (RLT-040), the §5.2 scenario #2 across an update (RLT-016) and the UI states of §6.4 (RLT-020, 033, 038).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

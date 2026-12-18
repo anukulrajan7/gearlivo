@@ -1,6 +1,7 @@
 # ADR-0017: AI intake orchestration
 
 - **Status:** Proposed. Provider and model OPEN (decision #12). Needs spike `spikes/ai-intake-eval/`.
+- **Founder note (2026-12-18):** Founder approved all specs on 2026-12-18; this ADR still needs its spike before acceptance.
 - **Date:** 2026-10-28
 - **PRD drivers:** AI-01, AI-02, AI-03, AI-04, SRV-01, SRV-02, ACT-01, §5.1 (AI never commits, tenant isolation), §5.2 #8, §6.1, §6.3 safety matrix, §6.4 evaluation and cost controls, §9.2 AI isolation, §9.4 privacy
 - **Founder decisions:** H-23 (no email intake, no chat, conversations IP-gated), H-24 (seven languages)

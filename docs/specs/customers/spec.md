@@ -1,7 +1,7 @@
 # Customers — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7: structured billing-address `state` from [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) §5.z; time-based pseudonymisation from [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A row R08, conflict C7). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new requirements CUR-048 and CUR-049 carry the tag `v1`; new tests are CUT-051…CUT-053.
 - **Amended (slice audit):** 2026-12-01 (queue #109 follow-up): tags checked against the v1 cut ([launch-scope §7.1](../../strategy/launch-scope.md#71-what-is-in-what-is-manual-what-waits): customer orgs, recipients, addresses and versioned, append-only contact changes in v1; OTP verification of a changed email is v1.x and the change shows "Not verified" until then; phone verification stays gated on TRAI DLT, CUR-044). CUR-022 moves v1 → v1.x; CUR-016, CUR-017 and CUR-018 get clause-level v1.x notes (the first-contact verification of CUR-015 stays v1, because notices and acknowledgement links need a verified email); tests noted; CUR-OQ-11 and CUR-OQ-12 added (superseded 2026-12-01, founder: CUR-OQ-11, changed-email verification is v1) (amended 2026-12-01, review). Changed rows are marked "(amended 2026-12-01, slice audit)". No behaviour changed. Status stays Draft.
 - **PRD IDs owned:** CUS-01, CUS-02, CUS-03
@@ -633,21 +633,21 @@ The warehouse scoped view (recipient name and delivery address, CUR-029) appears
 | CUR-OQ-11 | (added 2026-12-01, slice audit) launch-scope §7.1 moves OTP verification of a changed email to v1.x. In v1 a proposal then stays "Not verified", the old verified version keeps receiving notices and codes (CUR-019), and the proposal expires after 24 hours (CUR-017). A billing-contact email cannot change at all (CUR-005 sends every change through CUR-016), so the §1 job "send everything to Rohan from now on" cannot be finished in v1. Accept that, or keep changed-email verification in v1? (decided otherwise, see Decision) (amended 2026-12-01, review) | Keep it in v1: move the code clause of CUR-016, the changed-email clauses of CUR-017 and CUR-018, CUR-022 and secure-links LNK-018 / LNK-021 back to v1. The first-contact verification (CUR-015) is v1 anyway, because notices and acknowledgement links need a verified email (CUR-020, LNK-005), and it uses the same `contact.verify` command, code rules and CUR-S07 step; the extra work is the CUR-S06 dialog and the CUR-022 notice. Tags follow launch-scope until the founder decides. | Decided (founder, 2026-12-01): proposed default (changed-email verification stays in v1; CUR-016…018, CUR-022 and secure-links LNK-018, LNK-021 are v1) |
 | CUR-OQ-12 | (added 2026-12-01, slice audit) Are the mobile read-only customer screens (CUR-S09, CUR-S10, the mobile half of CUR-040, CUT-043) v1? cto-review §8.6 cut 1 recommends no customer screens on mobile; launch-scope §7.1 and H-33 #7 do not settle it. | v1.x. The field app is a job runner (H-33 #7), and field staff already see the recipient name and delivery address on their own jobs (CUR-029, v1). Tags stay v1 until the founder decides. | Decided (founder, 2026-12-01): proposed default (mobile customer screens are v1.x; the web half of CUR-040 stays v1) |
 
-### 8.1 Proposed defaults 2026-12-18 (wave 2 approval packet)
+### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
 
-Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.1. Additive: the questions and their Decision cells above are unchanged, and the founder decides. "Keep" repeats the default above; "Changed" proposes a different one.
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.1. Founder decision 2026-12-18: every proposed default below is accepted (Decided). Decision cells above are unchanged.
 
 | OQ | Proposed default | Reason |
 |---|---|---|
-| CUR-OQ-01 | Proposed default 2026-12-18: Keep: no verification needed to reserve; notices are held and flagged until verified (CUR-020) | Reserving must not wait on a customer's inbox, and no mail goes to an unverified address |
-| CUR-OQ-02 | Proposed default 2026-12-18: Keep: operations may change contacts, with audit and the notice to the old address (CUR-022) | Operations takes these calls every day; the old-address notice is the control |
-| CUR-OQ-03 | Proposed default 2026-12-18: Keep: 24 hours, then `expired` | A short window limits a redirect attempt and matches the OTP pattern |
-| CUR-OQ-05 | Proposed default 2026-12-18: Keep: no customer-level balance for operations in v1 | The balance needs full-ledger `finance.read`; operations see rental-level amounts |
-| CUR-OQ-06 | Proposed default 2026-12-18: Keep: no archive in v1; filter "has active devices" | Archiving adds a state; a filter is enough for small fleets |
-| CUR-OQ-07 | Proposed default 2026-12-18: Keep: pseudonymise the signer name too; the signature image follows evidence retention | Same personal-data rule as contacts; the custody fact stays |
-| CUR-OQ-08 | Proposed default 2026-12-18: Keep: no owner approval on contact changes | The old-address notice and audit are the control; an approval would block urgent fixes |
-| CUR-OQ-09 | Proposed default 2026-12-18: Keep: out of scope; moving a device between recipients is a COLLECT then a DELIVER | Keeps every custody change a movement (PRD §5.1 #3) |
-| CUR-OQ-10 | Proposed default 2026-12-18: Keep: email OTP only until DLT is registered | No SMS without DLT; the phone method is decided with rental-messaging later |
+| CUR-OQ-01 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no verification needed to reserve; notices are held and flagged until verified (CUR-020) | Reserving must not wait on a customer's inbox, and no mail goes to an unverified address |
+| CUR-OQ-02 | Decided 2026-12-18 (founder: all defaults accepted): Keep: operations may change contacts, with audit and the notice to the old address (CUR-022) | Operations takes these calls every day; the old-address notice is the control |
+| CUR-OQ-03 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 24 hours, then `expired` | A short window limits a redirect attempt and matches the OTP pattern |
+| CUR-OQ-05 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no customer-level balance for operations in v1 | The balance needs full-ledger `finance.read`; operations see rental-level amounts |
+| CUR-OQ-06 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no archive in v1; filter "has active devices" | Archiving adds a state; a filter is enough for small fleets |
+| CUR-OQ-07 | Decided 2026-12-18 (founder: all defaults accepted): Keep: pseudonymise the signer name too; the signature image follows evidence retention | Same personal-data rule as contacts; the custody fact stays |
+| CUR-OQ-08 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no owner approval on contact changes | The old-address notice and audit are the control; an approval would block urgent fixes |
+| CUR-OQ-09 | Decided 2026-12-18 (founder: all defaults accepted): Keep: out of scope; moving a device between recipients is a COLLECT then a DELIVER | Keeps every custody change a movement (PRD §5.1 #3) |
+| CUR-OQ-10 | Decided 2026-12-18 (founder: all defaults accepted): Keep: email OTP only until DLT is registered | No SMS without DLT; the phone method is decided with rental-messaging later |
 
 ## 9. Traceability
 

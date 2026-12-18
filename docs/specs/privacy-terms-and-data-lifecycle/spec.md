@@ -1,7 +1,7 @@
 # Privacy, terms and data lifecycle — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-29 (Wave 7)
 - **Amended (integration):** 2026-12-01, queue #88, #89, #90, #105: the four public commands are `public-api` (§5); the operator key is `platform.breach.notify` (§3, §5); `consent.purpose` adds `waitlist` and is the one purpose list (MKT drops `lead.purpose`) (LGL-039); the ten LGL notice types are registered as platform notices in notifications Appendix A.2; BIZ-16 ownership settled in COVERAGE §3. Changed text is marked "(amended 2026-12-01, integration)". Status stays Draft.
 - **PRD IDs owned:** BIZ-16 (proposed in [prd-addendum-proposal](../../strategy/prd-addendum-proposal.md); the addendum names workspace-and-team as owner, but [WAVE-7-DECISIONS §3 #2](../../strategy/WAVE-7-DECISIONS.md) puts it here, and workspace-and-team only hosts the hooks WSP-047..049. Settled: [COVERAGE.md](../COVERAGE.md) §3 names this spec the owner after D-13 (H-31) adopted the addendum (amended 2026-12-01, integration))
@@ -584,6 +584,8 @@ All commands are online-only or public-api (amended 2026-12-01, integration), so
 | LGT-059 | integration | **Given** org A with two unresolved privacy requests (due in 20 and 3 days), one resolved request and one request in the platform queue, and org B with one unresolved request **when** the owner of A calls `privacyRequests.openForOrg` **then** exactly the two unresolved requests return with `request_id`, `reference`, `type`, `due_on` and `overdue`, ordered by `due_on`, and no field holds a requester name, email, relation or details text; **when** a user without `privacyRequest.manage` calls it **then** `403 FORBIDDEN`; **when** the owner of B calls it **then** only B's request returns and none of A's. (amended 2026-12-01, integration) | LGL-014, LGL-015 |
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

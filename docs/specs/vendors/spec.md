@@ -1,7 +1,7 @@
 # Vendors — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28 · amended 2026-10-29 (Wave 7: the solo-owner approval exception of [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055 on `vendorAssignment.cost.approve`, VEN-040; D-1, H-31). New test VET-064.
 - **Amended:** 2026-12-01 (integration, queue #103, #107, #110): `vendor.handoff` and `vendor.receiveBack` are marked v1.x only (the whole spec is v1.x; neither is in the v1 offline set); the VEN-046 cost-approval selector also returns a solo-eligible owner's own proposal (D-1, H-31; VET-048 amended); stale "default, pending D-1" tags reworded to "(D-1, H-31)". Changed text is marked "(amended 2026-12-01, integration)". No new command, error code or permission key. Status stays Draft.
 - **PRD IDs owned:** VND-01, VND-02, VND-03, VND-04, VND-05, ACT-07
@@ -820,6 +820,8 @@ Funnel events, no personal data and no URL or token (LNK-033): `vendor_assigned`
 | VET-063 | integration | **Given** the API route inventory with rental-messaging not built (IP gate not passed) **when** scanned **then** VET-052 holds with no exception. **Given** rental-messaging built **when** scanned **then** the only vendor-facing message route is the `conversation` link of rental-messaging, bound to the one assigned subject; the vendor routes of this spec still hold no chat, thread or message field. | VEN-059, VEN-050 |
 | VET-064 | integration | **Given** an org with one owner and one warehouse user and a vendor cost proposed by the owner **when** the owner approves without `soloApproval` **then** `FORBIDDEN` with `separation_of_duties` and `solo_eligible: true`; **with** a valid reason and `confirmed` **then** the approval is stored with the policy version and flagged `self_approved`; **when** the owner tries `.reject` on their own proposal **then** `FORBIDDEN`. **Given** a second active owner **then** `FORBIDDEN` without `solo_eligible`. (Wave 7; D-1, H-31) | VEN-040 |
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

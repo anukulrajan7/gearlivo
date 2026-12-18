@@ -9,7 +9,7 @@
 
 | # | Decision | PRD driver | Status | ADR |
 |---|---|---|---|---|
-| 1 | Reservation concurrency (exclusion constraint) | §5.1 #1, §5.2, RNT-02, AST-08 | PROPOSED (review question open) | [0001](adr/0001-reservation-concurrency.md) |
+| 1 | Reservation concurrency (exclusion constraint) | §5.1 #1, §5.2, RNT-02, AST-08 | ACCEPTED (founder, 2026-12-18; Option C) | [0001](adr/0001-reservation-concurrency.md) |
 | 2 | Database: PostgreSQL, self-hosted | §5.1, §9.2 | ACCEPTED | [0002](adr/0002-database-postgresql-self-hosted.md) |
 | 3 | Modular monolith in Turborepo | §9.2 growth path | ACCEPTED | [0003](adr/0003-modular-monolith-turborepo.md) |
 | 4 | Sync: PowerSync reads + two write paths | §3.4, §9.2, §9.4 | ACCEPTED | [0004](adr/0004-sync-powersync-and-write-paths.md) |
