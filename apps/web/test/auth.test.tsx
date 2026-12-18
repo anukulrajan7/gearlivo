@@ -218,7 +218,7 @@ describe('accept invite (WSP-S05)', () => {
 });
 
 describe('profile (WSP-S11)', () => {
-  it('WSP-S11: the display name saves through profile.update and says so; the language is English only', async () => {
+  it('WSP-026, WSP-S11: the display name saves through profile.update and says so; the language list holds only the locale the office web ships (English)', async () => {
     const user = userEvent.setup();
     const world = await createWorld();
     world.open('/account');
@@ -230,5 +230,8 @@ describe('profile (WSP-S11)', () => {
     const sent = world.requests.find((request) => request.path === '/v1/commands/batch');
     expect((sent?.body as { commands: { type: string; payload: unknown }[] }).commands[0]).toMatchObject({ type: 'profile.update', payload: { displayName: 'Ravi K' } });
     expect(screen.getByText('English')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+    for (const other of ['हिन्दी', 'తెలుగు', 'தமிழ்', 'ಕನ್ನಡ', 'मराठी', 'বাংলা']) expect(screen.queryByText(other)).toBeNull();
   });
 });
