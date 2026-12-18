@@ -112,3 +112,6 @@ export type {
 } from './customer-commands.ts';
 export { linkActionEnvelopeSchema, linkIssueSchema, linkOtpVerifySchema, linkRevokeReasons, linkRevokeSchema } from './link-commands.ts';
 export type { LinkActionEnvelope, LinkIssue, LinkOtpVerify, LinkRevoke } from './link-commands.ts';
+// --- rentals (S2-T6) ---
+export { maxRentalLines, rentalCancelApproveSchema, rentalCancelSchema, rentalCreateDraftSchema, rentalReserveSchema } from './rental-commands.ts';
+export type { RentalCancel, RentalCancelApprove, RentalCreateDraft, RentalReserve } from './rental-commands.ts';

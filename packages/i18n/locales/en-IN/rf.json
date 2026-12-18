@@ -5,5 +5,7 @@
   "rf.error.alreadyReversed": "This has already been reversed.",
   "rf.preview.total": "Total (excl. GST)",
   "rf.preview.deposit": "Expected deposit",
-  "rf.preview.periods": "{count, plural, one {# billable period} other {# billable periods}}"
+  "rf.preview.periods": "{count, plural, one {# billable period} other {# billable periods}}",
+  "rf.error.priceChanged": "The price changed since you built this draft. Nothing was reserved.",
+  "rf.preview.changed": "The price changed, so nothing was reserved. It was {old}, now {new} ({delta})."
 }

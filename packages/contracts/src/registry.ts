@@ -56,6 +56,11 @@ export const commandTypes = [
   'link.otp.request',
   'link.otp.verify',
   'handover.acknowledge',
+  // --- rentals (S2-T6) ---
+  'rental.createDraft',
+  'rental.reserve',
+  'rental.cancel',
+  'rental.cancel.approve',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -120,6 +125,11 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'link.otp.request': 'link-api',
   'link.otp.verify': 'link-api',
   'handover.acknowledge': 'link-api',
+  // --- rentals (S2-T6) ---
+  'rental.createDraft': 'online-only',
+  'rental.reserve': 'online-only',
+  'rental.cancel': 'online-only',
+  'rental.cancel.approve': 'online-only',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

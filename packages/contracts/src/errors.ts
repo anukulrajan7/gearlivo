@@ -58,6 +58,9 @@ const entries = [
   { code: 'POLICY_DATE_INVALID', status: 422, title: 'Price start date not allowed', copyKey: 'rf.error.policyDateInvalid', retryable: false },
   { code: 'NO_PRICE_POLICY', status: 422, title: 'No price for this model and basis', copyKey: 'rf.error.noPolicy', retryable: false },
   { code: 'ALREADY_REVERSED', status: 409, title: 'Already reversed', copyKey: 'rf.error.alreadyReversed', retryable: false },
+  // --- rentals (S2-T6): spec commands-and-sync section 5.2 rows for PRICE_CHANGED (rental-finance) and APPROVAL_REQUIRED (smart-actions) ---
+  { code: 'PRICE_CHANGED', status: 409, title: 'Price changed', copyKey: 'rf.error.priceChanged', retryable: false },
+  { code: 'APPROVAL_REQUIRED', status: 403, title: 'Approval required', copyKey: 'cmd.error.approvalRequired', retryable: false },
   // --- secure-links (S2-T3). LNK-012, LNK-023, spec section 5.2 additions. ---
   { code: 'LINK_INVALID', status: 404, title: 'Link not valid', copyKey: 'shl.link.invalid.body', retryable: false },
   { code: 'LINK_OTP_REQUIRED', status: 401, title: 'Code required', copyKey: 'lnk.error.otpRequired', retryable: false },
@@ -83,6 +86,8 @@ export const problemSchema = z.object({
   code: z.string(),
   request_id: z.string(),
   field_errors: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
+  // Typed extra facts of one code: RESERVATION_CONFLICT lists conflicts and alternatives (GP-005), PRICE_CHANGED the new preview and delta (GP-056).
+  extensions: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type Problem = z.infer<typeof problemSchema>;
@@ -97,6 +102,7 @@ export interface ProblemOptions {
   requestId: string;
   detail?: string;
   fieldErrors?: readonly FieldError[];
+  extensions?: Readonly<Record<string, unknown>>;
 }
 
 export function errorEntry(code: ErrorCode): ErrorEntry {
@@ -116,5 +122,6 @@ export function problemFor(code: ErrorCode, options: ProblemOptions): Problem {
     code,
     request_id: options.requestId,
     ...(options.fieldErrors && options.fieldErrors.length > 0 ? { field_errors: [...options.fieldErrors] } : {}),
+    ...(options.extensions ? { extensions: { ...options.extensions } } : {}),
   };
 }
