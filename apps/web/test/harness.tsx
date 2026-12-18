@@ -51,6 +51,8 @@ export interface ServerState {
   // What the server returns for a command type that succeeds (for example the new asset_id). Types not listed return {}.
   commandResults: Record<string, Record<string, unknown>>;
   minWebVersion: string;
+  // --- counter (S2-T18) --- a rejection for one command type, with the extensions the screen reads (for example `blockers`).
+  commandProblems: Record<string, { code: string; status: number; detail?: string; extensions?: Record<string, unknown> }>;
 }
 
 export interface World {
@@ -135,6 +137,11 @@ function handle(server: ServerState, request: HttpRequest): HttpResult {
     const body = request.body as { commands: { command_id: string; type: string; payload: { token?: string } }[] };
     const command = body.commands[0];
     if (command === undefined) return ok({}, 400);
+    const specific = server.commandProblems[command.type];
+    if (specific !== undefined) {
+      const problem = { ...(problemBody(specific.code, specific.status, specific.detail) as Record<string, unknown>), ...(specific.extensions === undefined ? {} : { extensions: specific.extensions }) };
+      return ok({ results: [{ index: 0, command_id: command.command_id, status: 'rejected', problem }] });
+    }
     if (server.commandRejection !== undefined) {
       const status = server.commandRejection === 'INVITE_EMAIL_MISMATCH' ? 403 : 409;
       return ok({ results: [{ index: 0, command_id: command.command_id, status: 'rejected', problem: problemBody(server.commandRejection, status, server.commandRejectionDetail) }] });
@@ -175,6 +182,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     commandRejectionDetail: undefined,
     commandResults: {},
     minWebVersion: options.minWebVersion ?? '0.0.0',
+    commandProblems: {},
   };
   const requests: HttpRequest[] = [];
   const http: HttpTransport = {
