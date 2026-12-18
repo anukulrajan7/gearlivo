@@ -21,3 +21,5 @@ export type { Loaded, Proposals, ServerRead, Slice2Abilities } from './slice2-ho
 // --- counter (S2-T18) ---
 export { useActionAccessories, useAssetEvidence, useEvidenceUpload } from './counter-hooks.ts';
 export type { EvidenceUpload } from './counter-hooks.ts';
+// --- actions (S2-T17) ---
+export { useAssignableMembers, useOpenActions, useTargetActions } from './action-hooks.ts';
