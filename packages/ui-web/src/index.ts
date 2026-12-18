@@ -148,3 +148,5 @@ export { TermsAcceptance } from './composites/terms-acceptance/terms-acceptance.
 export type { TermsAcceptanceProps, TermsUnit } from './composites/terms-acceptance/terms-acceptance.tsx';
 export { StateGate } from './lib/state-gate.tsx';
 export type { StateGateProps, ViewState } from './lib/state-gate.tsx';
+// --- customers (S2-T15) ---
+export { Tabs, TabsContent, TabsList, TabsTrigger } from './primitives/tabs.tsx';
