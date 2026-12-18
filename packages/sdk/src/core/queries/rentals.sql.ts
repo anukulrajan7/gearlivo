@@ -28,9 +28,9 @@ export function rentalDetailQuery(rentalId: string): Query {
   return { sql: `SELECT ${rentalColumns} FROM rental r LEFT JOIN customer c ON c.id = r.customer_id WHERE r.id = ? LIMIT 1`, params: [rentalId] };
 }
 
-// CUR-029: the warehouse stream carries recipient.display_name and no contact_version; the staff stream carries contact_version and no display_name. The newest version is the current name.
+// CUR-013, CUR-029: recipient.display_name is on every stream (migration 0671 backfills it) and holds the verified name. The newest contact_version can be a pending, unverified name, so it is never a fallback: NULL until display_name exists.
 const lineColumns = `l.id, l.rental_id, l.asset_id, l.recipient_id, l.status, l.start_on, l.end_on, l.dispatched_at, l.returned_at, l.rate_basis, l.rate_paise, l.expected_deposit_paise,
-  a.business_id, a.serial, a.state AS asset_state, m.make, m.name AS model_name, COALESCE(rc.display_name, (SELECT cv.name FROM contact_version cv WHERE cv.owner_kind = 'recipient' AND cv.owner_id = rc.id ORDER BY cv.seq DESC LIMIT 1)) AS recipient_name, rs.id AS reservation_id, rs.status AS reservation_status`;
+  a.business_id, a.serial, a.state AS asset_state, m.make, m.name AS model_name, rc.display_name AS recipient_name, rs.id AS reservation_id, rs.status AS reservation_status`;
 
 const lineJoins = `FROM rental_line l
   LEFT JOIN asset_unit a ON a.id = l.asset_id
@@ -54,4 +54,13 @@ export function dueLinesQuery(): Query {
       WHERE l.status = 'out' AND l.returned_at IS NULL ORDER BY l.end_on, l.id`,
     params: [],
   };
+}
+
+// GP-026, GP-027: migration 0670 publishes no return or inspection table. What a device can know is the unit's state, its INSPECT actions and its own queued commands.
+export function assetStateQuery(assetId: string): Query {
+  return { sql: 'SELECT id, state FROM asset_unit WHERE id = ? LIMIT 1', params: [assetId] };
+}
+
+export function inspectionActionsQuery(assetId: string): Query {
+  return { sql: "SELECT id, state, created_at FROM smart_action WHERE asset_id = ? AND type = 'INSPECT' ORDER BY created_at, id", params: [assetId] };
 }

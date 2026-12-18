@@ -120,7 +120,7 @@ streams:
          WHERE org_id = auth.parameter('org_id')
            AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')
       - |
-        SELECT id, org_id, customer_id, employee_id, delivery_address_id, status, email_enabled, opted_out_notice_types, row_version, created_by, created_at, updated_at
+        SELECT id, org_id, customer_id, employee_id, delivery_address_id, display_name, status, email_enabled, opted_out_notice_types, row_version, created_by, created_at, updated_at
           FROM customers.recipient
          WHERE org_id = auth.parameter('org_id')
            AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')

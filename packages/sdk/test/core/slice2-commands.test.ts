@@ -1,7 +1,7 @@
-import { commandRegistry } from '@gearlivo/contracts';
+import { commandRegistry, handoverScanOutSchema, inspectionCheckKeys } from '@gearlivo/contracts';
 import { describe, expect, it } from 'vitest';
 import { createCommandClient } from '../../src/core/commands/client.ts';
-import { createSlice2Commands } from '../../src/core/commands/slice2-commands.ts';
+import { createSlice2Commands, wrapSlice2Command } from '../../src/core/commands/slice2-commands.ts';
 import { batchSynced, createHarness, respond } from '../support/harness.ts';
 
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -78,10 +78,61 @@ describe('slice-2 command wrappers (CMD-005, CMD-010, GP-010)', () => {
     expect(await h.adapter.queue.list()).toEqual([]);
   });
 
-  it('CMT-004: every wrapper type is a pipeline command in the registry', () => {
-    const types = ['rental.createDraft', 'rental.reserve', 'rental.cancel', 'rental.cancel.approve', 'handover.scanOut', 'handover.removeScan', 'handover.recordAccessories', 'handover.waive', 'handover.acknowledgeOnDevice', 'deposit.record', 'deposit.release', 'deposit.adjust.propose', 'deposit.adjust.approve', 'deposit.adjust.reject'] as const;
-    for (const type of types) expect(['online-only', 'offline-capable']).toContain(commandRegistry[type]);
+  it('CMT-004: every online-only or offline-capable slice-2 registry key has a wrapper, and nothing else is wrapped', () => {
+    const prefixes = ['rental.', 'handover.', 'deposit.', 'return.', 'inspection.'];
+    const expected = Object.entries(commandRegistry)
+      .filter(([type, kind]) => (kind === 'online-only' || kind === 'offline-capable') && prefixes.some((prefix) => type.startsWith(prefix)))
+      .map(([type]) => type)
+      .sort();
     const cmds = createSlice2Commands({ submit: () => Promise.resolve({ kind: 'unknown-type' }) });
-    expect(Object.keys(cmds.rental).length + Object.keys(cmds.handover).length + Object.keys(cmds.deposit).length).toBe(types.length);
+    const groups: readonly Record<string, { readonly commandType: string }>[] = Object.values(cmds);
+    const wrapped = groups.flatMap((group) => Object.values(group).map((command) => command.commandType)).sort();
+    expect(wrapped).toEqual(expected);
+    expect(new Set(wrapped).size).toBe(wrapped.length);
+  });
+
+  it('CMT-004: wrap refuses a type that is not a pipeline command', () => {
+    const client = { submit: () => Promise.resolve({ kind: 'unknown-type' as const }) };
+    expect(() => wrapSlice2Command(client, 'handover.acknowledge', handoverScanOutSchema)).toThrow('not a pipeline command');
+    expect(() => wrapSlice2Command(client, 'deposits.pendingAdjustments', handoverScanOutSchema)).toThrow('not a pipeline command');
+  });
+
+  // --- return (S2-T8) ---
+  it('CMT-007: return.scanIn, return.recordAccessories and inspection.record are queued offline, in the registry as offline-capable', async () => {
+    const h = createHarness();
+    h.adapter.setStatus({ connected: false });
+    const cmds = createSlice2Commands(realClient(h));
+    const outcomes = await Promise.all([
+      cmds.return.scanIn({ action_id: id(1), rental_line_id: id(2), serial: 'SER-1', method: 'scan' }),
+      cmds.return.recordAccessories({ action_id: id(1), rental_line_id: id(2), items: [{ name: 'Charger', answer: 'came_back' }] }),
+      cmds.inspection.record({ action_id: id(5), checks: inspectionCheckKeys.map((key) => ({ key, result: 'pass' as const })), grade: 'A', findings: [], outcome: 'ready' }),
+    ]);
+    expect(outcomes.map((o) => o.kind)).toEqual(Array<string>(3).fill('queued'));
+    expect((await h.adapter.queue.list()).map((row) => row.type).sort()).toEqual(['inspection.record', 'return.recordAccessories', 'return.scanIn']);
+  });
+
+  it('CMT-005: inspection.markReady is online-only: OFFLINE_REQUIRED offline, nothing queued', async () => {
+    const h = createHarness();
+    h.adapter.setStatus({ connected: false });
+    const outcome = await createSlice2Commands(realClient(h)).inspection.markReady({ asset_id: id(6) });
+    expect(outcome.kind).toBe('OFFLINE_REQUIRED');
+    expect(await h.adapter.queue.list()).toEqual([]);
+  });
+
+  it('CMT-001: return and inspection payloads that break the contract are refused before anything is sent', async () => {
+    const h = createHarness();
+    const cmds = createSlice2Commands(realClient(h));
+    const manual = await cmds.return.scanIn({ action_id: id(1), rental_line_id: id(2), serial: 'SER-1', method: 'manual' });
+    expect(manual.kind).toBe('invalid');
+    const readyWithFailure = await cmds.inspection.record({
+      action_id: id(5),
+      checks: inspectionCheckKeys.map((key) => ({ key, result: key === 'ports' ? ('fail' as const) : ('pass' as const) })),
+      grade: 'B',
+      findings: [],
+      outcome: 'ready',
+    });
+    expect(readyWithFailure.kind).toBe('invalid');
+    expect(h.http.requests).toEqual([]);
+    expect(await h.adapter.queue.list()).toEqual([]);
   });
 });

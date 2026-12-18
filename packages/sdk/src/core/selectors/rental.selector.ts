@@ -1,12 +1,11 @@
-import { RENTAL_STATUSES, daysBetween, orgDateOf } from '@gearlivo/domain';
-import type { RentalStatus } from '@gearlivo/domain';
+import { DUE_SOON_DAYS, RENTAL_STATUSES, daysBetween, lineDueState, orgDateOf } from '@gearlivo/domain';
+import type { LineDueState, RentalStatus } from '@gearlivo/domain';
 import { memoizeLast } from '../memoize.ts';
 import { num, text, textOrNull } from '../rows.ts';
 import type { Row } from '../sync-adapter.ts';
 
-export const dueSoonDays = 7;
-
-export type LineDueState = 'not-out' | 'returned' | 'overdue' | 'due-today' | 'due-soon' | 'later';
+export { DUE_SOON_DAYS, lineDueState };
+export type { LineDueState };
 
 export interface RentalListItem {
   readonly id: string;
@@ -66,16 +65,6 @@ function isRentalStatus(value: string): value is RentalStatus {
 // The catalogue entries belong to the rental screens (S2-T16); an unknown status gets one neutral key instead of a throw.
 export function rentalStatusLabelKey(status: string): string {
   return isRentalStatus(status) ? `gp.rental.status.${status}` : 'gp.rental.status.unknown';
-}
-
-export function lineDueState(line: { readonly status: string; readonly endOn: string; readonly returnedAt: string | null }, today: string): LineDueState {
-  if (line.returnedAt !== null || line.status === 'returned') return 'returned';
-  if (line.status !== 'out') return 'not-out';
-  const left = daysBetween(today, line.endOn);
-  if (Number.isNaN(left)) return 'later';
-  if (left < 0) return 'overdue';
-  if (left === 0) return 'due-today';
-  return left <= dueSoonDays ? 'due-soon' : 'later';
 }
 
 export function toRentalListItem(row: Row): RentalListItem {

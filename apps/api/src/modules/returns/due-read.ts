@@ -2,7 +2,7 @@ import { createRoute } from '@hono/zod-openapi';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { dueListSchema, dueWindowDays, problemFor, problemSchema } from '@gearlivo/contracts';
 import type { DueRow } from '@gearlivo/contracts';
-import { daysBetween, lateFeeEstimate, latePeriods, orgDateOf } from '@gearlivo/domain';
+import { daysBetween, lateFeeEstimate, latePeriods, lineDueState, orgDateOf } from '@gearlivo/domain';
 import type { RateBasis } from '@gearlivo/domain';
 import type { AppEnv } from '../../pipeline/context.ts';
 import type { PipelineDeps } from '../../pipeline/deps.ts';
@@ -68,6 +68,8 @@ export function registerDueReadRoute(app: OpenAPIHono<AppEnv>, deps: PipelineDep
       const overdue: DueRow[] = [];
       const soon: DueRow[] = [];
       for (const row of rows) {
+        const dueState = lineDueState({ status: 'out', endOn: row.end_on, returnedAt: null }, today);
+        if (dueState === 'later') continue;
         const daysLate = Math.max(0, daysBetween(row.end_on, today));
         const periods = latePeriods(row.rate_basis, row.end_on, today);
         const entry: DueRow = {
@@ -91,7 +93,7 @@ export function registerDueReadRoute(app: OpenAPIHono<AppEnv>, deps: PipelineDep
               }
             : {}),
         };
-        (daysLate > 0 ? overdue : soon).push(entry);
+        (dueState === 'overdue' ? overdue : soon).push(entry);
       }
       return { as_of: today, window_days: dueWindowDays, overdue_count: overdue.length, soon_count: soon.length, groups: { overdue, soon } };
     });

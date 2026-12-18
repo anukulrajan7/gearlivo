@@ -7,10 +7,12 @@ import {
   actionLinesQuery,
   actionNotesQuery,
   actionQuery,
+  assetStateQuery,
   assignedActionsQuery,
   createReadApi,
   dueLinesQuery,
   evidenceForLineQuery,
+  inspectionActionsQuery,
   proposedActionsQuery,
   rentalDetailQuery,
   rentalLineQuery,
@@ -20,6 +22,8 @@ import {
   selectActionList,
   selectDueList,
   selectHandoverLine,
+  selectInspection,
+  selectReturnLine,
   selectProposals,
   selectRentalDetail,
   selectRentalList,
@@ -33,6 +37,7 @@ const stack = inject('stack');
 interface Seed {
   rentalId: string;
   dueLineId: string;
+  dueAssetId: string;
   futureLineId: string;
   deliverActionId: string;
   ownerActionId: string;
@@ -111,7 +116,7 @@ describe.skipIf(stack === null)('slice-2 read hooks over the real PowerSync stac
     const deliverActionId = await action('DELIVER', 'assigned', warehouse.userId(), futureLineId);
     const ownerActionId = await action('DELIVER', 'assigned', ownerId, dueLineId);
     const proposedActionId = await action('COLLECT', 'proposed', null, dueLineId);
-    seed = { rentalId, dueLineId, futureLineId, deliverActionId, ownerActionId, proposedActionId, recipientName, customerName, ratePaise };
+    seed = { rentalId, dueLineId, dueAssetId: asset1.assetId, futureLineId, deliverActionId, ownerActionId, proposedActionId, recipientName, customerName, ratePaise };
 
     for (const client of clients) {
       await client.connect();
@@ -190,6 +195,16 @@ describe.skipIf(stack === null)('slice-2 read hooks over the real PowerSync stac
     expect(view?.line.recipientName).toBe(seed.recipientName);
     const outLine = selectHandoverLine(await read(owner, rentalLineQuery(seed.dueLineId)), [], [], seed.dueLineId);
     expect(outLine?.scanState).toBe('handed-over');
+  });
+
+  it('GP-022, GP-026: useReturnLine and useInspection read the synced line and unit, with nothing queued', async () => {
+    const returnView = selectReturnLine(await read(owner, rentalLineQuery(seed.dueLineId)), await owner.adapter.queue.list(), seed.dueLineId);
+    expect(returnView).toMatchObject({ scanState: 'not-scanned', scanRejected: false, queuedCommandCount: 0 });
+    expect(returnView?.line.recipientName).toBe(seed.recipientName);
+    for (const client of [owner, warehouse]) {
+      const inspection = selectInspection(await read(client, assetStateQuery(seed.dueAssetId)), await read(client, inspectionActionsQuery(seed.dueAssetId)), await client.adapter.queue.list(), seed.dueAssetId);
+      expect(inspection).toMatchObject({ assetId: seed.dueAssetId, assetState: 'available', actionId: undefined, recordQueued: false, available: true });
+    }
   });
 
   it('GP-077, GP-079: useProposals lists the proposed action for the owner, and the pending-adjustments read is online-only and role-gated', async () => {

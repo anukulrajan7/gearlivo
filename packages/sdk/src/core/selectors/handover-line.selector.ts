@@ -18,16 +18,18 @@ export interface HandoverLine {
   readonly queuedMethod: string | undefined;
   readonly queuedAccessories: readonly PendingAccessory[];
   readonly acknowledgementQueued: boolean;
+  // The server refused a scan this device queued (the queue row is `rejected`); the screen tells the user to scan again (CMD-014).
+  readonly scanRejected: boolean;
   // Stored evidence of this line, for example the signature of a drawn acknowledgement (GP-016).
   readonly evidence: readonly ActionEvidence[];
   readonly queuedCommandCount: number;
 }
 
-function payloadOf(row: QueueRow): Record<string, unknown> {
+export function payloadOf(row: QueueRow): Record<string, unknown> {
   return typeof row.payload === 'object' && row.payload !== null ? (row.payload as Record<string, unknown>) : {};
 }
 
-function accessoriesOf(payload: Record<string, unknown>): readonly PendingAccessory[] {
+export function accessoriesOf(payload: Record<string, unknown>): readonly PendingAccessory[] {
   const items = payload['items'];
   if (!Array.isArray(items)) return [];
   return items.flatMap((entry: unknown): PendingAccessory[] => {
@@ -44,6 +46,7 @@ export function selectHandoverLine(lineRows: readonly Row[], evidenceRows: reado
   if (!row) return undefined;
   const line = toRentalLine(row);
   const mine = (queue ?? []).filter((entry) => entry.status === 'queued' && payloadOf(entry)['rental_line_id'] === lineId && entry.type.startsWith('handover.'));
+  const rejectedScan = (queue ?? []).some((entry) => entry.status === 'rejected' && payloadOf(entry)['rental_line_id'] === lineId && entry.type === 'handover.scanOut');
   const scan = [...mine].reverse().find((entry) => entry.type === 'handover.scanOut');
   const scanPayload = scan ? payloadOf(scan) : {};
   const serial = scanPayload['serial'];
@@ -57,6 +60,7 @@ export function selectHandoverLine(lineRows: readonly Row[], evidenceRows: reado
     queuedMethod: typeof method === 'string' ? method : undefined,
     queuedAccessories: accessories,
     acknowledgementQueued: mine.some((entry) => entry.type === 'handover.acknowledgeOnDevice'),
+    scanRejected: rejectedScan && !scan && !handedOver,
     evidence: evidenceRows.map(toActionEvidence),
     queuedCommandCount: mine.length,
   };

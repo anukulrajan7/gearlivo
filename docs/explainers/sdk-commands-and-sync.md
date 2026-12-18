@@ -188,7 +188,7 @@ Analogy: the counter has three windows. Window one (commands) takes a stamped le
 | Hook | Source | Roles that get data |
 |---|---|---|
 | `useRentals(filter)` | replica: `rental`, `customer`, `rental_line` | owner, operations in full; warehouse gets rentals with no customer name and no money |
-| `useRental(id)` | replica: `rental`, `rental_line`, `asset_unit`, `model`, `recipient`, `contact_version`, `reservation` | same; line money columns are null on warehouse |
+| `useRental(id)` | replica: `rental`, `rental_line`, `asset_unit`, `model`, `recipient`, `reservation` | same; line money columns are null on warehouse |
 | `useRentalDue()` | replica: `rental_line` (status `out`), `org_basics.timezone` | owner, operations, warehouse. Computed at read time (GP-051), works offline |
 | `useAssignedActions(kind)` | replica: `smart_action`, `smart_action_line` | owner and operations (all, narrowed to the signed-in assignee); warehouse and technician only their own (streams) |
 | `useAction(id)` | replica: `smart_action`, `smart_action_line`, `action_event`, `action_note`, `evidence_item`, recipient name | same as above; `effect_ref` is null for warehouse and technician (SA-051) |
@@ -202,13 +202,13 @@ Server reads answer `ok`, `offline`, `forbidden`, `missing`, `unauthenticated` o
 Choices to know:
 - **Due list is a replica read, not `GET /v1/rentals/due`.** `/rentals/due` in the spec is the web screen route; no API route exists, and GP-051 says the list is computed at read time from lines and the org calendar.
 - **`useHandoverLine` reads no handover table.** Migration 0670 does not publish `handover_scan`, `handover_accessory` or `handover_ack`, and no read route exists. The hook shows the synced line (dispatched means handed over), stored evidence of the line, and this device's own queued handover commands as "waiting", never as confirmed (CMD-016).
-- **Recipient name** is `recipient.display_name` on a warehouse device and the newest `contact_version.name` on a staff device (the two streams carry different columns, CUR-029).
+- **Recipient name** is `recipient.display_name` on every device, staff and warehouse (CUR-029; migration 0671 backfills it). The SDK never falls back to the newest `contact_version.name`: that row can be a pending, unverified change (CUR-013). Until `display_name` has synced the name is null.
 - **Rental cancellations are not in `useProposals()`**: no table or route exposes cancellation proposals yet.
 - **Rental status label keys** (`gp.rental.status.<status>`) are returned by `rentalStatusLabelKey`; the catalogue entries belong to the rental screens (S2-T16).
 
 | Symptom | Likely cause | Where to look | Log fields |
 |---|---|---|---|
-| A staff screen shows no recipient name | The recipient has no `contact_version` row synced yet | `rentalLinesQuery` in `queries/rentals.sql.ts` | `recipient_id` |
+| A screen shows no recipient name | The recipient row has no `display_name` yet (not synced, or null in Postgres); the SDK does not read `contact_version` for it (CUR-013) | `rentalLinesQuery` in `queries/rentals.sql.ts` | `recipient_id` |
 | `OFFLINE_REQUIRED` on a button that should work | The replica is not connected; online-only commands need the connection | `canSubmit` in `client.ts` | n/a |
 | Handover line stays "queued" after the commit | The synced `rental_line` has no `dispatched_at` yet (handover not complete) | `selectHandoverLine` | `rental_line_id` |
 | Contract read is `missing` after reserve | The worker has not rendered the PDF yet (GP-035) | `contract-route.ts` | `rental_id` |

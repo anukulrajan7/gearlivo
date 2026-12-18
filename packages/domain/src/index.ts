@@ -130,4 +130,5 @@ export type { TermsClause, TermsPlaceholder, TermsTemplate, TermsValues } from '
 export { PLATFORM_TERMS_VERSION, RENTAL_STATUSES, isValidRentalTransition, splitDepositPaise, transitionRental } from './rental-rules.ts';
 export type { InvalidRentalTransition } from './rental-rules.ts';
 // --- return (S2-T8) ---
-export { latePeriods, returnTime } from './return-rules.ts';
+export { DUE_SOON_DAYS, latePeriods, lineDueState, returnTime } from './return-rules.ts';
+export type { LineDueState } from './return-rules.ts';

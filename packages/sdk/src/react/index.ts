@@ -7,11 +7,13 @@ export {
   useAssignedActions,
   useContractUrl,
   useHandoverLine,
+  useInspection,
   usePendingDeposits,
   useProposals,
   useRental,
   useRentalDue,
   useRentals,
+  useReturnLine,
   useSlice2Abilities,
   useSlice2Commands,
 } from './slice2-hooks.ts';

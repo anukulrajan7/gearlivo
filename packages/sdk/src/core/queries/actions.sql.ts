@@ -17,7 +17,7 @@ export function actionQuery(actionId: string): Query {
 
 export function actionLinesQuery(actionId: string): Query {
   return {
-    sql: `SELECT sl.id, sl.rental_line_id, sl.rental_id, sl.removed_at, l.status AS line_status, l.asset_id, l.recipient_id, a.business_id, a.serial, m.name AS model_name, COALESCE(rc.display_name, (SELECT cv.name FROM contact_version cv WHERE cv.owner_kind = 'recipient' AND cv.owner_id = rc.id ORDER BY cv.seq DESC LIMIT 1)) AS recipient_name
+    sql: `SELECT sl.id, sl.rental_line_id, sl.rental_id, sl.removed_at, l.status AS line_status, l.asset_id, l.recipient_id, a.business_id, a.serial, m.name AS model_name, rc.display_name AS recipient_name
       FROM smart_action_line sl LEFT JOIN rental_line l ON l.id = sl.rental_line_id LEFT JOIN asset_unit a ON a.id = l.asset_id LEFT JOIN model m ON m.id = a.model_id LEFT JOIN recipient rc ON rc.id = l.recipient_id
       WHERE sl.action_id = ? ORDER BY sl.created_at, sl.id`,
     params: [actionId],
