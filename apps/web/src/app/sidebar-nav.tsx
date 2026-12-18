@@ -20,27 +20,48 @@ import {
   useT,
 } from '@gearlivo/ui-web';
 import { createCanSee, selectSidebar } from '@gearlivo/sdk';
-import type { SidebarItem, SidebarItemId } from '@gearlivo/sdk';
+import type { SettingsSection, SettingsSectionId, SidebarItem, SidebarItemId } from '@gearlivo/sdk';
 import { useSession } from '@gearlivo/sdk/react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Logo } from './logo.tsx';
 
 // Plan section 7, point 3: only the entries whose screens are approved and built are registered.
 const registered: ReadonlySet<SidebarItemId> = new Set<SidebarItemId>(['home', 'assets', 'settings']);
+const registeredSections: ReadonlySet<SettingsSectionId> = new Set<SettingsSectionId>(['general', 'approvals', 'team']);
 
 interface Target {
-  readonly to: '/' | '/assets' | '/settings/team';
+  readonly to: '/' | '/assets' | '/settings/general';
   readonly icon: LucideIcon;
 }
 
+const sectionTargets = { general: '/settings/general', approvals: '/settings/approvals', team: '/settings/team' } as const;
+
 function targetOf(id: SidebarItemId): Target {
   if (id === 'assets') return { to: '/assets', icon: Laptop };
-  if (id === 'settings') return { to: '/settings/team', icon: Settings };
+  if (id === 'settings') return { to: '/settings/general', icon: Settings };
   return { to: '/', icon: House };
 }
 
 function isActive(to: string, pathname: string): boolean {
-  return to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`) || (to === '/settings/team' && pathname.startsWith('/settings'));
+  return to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`) || (to === '/settings/general' && pathname.startsWith('/settings'));
+}
+
+function SettingsSections({ sections, pathname, rail }: { readonly sections: readonly SettingsSection[]; readonly pathname: string; readonly rail: boolean }) {
+  const t = useT();
+  return (
+    <ul aria-label={t('shl.nav.settingsSections')} className={rail ? 'mt-2 hidden flex-col gap-2 pl-6 lg:flex' : 'mt-2 flex flex-col gap-2 pl-6'}>
+      {sections.map((section) => {
+        const to = sectionTargets[section.id];
+        return (
+          <li key={section.id}>
+            <SidebarMenuButton asChild isActive={pathname === to || pathname.startsWith(`${to}/`)}>
+              <Link to={to}>{t(section.labelKey)}</Link>
+            </SidebarMenuButton>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function NavItem({ item, pathname, rail }: { readonly item: SidebarItem; readonly pathname: string; readonly rail: boolean }) {
@@ -55,7 +76,15 @@ function NavItem({ item, pathname, rail }: { readonly item: SidebarItem; readonl
       </Link>
     </SidebarMenuButton>
   );
-  if (!rail) return <SidebarMenuItem>{link}</SidebarMenuItem>;
+  const sections = item.sections !== undefined && item.sections.length > 0 && pathname.startsWith('/settings') ? <SettingsSections sections={item.sections} pathname={pathname} rail={rail} /> : null;
+  if (!rail) {
+    return (
+      <SidebarMenuItem>
+        {link}
+        {sections}
+      </SidebarMenuItem>
+    );
+  }
   return (
     <SidebarMenuItem>
       <Tooltip>
@@ -64,6 +93,7 @@ function NavItem({ item, pathname, rail }: { readonly item: SidebarItem; readonl
           {label}
         </TooltipContent>
       </Tooltip>
+      {sections}
     </SidebarMenuItem>
   );
 }
@@ -71,7 +101,7 @@ function NavItem({ item, pathname, rail }: { readonly item: SidebarItem; readonl
 function NavGroups({ rail }: { readonly rail: boolean }) {
   const { role } = useSession();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const sidebar = selectSidebar(createCanSee(role), registered);
+  const sidebar = selectSidebar(createCanSee(role), registered, registeredSections);
   return (
     <SidebarContent>
       {sidebar.groups.map((group) => (
