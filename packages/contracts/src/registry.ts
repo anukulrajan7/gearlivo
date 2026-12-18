@@ -23,6 +23,15 @@ export const commandTypes = [
   'approvalPolicy.update',
   'profile.update',
   'session.revoke',
+  // --- smart-actions (S2-T5) ---
+  'action.propose',
+  'action.assign',
+  'action.start',
+  'action.complete',
+  'action.cancel',
+  'action.block',
+  'action.unblock',
+  'action.addObservation',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -54,6 +63,15 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'approvalPolicy.update': 'online-only',
   'profile.update': 'online-only',
   'session.revoke': 'online-only',
+  // --- smart-actions (S2-T5) ---
+  'action.propose': 'online-only',
+  'action.assign': 'online-only',
+  'action.start': 'offline-capable',
+  'action.complete': 'online-only',
+  'action.cancel': 'online-only',
+  'action.block': 'online-only',
+  'action.unblock': 'online-only',
+  'action.addObservation': 'online-only',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

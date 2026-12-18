@@ -1,6 +1,6 @@
 import type { ErrorCode, FieldError } from '@gearlivo/contracts';
 import { err, ok } from '@gearlivo/domain';
-import type { Clock, PermissionKey, Result } from '@gearlivo/domain';
+import type { Clock, PermissionKey, Result, ScopeRule } from '@gearlivo/domain';
 import type { z } from 'zod';
 import type { AuthenticatedActor } from './authenticator.ts';
 import type { Tx } from './db.ts';
@@ -42,6 +42,8 @@ export interface AnyCommand {
   readonly type: string;
   readonly permission: PermissionKey;
   readonly schemaVersion: number;
+  /** Scope rules the pipeline treats as met at the can() step because only the handler can read the record. The handler must enforce them. */
+  readonly deferredScopes?: readonly ScopeRule[] | undefined;
   prepare(raw: unknown): Result<PreparedCommand, FieldError[]>;
 }
 
@@ -49,6 +51,7 @@ export interface CommandSpec<S extends z.ZodType> {
   type: string;
   permission: PermissionKey;
   schemaVersion: number;
+  deferredScopes?: readonly ScopeRule[] | undefined;
   schema: S;
   rules: (context: CommandContext<z.output<S>>) => Promise<RuleResult>;
 }
@@ -61,6 +64,7 @@ export function defineCommand<S extends z.ZodType>(spec: CommandSpec<S>): AnyCom
     type: spec.type,
     permission: spec.permission,
     schemaVersion: spec.schemaVersion,
+    deferredScopes: spec.deferredScopes,
     prepare: (raw) => {
       const parsed = spec.schema.safeParse(raw);
       if (!parsed.success) {

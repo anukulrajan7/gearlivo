@@ -6,6 +6,7 @@ import { buildServerApp } from './compose.ts';
 import { parseEnv } from './env.ts';
 import { createLogger } from './logger.ts';
 import { createCatalogCommands } from './modules/catalog/index.ts';
+import { createActionCommands } from './modules/actions/index.ts';
 import { createCaptureEmail, createMailpitEmail, parseAuthConfig } from './modules/identity/auth/index.ts';
 import { createPostgresMemberships } from './modules/identity/auth/adapters/postgres-memberships.ts';
 import { createUnlimitedLimits, newInviteToken } from './modules/workspace/index.ts';
@@ -37,7 +38,7 @@ const server = buildServerApp({
   webCookieSecure: env.WEB_COOKIE_SECURE,
   clientConfig: { min_app_version: { android: env.MIN_APP_VERSION_ANDROID, ios: env.MIN_APP_VERSION_IOS, web: env.MIN_APP_VERSION_WEB } },
   trustProxyHops: env.TRUST_PROXY ? env.TRUST_PROXY_HOPS : 0,
-  extraCommands: createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }),
+  extraCommands: [...createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }), ...createActionCommands()],
   memberships: createPostgresMemberships(pool),
   workspace: {
     limits: createUnlimitedLimits(),
