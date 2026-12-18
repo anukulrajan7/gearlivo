@@ -68,6 +68,21 @@ describe('outbox relay', () => {
     expect(row.payload).toHaveProperty('inviteId', 'inv-1');
   });
 
+  it('GP-034: a notice row is relayed through the email port, marked published and keeps its payload', async () => {
+    const server = await smtp();
+    await worker(emailPort(server));
+    const id = await db.withOrg(orgA, async (q) => {
+      const { rows } = await q.query<{ id: string }>(
+        `INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key) VALUES ($1, gen_random_uuid(), gen_random_uuid(), 'notice.return_received.email', $2::jsonb, 'notice:t:return') RETURNING id`,
+        [orgA, JSON.stringify({ to: 'billing@acme.test', orgName: 'Acme', customerName: 'Acme Infra', rentalRefInterim: 'R-1A2B3C4D', startOn: '2027-03-01', endOn: '2027-03-03', lineCount: 1 })],
+      );
+      return rows[0]?.id ?? '';
+    });
+    await waitFor('the notice mail', () => (server.mails.length > 0 ? true : undefined));
+    await waitFor('published', async () => ((await outboxRow(db.admin, id)).published ? true : undefined));
+    expect(server.mails[0]).toMatchObject({ to: '<billing@acme.test>', subject: 'Acme: return recorded for rental R-1A2B3C4D' });
+  });
+
   it('ADR-0010: rows of two organizations are both relayed, each under its own organization', async () => {
     const server = await smtp();
     await worker(emailPort(server));

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { contractRenderTopic } from './contract/render.ts';
+import { isNoticeTopic, noticeTopics, renderNotice } from './notices/templates.ts';
 import { openSecret } from './sealed-secret.ts';
 import type { DeliveryResult, EmailPort, NotificationPort, OutboxMessage } from './ports.ts';
 
@@ -71,6 +72,8 @@ export const RELAY_TOPICS: readonly string[] = [
   'contact.changed.email',
   // --- secure-links (S2-T3) ---
   ...LINK_TOPICS,
+  // --- notices (S2-T11) ---
+  ...noticeTopics,
   // --- contract PDF (S2-T10): consumed by the contract-render queue; only polled while the worker has storage and a renderer (see startWorker) ---
   contractRenderTopic,
 ];
@@ -96,6 +99,10 @@ export function createNotificationPort(email: EmailPort, options: NotificationOp
   return {
     deliver: async (message: OutboxMessage): Promise<DeliveryResult> => {
       if (!isEmailTopic(message.topic)) return 'ignored';
+      if (isNoticeTopic(message.topic)) {
+        await email.send(renderNotice(message.topic, message.payload, message.id));
+        return 'delivered';
+      }
       switch (message.topic) {
         case 'member.invite.email': {
           const invite = memberInviteSchema.parse(message.payload);

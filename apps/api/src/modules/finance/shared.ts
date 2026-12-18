@@ -43,7 +43,7 @@ export function toPricePolicy(row: PolicyRow): PricePolicy {
 }
 
 export async function publish(
-  context: { outbox: { add(event: { topic: string; payload: Record<string, unknown>; idempotencyKey: string }): Promise<void> }; commandId: string },
+  context: { outbox: { add(event: { topic: string; payload: Record<string, unknown>; idempotencyKey: string }): Promise<boolean> }; commandId: string },
   topic: string,
   subjectId: string,
   payload: Record<string, unknown>,

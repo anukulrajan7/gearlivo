@@ -2,6 +2,7 @@ import { rentalReserveSchema } from '@gearlivo/contracts';
 import { PLATFORM_TERMS_VERSION, ok, splitDepositPaise } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
 import { computeRentalPreview } from '../../finance/index.ts';
+import { enqueueNotice } from '../../notices/index.ts';
 import { checkRecipients, fail, findAlternatives, findOverdueUnit, ineligibleReason, loadLines, lockRental, lockUnitsShared, orgToday, postRentCharges, postingContext, publish } from '../shared.ts';
 import type { Alternative, LineRow } from '../shared.ts';
 import type { Tx } from '../../../pipeline/db.ts';
@@ -150,6 +151,7 @@ export const rentalReserve = defineCommand({
     }
 
     await publish(context, 'rental.reserved', rental.id, { rental_id: rental.id, customer_id: rental.customer_id, start_on: rental.start_on, end_on: rental.end_on });
+    await enqueueNotice(tx, context, { type: 'reservation_confirmed', rentalId: rental.id, commandType: 'rental.reserve' });
     return ok({
       rental_id: rental.id,
       status: 'reserved',
