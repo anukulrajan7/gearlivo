@@ -78,6 +78,7 @@ export const commandTypes = [
   'return.scanIn',
   'return.recordAccessories',
   'inspection.record',
+  'inspection.markReady',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -164,6 +165,7 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'return.scanIn': 'offline-capable',
   'return.recordAccessories': 'offline-capable',
   'inspection.record': 'offline-capable',
+  'inspection.markReady': 'online-only',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

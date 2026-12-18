@@ -67,13 +67,26 @@ export async function pendingAdjustedPaise(tx: Tx, orgId: string, lineId: string
   return BigInt(rows[0]?.total ?? '0');
 }
 
-// GP-031, S2-T8: rental.discrepancy is built in parallel. Until its table exists a reference cannot be verified: the proposal records that fact and S2-T8 makes the
-// reference a real foreign key. Once the table exists, an unknown id is refused.
-export async function discrepancyExists(tx: Tx, orgId: string, discrepancyId: string): Promise<'found' | 'missing' | 'unverified'> {
-  const table = await tx.query<{ oid: string | null }>(`SELECT to_regclass('rental.discrepancy')::text AS oid`);
-  if (table.rows[0]?.oid == null) return 'unverified';
+// GP-031: a deduction names a real discrepancy or inspection finding of this organization; the composite foreign keys of migration 0634 enforce the same at the database.
+export async function discrepancyExists(tx: Tx, orgId: string, discrepancyId: string): Promise<boolean> {
   const { rows } = await tx.query('SELECT 1 FROM rental.discrepancy WHERE org_id = $1 AND id = $2', [orgId, discrepancyId]);
-  return rows.length > 0 ? 'found' : 'missing';
+  return rows.length > 0;
+}
+
+export async function findingExists(tx: Tx, orgId: string, findingId: string): Promise<boolean> {
+  const { rows } = await tx.query('SELECT 1 FROM rental.inspection_finding WHERE org_id = $1 AND id = $2', [orgId, findingId]);
+  return rows.length > 0;
+}
+
+// GP-030: a discrepancy of the line is open until a rental.discrepancy_resolution row points at it.
+export async function openDiscrepancyCount(tx: Tx, orgId: string, lineId: string): Promise<number> {
+  const { rows } = await tx.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM rental.discrepancy d
+      WHERE d.org_id = $1 AND d.rental_line_id = $2
+        AND NOT EXISTS (SELECT 1 FROM rental.discrepancy_resolution x WHERE x.org_id = d.org_id AND x.discrepancy_id = d.id)`,
+    [orgId, lineId],
+  );
+  return rows[0]?.n ?? 0;
 }
 
 export function postingContext(context: BaseContext): PostingContext {

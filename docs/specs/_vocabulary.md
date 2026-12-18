@@ -132,6 +132,17 @@ The ai-intake enums are display and audit values, not states of any entity.
 
 Discrepancies are typed and linked to an asset or rental line. They have no comment thread ([guardrails §2](../product/scope-and-guardrails.md#2-employer-non-overlap-hard-rule)).
 
+### 9a. Inspection (agent-proposed, founder to confirm: GP-OQ-31)
+
+| Entity | Values |
+|---|---|
+| `inspection.check_key` | `powers_on` · `display` · `keyboard_trackpad` · `ports` · `battery` · `body` |
+| `inspection.check_result` | `pass` · `fail` |
+| `inspection.finding_type` | `screen_damage` · `keyboard_trackpad_fault` · `port_damage` · `battery_fault` · `body_damage` · `wont_power_on` · `liquid_damage` |
+| `inspection.grade` | `A` · `B` · `C` · `D` |
+| `inspection.outcome` | `ready` · `needs_repair` |
+| `inspection.markReady` blocker | `not_passed` · `undecided_finding` · `open_discrepancy` · `open_service_action` (GP-054, GP-059) |
+
 ## 10. Money
 
 | Entity | Values |

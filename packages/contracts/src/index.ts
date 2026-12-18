@@ -156,10 +156,12 @@ export {
   inspectionCheckResults,
   inspectionFindingTypes,
   inspectionGrades,
+  inspectionMarkReadySchema,
   inspectionOutcomes,
   inspectionRecordSchema,
+  markReadyBlockerCodes,
   returnAccessoryAnswers,
   returnRecordAccessoriesSchema,
   returnScanInSchema,
 } from './return-commands.ts';
-export type { DueList, DueRow, InspectionRecord, ReturnRecordAccessories, ReturnScanIn } from './return-commands.ts';
+export type { DueList, DueRow, InspectionMarkReady, InspectionRecord, ReturnRecordAccessories, ReturnScanIn } from './return-commands.ts';

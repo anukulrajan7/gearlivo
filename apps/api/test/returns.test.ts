@@ -53,6 +53,10 @@ describe('GP-022 and registry: the return and inspection commands', () => {
     expect(commandRegistry['return.recordAccessories']).toBe('offline-capable');
     expect(commandRegistry['inspection.record']).toBe('offline-capable');
   });
+
+  it('GP-027: the registry classifies inspection.markReady as online-only', () => {
+    expect(commandRegistry['inspection.markReady']).toBe('online-only');
+  });
 });
 
 describe('GP-022 / GP-024 / GP-081 / B21: return.scanIn', () => {
@@ -124,6 +128,21 @@ describe('GP-022 / GP-024 / GP-081 / B21: return.scanIn', () => {
   it('GP-022: a DELIVER is not a return action', async () => {
     const w = await h.world();
     expect(codeOf(await h.send('return.scanIn', { action_id: w.action, rental_line_id: w.lines[0], serial: w.serials[0], method: 'scan' }, { token: 'wh-a' }))).toBe('VALIDATION_FAILED');
+  });
+});
+
+describe('CAT-024 / B3: a unit that is lost is not received by return.scanIn', () => {
+  it('CAT-024: scanning in a lost unit is INVALID_TRANSITION; no movement, no return scan, the line stays out and the unit stays lost', async () => {
+    const w = await h.returnWorld();
+    await h.sql(`UPDATE catalog.asset_unit SET state = 'lost', state_before_lost = 'out' WHERE id = $1`, [w.assets[0]]);
+    const refused = await scanIn(w, 0);
+    expect(codeOf(refused)).toBe('INVALID_TRANSITION');
+    expect(refused.status === 'rejected' ? refused.detail : '').toContain('lost');
+    expect(await movementsBack(w)).toBe(0);
+    expect(await returnScans(w)).toBe(0);
+    expect(await unitState(w, 0)).toBe('lost');
+    expect(await lineRow(w, 0)).toMatchObject({ status: 'out' });
+    expect(await actionRow(w)).toMatchObject({ state: 'executing' });
   });
 });
 
@@ -548,20 +567,21 @@ async function inspectionActionRow(inspect: InspectWorld): Promise<Record<string
 }
 
 describe('GP-026 / GP-028 / CAT-018 / B21: inspection.record', () => {
-  it('GP-026, CAT-018, B21: outcome ready stores the inspection, moves the unit inspection to available with the new grade, and completes the INSPECT as inspection_passed', async () => {
+  it('GP-026, GP-027, B21: outcome ready stores the inspection and the new grade, completes the INSPECT as inspection_passed, and leaves the unit in inspection', async () => {
     const inspect = await inspectionFor(await h.returnWorld());
     const result = synced(await inspectRecord(inspect, { grade: 'C' }));
-    expect(result).toMatchObject({ outcome: 'ready', grade: 'C', asset_state: 'available', action_state: 'completed', findings_recorded: 0, already_recorded: false });
-    expect(await unitState(inspect.w, 0)).toBe('available');
+    expect(result).toMatchObject({ outcome: 'ready', grade: 'C', asset_state: 'inspection', action_state: 'completed', findings_recorded: 0, already_recorded: false });
+    expect(await unitState(inspect.w, 0)).toBe('inspection');
     const [unit] = await h.sql('SELECT condition_grade, grade_source FROM catalog.asset_unit WHERE id = $1', [inspect.w.assets[0]]);
     expect(unit).toMatchObject({ condition_grade: 'C', grade_source: 'inspection' });
     expect(await inspectionActionRow(inspect)).toMatchObject({ state: 'completed', outcome_code: 'inspection_passed' });
     expect(await h.count('rental.inspection_check', 'inspection_id = $1', [result['inspection_id']])).toBe(6);
     expect(await h.count('catalog.asset_event', `subject_id = $1 AND kind = 'inspection_recorded'`, [inspect.w.assets[0]])).toBe(1);
     expect(await h.count('actions.action_event', `action_id = $1 AND kind = 'completed'`, [inspect.action])).toBe(1);
+    expect(await h.count('catalog.asset_event', `subject_id = $1 AND kind = 'marked_ready'`, [inspect.w.assets[0]])).toBe(0);
   });
 
-  it('GP-026, GP-028: outcome needs_repair stores typed findings, moves the unit inspection to repair, and completes the INSPECT as inspection_failed', async () => {
+  it('GP-026, GP-028: outcome needs_repair stores typed findings, keeps the unit in inspection, and completes the INSPECT as inspection_failed', async () => {
     const inspect = await inspectionFor(await h.returnWorld());
     const result = synced(
       await inspectRecord(inspect, {
@@ -574,8 +594,8 @@ describe('GP-026 / GP-028 / CAT-018 / B21: inspection.record', () => {
         ],
       }),
     );
-    expect(result).toMatchObject({ outcome: 'needs_repair', asset_state: 'repair', findings_recorded: 2 });
-    expect(await unitState(inspect.w, 0)).toBe('repair');
+    expect(result).toMatchObject({ outcome: 'needs_repair', asset_state: 'inspection', findings_recorded: 2 });
+    expect(await unitState(inspect.w, 0)).toBe('inspection');
     expect(await inspectionActionRow(inspect)).toMatchObject({ state: 'completed', outcome_code: 'inspection_failed' });
     const findings = await h.sql('SELECT check_key, finding_type FROM rental.inspection_finding WHERE inspection_id = $1 ORDER BY check_key', [result['inspection_id']]);
     expect(findings).toEqual([
@@ -610,16 +630,16 @@ describe('GP-026 / GP-028 / CAT-018 / B21: inspection.record', () => {
     expect(await unitState(w, 0)).toBe('inspection');
   });
 
-  it('CAT-018: a unit that is not in inspection moves only along CAT-018; a unit out cannot be made available or sent to repair, and nothing is written', async () => {
-    const w = await h.returnWorld();
-    synced(await scanIn(w, 0));
-    const inspect = await inspectionFor(w);
-    await h.sql(`UPDATE catalog.asset_unit SET state = 'repair' WHERE id = $1`, [w.assets[0]]);
-    expect(codeOf(await inspectRecord(inspect, { outcome: 'ready' }))).toBe('INVALID_TRANSITION');
-    expect(await h.count('rental.inspection', 'action_id = $1', [inspect.action])).toBe(0);
-    expect(await inspectionActionRow(inspect)).toMatchObject({ state: 'executing' });
-    synced(await inspectRecord(inspect, { outcome: 'needs_repair', checks: allChecks({ ports: 'fail' }), findings: [{ check_key: 'ports', type: 'port_damage' }] }));
-    expect(await unitState(w, 0)).toBe('repair');
+  it('GP-027, CAT-018: a unit that is not in inspection takes no inspection, whatever the outcome; nothing is written and the unit does not move', async () => {
+    for (const state of ['repair', 'available', 'lost']) {
+      const inspect = await inspectionFor(await h.returnWorld());
+      await h.sql(`UPDATE catalog.asset_unit SET state = $2, state_before_lost = CASE WHEN $2 = 'lost' THEN 'inspection' END WHERE id = $1`, [inspect.w.assets[0], state]);
+      expect(codeOf(await inspectRecord(inspect, { outcome: 'ready' })), state).toBe('INVALID_TRANSITION');
+      expect(codeOf(await inspectRecord(inspect, { outcome: 'needs_repair', checks: allChecks({ ports: 'fail' }), findings: [{ check_key: 'ports', type: 'port_damage' }] })), state).toBe('INVALID_TRANSITION');
+      expect(await h.count('rental.inspection', 'action_id = $1', [inspect.action])).toBe(0);
+      expect(await inspectionActionRow(inspect)).toMatchObject({ state: 'executing' });
+      expect(await unitState(inspect.w, 0)).toBe(state);
+    }
   });
 
   it('CMD-022: an inspection that arrives after the unit was retired, or after the action was cancelled, is INVALID_TRANSITION and writes nothing', async () => {
@@ -673,6 +693,144 @@ describe('GP-026 / GP-028 / CAT-018 / B21: inspection.record', () => {
     const first = synced(await inspectRecord(inspect, {}, 'tech-a', id));
     expect(synced(await inspectRecord(inspect, {}, 'tech-a', id))).toEqual(first);
     expect(codeOf(await inspectRecord(inspect, { grade: 'D' }, 'tech-a', id))).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+});
+
+interface Blocker {
+  code: string;
+  count: number;
+}
+
+function blockersOf(outcome: Awaited<ReturnType<typeof h.send>>): Blocker[] {
+  if (outcome.status !== 'rejected') return [];
+  return (outcome.problem.extensions?.['blockers'] ?? []) as Blocker[];
+}
+
+const markReady = (assetId: string, token = 'owner-a', commandId?: string) => h.send('inspection.markReady', { asset_id: assetId }, { token, ...(commandId ? { commandId } : {}) });
+
+describe('GP-027 / GP-054 / GP-059 / CAT-018: inspection.markReady', () => {
+  it('GP-027, CAT-018: after a passed inspection the unit moves inspection to available, with one marked_ready event', async () => {
+    const inspect = await inspectionFor(await h.returnWorld());
+    synced(await inspectRecord(inspect));
+    expect(await unitState(inspect.w, 0)).toBe('inspection');
+    const done = synced(await markReady(inspect.w.assets[0] ?? '', 'tech-a'));
+    expect(done).toMatchObject({ asset_id: inspect.w.assets[0], asset_state: 'available' });
+    expect(await unitState(inspect.w, 0)).toBe('available');
+    expect(await h.count('catalog.asset_event', `subject_id = $1 AND kind = 'marked_ready'`, [inspect.w.assets[0]])).toBe(1);
+  });
+
+  it('GP-027, GPT-026: an open accessory_missing discrepancy on the returned line lists the blocker; the unit stays in inspection and nothing is written', async () => {
+    const w = await h.returnWorld({ accessories: ['charger'] });
+    synced(await scanIn(w, 0));
+    synced(await h.send('return.recordAccessories', { action_id: w.action, rental_line_id: w.lines[0], items: [{ name: 'charger', answer: 'missing' }] }, { token: 'wh-a' }));
+    const inspect = await inspectionFor(w);
+    synced(await inspectRecord(inspect));
+    const refused = await markReady(w.assets[0] ?? '');
+    expect(codeOf(refused)).toBe('INVALID_TRANSITION');
+    expect(blockersOf(refused)).toEqual([{ code: 'open_discrepancy', count: 1 }]);
+    expect(await unitState(w, 0)).toBe('inspection');
+    expect(await h.count('catalog.asset_event', `subject_id = $1 AND kind = 'marked_ready'`, [w.assets[0]])).toBe(0);
+  });
+
+  it('GP-027: a resolution row clears the discrepancy blocker', async () => {
+    const w = await h.returnWorld({ accessories: ['charger'] });
+    synced(await scanIn(w, 0));
+    synced(await h.send('return.recordAccessories', { action_id: w.action, rental_line_id: w.lines[0], items: [{ name: 'charger', answer: 'missing' }] }, { token: 'wh-a' }));
+    const inspect = await inspectionFor(w);
+    synced(await inspectRecord(inspect));
+    await h.sql(
+      `INSERT INTO rental.discrepancy_resolution (org_id, discrepancy_id, resolution, resolved_by, command_id) SELECT org_id, id, 'written_off', $2, gen_random_uuid() FROM rental.discrepancy WHERE rental_line_id = $1`,
+      [w.lines[0], userA],
+    );
+    synced(await markReady(w.assets[0] ?? ''));
+    expect(await unitState(w, 0)).toBe('available');
+  });
+
+  it('GP-027, GP-028, GP-054: a needs_repair inspection lists not_passed and the undecided findings; the unit stays in inspection', async () => {
+    const inspect = await inspectionFor(await h.returnWorld());
+    synced(await inspectRecord(inspect, { outcome: 'needs_repair', grade: 'D', checks: allChecks({ display: 'fail', ports: 'fail' }), findings: [{ check_key: 'display', type: 'screen_damage' }, { check_key: 'ports', type: 'port_damage' }] }));
+    const refused = await markReady(inspect.w.assets[0] ?? '', 'ops-a');
+    expect(codeOf(refused)).toBe('INVALID_TRANSITION');
+    expect(blockersOf(refused)).toEqual([
+      { code: 'not_passed', count: 1 },
+      { code: 'undecided_finding', count: 2 },
+    ]);
+    expect(await unitState(inspect.w, 0)).toBe('inspection');
+  });
+
+  it('GP-054: a unit with no inspection yet lists not_passed', async () => {
+    const w = await h.returnWorld();
+    synced(await scanIn(w, 0));
+    const refused = await markReady(w.assets[0] ?? '');
+    expect(blockersOf(refused)).toEqual([{ code: 'not_passed', count: 1 }]);
+  });
+
+  it('GP-054: an inspection recorded before the unit last came back does not count', async () => {
+    const inspect = await inspectionFor(await h.returnWorld());
+    synced(await inspectRecord(inspect));
+    await h.sql(`UPDATE rental.return_scan SET committed_at = clock_timestamp() + interval '1 hour', returned_at = clock_timestamp() WHERE asset_id = $1`, [inspect.w.assets[0]]);
+    expect(blockersOf(await markReady(inspect.w.assets[0] ?? ''))).toEqual([{ code: 'not_passed', count: 1 }]);
+  });
+
+  it('GP-059, GPT-065: an open REPAIR lists open_service_action; once it is completed the unit becomes available', async () => {
+    const inspect = await inspectionFor(await h.returnWorld());
+    synced(await inspectRecord(inspect));
+    const [repair] = await h.sql(`INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, proposed_by) VALUES ($1, 'REPAIR', 'proposed', 'operator', $2, $3) RETURNING id`, [orgA, inspect.w.assets[0], userA]);
+    const refused = await markReady(inspect.w.assets[0] ?? '');
+    expect(codeOf(refused)).toBe('INVALID_TRANSITION');
+    expect(blockersOf(refused)).toEqual([{ code: 'open_service_action', count: 1 }]);
+    await h.sql(`UPDATE actions.smart_action SET state = 'cancelled', cancel_reason = 'withdrawn' WHERE id = $1`, [repair?.['id']]);
+    synced(await markReady(inspect.w.assets[0] ?? ''));
+    expect(await unitState(inspect.w, 0)).toBe('available');
+  });
+
+  it('GP-027, CAT-018: a unit that is not in inspection is refused (available again, out, lost) and does not move', async () => {
+    const inspect = await inspectionFor(await h.returnWorld());
+    synced(await inspectRecord(inspect));
+    synced(await markReady(inspect.w.assets[0] ?? ''));
+    expect(codeOf(await markReady(inspect.w.assets[0] ?? ''))).toBe('INVALID_TRANSITION');
+    const out = await h.returnWorld();
+    expect(codeOf(await markReady(out.assets[0] ?? ''))).toBe('INVALID_TRANSITION');
+    expect(await unitState(out, 0)).toBe('out');
+    await h.sql(`UPDATE catalog.asset_unit SET state = 'lost', state_before_lost = 'out' WHERE id = $1`, [out.assets[0]]);
+    expect(codeOf(await markReady(out.assets[0] ?? ''))).toBe('INVALID_TRANSITION');
+    expect(await unitState(out, 0)).toBe('lost');
+  });
+
+  it('STD-TEST-26: a request with an unknown asset or a stranger org is NOT_FOUND, a bad payload is VALIDATION_FAILED', async () => {
+    const inspect = await inspectionFor(await h.returnWorld());
+    synced(await inspectRecord(inspect));
+    expect(codeOf(await markReady(randomUUID()))).toBe('NOT_FOUND');
+    expect(codeOf(await markReady(inspect.w.assets[0] ?? '', 'owner-b'))).toBe('NOT_FOUND');
+    expect(codeOf(await h.send('inspection.markReady', { asset_id: 'x' }, { token: 'owner-a' }))).toBe('VALIDATION_FAILED');
+    expect(codeOf(await h.send('inspection.markReady', { asset_id: inspect.w.assets[0], note: 'ok' }, { token: 'owner-a' }))).toBe('VALIDATION_FAILED');
+    expect(await unitState(inspect.w, 0)).toBe('inspection');
+  });
+
+  it('STD-TEST-26, GP-OQ-17: a warehouse user is FORBIDDEN (audited), another technician is refused by scope, owner, operations and the assigned technician succeed', async () => {
+    const inspect = await inspectionFor(await h.returnWorld());
+    synced(await inspectRecord(inspect));
+    const asset = inspect.w.assets[0] ?? '';
+    const before = await h.count('platform.audit_log', `action = 'command.denied' AND command_type = 'inspection.markReady'`);
+    expect(codeOf(await markReady(asset, 'wh-a'))).toBe('FORBIDDEN');
+    expect(await h.count('platform.audit_log', `action = 'command.denied' AND command_type = 'inspection.markReady'`)).toBe(before + 1);
+
+    const other = await inspectionFor(await h.returnWorld(), userA, 'owner-a');
+    synced(await inspectRecord(other, {}, 'owner-a'));
+    expect(codeOf(await markReady(other.w.assets[0] ?? '', 'tech-a'))).toBe('FORBIDDEN');
+    expect(await unitState(other.w, 0)).toBe('inspection');
+    expect(codeOf(await markReady(other.w.assets[0] ?? '', 'ops-a'))).toBe('synced');
+    expect(codeOf(await markReady(asset, 'tech-a'))).toBe('synced');
+  });
+
+  it('GP-043: a replay of one markReady command id returns the stored result; three parallel copies commit once', async () => {
+    const inspect = await inspectionFor(await h.returnWorld());
+    synced(await inspectRecord(inspect));
+    const asset = inspect.w.assets[0] ?? '';
+    const id = randomUUID();
+    const results = await Promise.all([1, 2, 3].map(() => markReady(asset, 'owner-a', id)));
+    expect(results.map(codeOf)).toEqual(['synced', 'synced', 'synced']);
+    expect(await h.count('catalog.asset_event', `subject_id = $1 AND kind = 'marked_ready'`, [asset])).toBe(1);
   });
 });
 

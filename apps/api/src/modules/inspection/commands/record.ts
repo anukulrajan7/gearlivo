@@ -1,6 +1,5 @@
 import { inspectionRecordSchema } from '@gearlivo/contracts';
-import { ok, transitionAsset } from '@gearlivo/domain';
-import type { AssetState } from '@gearlivo/domain';
+import { ok } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
 import { appendActionEvent, checkClientTime, completeInspect, lockActionInScope } from '../../actions/index.ts';
 import { fail } from '../../handover/shared.ts';
@@ -27,9 +26,10 @@ function summary(row: InspectionRow, actionId: string, assetState: string, findi
   };
 }
 
-// GP-026, GP-028, GP-054, CAT-018, B21: one recorded inspection of the INSPECT action's unit: the closed checklist answers, the grade, the typed findings and the outcome. Outcome
-// ready moves the unit inspection -> available; needs_repair moves it inspection -> repair (the transition function decides, so a unit that is out, lost or retired is refused with
-// INVALID_TRANSITION and nothing is written). The same command also completes the INSPECT (inspection_passed or inspection_failed). A technician acts only on an action assigned to them.
+// GP-026, GP-027, GP-028, CAT-018, B21: one recorded inspection of the INSPECT action's unit: the closed checklist answers, the grade, the typed findings and the outcome. It never changes
+// the unit's state: the unit must be in inspection (anything else is INVALID_TRANSITION and nothing is written) and stays there. Only inspection.markReady moves it to available;
+// needs_repair keeps it in inspection until a repair path is chosen (service spec). The same command completes the INSPECT (inspection_passed or inspection_failed). A technician
+// acts only on an action assigned to them.
 export const inspectionRecord = defineCommand({
   type: 'inspection.record',
   permission: 'inspection.record',
@@ -56,17 +56,13 @@ export const inspectionRecord = defineCommand({
     }
     if (action.state !== 'executing') return fail('INVALID_TRANSITION', `A ${action.state} action takes no inspection`);
 
-    const unit = await tx.query<{ state: AssetState; condition_grade: string }>('SELECT state, condition_grade FROM catalog.asset_unit WHERE org_id = $1 AND id = $2 FOR UPDATE', [
+    const unit = await tx.query<{ state: string; condition_grade: string }>('SELECT state, condition_grade FROM catalog.asset_unit WHERE org_id = $1 AND id = $2 FOR UPDATE', [
       orgId,
       action.asset_id,
     ]);
     const before = unit.rows[0];
     if (!before) return fail('NOT_FOUND', 'asset');
-    const target: AssetState = input.outcome === 'ready' ? 'available' : 'repair';
-    if (before.state !== target) {
-      const move = transitionAsset(before.state, target);
-      if (!move.ok) return fail('INVALID_TRANSITION', `${before.state} to ${target}`);
-    }
+    if (before.state !== 'inspection') return fail('INVALID_TRANSITION', `A unit in ${before.state} is not inspected`);
 
     const now = context.clock.now();
     const inspection = await tx.query<InspectionRow>(
@@ -83,13 +79,7 @@ export const inspectionRecord = defineCommand({
       await tx.query('INSERT INTO rental.inspection_finding (org_id, inspection_id, check_key, finding_type) VALUES ($1, $2, $3, $4)', [orgId, row.id, finding.check_key, finding.type]);
     }
 
-    await tx.query(`UPDATE catalog.asset_unit SET state = $3, condition_grade = $4, grade_source = 'inspection', grade_verified_at = $5 WHERE org_id = $1 AND id = $2`, [
-      orgId,
-      action.asset_id,
-      target,
-      input.grade,
-      now,
-    ]);
+    await tx.query(`UPDATE catalog.asset_unit SET condition_grade = $3, grade_source = 'inspection', grade_verified_at = $4 WHERE org_id = $1 AND id = $2`, [orgId, action.asset_id, input.grade, now]);
     await tx.query(
       `INSERT INTO catalog.asset_event (org_id, subject_type, subject_id, kind, actor_id, command_id, occurred_at, before, after) VALUES ($1, 'asset', $2, 'inspection_recorded', $3, $4, $5, $6::jsonb, $7::jsonb)`,
       [
@@ -99,7 +89,7 @@ export const inspectionRecord = defineCommand({
         context.commandId,
         now,
         JSON.stringify({ state: before.state, condition_grade: before.condition_grade }),
-        JSON.stringify({ state: target, condition_grade: input.grade, outcome: input.outcome, inspection_id: row.id }),
+        JSON.stringify({ state: before.state, condition_grade: input.grade, outcome: input.outcome, inspection_id: row.id }),
       ],
     );
 
@@ -114,6 +104,6 @@ export const inspectionRecord = defineCommand({
     });
     const completed = await completeInspect({ tx, commandId: context.commandId, clock: context.clock, actor: { orgId, userId: actor.userId }, outbox: context.outbox, actorType: 'user' }, action, input.outcome === 'ready', effect);
     if (!completed.ok) return completed;
-    return ok(summary(row, action.id, target, input.findings.length, false));
+    return ok(summary(row, action.id, before.state, input.findings.length, false));
   },
 });

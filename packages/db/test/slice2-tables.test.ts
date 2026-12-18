@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { inject, beforeAll, afterAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { findRlsCatalogViolations } from '../src/catalog.ts';
@@ -383,8 +384,8 @@ describe('RF-017: the ledger is append-only', () => {
     const decide = (solo: boolean, reason: string | null, decision: string) =>
       db.withOrg(orgA, async (q) => {
         const adj = await q.query<{ id: string }>(
-          `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id) VALUES ($1, $2, $3, 10, 'x', gen_random_uuid(), $4, gen_random_uuid()) RETURNING id`,
-          [orgA, worldA.rental, worldA.line, actor],
+          `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id) VALUES ($1, $2, $3, 10, 'x', $5, $4, gen_random_uuid()) RETURNING id`,
+          [orgA, worldA.rental, worldA.line, actor, worldA.discrepancy],
         );
         const entry = decision === 'approved'
           ? (await q.query<{ id: string }>(`INSERT INTO finance.ledger_entry (org_id, type, amount_paise, customer_id, rental_id, rental_line_id, actor_id, command_id) VALUES ($1, 'deposit_adjusted', 10, $2, $3, $4, $5, gen_random_uuid()) RETURNING id`, [orgA, worldA.customer, worldA.rental, worldA.line, actor])).rows[0]?.id ?? null
@@ -711,6 +712,29 @@ describe('return and inspection tables (S2-T8)', () => {
     await expect(insert('accessory_missing', 'bag')).resolves.toBeDefined();
     await expect(insert('accessory_missing', 'bag')).rejects.toThrow(/duplicate key/);
     await expect(insert('accessory_missing', 'sleeve')).resolves.toBeDefined();
+  });
+
+  it('GP-030, GP-031: a resolution is one closed value per discrepancy, and a deposit adjustment must point at a real discrepancy or finding of its own org', async () => {
+    const resolve = (discrepancy: string, resolution: string) =>
+      db.admin.query(`INSERT INTO rental.discrepancy_resolution (org_id, discrepancy_id, resolution, resolved_by, command_id) VALUES ($1, $2, $3, $4, gen_random_uuid())`, [orgA, discrepancy, resolution, actor]);
+    const made = await db.admin.query<{ id: string }>(
+      `INSERT INTO rental.discrepancy (org_id, kind, rental_id, rental_line_id, asset_id, source_command_type, actor_id, command_id) VALUES ($1, 'custody_fact_rejected', $2, $3, $4, 'return.scanIn', $5, gen_random_uuid()) RETURNING id`,
+      [orgA, worldA.rental, worldA.line, worldA.asset, actor],
+    );
+    const id = made.rows[0]?.id ?? '';
+    await expect(resolve(id, 'ignored')).rejects.toThrow(/check constraint/);
+    await expect(resolve(randomUUID(), 'found')).rejects.toThrow(/foreign key/);
+    await expect(resolve(id, 'written_off')).resolves.toBeDefined();
+    await expect(resolve(id, 'found')).rejects.toThrow(/duplicate key/);
+    const adjust = (discrepancy: string | null, finding: string | null) =>
+      db.admin.query(
+        `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, finding_id, proposed_by, command_id) VALUES ($1, $2, $3, 10, 'x', $4, $5, $6, gen_random_uuid())`,
+        [orgA, worldA.rental, worldA.line, discrepancy, finding, actor],
+      );
+    await expect(adjust(randomUUID(), null)).rejects.toThrow(/foreign key/);
+    await expect(adjust(null, randomUUID())).rejects.toThrow(/foreign key/);
+    await expect(adjust(worldB.discrepancy, null)).rejects.toThrow(/foreign key/);
+    await expect(adjust(worldA.discrepancy, null)).resolves.toBeDefined();
   });
 });
 

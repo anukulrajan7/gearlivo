@@ -15,6 +15,7 @@ export interface World {
   action: string;
   event: string;
   ledger: string;
+  discrepancy: string;
   adjustment: string;
 }
 
@@ -87,13 +88,19 @@ export async function buildWorld(db: pg.Pool, org: string): Promise<World> {
      VALUES ($1, 'deposit_held', 500000, $2, $3, $4, $5, gen_random_uuid()) RETURNING id`,
     [org, customer, rental, line, actor],
   );
+  const discrepancy = await one(
+    db,
+    `INSERT INTO rental.discrepancy (org_id, kind, rental_id, rental_line_id, asset_id, action_id, source_command_type, actor_id, command_id)
+     VALUES ($1, 'custody_fact_rejected', $2, $3, $4, $5, 'handover.acknowledgeOnDevice', $6, gen_random_uuid()) RETURNING id`,
+    [org, rental, line, asset, action, actor],
+  );
   const adjustment = await one(
     db,
     `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
-     VALUES ($1, $2, $3, 1000, 'missing_charger', gen_random_uuid(), $4, gen_random_uuid()) RETURNING id`,
-    [org, rental, line, actor],
+     VALUES ($1, $2, $3, 1000, 'missing_charger', $5, $4, gen_random_uuid()) RETURNING id`,
+    [org, rental, line, actor, discrepancy],
   );
-  return { org, customer, address, recipient, contactVersion, model, asset, rental, line, action, event, ledger, adjustment };
+  return { org, customer, address, recipient, contactVersion, model, asset, rental, line, action, event, ledger, discrepancy, adjustment };
 }
 
 export interface Seed {
@@ -230,6 +237,10 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
           INSERT INTO rental.inspection_finding (org_id, inspection_id, check_key, finding_type) SELECT $1, inspection_id, 'display', 'screen_damage' FROM c`,
     values: [org, w.rental, w.asset, actor],
   }),
+  'rental.discrepancy_resolution': (org, _n, w) => ({
+    sql: `INSERT INTO rental.discrepancy_resolution (org_id, discrepancy_id, resolution, resolved_by, command_id) VALUES ($1, $2, 'found', $3, gen_random_uuid())`,
+    values: [org, w.discrepancy, actor],
+  }),
   'rental.discrepancy': (org, _n, w) => ({
     sql: `INSERT INTO rental.discrepancy (org_id, kind, rental_id, rental_line_id, asset_id, action_id, source_command_type, actor_id, command_id)
           VALUES ($1, 'custody_fact_rejected', $2, $3, $4, $5, 'handover.acknowledgeOnDevice', $6, gen_random_uuid())`,
@@ -273,16 +284,16 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
   }),
   'finance.deposit_adjustment': (org, _n, w) => ({
     sql: `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
-          VALUES ($1, $2, $3, 100, 'scratch', gen_random_uuid(), $4, gen_random_uuid())`,
-    values: [org, w.rental, w.line, actor],
+          VALUES ($1, $2, $3, 100, 'scratch', $5, $4, gen_random_uuid())`,
+    values: [org, w.rental, w.line, actor, w.discrepancy],
   }),
   'finance.deposit_adjustment_decision': (org, _n, w) => ({
     sql: `WITH a AS (
             INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
-            VALUES ($1, $2, $3, 100, 'scratch', gen_random_uuid(), $4, gen_random_uuid()) RETURNING id
+            VALUES ($1, $2, $3, 100, 'scratch', $5, $4, gen_random_uuid()) RETURNING id
           )
           INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, reason_code, command_id) SELECT $1, id, 'rejected', $4, 'wrong_amount', gen_random_uuid() FROM a`,
-    values: [org, w.rental, w.line, actor],
+    values: [org, w.rental, w.line, actor, w.discrepancy],
   }),
   'links.secure_link': (org, n) => ({
     sql: `INSERT INTO links.secure_link (org_id, link_ref, token_hash, purpose, resource_key, scope, expires_at, issued_by, command_id)
@@ -346,4 +357,5 @@ export const appendOnlyTables = [
   'rental.inspection_check',
   'rental.inspection_finding',
   'rental.discrepancy',
+  'rental.discrepancy_resolution',
 ] as const;

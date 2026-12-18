@@ -63,6 +63,7 @@ export const returnScanIn = defineCommand({
     const unit = await tx.query<{ state: AssetState }>('SELECT state FROM catalog.asset_unit WHERE org_id = $1 AND id = $2 FOR UPDATE', [orgId, line.asset_id]);
     const unitState = unit.rows[0]?.state;
     if (!unitState) return fail('NOT_FOUND', 'asset');
+    if (unitState !== 'out') return fail('INVALID_TRANSITION', `A unit in ${unitState} is not received as a return; a lost unit is marked found first (CAT-024)`);
     const move = transitionAsset(unitState, 'inspection');
     if (!move.ok) return fail('INVALID_TRANSITION', `${unitState} to inspection`);
 

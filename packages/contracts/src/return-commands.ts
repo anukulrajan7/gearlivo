@@ -61,9 +61,16 @@ export const inspectionRecordSchema = z
     if (value.outcome === 'ready' && (failed.size > 0 || value.findings.length > 0)) ctx.addIssue({ code: 'custom', path: ['outcome'], message: 'Ready needs every check passed and no finding' });
   });
 
+// GP-027, GP-054: marks the unit available after a passed inspection. It names the unit, not the action, because the blockers belong to the unit.
+export const inspectionMarkReadySchema = z.strictObject({ asset_id: uuid });
+
+// GP-054, GP-059: the closed blocker codes a refused markReady lists in extensions.blockers; the copy keys are gp.inspect.blocker*.
+export const markReadyBlockerCodes = ['not_passed', 'undecided_finding', 'open_discrepancy', 'open_service_action'] as const;
+
 export type ReturnScanIn = z.output<typeof returnScanInSchema>;
 export type ReturnRecordAccessories = z.output<typeof returnRecordAccessoriesSchema>;
 export type InspectionRecord = z.output<typeof inspectionRecordSchema>;
+export type InspectionMarkReady = z.output<typeof inspectionMarkReadySchema>;
 
 // GP-020, GP-051: the due list is computed at read time and stores nothing. Rows are lines that are out, grouped overdue (end date before today in the org timezone) and soon
 // (end date today up to 7 days ahead). The money columns are absent for a role without finance.read (a warehouse user sees none), and customer_name for a role without customer.read.

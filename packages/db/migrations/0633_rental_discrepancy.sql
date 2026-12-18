@@ -5,7 +5,7 @@
 -- custody_fact_rejected: a second command for a line with different facts was rejected (GP-043, CMD-022); source_command_type names the command.
 -- wrong_unit_returned and serial_mismatch_override are in the closed list for the courier and vendor specs; nothing writes them in slice 2.
 -- Open or resolved is not stored here, because the row never changes. The resolution (found, charged_via_deposit, written_off, data_corrected) is a later append-only record
--- that points at (org_id, id); the deposit task adds it. A discrepancy with no such record is open.
+-- that points at (org_id, id) (rental.discrepancy_resolution, migration 0634). A discrepancy with no such record is open.
 -- finance.deposit_adjustment.discrepancy_id refers to id here.
 
 CREATE TABLE rental.discrepancy (

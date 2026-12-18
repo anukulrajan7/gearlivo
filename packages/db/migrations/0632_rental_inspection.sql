@@ -2,8 +2,8 @@
 -- requirements: GP-026, GP-028, GP-054, CAT-018, STD-DB-20
 -- An inspection of one unit on one INSPECT action, insert-only (PRD section 5.1 #3): app_user gets SELECT and INSERT only. One INSPECT action has one inspection.
 -- The checklist is a closed list of check keys, each answered pass or fail; a finding names a failed check and one typed fault. There is no free text anywhere (GP-026).
--- Findings are stored as found; their later decision (confirmed or dismissed, GP-054) is a separate append-only record owned by the markReady task, so nothing here is updated.
--- outcome ready moves the unit inspection -> available; needs_repair moves it inspection -> repair (CAT-018). Adding a check key or a finding type is a vocabulary change.
+-- Findings are stored as found; their later decision (confirmed or dismissed, GP-054) is a separate append-only record that no command writes yet (GP-OQ-33), so nothing here is updated.
+-- Neither outcome changes the unit's state: ready and needs_repair both leave it in inspection, and only inspection.markReady moves it to available (GP-027, CAT-018). Adding a check key or a finding type is a vocabulary change.
 
 CREATE TABLE rental.inspection (
   org_id uuid NOT NULL,

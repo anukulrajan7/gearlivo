@@ -823,6 +823,8 @@ Terminal: `completed`, `cancelled`. No transition leaves them (SA-004). There is
 
 ## Appendix C: Per-type definitions
 
+**Amendment under SA-013 (2026-12-18, S2-T8 review, GP-OQ-32):** the "Evidence required to complete" cells of COLLECT, RETURN and INSPECT below are not enforced in v1. `return.scanIn` and `inspection.record` complete their action with no stored evidence, because GP-S14 captures no photos in v1 and the web inspection photos wait for amendment A3. SA-013 still holds for DELIVER and for any type whose owner command captures evidence. Open until the founder rules (GP-OQ-32).
+
 Smart-actions owns the lifecycle. The business effect is owned by the spec named in the last column.
 
 | Type | Required links | Typed inputs | Eligible when (SA-017) | Approval point / auto-approval | Assignee roles | Completion: command → `outcome_code` | `verified`? | Evidence required to complete | Effect owner |
