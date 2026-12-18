@@ -16,6 +16,7 @@ import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { custodyKey, custodyNounKey } from '../../../../app/custody.ts';
+import { ActionsPanel } from '../../../../app/actions/actions-panel.tsx';
 import { Freshness } from '../../../../app/freshness.tsx';
 import { requireCanSee } from '../../../../app/guards.ts';
 import { FoundDialog, LostDialog, RetireDialog, retireReasonKey } from '../../../../app/lifecycle-dialogs.tsx';
@@ -31,7 +32,7 @@ export const Route = createFileRoute('/_app/assets/$assetId/')({
     requireCanSee(context, 'asset.read');
   },
   loader: async ({ context }) => {
-    await context.i18n.enterRoute(['cat', 'cmd']);
+    await context.i18n.enterRoute(['cat', 'cmd', 'sa']);
   },
   component: AssetDetailPage,
 });
@@ -240,6 +241,8 @@ function AssetDetailPage() {
               {unit.warrantyEnd === null ? null : <p className="text-body">{t(unit.warrantyEnd < today ? 'cat.detail.warrantyEnded' : 'cat.detail.warranty', { date: dateText(unit.warrantyEnd) })}</p>}
             </section>
           ) : null}
+          {/* --- actions (S2-T17) --- */}
+          <ActionsPanel assetId={unit.id} />
         </DetailLayout.Side>
         <DetailLayout.Main className="lg:col-start-1 lg:row-start-2">
           <section aria-labelledby="asset-details" className="flex flex-col gap-2">

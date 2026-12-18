@@ -398,7 +398,7 @@ describe('settings navigation (WSP-S09, WSP-S10)', () => {
     world.open('/settings/general');
     await screen.findByRole('heading', { level: 1, name: 'General and hours' });
     const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
-    expect(nav.getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Home', 'Assets', 'Settings', 'General', 'Approvals', 'Team']);
+    expect(nav.getAllByRole('link').map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual(['Home', 'Assets', 'Actions', 'Settings', 'General', 'Approvals', 'Team']);
     expect(nav.getByRole('link', { name: 'General' })).toHaveAttribute('href', '/settings/general');
     expect(nav.getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '/settings/approvals');
     expect(nav.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');

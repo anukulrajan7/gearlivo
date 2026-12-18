@@ -17,12 +17,16 @@ import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AuthLinkRouteImport } from './routes/auth/link'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
 import { Route as WorkspaceNewRouteImport } from './routes/workspace/new'
+import { Route as AppActionsIndexRouteImport } from './routes/_app/actions/index'
+import { Route as AppActionsApprovalsRouteImport } from './routes/_app/actions/approvals'
+import { Route as AppActionsProposeRouteImport } from './routes/_app/actions/propose'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets/new'
 import { Route as AppSettingsApprovalsRouteImport } from './routes/_app/settings/approvals'
 import { Route as AppSettingsGeneralRouteImport } from './routes/_app/settings/general'
 import { Route as AppActionsActionIdHandoverRouteImport } from './routes/_app/actions/$actionId/handover'
 import { Route as AppActionsActionIdReturnRouteImport } from './routes/_app/actions/$actionId/return'
+import { Route as AppActionsActionIdIndexRouteImport } from './routes/_app/actions/$actionId/index'
 import { Route as AppAssetsAssetIdIndexRouteImport } from './routes/_app/assets/$assetId/index'
 import { Route as AppAssetsAssetIdEditRouteImport } from './routes/_app/assets/$assetId/edit'
 import { Route as AppAssetsAssetIdInspectionRouteImport } from './routes/_app/assets/$assetId/inspection'
@@ -71,6 +75,21 @@ const WorkspaceNewRoute = WorkspaceNewRouteImport.update({
   path: '/workspace/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppActionsIndexRoute = AppActionsIndexRouteImport.update({
+  id: '/actions/',
+  path: '/actions/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppActionsApprovalsRoute = AppActionsApprovalsRouteImport.update({
+  id: '/actions/approvals',
+  path: '/actions/approvals',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppActionsProposeRoute = AppActionsProposeRouteImport.update({
+  id: '/actions/propose',
+  path: '/actions/propose',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
   id: '/assets/',
   path: '/assets/',
@@ -103,6 +122,11 @@ const AppActionsActionIdReturnRoute =
     path: '/actions/$actionId/return',
     getParentRoute: () => AppRoute,
   } as any)
+const AppActionsActionIdIndexRoute = AppActionsActionIdIndexRouteImport.update({
+  id: '/actions/$actionId/',
+  path: '/actions/$actionId/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAssetsAssetIdIndexRoute = AppAssetsAssetIdIndexRouteImport.update({
   id: '/assets/$assetId/',
   path: '/assets/$assetId/',
@@ -153,9 +177,12 @@ export interface FileRoutesByFullPath {
   '/auth/link': typeof AuthLinkRoute
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
+  '/actions/approvals': typeof AppActionsApprovalsRoute
+  '/actions/propose': typeof AppActionsProposeRoute
   '/assets/new': typeof AppAssetsNewRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
+  '/actions/': typeof AppActionsIndexRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
@@ -164,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/assets/models/new': typeof AppAssetsModelsNewRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
+  '/actions/$actionId/': typeof AppActionsActionIdIndexRoute
   '/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
   '/assets/models/': typeof AppAssetsModelsIndexRoute
   '/settings/team/': typeof AppSettingsTeamIndexRoute
@@ -176,9 +204,12 @@ export interface FileRoutesByTo {
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
   '/': typeof AppIndexRoute
+  '/actions/approvals': typeof AppActionsApprovalsRoute
+  '/actions/propose': typeof AppActionsProposeRoute
   '/assets/new': typeof AppAssetsNewRoute
   '/settings/approvals': typeof AppSettingsApprovalsRoute
   '/settings/general': typeof AppSettingsGeneralRoute
+  '/actions': typeof AppActionsIndexRoute
   '/assets': typeof AppAssetsIndexRoute
   '/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
@@ -187,6 +218,7 @@ export interface FileRoutesByTo {
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/assets/models/new': typeof AppAssetsModelsNewRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
+  '/actions/$actionId': typeof AppActionsActionIdIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdIndexRoute
   '/assets/models': typeof AppAssetsModelsIndexRoute
   '/settings/team': typeof AppSettingsTeamIndexRoute
@@ -201,9 +233,12 @@ export interface FileRoutesById {
   '/invite/$token': typeof InviteTokenRoute
   '/workspace/new': typeof WorkspaceNewRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/actions/approvals': typeof AppActionsApprovalsRoute
+  '/_app/actions/propose': typeof AppActionsProposeRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
   '/_app/settings/approvals': typeof AppSettingsApprovalsRoute
   '/_app/settings/general': typeof AppSettingsGeneralRoute
+  '/_app/actions/': typeof AppActionsIndexRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/actions/$actionId/handover': typeof AppActionsActionIdHandoverRoute
   '/_app/actions/$actionId/return': typeof AppActionsActionIdReturnRoute
@@ -212,6 +247,7 @@ export interface FileRoutesById {
   '/_app/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/_app/assets/models/new': typeof AppAssetsModelsNewRoute
   '/_app/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
+  '/_app/actions/$actionId/': typeof AppActionsActionIdIndexRoute
   '/_app/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
   '/_app/assets/models/': typeof AppAssetsModelsIndexRoute
   '/_app/settings/team/': typeof AppSettingsTeamIndexRoute
@@ -226,9 +262,12 @@ export interface FileRouteTypes {
     | '/auth/link'
     | '/invite/$token'
     | '/workspace/new'
+    | '/actions/approvals'
+    | '/actions/propose'
     | '/assets/new'
     | '/settings/approvals'
     | '/settings/general'
+    | '/actions/'
     | '/assets/'
     | '/actions/$actionId/handover'
     | '/actions/$actionId/return'
@@ -237,6 +276,7 @@ export interface FileRouteTypes {
     | '/assets/models/$modelId'
     | '/assets/models/new'
     | '/settings/team/$memberId'
+    | '/actions/$actionId/'
     | '/assets/$assetId/'
     | '/assets/models/'
     | '/settings/team/'
@@ -249,9 +289,12 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/workspace/new'
     | '/'
+    | '/actions/approvals'
+    | '/actions/propose'
     | '/assets/new'
     | '/settings/approvals'
     | '/settings/general'
+    | '/actions'
     | '/assets'
     | '/actions/$actionId/handover'
     | '/actions/$actionId/return'
@@ -260,6 +303,7 @@ export interface FileRouteTypes {
     | '/assets/models/$modelId'
     | '/assets/models/new'
     | '/settings/team/$memberId'
+    | '/actions/$actionId'
     | '/assets/$assetId'
     | '/assets/models'
     | '/settings/team'
@@ -273,9 +317,12 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/workspace/new'
     | '/_app/'
+    | '/_app/actions/approvals'
+    | '/_app/actions/propose'
     | '/_app/assets/new'
     | '/_app/settings/approvals'
     | '/_app/settings/general'
+    | '/_app/actions/'
     | '/_app/assets/'
     | '/_app/actions/$actionId/handover'
     | '/_app/actions/$actionId/return'
@@ -284,6 +331,7 @@ export interface FileRouteTypes {
     | '/_app/assets/models/$modelId'
     | '/_app/assets/models/new'
     | '/_app/settings/team/$memberId'
+    | '/_app/actions/$actionId/'
     | '/_app/assets/$assetId/'
     | '/_app/assets/models/'
     | '/_app/settings/team/'
@@ -355,6 +403,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/actions/': {
+      id: '/_app/actions/'
+      path: '/actions'
+      fullPath: '/actions/'
+      preLoaderRoute: typeof AppActionsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/actions/approvals': {
+      id: '/_app/actions/approvals'
+      path: '/actions/approvals'
+      fullPath: '/actions/approvals'
+      preLoaderRoute: typeof AppActionsApprovalsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/actions/propose': {
+      id: '/_app/actions/propose'
+      path: '/actions/propose'
+      fullPath: '/actions/propose'
+      preLoaderRoute: typeof AppActionsProposeRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/assets/': {
       id: '/_app/assets/'
       path: '/assets'
@@ -395,6 +464,11 @@ declare module '@tanstack/react-router' {
       path: '/actions/$actionId/return'
       fullPath: '/actions/$actionId/return'
       preLoaderRoute: typeof AppActionsActionIdReturnRouteImport
+    '/_app/actions/$actionId/': {
+      id: '/_app/actions/$actionId/'
+      path: '/actions/$actionId'
+      fullPath: '/actions/$actionId/'
+      preLoaderRoute: typeof AppActionsActionIdIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/assets/$assetId/': {
@@ -460,9 +534,12 @@ interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppActionsApprovalsRoute: typeof AppActionsApprovalsRoute
+  AppActionsProposeRoute: typeof AppActionsProposeRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
   AppSettingsApprovalsRoute: typeof AppSettingsApprovalsRoute
   AppSettingsGeneralRoute: typeof AppSettingsGeneralRoute
+  AppActionsIndexRoute: typeof AppActionsIndexRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppActionsActionIdHandoverRoute: typeof AppActionsActionIdHandoverRoute
   AppActionsActionIdReturnRoute: typeof AppActionsActionIdReturnRoute
@@ -471,6 +548,7 @@ interface AppRouteChildren {
   AppAssetsModelsModelIdRoute: typeof AppAssetsModelsModelIdRoute
   AppAssetsModelsNewRoute: typeof AppAssetsModelsNewRoute
   AppSettingsTeamMemberIdRoute: typeof AppSettingsTeamMemberIdRoute
+  AppActionsActionIdIndexRoute: typeof AppActionsActionIdIndexRoute
   AppAssetsAssetIdIndexRoute: typeof AppAssetsAssetIdIndexRoute
   AppAssetsModelsIndexRoute: typeof AppAssetsModelsIndexRoute
   AppSettingsTeamIndexRoute: typeof AppSettingsTeamIndexRoute
@@ -480,9 +558,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
+  AppActionsApprovalsRoute: AppActionsApprovalsRoute,
+  AppActionsProposeRoute: AppActionsProposeRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
   AppSettingsApprovalsRoute: AppSettingsApprovalsRoute,
   AppSettingsGeneralRoute: AppSettingsGeneralRoute,
+  AppActionsIndexRoute: AppActionsIndexRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppActionsActionIdHandoverRoute: AppActionsActionIdHandoverRoute,
   AppActionsActionIdReturnRoute: AppActionsActionIdReturnRoute,
@@ -491,6 +572,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssetsModelsModelIdRoute: AppAssetsModelsModelIdRoute,
   AppAssetsModelsNewRoute: AppAssetsModelsNewRoute,
   AppSettingsTeamMemberIdRoute: AppSettingsTeamMemberIdRoute,
+  AppActionsActionIdIndexRoute: AppActionsActionIdIndexRoute,
   AppAssetsAssetIdIndexRoute: AppAssetsAssetIdIndexRoute,
   AppAssetsModelsIndexRoute: AppAssetsModelsIndexRoute,
   AppSettingsTeamIndexRoute: AppSettingsTeamIndexRoute,
