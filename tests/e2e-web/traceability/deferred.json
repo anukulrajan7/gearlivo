@@ -27,6 +27,20 @@
     "CMD-054": "Android only; the Maestro run is parked by the founder (T12 and T13 not built, T15 Android half parked): outbox entries from More and the sync pill.",
     "WSP-062": "Android only; the Maestro run is parked by the founder (T12 and T13 not built, T15 Android half parked): mobile sign-in screen (WST-075).",
     "WSP-063": "Android only; the Maestro run is parked by the founder (T12 and T13 not built, T15 Android half parked): invite-first screen (WST-076).",
-    "CAT-052": "Android only; the Maestro run is parked by the founder (T12 and T13 not built, T15 Android half parked): unit card from a scan (T13)."
+    "CAT-052": "Android only; the Maestro run is parked by the founder (T12 and T13 not built, T15 Android half parked): unit card from a scan (T13).",
+    "DS-026": "proven by native test only: packages/ui-native/test/scan-sheet.test.tsx (mobile component; no web consumer in this slice).",
+    "DS-042": "proven by workbench gate only: apps/workbench/gates/visual.spec.ts (not a web app test).",
+    "DS-051": "proven by native test only: packages/ui-native/test/inputs-and-lists.test.tsx (mobile component).",
+    "DS-056": "proven by native test only: packages/ui-native/test/feedback.test.tsx (mobile component).",
+    "DS-075": "proven by native test only: packages/ui-native/test/accept-frames.test.ts, inputs-and-lists.test.tsx, scan-sheet.test.tsx (mobile keyboard and scan frames).",
+    "WSP-009": "proven by server test only: apps/api/test/workspace-members.test.ts. No web screen test cites it.",
+    "WSP-010": "proven by server test only: apps/api/test/workspace-members.test.ts. No web screen test cites it.",
+    "WSP-029": "proven by server test only: apps/api/test/identity/auth-session.test.ts, apps/api/test/identity/web-session.test.ts.",
+    "WSP-031": "proven by server test only: apps/api/test/workspace-members.test.ts, apps/api/test/workspace-org.test.ts.",
+    "CAT-001": "proven by server test only: apps/api/test/catalog.test.ts.",
+    "CAT-005": "proven by server test only: apps/api/test/catalog.test.ts.",
+    "CAT-012": "proven by server test only: apps/api/test/catalog.test.ts.",
+    "CAT-014": "proven by server test only: apps/api/test/catalog.test.ts.",
+    "CAT-042": "proven by server test only: apps/api/test/catalog.test.ts."
   }
 }

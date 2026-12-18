@@ -60,20 +60,35 @@ export function coveredByTestId(): Map<string, string[]> {
   return covers;
 }
 
+const skipCall = /\b(?:it|test|describe)\.skip\(/;
+
 const testCall = /\b(?:it|test|describe)(?:\.[a-zA-Z]+)*\(\s*(['"`])(.*?)\1/;
 
-const testGlobs = ['apps', 'packages', 'tests'];
+// Web proof only: server, mobile, native UI and workbench tests do not prove a web requirement.
+const testGlobs = ['apps/web', 'packages', 'tests/e2e-web', 'tests/client-sync'];
+const excludedPrefixes = ['packages/ui-native/'];
 
 function testFiles(): string[] {
   const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...testGlobs], { cwd: repoRoot, encoding: 'utf8' }).split('\n');
-  return listed.filter((file) => /\.(test|spec|e2e)\.tsx?$/.test(file) && !file.startsWith('tests/e2e-web/test/traceability'));
+  return listed.filter((file) => /\.(test|spec|e2e)\.tsx?$/.test(file) && !file.startsWith('tests/e2e-web/test/traceability') && !excludedPrefixes.some((prefix) => file.startsWith(prefix)));
 }
 
 export function titleIdsByFile(): Map<string, Set<string>> {
   const byFile = new Map<string, Set<string>>();
   for (const file of testFiles()) {
     const ids = new Set<string>();
+    let skipIndent: number | undefined;
     for (const line of readFileSync(path.join(repoRoot, file), 'utf8').split('\n')) {
+      const indent = line.length - line.trimStart().length;
+      if (skipIndent !== undefined) {
+        if (line.trim() === '' || indent > skipIndent) continue;
+        skipIndent = undefined;
+        if (/^\s*\}\);?\s*$/.test(line)) continue;
+      }
+      if (skipCall.test(line)) {
+        skipIndent = indent;
+        continue;
+      }
       const title = testCall.exec(line)?.[2];
       if (title !== undefined) for (const id of extractIds(title)) ids.add(id);
     }

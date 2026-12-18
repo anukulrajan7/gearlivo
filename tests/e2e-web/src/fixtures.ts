@@ -83,14 +83,14 @@ export async function inviteMember(owner: Page, email: string, role: Role): Prom
   await dialog.getByRole('textbox', { name: /Email/ }).fill(email);
   await dialog.getByRole('radio', { name: roleLabels[role] }).check();
   await dialog.getByRole('button', { name: 'Send invite' }).click();
-  await expect(owner.getByText(`Invite sent to ${email}`)).toBeVisible();
+  await expect(owner.getByRole('status').filter({ hasText: `Invite sent to ${email}` })).toBeVisible();
 }
 
 export async function acceptInvite(page: Page, email: string, link: string, orgName: string): Promise<void> {
   await page.goto(link);
   await page.getByRole('link', { name: 'Sign in to join' }).click();
   await signIn(page, email);
-  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: `Signed in as ${email}` })).toBeVisible();
   await page.getByRole('checkbox', { name: /I accept the Terms of Service/ }).check();
   await page.getByRole('button', { name: `Join ${orgName}` }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
