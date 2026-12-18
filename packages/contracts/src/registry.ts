@@ -74,6 +74,10 @@ export const commandTypes = [
   'deposit.adjust.approve',
   'deposit.adjust.reject',
   'deposits.pendingAdjustments',
+  // --- return (S2-T8) ---
+  'return.scanIn',
+  'return.recordAccessories',
+  'inspection.record',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -156,6 +160,10 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'deposit.adjust.approve': 'online-only',
   'deposit.adjust.reject': 'online-only',
   'deposits.pendingAdjustments': 'read',
+  // --- return (S2-T8) ---
+  'return.scanIn': 'offline-capable',
+  'return.recordAccessories': 'offline-capable',
+  'inspection.record': 'offline-capable',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

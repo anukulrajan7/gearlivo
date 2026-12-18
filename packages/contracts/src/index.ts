@@ -146,3 +146,20 @@ export {
   maxDepositAllocations,
 } from './deposit-commands.ts';
 export type { DepositAdjustApprove, DepositAdjustPropose, DepositAdjustReject, DepositPendingAdjustments, DepositRecord, DepositRelease } from './deposit-commands.ts';
+// --- return (S2-T8) ---
+export {
+  discrepancyKinds,
+  dueListSchema,
+  dueRowSchema,
+  dueWindowDays,
+  inspectionCheckKeys,
+  inspectionCheckResults,
+  inspectionFindingTypes,
+  inspectionGrades,
+  inspectionOutcomes,
+  inspectionRecordSchema,
+  returnAccessoryAnswers,
+  returnRecordAccessoriesSchema,
+  returnScanInSchema,
+} from './return-commands.ts';
+export type { DueList, DueRow, InspectionRecord, ReturnRecordAccessories, ReturnScanIn } from './return-commands.ts';
