@@ -61,3 +61,21 @@ export type DepositAdjustPropose = z.output<typeof depositAdjustProposeSchema>;
 export type DepositAdjustApprove = z.output<typeof depositAdjustApproveSchema>;
 export type DepositAdjustReject = z.output<typeof depositAdjustRejectSchema>;
 export type DepositPendingAdjustments = z.output<typeof depositPendingAdjustmentsSchema>;
+
+// --- rentals (S2-T16) ---
+// GET /v1/rentals/{rental_id}/deposit (GP-S11): the balance of every line, derived from the ledger on each read (RF-043). Integer paise as JSON numbers.
+export const rentalDepositSchema = z.object({
+  rental_id: uuid,
+  lines: z.array(
+    z.object({
+      rental_line_id: uuid,
+      held_paise: z.number().int().min(0),
+      released_paise: z.number().int().min(0),
+      adjusted_paise: z.number().int().min(0),
+      remaining_paise: z.number().int().min(0),
+      pending_adjustment_paise: z.number().int().min(0),
+    }),
+  ),
+});
+
+export type RentalDeposit = z.output<typeof rentalDepositSchema>;

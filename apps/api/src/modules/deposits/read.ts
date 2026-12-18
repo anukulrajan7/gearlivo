@@ -7,6 +7,7 @@ import type { Logger } from '../../logger.ts';
 import type { AppEnv } from '../../pipeline/context.ts';
 import type { PipelineDeps } from '../../pipeline/deps.ts';
 import { withReadOnlyOrgTx } from '../finance/index.ts';
+import { registerDepositBalanceRoute } from './balance-read.ts';
 
 const problemContent = { 'application/problem+json': { schema: problemSchema } } as const;
 
@@ -32,6 +33,8 @@ interface Row {
 // pending items they did not propose; an owner who is the only possible approver also sees their own, flagged solo_eligible (WSP-053). The flag is a hint:
 // deposit.adjust.approve re-checks it under the member lock (WSP-055). The amount appears only where the viewer holds finance.read.
 export function registerDepositReadRoutes(app: OpenAPIHono<AppEnv>, deps: PipelineDeps, _logger: Logger): void {
+  // --- rentals (S2-T16): the deposit balance of one rental, GP-S11 ---
+  registerDepositBalanceRoute(app, deps);
   app.openapi(route, async (c) => {
     const actor = c.get('actor');
     const instance = new URL(c.req.url).pathname;
