@@ -1,7 +1,7 @@
 # Product telemetry — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-29
 - **Amended (integration):** 2026-12-01, the metric status is a `StateBadge` (`metricStatus`), not a "status chip" (DS-083, DS-016), and ADR-0019 is cited by number; queue #84, #88, #91, #110: fleet-size and start-choice values follow workspace-and-team (WSP-057, WSP-058; `tool_data` dropped, the `tool` property covers it); `src` uses MKT's one source list (MKT-050) with `unknown` for unregistered values (TEL-019); `read_only` replaced by `custody_safe` (M03, M06; D-3); PRD IDs adopted. Changed text is marked "(amended 2026-12-01, integration)". Status stays Draft.
 - **PRD IDs owned:** `BIZ-17` (privacy-safe product telemetry), `BIZ-18` (metrics on a founder-only dashboard) ([prd-addendum-proposal §1.3](../../strategy/prd-addendum-proposal.md#13-telemetry-founder-admin-and-support)), adopted 2026-10-30 (D-13, H-31) and listed in [COVERAGE.md](../COVERAGE.md) §3 (amended 2026-12-01, integration).
@@ -527,6 +527,8 @@ Tools: Vitest, Testcontainers (Postgres with roles `app_user`, `platform_ops`, `
 | TLT-046 | e2e-web | **Given** the UI states in §6.4 **when** each is forced (loading, empty, filtered, error, forbidden) **then** the copy key or behaviour in the matrix appears for S01…S04. | TEL-031 |
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

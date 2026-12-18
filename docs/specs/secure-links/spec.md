@@ -1,7 +1,7 @@
 # Secure links — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-27 · amended 2026-10-29 (Wave 7 integration: the "Powered by" badge with referral code BIZ-31 from [marketing-site-and-free-tools](../marketing-site-and-free-tools/spec.md) §5.z; link-token and link-OTP retention from [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A rows R22 and R23, conflict C14). New requirements LNK-051 and LNK-053 (tag `v1`) and LNK-052 (tag `v1.x`); new tests LNT-054…LNT-056.
 - **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-LNK-01, SC-LNK-02 and LNK-C1 (H-33 #3 and #4: English and Hindi on link pages, one-way sharing through the OS share sheet). SC-LNK-01 and LNK-C1 are the same change and are applied once. Changed requirements are marked "(amended 2026-10-30, design)"; new requirements LNK-054 and LNK-055 carry the tag `v1`; new tests are LNT-057…061. No new command, error code or permission key. Status stays Draft.
 - **Amended (integration):** 2026-12-01 (queue #110): the stale "default rule, pending D-6" tag on the "Powered by" removal rule reworded to "(D-6, H-31)"; the decision is in force (H-31). No requirement changed. Status stays Draft.
@@ -596,6 +596,23 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 | LNK-OQ-10 | Keep the token encrypted in the outbox until sent (LNK-009), or send "Email it" in the issue request path to avoid storing it at all? | Encrypted then redacted; avoids sending email on the request path (ADR-0010) | |
 | LNK-OQ-11 | Maximum link lifetime | 30 days | |
 | LNK-OQ-12 | (added 2026-12-01, slice audit) Does v1 ship the OTP step-up (LNK-014, LNK-017…020, LNK-S02)? `handover_ack` has OTP minimum "no" (Appendix A.2), so the v1 acknowledgement works without it, and launch-scope §7.1 does not say. | Keep it in v1 (tags unchanged). It reuses the email-OTP path that workspace-and-team sign-in already builds for v1; it lets the issuer require a code on an acknowledgement (GP-074 "OTP step-up where required"); and it is the step-up that LNK-016 needs on the v1 `preference_opt_out` link (many uses, no OTP). If the founder cuts it, LNK-014 and LNK-017…020 move to v1.x, "Ask for a code" is locked off in v1, and LNK-016 moves too (the opt-out link then has no step-up; acceptable, because opting out only changes that contact's own notices). | Decided (founder, 2026-12-01): proposed default |
+
+### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
+
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.2. Founder decision 2026-12-18: every proposed default below is accepted (Decided). Decision cells above are unchanged.
+
+| OQ | Proposed default | Reason |
+|---|---|---|
+| LNK-OQ-01 | Decided 2026-12-18 (founder: all defaults accepted): Keep: `replaceState` to `/l`, token kept in tab `sessionStorage` | Keeps the token out of screenshots and history; single-purpose links gain little from bookmarks |
+| LNK-OQ-02 | Decided 2026-12-18 (founder: all defaults accepted): Keep: device page always asks for a code; 7-day expiry; unlimited uses (v1.x page) | That page shows more data than an acknowledgement, so it needs the step-up |
+| LNK-OQ-03 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no; warehouse uses the on-device signature | Matches Appendix A; issuing a link is an online command with customer data |
+| LNK-OQ-04 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 3 distinct client networks within 24 hours | Catches a forward without flagging a normal Wi-Fi to mobile switch |
+| LNK-OQ-05 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 14 days, at most 5 per device (v1.x page) | Enough to see a recent request without becoming a history feed |
+| LNK-OQ-06 | Decided 2026-12-18 (founder: all defaults accepted): Keep: `a•••@•••.in` | Shows enough to recognise the address, not enough to harvest it |
+| LNK-OQ-07 | Decided 2026-12-18 (founder: all defaults accepted): Keep: yes, a brand-new customer uses the on-device signature | First-contact verification can lag the first delivery; the signature is equal evidence (GP-047) |
+| LNK-OQ-08 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no revoke of non-OTP links on an email change | Grants follow the new contact (LNK-018, LNK-021); non-OTP links show purpose-limited data only |
+| LNK-OQ-10 | Decided 2026-12-18 (founder: all defaults accepted): Keep: encrypted in the outbox, redacted after send | ADR-0010: no email on the request path. Reuse the same pattern to close the raw invite token item (NTF-016) |
+| LNK-OQ-11 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 30 days maximum | Long enough for a slow customer, short enough that old links die |
 
 ## 9. Traceability
 

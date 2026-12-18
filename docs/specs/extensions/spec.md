@@ -1,7 +1,7 @@
 # Extensions (extend, shorten, amend dates) — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28 · amended 2026-10-29 (Wave 7: monthly billing periods from [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) §5.z.2; solo-owner approval from [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new tests are EXT-053 and EXT-054. No new requirement ID. · amended 2026-10-30 (design, [spec-change-list](../../design/spec-change-list.md) SC-EXN-01, SC-EXN-02): quick date choices, a primary that names the outcome, the conflict inline per line, and the sheet opened over Home from the "Extension requested" row. Changed requirements (EXN-012, EXN-036, EXN-037) are marked "(amended 2026-10-30, design)"; new tests are EXT-055 and EXT-056; no new requirement ID. The approval preview stays a preview; the server decides (EXN-008); separation of duties, conflicts and the deposit are unchanged.
 - **Amended:** 2026-12-01 (integration, queue #110): stale "default, pending D-1" tags reworded to "(D-1, H-31)"; the decision is in force (H-31). No requirement changed. Status stays Draft.
 - **Amended (slice audit):** 2026-12-01 (queue #109 follow-up): tags checked against the v1 cut ([launch-scope §7.1](../../strategy/launch-scope.md#71-what-is-in-what-is-manual-what-waits): staff-side extend and shorten with delta preview and conflict check in v1, EXTEND executed inside `action.approve`; the customer extension request and its link in v1.x). No requirement moves whole: the customer-request block (EXN-022…029, EXN-031, EXN-032, EXN-040, EXN-041) is already v1.x. EXN-005, EXN-010, EXN-030, EXN-033, EXN-036, EXN-037 and EXN-039 get clause-level v1.x notes for their customer-request parts; `extension.request`, `extension.decline` and EXN-S02…S04 are marked v1.x; tests noted; EXN-OQ-11 and EXN-OQ-12 added. Changed rows are marked "(amended 2026-12-01, slice audit)". No behaviour changed. Status stays Draft.
@@ -532,6 +532,8 @@ Tools: Vitest, Testcontainers (Postgres with `btree_gist`), Playwright (web), Ma
 Coverage of the required areas: the happy path (EXT-004, EXT-007, EXT-025), every failure path (EXT-002, EXT-009, EXT-010, EXT-016, EXT-021, EXT-027, EXT-028, EXT-029), offline (EXT-042), a revoked permission (EXT-037), tenant isolation (EXT-038), scenario #9 (EXT-016, EXT-020, EXT-023, EXT-024, EXT-049) and the UI states (EXT-047).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

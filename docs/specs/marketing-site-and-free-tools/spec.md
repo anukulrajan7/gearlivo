@@ -1,7 +1,7 @@
 # Marketing site and free tools — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-29
 - **PRD IDs owned:** BIZ-01 (public site, pricing page), BIZ-02 (public walkthrough), BIZ-03 (T1 QR label generator), BIZ-04 (T4 inventory sheet and CSV checker), BIZ-05 (T3 rental quote calculator), BIZ-06 (T2 ROI calculator), BIZ-07 (handover checklist sheet), BIZ-08 (agreement template), BIZ-28 (label-kit order form). From [prd-addendum-proposal](../../strategy/prd-addendum-proposal.md) and [business-model §4.1](../../strategy/business-model.md), adopted 2026-10-30 (D-13, H-31) and listed in [COVERAGE.md](../COVERAGE.md) §3 (amended 2026-12-01, integration).
 - **Amended (integration):** 2026-12-01, one neutral label text "Nothing to show for this label" (MKT-019, `mkt.label.unclaimed`), MKT-025 retagged v1.x with MKT-OQ-21, ADR-0021 cited (MKT-OQ-03, MKT-036); queue #88, #90, #93, #110: lead forms use LGL's `consent.purpose` directly (`lead.purpose` withdrawn) (MKT-028, MKT-049); fleet-size answers use workspace-and-team's `org.fleet_size_band` (MKT-026, MKT-028, MKT-049); one registered source list `signup.src` owned here and stored by SUB as `signup_source` (MKT-050); the buyer notice is the platform notice `kit_order_status` (MKT-032); the orders screen is ADM-S13; stale D-n wording. Changed text is marked "(amended 2026-12-01, integration)"; new requirement MKT-050, new test MKS-070. Status stays Draft.
@@ -709,6 +709,8 @@ Tools: Vitest, Playwright (web), axe (a11y), Lighthouse CI for lab metrics. Test
 Tests also cover: the happy path and every failure path of each tool; offline behaviour after load (MKS-069); tenant isolation (no organisation data is reachable from any public command: MKS-017, MKS-018, MKS-049); a revoked permission (MKS-047); the UI states of §6.4 (MKS-069).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

@@ -1,7 +1,7 @@
 # Payments and tax invoices: GST tax invoice and credit note (v1 slice) — spec
 
 - **Kind:** Full for the v1 slice (FIN-11). Everything marked **not in v1 slice** stays outline content (v1.x / P1 / P2) inside this file and is not buildable until promoted.
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **CA review: PENDING. A chartered-accountant (CA) review is a hard gate before this spec can be Approved**, and before any tax-invoice requirement ships. Requirements marked **(CA-gated)** and every row of [§2.3](#23-ca-review-gate) must be signed off in writing first. Until then this spec cannot reach Approved (AGENTS.md spec gate) and the platform flag `tax_invoicing` stays off (PTI-001). The CSV fallback (PTI-030..033) does not need the CA gate.
 - **Date:** 2026-10-29
 - **Amended (integration):** 2026-12-01, ADR-0020 cited at PTI-OQ-01; queue #88, #89, #101, #110: one `tax` charge per rental on the invoice (PTI-017, PTT-017, as RF-022); `payment_received` is SUB's notice, so a customer-payment notice here would need another name (§5.x); D-12 and D-1 are adopted (H-31), and whether D-1 covers credit notes stays open (PTI-OQ-26); `export.status` already used. Changed text is marked "(amended 2026-12-01, integration)". Status stays Draft; the CA gate is unchanged.
@@ -674,6 +674,8 @@ Coverage of the required areas:
 Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y). PTT-033 is a manual acceptance step in the release checklist.
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 Outline questions keep their IDs. New ones (09 onward) are appended and are mostly **CA to confirm**.
 

@@ -1,7 +1,7 @@
 # Smart actions — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-27
 - **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendation 9): the bottom Scan button on SA-S01 (SA-065). The new requirement carries the tag `v1`. Also 2026-10-29 (Wave 7 integration): the solo-owner approval exception of [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055 on `action.approve` (SA-025 amended, SA-OQ-01 answered, SAT-028 and SAT-068 adjusted, new SAT-076; D-1, H-31).
 - **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-SA-01…03 and SA-C1…C4 (H-33; rulings: a charge or action is approved from Home in a side sheet, the owner approves on the phone, merged field Today with Scan as the ink primary on Today only). Changed requirements are marked "(amended 2026-10-30, design)"; new requirements SA-066…071 carry the tag `v1`; new tests are SAT-077…082. Same change seen twice and applied once: SC-SA-01 with SC-HOM-03. SA-040 is unchanged: the tap on Start is the explicit start. No new command, error code or permission key. Status stays Draft.
@@ -746,6 +746,21 @@ Rules from the template apply. Observation text is user content and is never use
 | SA-OQ-08 | Do owner and operations get a "whole team" scope on the mobile Actions tab? | No in P0: mobile is "My actions". The team view is on web and on each record. | |
 | SA-OQ-09 | Max length of the note | 500 characters | |
 | SA-OQ-10 | Should a technician be allowed to propose an INSPECT or REPAIR from a fault they find? | No in P0; they report through the owning flow and operations proposes. | |
+
+### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
+
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.3. Founder decision 2026-12-18: every proposed default below is accepted (Decided). Decision cells above are unchanged.
+
+| OQ | Proposed default | Reason |
+|---|---|---|
+| SA-OQ-02 | Decided 2026-12-18 (founder: all defaults accepted): Keep: in-house REPAIR needs no `verified`; vendor REPAIR always does | A passing inspection is already required before the unit is available (GP-027) |
+| SA-OQ-04 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no amount limit for operations in v1 | WSP-023 has on/off and one threshold only; more is a policy engine |
+| SA-OQ-05 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no automatic close; staff block with `awaiting_customer`; owner cancels only with no committed effect | An auto-close would hide a custody fact and turn due time into an SLA |
+| SA-OQ-06 | Decided 2026-12-18 (founder: all defaults accepted): Keep: reject the retire while a committed effect exists; otherwise cancel with `asset_retired` | Never loses a committed custody or money effect |
+| SA-OQ-07 | Decided 2026-12-18 (founder: all defaults accepted): Keep: a failed offline `action.start` creates no discrepancy | Start records no physical fact |
+| SA-OQ-08 | Decided 2026-12-18 (founder: all defaults accepted): Keep: mobile shows only "My jobs"; the team view is on web | The field app is a job runner (H-33 #7) |
+| SA-OQ-09 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 500 characters | The guardrail cap that keeps notes from becoming comments (SA-043) |
+| SA-OQ-10 | Decided 2026-12-18 (founder: all defaults accepted): Keep: technicians report through the owning flow; operations proposes | Keeps proposals typed and with the role that owns them |
 
 ## 9. Traceability
 

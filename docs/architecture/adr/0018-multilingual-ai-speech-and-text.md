@@ -1,6 +1,7 @@
 # ADR-0018: Multilingual AI (understanding, speech and translation)
 
 - **Status:** Proposed. Needs spike `spikes/indic-language-eval/`.
+- **Founder note (2026-12-18):** Founder approved all specs on 2026-12-18; this ADR still needs its spike before acceptance.
 - **Date:** 2026-10-28
 - **PRD drivers:** AI-01..05, AI-07, COM-01, COM-08, §2.2 market entry, §3.4 ("multilingual output must not change stored contract meaning"), §6.4 evaluation
 - **Founder decision:** H-24. English + Hindi, Telugu, Tamil, Kannada, Marathi and Bengali, from AI to UI ([guardrails §5](../../product/scope-and-guardrails.md#5-languages-h-24-people-use-gearlivo-in-their-own-language))

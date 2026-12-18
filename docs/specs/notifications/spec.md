@@ -1,7 +1,7 @@
 # Notifications (system notices) — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28 · amended 2026-10-29 (Wave 7 integration: two product sending subdomains from [platform-operations-and-trust](../platform-operations-and-trust/spec.md) OPS-036 (NTF-016, NTF-021); the custom sender domain BIZ-33 as a v1.x note; the retention schedule of [privacy-terms-and-data-lifecycle](../privacy-terms-and-data-lifecycle/spec.md) Appendix A, conflicts C3 and C13 (NTF-044, NTF-OQ-06, NTF-OQ-07)). Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new test NTT-059. No new requirement ID.
 - **Amended (integration):** 2026-12-01, Appendix A intro aligned to D-4 / H-33 (English and Hindi at launch, seven languages for v1.x; NTF-011, NTF-012 and NTT-058 now use an "enabled set" of locales, `en-IN` + `hi-IN` at launch, see NTF-OQ-14); queue #87, #91, #93, #105: a **platform notice** class for the Wave 7 notice types of SUB, LGL, ADM, OPS, REL and MKT (§4.10, NTF-051..056, Appendix A.2): sent from "Gearlivo", typed fields only, no opt-out, no quiet hours, outbound only; recipient kinds including non-member addresses (privacy requester, label-kit buyer); one `kit_order_status` type; bounce and complaint counters and the hold-for-review that OPS-037 needs (NTF-055); BIZ-33 claimed as a v1.x note. Amended NTF-016, NTF-038, NTF-041. New tests NTT-060..066, open questions NTF-OQ-11..13. Changed text is marked "(amended 2026-12-01, integration)". Status stays Draft.
 - **Amended (integration):** 2026-12-01, founder decisions (NTF-OQ-11…14 accepted as proposed; queue #121 and EXN-OQ-11): new NTF-057 and NTT-067 fix which notice types are sent in v1 (the six launch-scope §7.1 emails plus `contact_changed`; `action_status_changed` and `handover_acknowledged` only record their event until v1.x). The enabled locale set stays `en-IN` + `hi-IN`. Status stays Draft.
@@ -614,6 +614,8 @@ Rules: sentence case; verified facts only; no string concatenation; plan for 40%
 | NTT-067 | integration | (added 2026-12-01, integration) **Given** a v1 build **when** `rental.reserve`, `action.approve` of an EXTEND, and `handover.acknowledge` through a link commit **then** `rental_reserved` is planned and sent once, the `action.state_changed` and acknowledgement outbox records exist, and **no** `action_status_changed` or `handover_acknowledged` notice and no delivery attempt is created; **given** the v1.x enabled-types list **then** the same records plan their notices. | NTF-057 |
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

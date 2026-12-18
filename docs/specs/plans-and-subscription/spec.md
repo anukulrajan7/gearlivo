@@ -1,7 +1,7 @@
 # Plans & subscription — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-29
 - **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) row SC-SUB-01 (and SC-ONB-05): `PlanBanner` placement on Home and the soft upgrade card after the first handover (H-31, DS-052). Changed requirements are marked "(amended 2026-10-30, design)"; the new requirement SUB-056 carries the tag **[v1]**; new tests are SBT-061 and SBT-062. No new command, error code or permission key. Status stays Draft.
 - **Amended (integration):** 2026-12-01, ADR-0020 cited at SUB-OQ-06; queue #84, #86, #88, #91, #110: one blocked-code precedence and the lifecycle gate beside the plan gate (SUB-011, §5.2); SUB owns the operator plan, trial and complimentary commands, hosted in the ADM console, with an optional note and actor kind `operator` (SUB-008, SUB-047, SUB-050, §4.3.1); `signup_source` uses MKT's one source list (SUB-005); the takeout export is the one workspace export bundle (SUB-037); billing notices are platform notices (SUB-043); PRD IDs adopted. Changed text is marked "(amended 2026-12-01, integration)"; new tests SBT-063, SBT-064; new open questions SUB-OQ-23, SUB-OQ-24. Status stays Draft.
@@ -947,6 +947,8 @@ Tests cover: the happy path and every failure path (SBT-001 to SBT-064); offline
 Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

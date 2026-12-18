@@ -1,7 +1,7 @@
 # Rental finance: pricing, charges, payments, statements, draft invoices — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28 · amended 2026-10-29 (Wave 7: monthly billing periods from [recurring-billing-and-swaps](../recurring-billing-and-swaps/spec.md) §5.z.1, the `tax` charge and credit-note reversals from [payments-and-tax-invoices](../payments-and-tax-invoices/spec.md) §5.z, solo-owner approval from [workspace-and-team](../workspace-and-team/spec.md) WSP-053..055)
 - **Amended (design):** 2026-10-30, from [spec-change-list](../../design/spec-change-list.md) rows SC-RF-01…05 (H-31, H-33). Changed requirements are marked "(amended 2026-10-30, design)"; new requirements RF-060…064 carry the tag `v1`; new tests are RFT-075…079. No new command, error code or permission key. Status stays Draft.
 - **Amended (integration):** 2026-12-01 (queue #103, #110, #111): `charges.pendingApproval` also returns the viewer's own charge when they are a solo-eligible owner, flagged `solo_eligible` (RF-057, D-1, H-31); RF-054 states that charge approval stays on the web in v1 and that the phone approves only actions and deposit deductions; stale "default, pending D-1" tags reworded to "(D-1, H-31)". Changed requirements are marked "(amended 2026-12-01, integration)"; new tests RFT-080, RFT-081; new RF-OQ-13. No new command, error code or permission key. Status stays Draft.
@@ -781,6 +781,24 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | RF-OQ-11 | May one posted charge appear on several drafts? | Yes. Drafts are non-binding snapshots; a legal invoice (FIN-10, P2) will add the single-use rule. | Open. Wave 7: still yes for drafts; the single-use rule applies only to tax invoices (PTI-019) |
 | RF-OQ-12 | How far back may `received_on` go? | No limit, with a warning beyond 90 days; never in the future. | Open |
 | RF-OQ-13 | Should charge approval move to the phone (an RF-S08 sheet on mobile Today)? | Not in v1 (founder, 2026-10-30, queue #111): RF-054 keeps every money command of this spec on the web. Revisit in v1.x with the mobile money read model (RF-043 keeps ledger reads online-only) | Decided (founder, 2026-12-01): proposed default (not in v1; v1.x open, queue #111) |
+
+### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
+
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.6. Founder decision 2026-12-18: every proposed default below is accepted (Decided). Decision cells above are unchanged.
+
+| OQ | Proposed default | Reason |
+|---|---|---|
+| RF-OQ-01 | Decided 2026-12-18 (founder: all defaults accepted): Keep: inclusive, 1–3 Nov = 3 days | How operators say it; it also fixes the ADR-0001 range as `[start, end + 1)` |
+| RF-OQ-02 | Decided 2026-12-18 (founder: all defaults accepted): Keep: the expected deposit lives on the price policy; `deposit.record` records the actual amount | One source; GP-001 shows it |
+| RF-OQ-03 | Decided 2026-12-18 (founder: all defaults accepted): Keep: extensions use the locked snapshot rate | A policy change never reprices a running rental |
+| RF-OQ-04 | Decided 2026-12-18 (founder: all defaults accepted): Keep: "charges and fees" on, threshold ₹2,000, unless the default approval policy says otherwise | Small late fees post under policy; big ones need a second person |
+| RF-OQ-05 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no grace period in v1; `grace_given` lowers a proposal | One less setting; staff keep discretion |
+| RF-OQ-07 | Decided 2026-12-18 (founder: all defaults accepted): Keep: credit stays in the balance; refunds happen outside the app | No money leaves through Gearlivo (D-12) |
+| RF-OQ-08 | Decided 2026-12-18 (founder: all defaults accepted): English only in v1 (D-4); human translation before each locale ships | No Indian-language money text at launch |
+| RF-OQ-09 | Decided 2026-12-18 (founder: all defaults accepted): Keep: customer level, with a billing-contact override | Most customers have one language |
+| RF-OQ-10 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no; below the threshold the policy posts it | No approval is needed below the line |
+| RF-OQ-11 | Decided 2026-12-18 (founder: all defaults accepted): Keep: yes for drafts; the single-use rule is for tax invoices only (PTI-019) | Drafts are non-binding |
+| RF-OQ-12 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no limit back, warning beyond 90 days, never in the future | Operators enter late; the warning catches typos |
 
 ## 9. Traceability
 

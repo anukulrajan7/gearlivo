@@ -1,7 +1,7 @@
 # Service and replacement — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-28
 - **Amended:** Wave 7 integration 2026-10-29: reporter delivery attempts pseudonymised with the reporter email (conflict C3): SVC-054 amended.
 - **Amended:** 2026-12-01 (integration, queue #102, #107): one neutral-page text, "Nothing to show for this label", for unknown, unbound pool, `retired` and `lost` codes (SVC-003, SVT-003); `repair.recordDiagnosis` and `repair.recordResult` are online-only in v1 and their offline path stays v1.x (new SVC-062, SVT-068). `action.addObservation` is online-only in v1 (smart-actions SA-073) (amended 2026-12-01, review). Changed requirements are marked "(amended 2026-12-01, integration)". No new command, error code or permission key. Status stays Draft.
@@ -752,6 +752,8 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | SVT-068 | e2e-mobile | **Given** a v1 build and a technician with an assigned `executing` REPAIR **when** the phone goes offline and SVC-S05 opens **then** the diagnosis and result controls are disabled with "Needs connection", no `repair.recordDiagnosis` or `repair.recordResult` row is written to `command_queue` (queue inspected), and the outbox stays empty; **when** back online **then** a diagnosis commits once with one `command_id`. **Given** the v1 command registry snapshot **then** both commands are classified online-only for v1. (amended 2026-12-01, integration) | SVC-062 |
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

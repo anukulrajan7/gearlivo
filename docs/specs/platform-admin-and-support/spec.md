@@ -1,7 +1,7 @@
 # Platform admin & support — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-29
 - **Amended (integration):** 2026-12-01, ADR-0019 cited by number, not "provisional"; ADM-OQ-16 on the legal-request archive grant (decided 2026-12-01, option (c): not built in v1); queue #84, #86, #87, #90, #91, #110: one blocked-code precedence (ADM-014, ADM-044); the plan, trial and complimentary commands are SUB's and the console hosts SUB's plan panel (ADM-008, ADM-S04); the maintenance notice is OPS's `platform_maintenance` (ADM-043); operator keys `platform.billing.manage`, `platform.kitOrder.manage`, `platform.breach.notify` and a label-kit orders screen (ADM-045, ADM-S13); BIZ-22 moved to contributed; stale D-n wording. Changed text is marked "(amended 2026-12-01, integration)".
 - **Amended (integration):** 2026-12-01 (queue #64, founder-accepted): ADM-OQ-05 is Decided with its default; the `import_assist` scope can never create or change a price policy (new ADM-046, test ADT-051, ADT-020 extended). Rates are not a deliverable and not part of a Setup Pack; the owner sets them through the `set_rates` checklist item. No change to ADM-031 or `deliverable.id` (they never listed rates).
@@ -763,6 +763,8 @@ Tools: Vitest, Testcontainers (Postgres with the three roles `app_user`, `platfo
 | ADT-051 | integration | **Given** an active `import_assist` grant and an org whose setting "Operations can set rates" is on **when** the support actor sends `pricePolicy.create` or `pricePolicy.supersede` **then** `SUPPORT_SCOPE_DENIED` and no policy changes; **given** the same grant **then** `import.commit` still succeeds. **Given** `can(support, "pricePolicy.create", import_assist)` **then** false. **Given** the deliverable ids and the order summary **then** none contains rates. (amended 2026-12-01, founder-accepted) | ADM-046 |
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

@@ -1,7 +1,7 @@
 # Platform operations and trust — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18)
 - **Date:** 2026-10-29
 - **Amended (integration):** 2026-12-01, rate-limit rows RB-25 (per operator) and RB-26 (per support session) per ADR-0019 and STD-API-52/53, tested by OPT-034; OPS-OQ-07 cites ADR-0021; queue #87, #91, #105: owns BIZ-22 (COVERAGE §3); `platform_incident` and `platform_maintenance` are the only platform-status notice types, registered in notifications Appendix A.2, with ADM's v1.x console screen as a second entry point (OPS-027); bounce and complaint counters come from NTF-055 (OPS-037). Changed text is marked "(amended 2026-12-01, integration)". Status stays Draft.
 - **PRD IDs owned:** `BIZ-22` (status page and maintenance notices), from [prd-addendum-proposal](../../strategy/prd-addendum-proposal.md), adopted 2026-10-30 (D-13, H-31) and assigned to this spec in [COVERAGE.md](../COVERAGE.md) §3 (amended 2026-12-01, integration). It also answers PRD §9.3 #8 (cost estimate), §9.4 "Service uptime" and "Data recovery".
@@ -358,6 +358,8 @@ Types: `unit`, `integration`, `e2e-web`, `e2e-mobile`, `a11y`, `ci` (a pipeline 
 Tests cover: the happy path and failure paths (OPT-004, 007), offline behaviour (OPT-015, 028), a revoked permission (OPT-042), tenant isolation (OPT-010, 041), the §5.2 scenario #2 after a sync reset (OPT-008, 015) and the UI states of §6.4 (OPT-043, 045).
 
 ## 8. Open questions
+
+Founder decision 2026-12-18: the spec's stated default applies to every open row until changed.
 
 | ID | Question | Proposed default | Decision |
 |---|---|---|---|

@@ -1,7 +1,7 @@
 # Evidence, video upload & AI condition comparison — spec
 
 - **Kind:** Full
-- **Status:** Draft
+- **Status:** Approved (founder, 2026-12-18) for the v1 subset only. The v1.x rows (EVD-006, 007, 008, 014, 022, 025, 026, 027) and every AIC row wait for ADR-0013 and ADR-0014 to be Accepted.
 - **Date:** 2026-10-27
 - **Amended:** 2026-10-29 (Wave 7, [ux-review](../../strategy/ux-review.md) recommendations 1 and 9): web photo capture for the counter handover (EVD-031), capture preflight with time cost and a whole-flow storage check (EVD-030), amended EVD-020 and EVD-023 (torch in the hint). Video stays mobile-only; the CTO cut also moves video to v1.x. Changed requirements are marked "(amended 2026-10-29, Wave 7)"; new ones carry a tag `v1` or `v1.x`. Wave 7 integration 2026-10-29: evidence retention clock from privacy-terms-and-data-lifecycle Appendix A row R04 (conflict C2): EVD-017 amended, EVD-OQ-06 answered.
 - **Amended:** 2026-10-30 (design, [spec-change-list](../../design/spec-change-list.md) SC-EVD-01, SC-EVD-02 and §9 EVD-C1…C6): one guided camera session per laptop with auto-keep, per-angle illustration and "Tap the label to focus" (new EVD-032), torch kept on for the session (EVD-023), the mobile preflight as one line (EVD-030), the plain queued wording "Saved on this phone" (EVD-002, DSC-22), the AI panel look (AIC-017) and inline finding review at `lg`+ (AIC-019). Changed requirements are marked "(amended 2026-10-30, design)"; new tests are EVT-041, AIT-026 and AIT-027. **Not applied:** the DSC-36 clause that moves decided AI findings into the human findings list, because AIC-017, GP-054 and DS-023 keep AI-originated findings in their own panel; it is listed in EVD-OQ-21 for the founder. No PRD §5.1 invariant is weakened: AI still never commits, evidence stays immutable once `stored`, and only `stored` evidence counts.
@@ -744,6 +744,33 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | EVD-OQ-19 | Should the web photo upload resume after a page reload? | No in v1: a photo is one part and is retried whole; an item not yet `stored` is captured again. Revisit with video on the web | |
 | EVD-OQ-20 | Extras from the UX review §4.3 that are not in recommendation 9: "Tap the label to focus" text on the serial-label overlay, a walkaround cap of about 30–45 seconds with a visible timer, and 720p default | **Not applied.** 720p is already EVD-OQ-01; the cap would change EVD-OQ-02 (3 minutes). Confirm with the `rn-multipart-upload` spike data | 2026-10-30 (design, EVD-C4): "Tap the label to focus" is applied in EVD-032. The walkaround cap and 720p stay open with video in v1.x |
 | EVD-OQ-21 | DSC-36 / components §11 ask that a confirmed or dismissed AI finding "moves to the human list". AIC-017, GP-054 and DS-023 keep AI-originated findings only in the AI panel | **Not applied** (2026-10-30): decided findings collapse to one line with the reviewer's name inside the panel under "Reviewed". Moving them would blur the AI origin of a finding; the founder decides | Open |
+
+### 8.1 Decided defaults 2026-12-18 (wave 2 approval packet)
+
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.5. Founder decision 2026-12-18: every proposed default below is accepted (Decided). Decision cells above are unchanged.
+
+| OQ | Proposed default | Reason |
+|---|---|---|
+| EVD-OQ-01 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 720p, decided with video in v1.x | No video in v1 |
+| EVD-OQ-02 | Decided 2026-12-18 (founder: all defaults accepted): v1: at most 12 photos per step, each at most 10 MB as declared (photos are scaled to 1600 px first, EVD-003, so real files are far smaller); the video limits wait for v1.x | Gives EVD-004 a concrete v1 limit without guessing video numbers |
+| EVD-OQ-03 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 15 minutes | Long enough for one photo on a slow link; short enough to be useless if leaked |
+| EVD-OQ-04 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 7 days | Clears abandoned uploads without racing a slow user |
+| EVD-OQ-05 | Decided 2026-12-18 (founder: all defaults accepted): Keep: a vendor sees only that action's before set (v1.x, vendor link) | Scoped to one action (PRD §5.1 #10) |
+| EVD-OQ-07 | Decided 2026-12-18 (founder: all defaults accepted): Set from data when Android resumes; nothing needed on the web in v1 | Only the mobile preview checks light; blur checks are AI (v1.x) |
+| EVD-OQ-08 | Decided 2026-12-18 (founder: all defaults accepted): Keep: false positives at most 5% on no-change pairs, `new_damage` recall at least 80% (v1.x gate) | ADR-0014 makes the false-positive rate the release gate |
+| EVD-OQ-09 | Decided 2026-12-18 (founder: all defaults accepted): Stays OPEN; decide after `spikes/ai-condition-compare/` | AI is v1.x; nothing in slice 2 needs a provider |
+| EVD-OQ-10 | Decided 2026-12-18 (founder: all defaults accepted): Keep: from `spikes/rn-multipart-upload/RESULT.md` (v1.x) | Multipart starts with video |
+| EVD-OQ-11 | Decided 2026-12-18 (founder: all defaults accepted): Keep: gallery import allowed, labelled "From gallery", capture time unverified. On the web the file picker is the same case: label "From file" | A web file has no trusted capture time either |
+| EVD-OQ-12 | Decided 2026-12-18 (founder: all defaults accepted): Keep (mobile only) | No storage preflight on the web |
+| EVD-OQ-13 | Decided 2026-12-18 (founder: all defaults accepted): Keep: off, with a prompt on the first video (v1.x) | Only video is big enough to matter |
+| EVD-OQ-14 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 200 pipeline runs per month, owner editable (v1.x) | Caps AI cost per org |
+| EVD-OQ-15 | Decided 2026-12-18 (founder: all defaults accepted): Keep: a decided finding is not reopened; a new discrepancy corrects it | Append-only decisions |
+| EVD-OQ-16 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 10 seconds per file | Tune in assistive-tech testing |
+| EVD-OQ-17 | Decided 2026-12-18 (founder: all defaults accepted): Keep: MP4, MOV, JPEG, HEIC; confirm in the browser notes of the multipart spike (v1.x) | Vendor link is v1.x |
+| EVD-OQ-18 | Decided 2026-12-18 (founder: all defaults accepted): Keep: 10 s per photo, 45 s per video, 20 s per unit, shown as "About" | Honest estimate; tune with field data |
+| EVD-OQ-19 | Decided 2026-12-18 (founder: all defaults accepted): Keep: no resume after a reload; a photo is retried whole | A photo is one small PUT |
+| EVD-OQ-20 | Decided 2026-12-18 (founder: all defaults accepted): Keep: the walkaround cap and 720p stay open with video (v1.x) | The "Tap the label" part is already applied (EVD-032) |
+| EVD-OQ-21 | Decided 2026-12-18 (founder: all defaults accepted): Keep "not applied": decided AI findings stay in the AI panel under "Reviewed" | The AI origin of a finding must stay visible (AI never commits) |
 
 ## 9. Traceability
 
