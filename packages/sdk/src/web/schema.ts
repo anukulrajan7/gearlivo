@@ -88,6 +88,9 @@ const replica = {
   me: new Table({ org_id: text, user_id: text, display_name: text, preferred_locale: text, role: text }),
   // Owner only. Expired-but-pending invites still sync: filter on expires_at for display and resend.
   invite: new Table({ org_id: text, email: text, role: text, invited_by: text, expires_at: text, resend_count: int, created_at: text }),
+  // Owner only (WSP-S09, WSP-S10): working hours as JSON text, and every saved approval policy version with its points as JSON text.
+  org_settings: new Table({ org_id: text, working_hours: text }),
+  approval_policy: new Table({ org_id: text, version: int, points: text, created_by: text, created_at: text }),
 };
 
 // CMD-002: the only local write target. Local-only, so PowerSync never uploads it; our own uploader does. `id` holds command_id.

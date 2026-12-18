@@ -14,6 +14,7 @@ const publishedTables = [
   'catalog.asset_unit',
   'catalog.model',
   'catalog.movement',
+  'identity.approval_policy',
   'identity.invite',
   'identity.member',
   'identity.organization',
@@ -50,7 +51,7 @@ describe('sync config and publication', () => {
   it('CMD-027: every stream filters on the org_id claim and a role claim, and never on client parameters', () => {
     expect(syncConfig).not.toMatch(/subscription\.parameter|connection\.parameter|subscription\.parameters|connection\.parameters/);
     const queries = syncConfig.split(/\n\s+(?:query:|- )\s*\|/).slice(1);
-    expect(queries.length).toBe(11);
+    expect(queries.length).toBe(13);
     for (const query of queries) {
       expect(query).toContain("org_id = auth.parameter('org_id')");
       expect(query).toContain("auth.parameter('role')");
@@ -108,7 +109,7 @@ describe('sync config and publication', () => {
 
   it('CAT-037: purchase cost is read only by the owner stream and no stream selects it from another table', () => {
     expect(syncConfig.match(/purchase_cost/g)?.length).toBe(1);
-    const cost = syncConfig.slice(syncConfig.indexOf('asset_cost:'));
+    const cost = syncConfig.slice(syncConfig.indexOf('asset_cost:'), syncConfig.indexOf('org_settings_owner:'));
     expect(cost).toContain("auth.parameter('role') = 'owner'");
     expect(cost).not.toContain('operations');
     expect(cost).not.toContain('warehouse');
@@ -126,6 +127,18 @@ describe('sync config and publication', () => {
     expect(operations).not.toMatch(/email|preferred_locale|joined_at|removed_at/);
     const withoutInvites = syncConfig.slice(0, syncConfig.indexOf('invites_owner:')) + syncConfig.slice(syncConfig.indexOf('team_owner:'));
     expect(withoutInvites.match(/\bemail\b/g)?.length).toBe(1);
+  });
+
+  it('WSP-020, WSP-023: working hours and the approval policy versions are owner-only streams of their own, and org_basics stays free of both', () => {
+    const settings = syncConfig.slice(syncConfig.indexOf('org_settings_owner:'), syncConfig.indexOf('approval_policy_owner:'));
+    const policy = syncConfig.slice(syncConfig.indexOf('approval_policy_owner:'));
+    for (const stream of [settings, policy]) {
+      expect(stream).toContain("auth.parameter('role') = 'owner'");
+      expect(stream).not.toMatch(/operations|warehouse|technician/);
+    }
+    expect(settings).toContain('SELECT org_id AS id, org_id, working_hours\n');
+    expect(policy).toContain('points, created_by, created_at\n');
+    expect(syncConfig.match(/working_hours/g)?.length).toBe(2);
   });
 
   it('STD-TEST-13: no stream selects a token, a hash, a phone or a contact email', () => {

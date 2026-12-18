@@ -35,11 +35,20 @@ export function inviteEmailFor(name: string, kind: 'invitee' | 'revoked' | 'acce
 }
 
 export const expectedCounts = {
-  owner: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 2, org_basics: 1, me: 1, invite: 2 },
-  operations: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0 },
-  warehouse: { organization: 1, member: 0, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0 },
-  technician: { organization: 0, member: 0, model: 0, asset_unit: 0, asset_event: 0, movement: 0, asset_financial: 0, org_basics: 1, me: 1, invite: 0 },
+  owner: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 2, org_basics: 1, me: 1, invite: 2, org_settings: 1, approval_policy: 2 },
+  operations: { organization: 1, member: 4, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0, org_settings: 0, approval_policy: 0 },
+  warehouse: { organization: 1, member: 0, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0, org_settings: 0, approval_policy: 0 },
+  technician: { organization: 0, member: 0, model: 0, asset_unit: 0, asset_event: 0, movement: 0, asset_financial: 0, org_basics: 1, me: 1, invite: 0, org_settings: 0, approval_policy: 0 },
 } as const satisfies Record<Role, Record<string, number>>;
+
+// WSP-S09, WSP-S10: marker values that exist only in these owner streams, so a scan of device bytes can prove who received them.
+export function hoursMarkerFor(org: string): string {
+  return org === orgA ? '09:17' : '09:43';
+}
+
+export function thresholdMarkerFor(org: string): number {
+  return org === orgA ? 4417001 : 4417002;
+}
 
 export interface OrgMarkers {
   serial: string;
@@ -103,6 +112,12 @@ export async function seedOrg(db: pg.Pool, org: string, name: string, m: OrgMark
      VALUES ($1, $2, 'trial', 'Asia/Kolkata', $3, $4, $5)`,
     [org, name, `contact-${name}@private.test`, `PHONE-${name}`, userIdFor(org, 'owner')],
   );
+  const hours = { mon: { open: hoursMarkerFor(org), close: '18:00' } };
+  await db.query('UPDATE identity.organization SET working_hours = $2::jsonb WHERE org_id = $1', [org, JSON.stringify(hours)]);
+  for (const version of [1, 2]) {
+    const points = { depositAdjustment: { enabled: true, thresholdPaise: null }, chargeFee: { enabled: version === 2, thresholdPaise: thresholdMarkerFor(org) } };
+    await db.query('INSERT INTO identity.approval_policy (org_id, version, points, created_by) VALUES ($1, $2, $3::jsonb, $4)', [org, version, JSON.stringify(points), userIdFor(org, 'owner')]);
+  }
   for (const role of roles) {
     await db.query(
       `INSERT INTO identity.member (org_id, user_id, email, display_name, role) VALUES ($1, $2, $3, $4, $5)`,

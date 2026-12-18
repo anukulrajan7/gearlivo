@@ -12,7 +12,7 @@ import { keyId } from '../src/stack.ts';
 const devices: Device[] = [];
 let admin: pg.Pool;
 
-const noRows = { organization: 0, member: 0, model: 0, asset_unit: 0, asset_event: 0, movement: 0, asset_financial: 0, org_basics: 0, me: 0, invite: 0 };
+const noRows = { organization: 0, member: 0, model: 0, asset_unit: 0, asset_event: 0, movement: 0, asset_financial: 0, org_basics: 0, me: 0, invite: 0, org_settings: 0, approval_policy: 0 };
 
 function track(device: Device): Device {
   devices.push(device);
@@ -71,12 +71,12 @@ describe('widening attempts', () => {
         connectionParams: { org_id: orgB, role: 'owner' },
       }),
     );
-    for (const stream of ['catalog', 'asset_cost', 'team', 'org_state', 'org_basics', 'me', 'invites_owner']) {
+    for (const stream of ['catalog', 'asset_cost', 'team', 'org_state', 'org_basics', 'me', 'invites_owner', 'org_settings_owner', 'approval_policy_owner']) {
       await device.db.syncStream(stream, { org_id: orgB, role: 'owner' }).subscribe();
     }
     await device.waitFor(async () => (await device.counts()).asset_unit === 2);
     await new Promise((resolve) => setTimeout(resolve, 3000));
-    expect(await device.counts()).toEqual({ organization: 1, member: 0, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0 });
+    expect(await device.counts()).toEqual({ organization: 1, member: 0, model: 1, asset_unit: 2, asset_event: 2, movement: 2, asset_financial: 0, org_basics: 1, me: 1, invite: 0, org_settings: 0, approval_policy: 0 });
     expect(await foreignOrgRows(device, orgA)).toEqual([]);
     expect(findStrings(device.rawBytes(), [...orgBStrings.filter((needle) => needle !== orgB), String(markers.orgA.costPaise)])).toEqual([]);
   });

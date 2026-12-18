@@ -90,5 +90,9 @@
   "shl.home.empty.models": "Add a model",
   "shl.home.empty.addAsset": "Add an asset",
   "shl.assets.empty": "No assets yet.",
-  "shl.signIn.verifying": "Signing you in…"
+  "shl.signIn.verifying": "Signing you in…",
+  "shl.nav.settingsGeneral": "General",
+  "shl.nav.settingsApprovals": "Approvals",
+  "shl.nav.settingsTeam": "Team",
+  "shl.nav.settingsSections": "Settings sections"
 }
