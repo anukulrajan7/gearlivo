@@ -9,8 +9,8 @@ export function fail(code: ErrorCode, detail?: string): Err<DomainError> {
 }
 
 /** The organization's calendar date for an instant (RF-009, RF-040). Falls back to UTC when the organization row has no timezone. */
-export async function orgToday(tx: Tx, now: Date): Promise<string> {
-  const { rows } = await tx.query<{ timezone: string }>('SELECT timezone FROM identity.organization');
+export async function orgToday(tx: Tx, orgId: string, now: Date): Promise<string> {
+  const { rows } = await tx.query<{ timezone: string }>('SELECT timezone FROM identity.organization WHERE org_id = $1', [orgId]);
   return orgDateOf(now, rows[0]?.timezone ?? 'UTC');
 }
 

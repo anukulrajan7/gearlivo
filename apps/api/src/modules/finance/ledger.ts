@@ -1,4 +1,4 @@
-import { err, ok, planReversal, rentDueOn, validateLedgerEntry } from '@gearlivo/domain';
+import { MAX_LEDGER_AMOUNT_PAISE, err, ok, planReversal, rentDueOn, validateLedgerEntry } from '@gearlivo/domain';
 import type { LedgerActor, NewLedgerEntry, PostedEntry, RentLine, Result } from '@gearlivo/domain';
 import type { Tx } from '../../pipeline/db.ts';
 import type { DomainError } from '../../pipeline/define-command.ts';
@@ -78,7 +78,11 @@ interface EntryRow {
 }
 
 /** RF-028: one full reversal row that names the entry it reverses. A second attempt answers ALREADY_REVERSED and writes nothing. */
-export async function reverseLedgerEntry(tx: Tx, context: PostingContext, entryId: string, reasonCode: string): Promise<Result<PostedRef, DomainError>> {
+export function reverseLedgerEntry(tx: Tx, context: PostingContext, entryId: string, reasonCode: string): Promise<Result<PostedRef, DomainError>> {
+  return reverseEntry(tx, context, entryId, reasonCode, false);
+}
+
+async function reverseEntry(tx: Tx, context: PostingContext, entryId: string, reasonCode: string, viaCharge: boolean): Promise<Result<PostedRef, DomainError>> {
   // The ledger grants no UPDATE, so FOR UPDATE is unavailable: concurrent reversals of one entry queue on an advisory lock instead.
   await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`ledger_reversal:${context.orgId}:${entryId}`]);
   const found = await tx.query<EntryRow>(
@@ -87,6 +91,7 @@ export async function reverseLedgerEntry(tx: Tx, context: PostingContext, entryI
   );
   const row = found.rows[0];
   if (!row) return fail('NOT_FOUND');
+  if (row.type === 'charge_posted' && !viaCharge) return fail('VALIDATION_FAILED', 'A posted charge is reversed with reverseCharge, which keeps the charge state in step with the ledger.');
   const prior = await tx.query<{ id: string }>('SELECT id FROM finance.ledger_entry WHERE org_id = $1 AND reverses_entry_id = $2', [context.orgId, entryId]);
   const original: PostedEntry = {
     id: row.id,
@@ -114,7 +119,7 @@ export async function reverseCharge(tx: Tx, context: PostingContext, chargeId: s
   const posting = await tx.query<{ id: string }>(`SELECT id FROM finance.ledger_entry WHERE org_id = $1 AND charge_id = $2 AND type = 'charge_posted'`, [context.orgId, chargeId]);
   const entry = posting.rows[0];
   if (!entry) return fail('INTERNAL', 'A posted charge has no ledger entry.');
-  const reversal = await reverseLedgerEntry(tx, context, entry.id, reasonCode);
+  const reversal = await reverseEntry(tx, context, entry.id, reasonCode, true);
   if (!reversal.ok) return reversal;
   await tx.query(`UPDATE finance.charge SET state = 'reversed', updated_at = $3 WHERE org_id = $1 AND id = $2`, [context.orgId, chargeId, context.now]);
   return reversal;
@@ -152,6 +157,7 @@ export interface RentOptions {
  * RF-018, RF-056: posts rent for every daily or weekly line whose start date has been reached (org date), once per line.
  * Amount is the line snapshot (rate x periods), effective from the line's start date. Safe to call again: a line that already has a rent charge is skipped,
  * and the unique indexes on finance.charge and finance.ledger_entry hold even for two callers at the same moment (RF-019).
+ * On `err` the caller must roll back its transaction: earlier lines of the same call may already be inserted.
  */
 export async function postRentCharges(tx: Tx, context: PostingContext, options: RentOptions): Promise<Result<RentPosting[], DomainError>> {
   const { rows } = await tx.query<LineRow>(
@@ -179,6 +185,7 @@ export async function postRentCharges(tx: Tx, context: PostingContext, options: 
 
   const posted: RentPosting[] = [];
   for (const due of rentDueOn(lines, options.today, new Set())) {
+    if (due.amountPaise > MAX_LEDGER_AMOUNT_PAISE) return fail('VALIDATION_FAILED', `Rent for line ${due.lineId} is too large to post.`);
     const charge = await tx.query<{ id: string }>(
       `INSERT INTO finance.charge (org_id, rental_id, customer_id, rental_line_id, kind, amount_paise, effective_from, state, proposed_by, approver_type, decided_at, decision_reason, command_id)
        VALUES ($1, $2, $3, $4, 'rent', $5, $6, 'posted', $7, 'system', $8, $9, $10)

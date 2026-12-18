@@ -114,7 +114,9 @@ Choices where the spec was not exact (founder review):
 | `permission denied` on `FOR UPDATE` of the ledger | The ledger is append-only; use the advisory lock | `reverseLedgerEntry` | n/a |
 | Rent not posted | Line has no snapshot, is released, is monthly, rental is draft or cancelled, or the start date is in the future | `postRentCharges` SQL filter and `rentDueOn` | `org_id`, `rental_id` |
 | `23505` on `ledger_entry_idempotency_key` | A second post with the same source and key; the helper returns the first entry instead | `postLedgerEntry` | same |
-| `a reversal cannot exceed ...` | Reversal amount above the original | trigger `ledger_reversal_guard` | same |
+| `a reversal cannot exceed ...` or `... belongs to the rental ...` | Reversal amount above the original, or a different rental | trigger `ledger_reversal_guard` | same |
+| `VALIDATION_FAILED` mentioning `reverseCharge` | `reverseLedgerEntry` was given a `charge_posted` entry | use `reverseCharge` | same |
+| `charge_amount_paise_max` / `ledger_entry_amount_paise_max` | Amount above 9007199254740991 paise (RF-010) | the caller should have refused it first | same |
 
 ## 6. How to debug it locally
 
@@ -125,6 +127,10 @@ pnpm --filter @gearlivo/api exec vitest run test/finance-pricing.test.ts test/fi
 ```
 
 To see what a preview returns, send a signed-in `POST /v1/pricing/preview` with `{ "start_on", "end_on", "rate_basis": "daily", "lines": [{ "model_id": "..." }] }`. The same input always gives the same JSON and the same `preview_hash`.
+
+`preview_hash` covers exactly `rate_basis`, `start_on`, `end_on` and, per line, `model_id`, `policy_id`, `policy_version`, `rate_paise`, `late_fee_bp` and `expected_deposit_paise`; it does not cover totals, periods or `line_index`, so `rental.reserve` (S2-T6) must re-run the preview and compare this hash before it prices anything.
+
+The preview route is declared `x-route-kind: 'staff-read'`: an authenticated, org-scoped read that needs `finance.read` and runs in a READ ONLY transaction (`withReadOnlyOrgTx`). There is no route-kind registry or CI check in the repo yet (STD-API-50 asks for one), so nothing is registered.
 
 ## 7. Official docs used
 

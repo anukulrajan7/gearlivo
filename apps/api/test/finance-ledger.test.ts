@@ -253,6 +253,15 @@ describe('RF-018: rent from the start date', () => {
     }
   });
 
+  it('RF-010: rent above the safe amount is refused before any charge row is written', async () => {
+    const r = await newRental();
+    await newLine(r, orgA, { rate: 5_000_000_000_000_000, periods: 4 });
+    const result = await inTx((tx) => postRentCharges(tx, context(), rentOptions(r.rental, '2026-12-10')));
+    expect(result).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED' } });
+    const charges = await h.db.admin.query(`SELECT count(*)::int AS n FROM finance.charge WHERE rental_id = $1`, [r.rental]);
+    expect(charges.rows[0]).toEqual({ n: 0 });
+  });
+
   it('RF-016: rent comes from the line snapshot, so a later policy change never alters it', async () => {
     const r = await newRental();
     await newLine(r, orgA, { rate: 100_000, periods: 4 });
@@ -296,6 +305,16 @@ describe('RF-018 / RF-028: cancelling after the start date reverses the rent', (
     const net = ledgerNet(rows.map((row) => ({ id: String(row['id']), type: row['type'] as 'charge_posted' | 'reversal', amountPaise: BigInt(String(row['amount_paise'])), customerId: r.customer, reversesEntryId: (row['reverses_entry_id'] as string | null) ?? undefined })));
     expect(net).toBe(0n);
     expect(good(await inTx((tx) => reverseRentCharges(tx, context(), r.rental, 'cancelled_before_dispatch')))).toEqual([]);
+  });
+
+  it('RF-026: reverseLedgerEntry refuses a charge_posted entry; reverseCharge is the way', async () => {
+    const r = await newRental();
+    await newLine(r);
+    const [posted] = good(await inTx((tx) => postRentCharges(tx, context(), { today: '2026-12-10', rentalId: r.rental, reason: 'rent_at_reserve' })));
+    const refused = await inTx((tx) => reverseLedgerEntry(tx, context(), posted?.entryId ?? '', 'charged_in_error'));
+    expect(refused.ok).toBe(false);
+    expect(refused.ok ? undefined : refused.error).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(refused.ok ? '' : refused.error.detail).toContain('reverseCharge');
   });
 
   it('RF-028: reverseCharge answers ALREADY_REVERSED the second time and INVALID_TRANSITION for a proposed charge', async () => {

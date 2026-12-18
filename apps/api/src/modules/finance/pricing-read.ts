@@ -4,9 +4,11 @@ import { priceSnapshotSchema, pricingPreviewSchema, problemFor, problemSchema } 
 import type { ErrorCode } from '@gearlivo/contracts';
 import { buildRentalPreview } from '@gearlivo/domain';
 import type { PreviewError, RateBasis } from '@gearlivo/domain';
+import type pg from 'pg';
 import type { Logger } from '../../logger.ts';
 import type { AppEnv } from '../../pipeline/context.ts';
 import { withOrgTx } from '../../pipeline/db.ts';
+import type { OrgScope, Tx } from '../../pipeline/db.ts';
 import type { PipelineDeps } from '../../pipeline/deps.ts';
 import { policyColumns, toPricePolicy } from './shared.ts';
 import type { PolicyRow } from './shared.ts';
@@ -49,6 +51,13 @@ function previewProblem(error: PreviewError): { code: ErrorCode; detail: string 
   }
 }
 
+export function withReadOnlyOrgTx<T>(pool: pg.Pool, scope: OrgScope, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return withOrgTx(pool, scope, async (tx) => {
+    await tx.query('SET TRANSACTION READ ONLY');
+    return fn(tx);
+  });
+}
+
 /**
  * `pricing.preview` (RF-007, RF-008): an online read. It runs in a READ ONLY transaction, so it cannot write even by mistake, and it needs `finance.read` in any scope.
  * A model of another organization is invisible under row-level security and answers NOT_FOUND (RF-050).
@@ -64,8 +73,7 @@ export function registerFinanceReadRoutes(app: OpenAPIHono<AppEnv>, deps: Pipeli
 
     const input = c.req.valid('json');
     const modelIds = [...new Set(input.lines.map((line) => line.model_id))];
-    const outcome = await withOrgTx(deps.pool, { orgId: actor.orgId, userId: actor.userId }, async (tx) => {
-      await tx.query('SET TRANSACTION READ ONLY');
+    const outcome = await withReadOnlyOrgTx(deps.pool, { orgId: actor.orgId, userId: actor.userId }, async (tx) => {
       const models = await tx.query<{ id: string }>('SELECT id FROM catalog.model WHERE org_id = $1 AND id = ANY($2::uuid[])', [actor.orgId, modelIds]);
       if (models.rows.length !== modelIds.length) return { notFound: true as const };
       const policies = await tx.query<PolicyRow>(`SELECT ${policyColumns} FROM finance.price_policy WHERE org_id = $1 AND model_id = ANY($2::uuid[]) AND rate_basis = $3`, [

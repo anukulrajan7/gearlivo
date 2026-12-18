@@ -44,6 +44,13 @@ BEGIN
   IF original.type = 'reversal' THEN
     RAISE EXCEPTION 'a reversal cannot be reversed (RF-028)' USING ERRCODE = '23514';
   END IF;
+  -- A missing original (NULL or unknown reverses_entry_id): nothing to compare, the CHECK on type/reverses_entry_id or the foreign key rejects the row.
+  IF original.id IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF original.rental_id IS DISTINCT FROM NEW.rental_id THEN
+    RAISE EXCEPTION 'a reversal belongs to the rental of the entry it reverses (RF-028)' USING ERRCODE = '23514';
+  END IF;
   IF original.customer_id <> NEW.customer_id THEN
     RAISE EXCEPTION 'a reversal belongs to the customer of the entry it reverses (RF-028)' USING ERRCODE = '23514';
   END IF;

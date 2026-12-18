@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandRegistry, priceSnapshotSchema } from '@gearlivo/contracts';
+import { withReadOnlyOrgTx } from '../src/modules/finance/index.ts';
 import type { RateLimiter } from '../src/pipeline/rate-limit.ts';
-import { createFinanceHarness, orgA, orgB, roleTokens } from './support/finance-harness.ts';
+import { createFinanceHarness, orgA, orgB, roleTokens, userA } from './support/finance-harness.ts';
 import type { FinanceHarness, Outcome } from './support/finance-harness.ts';
 
 let h: FinanceHarness;
@@ -298,6 +299,15 @@ describe('STD-TEST-26: 429', () => {
 });
 
 describe('RF-007 / RF-008 / RF-011: pricing.preview', () => {
+  it('RF-007: the preview transaction is READ ONLY and a write inside it fails with SQLSTATE 25006', async () => {
+    const scope = { orgId: orgA, userId: userA };
+    const state = await withReadOnlyOrgTx(h.pipeline.pool, scope, async (tx) => (await tx.query<{ transaction_read_only: string }>('SHOW transaction_read_only')).rows[0]?.transaction_read_only);
+    expect(state).toBe('on');
+    await expect(
+      withReadOnlyOrgTx(h.pipeline.pool, scope, (tx) => tx.query(`INSERT INTO catalog.model (org_id, category, make, name, name_key) VALUES ($1, 'laptop', 'Dell', 'ro', 'dell|ro')`, [orgA])),
+    ).rejects.toMatchObject({ code: '25006' });
+  });
+
   const dates = { start_on: '2026-12-15', end_on: '2027-01-05' };
 
   async function twoPolicies(): Promise<{ model: string; v1: string; v2: string }> {

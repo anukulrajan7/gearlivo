@@ -47,6 +47,15 @@ async function postEntry(columns: Record<string, unknown>): Promise<string> {
   return id;
 }
 
+describe('RF-010: amount bounds', () => {
+  it('RF-010: a charge and a ledger entry may hold 9007199254740991 paise and no more', async () => {
+    await expect(insertCharge({ amount_paise: '9007199254740992' })).rejects.toThrow(/charge_amount_paise_max/);
+    await expect(postEntry({ type: 'payment_recorded', payment_method: 'cash', amount_paise: '9007199254740992' })).rejects.toThrow(/ledger_entry_amount_paise_max/);
+    await insertCharge({ amount_paise: '9007199254740991' });
+    await postEntry({ type: 'payment_recorded', payment_method: 'cash', amount_paise: '9007199254740991' });
+  });
+});
+
 describe('RF-022: the charge table', () => {
   it('RF-022: a charge needs a rental, a known kind and a positive amount, and takes its customer from its rental', async () => {
     await expect(insertCharge({ kind: 'bonus' })).rejects.toThrow(/check constraint/);

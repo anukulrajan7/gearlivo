@@ -62,7 +62,7 @@ export const pricePolicySupersede = defineCommand({
     if (!current) return fail('NOT_FOUND');
     if (current.effective_to !== null) return fail('STALE_STATE', `Price ${describePolicy(current)} has already been superseded or closed.`);
 
-    const today = await orgToday(tx, context.clock.now());
+    const today = await orgToday(tx, actor.orgId, context.clock.now());
     if (daysBetween(today, input.effective_from) < 0) return fail('POLICY_DATE_INVALID', `A new price cannot start before today (${today}).`);
     if (daysBetween(current.effective_from, input.effective_from) <= 0) return fail('POLICY_DATE_INVALID', `A new price must start after the current price starts (${current.effective_from}).`);
 

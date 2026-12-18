@@ -9,7 +9,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "vitest run"
+    "test": "TZ=UTC vitest run && TZ=Pacific/Kiritimati vitest run"
   },
   "devDependencies": {
     "@gearlivo/config": "workspace:*",
