@@ -1,0 +1,210 @@
+import type pg from 'pg';
+
+export const actor = '00000000-0000-4000-8000-0000000000c3';
+
+export interface World {
+  org: string;
+  customer: string;
+  address: string;
+  recipient: string;
+  contactVersion: string;
+  model: string;
+  asset: string;
+  rental: string;
+  line: string;
+  action: string;
+  event: string;
+  ledger: string;
+  adjustment: string;
+}
+
+async function one(db: pg.Pool, sql: string, values: unknown[]): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(sql, values);
+  const id = rows[0]?.id;
+  if (id === undefined) throw new Error(`no row returned for ${sql}`);
+  return id;
+}
+
+let unitCounter = 0;
+
+export async function newUnit(db: pg.Pool, org: string, model: string): Promise<string> {
+  unitCounter += 1;
+  const n = unitCounter;
+  return one(
+    db,
+    `INSERT INTO catalog.asset_unit (org_id, model_id, business_id, public_code, serial, serial_key, state, condition_grade, grade_source)
+     VALUES ($1, $2, $3, $4, $5, $6, 'available', 'A', 'catalog') RETURNING id`,
+    [org, model, `GL-${String(900000 + n)}`, String(7000000000 + n), `WSER-${String(n)}-${org.slice(-2)}`, `WSER${String(n)}${org.slice(-2)}`],
+  );
+}
+
+export async function newLine(db: pg.Pool, ids: { org: string; rental: string; recipient: string }, asset: string, start: string, end: string): Promise<string> {
+  return one(
+    db,
+    `INSERT INTO rental.rental_line (org_id, rental_id, asset_id, recipient_id, start_on, end_on) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [ids.org, ids.rental, asset, ids.recipient, start, end],
+  );
+}
+
+export async function buildWorld(db: pg.Pool, org: string): Promise<World> {
+  const customer = await one(db, `INSERT INTO customers.customer (org_id, legal_name, legal_name_key, created_by) VALUES ($1, 'World Co', 'world co', $2) RETURNING id`, [org, actor]);
+  const address = await one(
+    db,
+    `INSERT INTO customers.customer_address (org_id, customer_id, label, lines, city, state, pin) VALUES ($1, $2, 'HQ', '1 Main Rd', 'Hyderabad', 'Telangana', '500001') RETURNING id`,
+    [org, customer],
+  );
+  const recipient = await one(db, `INSERT INTO customers.recipient (org_id, customer_id, created_by) VALUES ($1, $2, $3) RETURNING id`, [org, customer, actor]);
+  const contactVersion = await one(
+    db,
+    `INSERT INTO customers.contact_version (org_id, owner_kind, owner_id, name, email, proposed_by, command_id) VALUES ($1, 'recipient', $2, 'Rita', 'rita@example.test', $3, gen_random_uuid()) RETURNING id`,
+    [org, recipient, actor],
+  );
+  const model = await one(
+    db,
+    `INSERT INTO catalog.model (org_id, category, make, name, name_key) VALUES ($1, 'laptop', 'Dell', 'World Latitude', 'dell|world latitude') RETURNING id`,
+    [org],
+  );
+  const asset = await newUnit(db, org, model);
+  const rental = await one(
+    db,
+    `INSERT INTO rental.rental (org_id, customer_id, rate_basis, start_on, end_on, created_by) VALUES ($1, $2, 'daily', '2029-01-01', '2029-01-05', $3) RETURNING id`,
+    [org, customer, actor],
+  );
+  const line = await newLine(db, { org, rental, recipient }, asset, '2029-01-01', '2029-01-05');
+  const action = await one(
+    db,
+    `INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3) RETURNING id`,
+    [org, asset, actor],
+  );
+  const event = await one(
+    db,
+    `INSERT INTO actions.action_event (org_id, action_id, kind, actor_type, actor_id, command_id) VALUES ($1, $2, 'proposed', 'user', $3, gen_random_uuid()) RETURNING id`,
+    [org, action, actor],
+  );
+  const ledger = await one(
+    db,
+    `INSERT INTO finance.ledger_entry (org_id, type, amount_paise, customer_id, rental_id, rental_line_id, actor_id, command_id)
+     VALUES ($1, 'deposit_held', 500000, $2, $3, $4, $5, gen_random_uuid()) RETURNING id`,
+    [org, customer, rental, line, actor],
+  );
+  const adjustment = await one(
+    db,
+    `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
+     VALUES ($1, $2, $3, 1000, 'missing_charger', gen_random_uuid(), $4, gen_random_uuid()) RETURNING id`,
+    [org, rental, line, actor],
+  );
+  return { org, customer, address, recipient, contactVersion, model, asset, rental, line, action, event, ledger, adjustment };
+}
+
+export interface Seed {
+  sql: string;
+  values: unknown[];
+}
+
+const day = (n: number, offset = 0): string => {
+  const base = Date.UTC(2030, 0, 1) + (n * 10 + offset) * 86_400_000;
+  return new Date(base).toISOString().slice(0, 10);
+};
+
+const hash32 = (org: string, n: number): string => `decode(md5('${org}-${String(n)}-a') || md5('${org}-${String(n)}-b'), 'hex')`;
+
+export const seeds: Record<string, (org: string, n: number, w: World) => Seed> = {
+  'customers.customer': (org, n) => ({
+    sql: `INSERT INTO customers.customer (org_id, legal_name, legal_name_key, created_by) VALUES ($1, $2, $3, $4)`,
+    values: [org, `Seed Co ${String(n)}`, `seed co ${String(n)}`, actor],
+  }),
+  'customers.customer_address': (org, _n, w) => ({
+    sql: `INSERT INTO customers.customer_address (org_id, customer_id, label, lines, city, state, pin) VALUES ($1, $2, 'Depot', '2 Side St', 'Pune', 'Maharashtra', '411001')`,
+    values: [org, w.customer],
+  }),
+  'customers.recipient': (org, _n, w) => ({
+    sql: `INSERT INTO customers.recipient (org_id, customer_id, created_by) VALUES ($1, $2, $3)`,
+    values: [org, w.customer, actor],
+  }),
+  'customers.contact_version': (org, n, w) => ({
+    sql: `INSERT INTO customers.contact_version (org_id, owner_kind, owner_id, name, email, proposed_by, command_id) VALUES ($1, 'recipient', $2, $3, 'x@example.test', $4, gen_random_uuid())`,
+    values: [org, w.recipient, `Name ${String(n)}`, actor],
+  }),
+  'customers.contact_event': (org, n, w) => ({
+    sql: `INSERT INTO customers.contact_event (org_id, contact_version_id, kind) VALUES ($1, $2, $3)`,
+    values: [org, w.contactVersion, ['proposed', 'verified', 'superseded', 'cancelled', 'expired', 'erased'][n % 6]],
+  }),
+  'rental.rental': (org, _n, w) => ({
+    sql: `INSERT INTO rental.rental (org_id, customer_id, rate_basis, start_on, end_on, created_by) VALUES ($1, $2, 'daily', '2029-02-01', '2029-02-03', $3)`,
+    values: [org, w.customer, actor],
+  }),
+  'rental.rental_line': (org, _n, w) => ({
+    sql: `INSERT INTO rental.rental_line (org_id, rental_id, asset_id, recipient_id, start_on, end_on) VALUES ($1, $2, $3, $4, '2029-02-01', '2029-02-03')`,
+    values: [org, w.rental, w.asset, w.recipient],
+  }),
+  'rental.reservation': (org, n, w) => ({
+    sql: `INSERT INTO rental.reservation (org_id, rental_id, rental_line_id, asset_id, start_on, end_on, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    values: [org, w.rental, w.line, w.asset, day(n), day(n, 3), actor],
+  }),
+  'actions.smart_action': (org, _n, w) => ({
+    sql: `INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, proposed_by) VALUES ($1, 'INSPECT', 'proposed', 'operator', $2, $3)`,
+    values: [org, w.asset, actor],
+  }),
+  'actions.smart_action_line': (org, _n, w) => ({
+    sql: `WITH l AS (
+            INSERT INTO rental.rental_line (org_id, rental_id, asset_id, recipient_id, start_on, end_on) VALUES ($1, $2, $3, $4, '2029-03-01', '2029-03-03') RETURNING id
+          )
+          INSERT INTO actions.smart_action_line (org_id, action_id, rental_id, rental_line_id) SELECT $1, $5::uuid, $2::uuid, id FROM l`,
+    values: [org, w.rental, w.asset, w.recipient, w.action],
+  }),
+  'actions.action_event': (org, _n, w) => ({
+    sql: `INSERT INTO actions.action_event (org_id, action_id, kind, actor_type, command_id) VALUES ($1, $2, 'auto_approved', 'system', gen_random_uuid())`,
+    values: [org, w.action],
+  }),
+  'actions.action_note': (org, _n, w) => ({
+    sql: `WITH e AS (
+            INSERT INTO actions.action_event (org_id, action_id, kind, actor_type, command_id) VALUES ($1, $2, 'effect_recorded', 'system', gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO actions.action_note (org_id, event_id, author_id, body) SELECT $1, id, $3, 'checked the screen' FROM e`,
+    values: [org, w.action, actor],
+  }),
+  'finance.price_policy': (org, n, w) => ({
+    sql: `INSERT INTO finance.price_policy (org_id, model_id, rate_basis, rate_paise, effective_from, effective_to, created_by) VALUES ($1, $2, 'daily', 10000, $3, $4, $5)`,
+    values: [org, w.model, day(n), day(n, 5), actor],
+  }),
+  'finance.ledger_entry': (org, _n, w) => ({
+    sql: `INSERT INTO finance.ledger_entry (org_id, type, amount_paise, customer_id, payment_method, actor_id, command_id) VALUES ($1, 'payment_recorded', 100, $2, 'upi', $3, gen_random_uuid())`,
+    values: [org, w.customer, actor],
+  }),
+  'finance.deposit_adjustment': (org, _n, w) => ({
+    sql: `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
+          VALUES ($1, $2, $3, 100, 'scratch', gen_random_uuid(), $4, gen_random_uuid())`,
+    values: [org, w.rental, w.line, actor],
+  }),
+  'finance.deposit_adjustment_decision': (org, _n, w) => ({
+    sql: `WITH a AS (
+            INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
+            VALUES ($1, $2, $3, 100, 'scratch', gen_random_uuid(), $4, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO finance.deposit_adjustment_decision (org_id, adjustment_id, decision, decided_by, command_id) SELECT $1, id, 'rejected', $4, gen_random_uuid() FROM a`,
+    values: [org, w.rental, w.line, actor],
+  }),
+  'links.secure_link': (org, n) => ({
+    sql: `INSERT INTO links.secure_link (org_id, link_ref, token_hash, purpose, resource_key, scope, expires_at, issued_by, command_id)
+          VALUES ($1, $2, ${hash32(org, n)}, 'handover_ack', $3, '{}'::jsonb, now() + interval '1 day', $4, gen_random_uuid())`,
+    values: [org, `ref-${String(n)}`, `res-${String(n)}`, actor],
+  }),
+  'evidence.evidence_item': (org, n, w) => ({
+    sql: `WITH i AS (SELECT gen_random_uuid() AS id)
+          INSERT INTO evidence.evidence_item (org_id, id, kind, step, rental_id, storage_key, content_type, size_bytes_declared, sha256_declared, captured_at, captured_by, upload_expires_at, command_id)
+          SELECT $1::uuid, id, 'photo', 'handover', $2::uuid, 'org/' || $1::text || '/evidence/' || id::text || '/photo.jpg', 'image/jpeg', 1000, ${hash32(org, n)}, now(), $3::uuid, now() + interval '1 day', gen_random_uuid() FROM i`,
+    values: [org, w.rental, actor],
+  }),
+};
+
+export const newSchemas = ['customers', 'rental', 'actions', 'finance', 'links', 'evidence'] as const;
+
+export const appendOnlyTables = [
+  'customers.contact_version',
+  'customers.contact_event',
+  'actions.action_event',
+  'actions.action_note',
+  'finance.ledger_entry',
+  'finance.deposit_adjustment',
+  'finance.deposit_adjustment_decision',
+] as const;
