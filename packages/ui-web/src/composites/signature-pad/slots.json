@@ -1,0 +1,8 @@
+{
+  "composite": "SignaturePad",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "method": ["draw", "typed"]
+  }
+}

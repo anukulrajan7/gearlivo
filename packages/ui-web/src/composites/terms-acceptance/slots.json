@@ -1,0 +1,9 @@
+{
+  "composite": "TermsAcceptance",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "status": ["ready", "pending", "done", "invalid"],
+    "viewState": ["ready", "loading", "error"]
+  }
+}

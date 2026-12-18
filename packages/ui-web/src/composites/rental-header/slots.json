@@ -1,0 +1,8 @@
+{
+  "composite": "RentalHeader",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {
+    "state": ["ready", "loading", "error"]
+  }
+}

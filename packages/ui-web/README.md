@@ -4,7 +4,7 @@ shadcn primitives (copied in, Radix, Tailwind 4) and the web composites, each wi
 
 Think of a kitchen. The primitives (`Button`, `Dialog`, `Table`) are plain pans and knives. The composites (`StateBadge`, `DataTable`, `RecordHeader`) are recipes built from them, with the house rules baked in: icon plus word for every status, copy from keys only, colours from tokens only. A screen asks for a recipe by name and never cooks from raw parts. Where the analogy breaks: the recipes cannot fetch their own data. A screen hands them ready values.
 
-State of this package: client slice 1, task T5. 18 primitives and 17 composites. Requirements: DS-014 to 022, 027 to 031, 035 to 037, 039, 040, 041, 044, 064, 066, 067, 069 to 071 and CMT-034. Explainer: [`docs/explainers/ui-web.md`](../../docs/explainers/ui-web.md).
+State of this package: client slice 1 (task T5) and slice 2 (task S2-T13). 18 primitives and 35 composites; the 18 slice-2 composites are listed under "Slice-2 composites". Requirements: DS-014 to 022, 027 to 031, 035 to 037, 039, 040, 041, 044, 064, 066, 067, 069 to 071 and CMT-034. Explainer: [`docs/explainers/ui-web.md`](../../docs/explainers/ui-web.md).
 
 ## Flow
 
@@ -48,6 +48,28 @@ import { UiProvider, StateBadge } from '@gearlivo/ui-web';
 ```
 
 The app must have loaded the `common`, `shl` and `cmd` catalogue prefixes (`i18n.enterRoute`). A missing key shows as raw text.
+
+## Slice-2 composites (S2-T13)
+
+Presentational pieces for the rental golden path and smart-action screens. Each takes ready values and returns markup; no data, no fetch. All take `state` (or `viewState`) `'ready' | 'loading' | 'error'` with `onRetry`, through `StateGate` in `src/lib/state-gate.tsx`.
+
+| Composite | Used by |
+|---|---|
+| `RentalHeader`, `RentalLineTable` | GP-S05 (money slot only with `showMoney`) |
+| `AvailabilityCalendar`, `DateRangePicker` | GP-S02 (blocked ranges, typed entry equal to the calendar) |
+| `ReservationConflictPanel` | GP-S03, GP-S04 |
+| `ActionCard`, `ActionStepList` | SA-S02, SA-S05 |
+| `ScanInput` | GP-S12, GP-S14 (wedge or typed serial, single manual reason) |
+| `AccessoryChecklist` | GP-S12, GP-S14 (nothing pre-selected) |
+| `EvidenceGrid` | GP-S12 (only `stored` counts) |
+| `SignaturePad`, `TermsAcceptance` | GP-S10, GP-S12 (typed name is an equal method) |
+| `DueList` | GP-S06 |
+| `InspectionChecklist` | GP-S09 (closed check and finding keys) |
+| `DepositBalanceCard`, `ProposalCard` | GP-S11, GP-S13, SA-S04 |
+| `DiscrepancyList` | GP-S08, GP-S14 |
+| `ContractDownloadButton` | GP-S05 |
+
+Copy lives in `gp.*`, `sa.*` and (for state badges) `common.state.*`; the caller loads the `gp`, `sa` and `evd` prefixes with `enterRoute`.
 
 ## Rules the code follows
 

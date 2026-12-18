@@ -1,0 +1,6 @@
+{
+  "composite": "ReservationConflictPanel",
+  "platforms": ["web"],
+  "slots": [],
+  "variants": {}
+}
