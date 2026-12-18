@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1193.0",
     "@gearlivo/db": "workspace:*",
     "pg": "8.23.1",
     "pg-boss": "12.42.1",

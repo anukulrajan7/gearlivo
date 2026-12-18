@@ -44,9 +44,22 @@ const envSchema = z
     SMTP_HOST: z.string().min(1).default('localhost'),
     SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(1025),
     MAIL_FROM: z.email().default('no-reply@gearlivo.test'),
+    // --- evidence (S2-T4): S3-compatible store, RustFS in dev and test, Cloudflare R2 in production (ADR-0009). All unset: evidence is off.
+    S3_ENDPOINT: z.url().optional(),
+    S3_PUBLIC_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().min(1).default('auto'),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ACCESS_KEY: z.string().min(1).optional(),
+    S3_SECRET_KEY: z.string().min(1).optional(),
+    S3_FORCE_PATH_STYLE: booleanFlag('true'),
+    S3_PREPARE_BUCKET: booleanFlag('false'),
   })
   .superRefine((value, context) => {
+    const s3 = [value.S3_ENDPOINT, value.S3_BUCKET, value.S3_ACCESS_KEY, value.S3_SECRET_KEY];
+    if (s3.some((part) => part !== undefined) && s3.some((part) => part === undefined)) context.addIssue({ code: 'custom', path: ['S3_ENDPOINT'], message: 'Set S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY together' });
     if (value.NODE_ENV !== 'production') return;
+    if (s3.some((part) => part === undefined)) context.addIssue({ code: 'custom', path: ['S3_ENDPOINT'], message: 'Production requires S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY' });
+    if (value.S3_PREPARE_BUCKET) context.addIssue({ code: 'custom', path: ['S3_PREPARE_BUCKET'], message: 'Production sets the bucket and its CORS policy once in the R2 dashboard' });
     if (value.MAIL_SINK === 'mailpit') context.addIssue({ code: 'custom', path: ['MAIL_SINK'], message: 'The Mailpit sink is for development and e2e only' });
     if (value.WEB_ORIGINS.some((origin) => !origin.startsWith('https://'))) context.addIssue({ code: 'custom', path: ['WEB_ORIGINS'], message: 'Production origins must use https' });
     if (!value.WEB_COOKIE_SECURE) context.addIssue({ code: 'custom', path: ['WEB_COOKIE_SECURE'], message: 'The session cookie must be Secure in production' });

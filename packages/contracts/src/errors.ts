@@ -44,6 +44,10 @@ const entries = [
   { code: 'EVIDENCE_MISSING', status: 422, title: 'Evidence missing', copyKey: 'cmd.error.evidenceMissing', retryable: false },
   { code: 'EFFECT_REF_INVALID', status: 422, title: 'Effect reference not valid', copyKey: 'sa.error.effectRefInvalid', retryable: false },
   { code: 'SCOPE_CHECK_MISSING', status: 500, title: 'Internal error', copyKey: 'common.error.internal', retryable: false },
+  // --- evidence (S2-T4): spec evidence-video-ai sections 5 and 5.x ---
+  { code: 'MEDIA_LIMIT_EXCEEDED', status: 413, title: 'Media limit exceeded', copyKey: 'cmd.error.mediaLimitExceeded', retryable: false },
+  { code: 'UPLOAD_INCOMPLETE', status: 422, title: 'Upload incomplete', copyKey: 'cmd.error.uploadIncomplete', retryable: true },
+  { code: 'UPLOAD_EXPIRED', status: 410, title: 'Upload expired', copyKey: 'cmd.error.uploadExpired', retryable: false },
   { code: 'INTERNAL', status: 500, title: 'Internal error', copyKey: 'common.error.internal', retryable: true },
   // --- rental-finance (S2-T2) ---
   { code: 'POLICY_WINDOW_OVERLAP', status: 409, title: 'Price window overlaps', copyKey: 'rf.error.policyOverlap', retryable: false },

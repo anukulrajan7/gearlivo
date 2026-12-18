@@ -8,6 +8,8 @@ import { createLogger } from './logger.ts';
 import { createCatalogCommands } from './modules/catalog/index.ts';
 import { createActionCommands } from './modules/actions/index.ts';
 import { createFinanceCommands } from './modules/finance/index.ts';
+import { createEvidenceCommands, createS3Storage, prepareBucket } from './modules/evidence/index.ts';
+import type { S3Config } from './modules/evidence/index.ts';
 import { createCaptureEmail, createMailpitEmail, parseAuthConfig } from './modules/identity/auth/index.ts';
 import { createPostgresMemberships } from './modules/identity/auth/adapters/postgres-memberships.ts';
 import { createUnlimitedLimits, newInviteToken } from './modules/workspace/index.ts';
@@ -29,6 +31,14 @@ const email =
 if (env.MAIL_SINK === 'mailpit') logger.warn({}, 'Sign-in email goes to the Mailpit dev sink: development and e2e only');
 else logger.warn({}, 'Sign-in email is captured in memory and never sent: no real EmailPort adapter is wired yet');
 
+const s3: S3Config | undefined =
+  env.S3_ENDPOINT && env.S3_BUCKET && env.S3_ACCESS_KEY && env.S3_SECRET_KEY
+    ? { endpoint: env.S3_ENDPOINT, publicEndpoint: env.S3_PUBLIC_ENDPOINT, region: env.S3_REGION, bucket: env.S3_BUCKET, accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY, forcePathStyle: env.S3_FORCE_PATH_STYLE }
+    : undefined;
+if (s3 && env.S3_PREPARE_BUCKET) await prepareBucket(s3, env.WEB_ORIGINS);
+if (!s3) logger.warn({}, 'S3_* is not set: evidence upload and download are off');
+const evidenceStorage = s3 ? createS3Storage(s3) : undefined;
+
 const server = buildServerApp({
   pool,
   valkey,
@@ -39,7 +49,13 @@ const server = buildServerApp({
   webCookieSecure: env.WEB_COOKIE_SECURE,
   clientConfig: { min_app_version: { android: env.MIN_APP_VERSION_ANDROID, ios: env.MIN_APP_VERSION_IOS, web: env.MIN_APP_VERSION_WEB } },
   trustProxyHops: env.TRUST_PROXY ? env.TRUST_PROXY_HOPS : 0,
-  extraCommands: [...createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }), ...createActionCommands(), ...createFinanceCommands()],
+  extraCommands: [
+    ...createCatalogCommands({ random: { bytes: (length) => randomBytes(length) } }),
+    ...createActionCommands(),
+    ...createFinanceCommands(),
+    ...(evidenceStorage ? createEvidenceCommands(evidenceStorage) : []),
+  ],
+  ...(evidenceStorage ? { evidenceStorage } : {}),
   memberships: createPostgresMemberships(pool),
   workspace: {
     limits: createUnlimitedLimits(),

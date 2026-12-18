@@ -35,6 +35,23 @@ services:
       - '127.0.0.1:11025:1025'
       - '127.0.0.1:18025:8025'
 
+  # Dev and e2e S3 store only. Never part of infra/deploy/ (production is R2, ADR-0009). The API creates the bucket and its CORS policy at start
+  # when S3_PREPARE_BUCKET=true (spikes/storage-put/RESULT.md). Pin the tag: 1.1.0-preview.2 exists and is not used.
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+    ports:
+      - '127.0.0.1:19000:9000'
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-fs', 'http://127.0.0.1:9000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   powersync:
     image: journeyapps/powersync-service:1.29.1
     depends_on:
@@ -67,6 +84,8 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      rustfs:
+        condition: service_healthy
     environment:
       NODE_ENV: development
       PORT: '3100'
@@ -74,8 +93,14 @@ services:
       MAIL_SINK: mailpit
       SMTP_HOST: mailpit
       SMTP_PORT: '1025'
+      S3_ENDPOINT: http://rustfs:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: ${S3_BUCKET:-gearlivo-evidence}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
     ports:
       - '127.0.0.1:13100:3100'
 
 volumes:
   postgres-data:
+  rustfs-data:

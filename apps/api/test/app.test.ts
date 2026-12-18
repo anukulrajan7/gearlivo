@@ -67,6 +67,7 @@ describe('createApp', () => {
 
 describe('parseEnv', () => {
   const valid = { DATABASE_URL: 'postgres://app_user:x@localhost:5432/db', VALKEY_URL: 'redis://localhost:6379' };
+  const s3 = { S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com', S3_BUCKET: 'gearlivo', S3_ACCESS_KEY: 'key', S3_SECRET_KEY: 'secret' };
 
   it('applies defaults', () => {
     expect(parseEnv(valid)).toMatchObject({ PORT: 3000, NODE_ENV: 'development', LOG_LEVEL: 'info' });
@@ -79,12 +80,20 @@ describe('parseEnv', () => {
   });
 
   it('WEB_ORIGINS in production accepts https origins only, and development may use http', () => {
-    const production = { ...valid, NODE_ENV: 'production' };
+    const production = { ...valid, NODE_ENV: 'production', ...s3 };
     expect(parseEnv({ ...production, WEB_ORIGINS: 'https://app.example.com' }).WEB_ORIGINS).toEqual(['https://app.example.com']);
     expect(parseEnv({ ...production }).WEB_ORIGINS).toEqual([]);
     expect(() => parseEnv({ ...production, WEB_ORIGINS: 'http://localhost:5173' })).toThrow(/WEB_ORIGINS/);
     expect(() => parseEnv({ ...production, WEB_ORIGINS: 'https://app.example.com,http://app.example.com' })).toThrow(/WEB_ORIGINS/);
     expect(parseEnv({ ...valid, WEB_ORIGINS: 'http://localhost:5173' }).WEB_ORIGINS).toEqual(['http://localhost:5173']);
+  });
+
+  it('EVD-013: production refuses to start without all four S3 variables; development may leave them unset', () => {
+    const production = { ...valid, NODE_ENV: 'production', WEB_ORIGINS: 'https://app.example.com' };
+    expect(parseEnv({ ...production, ...s3 }).S3_BUCKET).toBe('gearlivo');
+    expect(() => parseEnv(production)).toThrow(/S3_ENDPOINT/);
+    expect(() => parseEnv({ ...production, ...s3, S3_SECRET_KEY: undefined })).toThrow(/S3_ENDPOINT/);
+    expect(parseEnv(valid).S3_BUCKET).toBeUndefined();
   });
 
   it('INVITE_LINK_BASE defaults to the local invite page and must be a URL', () => {

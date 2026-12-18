@@ -1,5 +1,8 @@
 import pg from 'pg';
 import { PgBoss } from 'pg-boss';
+import { evidenceVerifyQueue, sweepExpiredUploads, uploadCompletedTopic, verifyEvidence } from './evidence/verify.ts';
+import type { EvidenceRef } from './evidence/verify.ts';
+import type { EvidenceStorage } from './evidence/storage.ts';
 import { createHealthServer } from './health.ts';
 import type { Logger } from './logger.ts';
 import { listPendingOutbox, outboxRelayQueue, outboxRelayQueueOptions, relayJobKey, relayOutboxRow } from './outbox-relay.ts';
@@ -19,11 +22,15 @@ export interface WorkerOptions {
   superviseSeconds?: number;
   relayEmail?: boolean;
   stopTimeoutMs?: number;
+  /** Object storage for evidence (S2-T4). Absent: the evidence queue, the topic and the expiry sweep are off. */
+  evidenceStorage?: EvidenceStorage;
+  evidenceSweepSeconds?: number;
 }
 
 export interface RunningWorker {
   healthPort: number | undefined;
   tick(): Promise<number>;
+  sweepEvidence(): Promise<number>;
   stop(): Promise<void>;
 }
 
@@ -33,7 +40,8 @@ export interface RunningWorker {
 export async function startWorker(options: WorkerOptions): Promise<RunningWorker> {
   const { logger } = options;
   const maxAttempts = options.maxAttempts ?? 10;
-  const topics = (options.relayEmail ?? true) ? RELAY_TOPICS : RELAY_TOPICS.filter((topic) => !isEmailTopic(topic));
+  const emailTopics = (options.relayEmail ?? true) ? RELAY_TOPICS : RELAY_TOPICS.filter((topic) => !isEmailTopic(topic));
+  const topics = options.evidenceStorage ? [...emailTopics, uploadCompletedTopic] : emailTopics;
   const pool = new pg.Pool({ connectionString: options.databaseUrl, max: 6 });
   pool.on('error', (error) => {
     logger.error({ error }, 'idle postgres client error');
@@ -60,11 +68,43 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   await boss.start();
   await boss.createQueue(outboxRelayQueue, outboxRelayQueueOptions(options.jobExpireSeconds ?? 300, maxAttempts));
 
+  // The evidence topic is handed to the evidence-verify queue; every other topic goes to the notification port (ADR-0010).
+  const port: NotificationPort = {
+    deliver: async (message) => {
+      if (message.topic !== uploadCompletedTopic) return options.port.deliver(message);
+      const evidenceId = message.payload['evidenceId'];
+      if (typeof evidenceId !== 'string') throw new Error('evidence.upload_completed has no evidenceId');
+      const ref: EvidenceRef = { orgId: message.orgId, evidenceId };
+      await boss.send(evidenceVerifyQueue, ref, { singletonKey: `${ref.orgId}:${ref.evidenceId}` });
+      return 'delivered';
+    },
+  };
+
   await boss.work<OutboxRef>(outboxRelayQueue, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs) => {
     for (const job of jobs) {
-      await relayOutboxRow({ pool, port: options.port, logger, maxAttempts }, job.data);
+      await relayOutboxRow({ pool, port, logger, maxAttempts }, job.data);
     }
   });
+
+  const evidenceStorage = options.evidenceStorage;
+  if (evidenceStorage) {
+    await boss.createQueue(evidenceVerifyQueue, { policy: 'short', retryLimit: 5, retryDelay: 2, retryBackoff: true, expireInSeconds: Math.max(options.jobExpireSeconds ?? 300, 300) });
+    await boss.work<EvidenceRef>(evidenceVerifyQueue, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs) => {
+      for (const job of jobs) {
+        await verifyEvidence({ pool, storage: evidenceStorage, logger }, job.data);
+      }
+    });
+  }
+
+  const sweepEvidence = async (): Promise<number> => {
+    if (!evidenceStorage || stopping) return 0;
+    try {
+      return await sweepExpiredUploads({ pool, storage: evidenceStorage, logger });
+    } catch (error) {
+      logger.error({ error }, 'evidence expiry sweep failed');
+      return 0;
+    }
+  };
 
   let polling = false;
   const tick = async (): Promise<number> => {
@@ -86,6 +126,11 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   const timer = setInterval(() => {
     void tick();
   }, (options.pollSeconds ?? 2) * 1000);
+  const sweepTimer = evidenceStorage
+    ? setInterval(() => {
+        void sweepEvidence();
+      }, (options.evidenceSweepSeconds ?? 300) * 1000)
+    : undefined;
 
   const healthPort = options.healthPort === undefined ? undefined : await health.listen(options.healthPort);
   ready = true;
@@ -94,11 +139,13 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   return {
     healthPort,
     tick,
+    sweepEvidence,
     stop: async () => {
       if (stopping) return;
       stopping = true;
       ready = false;
       clearInterval(timer);
+      if (sweepTimer) clearInterval(sweepTimer);
       await boss.stop({ graceful: true, timeout: options.stopTimeoutMs ?? 15_000 });
       await health.close();
       await pool.end();

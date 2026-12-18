@@ -1,4 +1,4 @@
-export const PREFIXES = ['common', 'shl', 'wsp', 'cat', 'cmd', 'sa', 'rf'] as const;
+export const PREFIXES = ['common', 'shl', 'wsp', 'cat', 'cmd', 'sa', 'rf', 'evd'] as const;
 export type Prefix = (typeof PREFIXES)[number];
 
 export const BASE_PREFIXES: readonly Prefix[] = ['common', 'shl'];

@@ -15,9 +15,21 @@ const envSchema = z
     RELAY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(100).default(10),
     JOB_EXPIRE_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
     SUPERVISE_SECONDS: z.coerce.number().int().min(1).max(600).default(30),
+    // --- evidence (S2-T4): same variables as the API. All unset: the evidence jobs are off.
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().min(1).default('auto'),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ACCESS_KEY: z.string().min(1).optional(),
+    S3_SECRET_KEY: z.string().min(1).optional(),
+    S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
+    EVIDENCE_SWEEP_SECONDS: z.coerce.number().min(1).max(86_400).default(300),
     WORKER_STOP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(15_000),
   })
   .superRefine((value, context) => {
+    const s3 = [value.S3_ENDPOINT, value.S3_BUCKET, value.S3_ACCESS_KEY, value.S3_SECRET_KEY];
+    if (s3.some((part) => part !== undefined) && s3.some((part) => part === undefined)) {
+      context.addIssue({ code: 'custom', path: ['S3_ENDPOINT'], message: 'Set S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY together' });
+    }
     if (value.NODE_ENV === 'production' && value.MAIL_SINK === 'mailpit') {
       context.addIssue({ code: 'custom', path: ['MAIL_SINK'], message: 'The Mailpit sink is for development and e2e only' });
     }

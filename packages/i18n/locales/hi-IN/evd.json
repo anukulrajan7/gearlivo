@@ -1,0 +1,13 @@
+{
+  "evd.status.uploading": "अपलोड हो रहा है…",
+  "evd.status.stored": "अपलोड हो गया",
+  "evd.status.integrityFailed": "अपलोड खराब हो गया। फिर से खींचें।",
+  "evd.status.invalidMedia": "यह फ़ाइल काम की फ़ोटो नहीं है। फिर से खींचें।",
+  "evd.status.uploadExpired": "अपलोड की समय-सीमा खत्म, फिर से खींचें",
+  "evd.status.superseded": "नई फ़ोटो से बदल दी गई",
+  "evd.error.fileTooLarge": "यह फ़ोटो {maxMb} MB से बड़ी है।",
+  "evd.error.tooManyPhotos": "इस चरण में पहले से {max} फ़ोटो हैं।",
+  "evd.error.wrongType": "JPEG, PNG, WebP या HEIC फ़ोटो इस्तेमाल करें।",
+  "evd.error.uploadMissing": "फ़ोटो स्टोरेज तक नहीं पहुँची। फिर कोशिश करें।",
+  "evd.error.uploadSizeMismatch": "अपलोड की गई फ़ाइल का आकार अपेक्षा से अलग है। फिर कोशिश करें।"
+}

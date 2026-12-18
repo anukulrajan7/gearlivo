@@ -52,3 +52,7 @@ Analogy: the web app is a guest who may not carry the room key in a pocket scrip
 Env (all read in `src/env.ts`): `WEB_ORIGINS`, `WEB_COOKIE_SECURE` (must be true in production), `MIN_APP_VERSION_ANDROID|IOS|WEB`, `MAIL_SINK` (`none` or `mailpit`; `mailpit` refuses to start in production), `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`. See `.env.example`.
 
 Files: `src/client-config.ts`, `src/modules/workspace/account-reads.ts`, `src/modules/identity/auth/adapters/mailpit-email.ts`, migration `0203_account_read_definer_functions.sql`. Mailpit runs from `infra/docker-compose.yml` (inbox at http://localhost:18025).
+
+## Evidence uploads (S2-T4)
+
+`src/modules/evidence/` adds `evidence.createUpload`, `evidence.completeUpload` and `GET /v1/evidence/{evidence_id}/download`. Files go from the client straight to object storage by presigned URL; the API only signs, checks and records. It reaches storage through `StoragePort` (`ports.ts`) and its S3 adapter (`s3-storage.ts`, RustFS in dev, R2 in production). Set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` to turn it on. Full flow and failure modes: [`docs/explainers/evidence.md`](../../docs/explainers/evidence.md).
