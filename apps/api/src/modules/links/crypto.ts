@@ -85,3 +85,7 @@ export function networkFingerprint(keys: LinkKeys, address: string | undefined):
 export function fingerprintOfText(value: string): string {
   return createHash('sha256').update(value).digest('hex').slice(0, 32);
 }
+
+export function tokenFingerprint(keys: LinkKeys, token: string): string {
+  return createHmac('sha256', keys.network).update(`token:${token}`).digest('hex').slice(0, 32);
+}

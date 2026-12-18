@@ -582,6 +582,7 @@ Rows from the initial registry come first, then shared codes, then codes added b
 | 409 | `RECIPIENT_INACTIVE` | Recipient is inactive | `rejected` | `cur.error.recipientInactive` | customers |
 | 401 | `LINK_OTP_REQUIRED` | The link needs an OTP grant for this step | Show the OTP step; no data revealed | `lnk.error.otpRequired` | secure-links |
 | 409 | `LINK_CONTACT_UNAVAILABLE` | No verified contact to send the link code to | Neutral message; ask the sender | `lnk.error.contactUnavailable` | secure-links |
+| 501 | `LINK_ACTION_NOT_AVAILABLE` | A link purpose whose action is not built yet. Temporary until S2-T7 (`handover.acknowledge`) | Neutral message; no data revealed | `lnk.error.actionNotAvailable` | secure-links |
 | 409 | `DUPLICATE_OPEN_ACTION` | An open action of this type already exists for the target | `rejected`; link to the open action | `sa.error.duplicateOpen` | smart-actions |
 | 409 | `ACTION_TARGET_INELIGIBLE` | Target not eligible for this action type or step | `rejected` | `sa.error.targetIneligible` | smart-actions |
 | 422 | `ASSIGNEE_INELIGIBLE` | Assignee cannot take this action | `rejected` with field error | `sa.error.assigneeIneligible` | smart-actions |

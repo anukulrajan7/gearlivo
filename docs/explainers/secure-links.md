@@ -69,6 +69,7 @@ This slice builds the mechanism. The `handover.acknowledge` action itself is a s
 - Brute force: per-network, per-token and per-link limits in Valkey. If Valkey fails the API answers 429, never 200 (fail closed).
 - Replay of a submit: `platform.command_log` keyed by the link id and `command_id`; a used link still returns the stored result for a retry.
 - Email change after issue: codes and grants carry the contact version and die with it (LNK-021).
+- The seal AAD binds the field name (`url` or `code`) only, not the outbox idempotency key, so a sealed value copied between outbox rows of the same field would still open. Follow-up: bind the outbox idempotency key into the AAD.
 - Not covered yet: key rotation (the sealed format has `v1` but no key id), retention deletes (LNK-053), a staff read path for the forwarding flag.
 
 ## 5. Known failure modes

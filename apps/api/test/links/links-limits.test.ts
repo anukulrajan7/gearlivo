@@ -105,6 +105,30 @@ describe('rate limits (LNK-036)', () => {
     }
   });
 
+  it('LNK-036: a presented token longer than 128 characters is refused as LINK_INVALID and never reaches the per-token limiter', async () => {
+    const keys: string[] = [];
+    const real = {
+      hit: (key: string) => {
+        keys.push(key);
+        return Promise.resolve({ allowed: true, retryAfterSeconds: 0 });
+      },
+      count: () => Promise.resolve(1),
+      peek: () => Promise.resolve(0),
+      addMember: () => Promise.resolve(1),
+      once: () => Promise.resolve(true),
+    } satisfies LinkLimiter;
+    const spied = await createLinksHarness({ limiter: real });
+    try {
+      const reply = await spied.resolve('A'.repeat(129));
+      expect(reply.status).toBe(404);
+      expect(reply.json).toMatchObject({ code: 'LINK_INVALID' });
+      expect(keys.filter((key) => key.startsWith('token:'))).toEqual([]);
+      expect(keys.some((key) => key.startsWith('ip:'))).toBe(true);
+    } finally {
+      await spied.close();
+    }
+  });
+
   it('LNK-036: with Valkey unavailable, resolve, the code endpoints and submit fail closed with 429, for valid and unknown tokens, and never 500', async () => {
     const down: LinkLimiter = {
       hit: () => Promise.reject(new Error('valkey down')),

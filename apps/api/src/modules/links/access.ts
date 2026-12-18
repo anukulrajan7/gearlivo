@@ -9,7 +9,7 @@ import type { AppEnv } from '../../pipeline/context.ts';
 import { withOrgTx } from '../../pipeline/db.ts';
 import { problemResponse } from '../../problem.ts';
 import type { LinkLimits } from './config.ts';
-import { fingerprintOfText, networkFingerprint, sameBytes, tokenHashOf } from './crypto.ts';
+import { networkFingerprint, tokenFingerprint, sameBytes, tokenHashOf } from './crypto.ts';
 import type { LinkKeys } from './crypto.ts';
 import type { LinkLimiter } from './limiter.ts';
 import { currentVerifiedContact, isEnabledPurpose, loadLink, resolveTokenHash, stateOf, writeAudit } from './store.ts';
@@ -54,6 +54,7 @@ export type Access = { ok: true; value: Authorized } | { ok: false; response: Re
 const nilUuid = '00000000-0000-0000-0000-000000000000';
 const unknownHash = Buffer.alloc(32);
 const authorizationForm = /^Link (\S+)$/;
+const maxTokenLength = 128;
 
 // LNK-034, SHL-037: every link response, success or failure, carries these.
 export function linkResponse(response: Response): Response {
@@ -97,7 +98,7 @@ async function checkRateLimits(runtime: LinkRuntime, c: LinkContext, endpoint: E
     if ((await limiter.peek(`fail:${netKey}`)) >= limits.ipFailedLookupsPerWindow) return limited(c, limits.ipFailedLookupWindowSeconds);
     if (raw !== undefined) {
       const submit = endpoint === 'submit';
-      const token = await limiter.hit(`token:${submit ? 'submit' : 'resolve'}:${fingerprintOfText(raw)}`, submit ? limits.tokenSubmitsPerMinute : limits.tokenResolvesPerMinute, 60);
+      const token = await limiter.hit(`token:${submit ? 'submit' : 'resolve'}:${tokenFingerprint(runtime.keys, raw)}`, submit ? limits.tokenSubmitsPerMinute : limits.tokenResolvesPerMinute, 60);
       if (!token.allowed) return limited(c, token.retryAfterSeconds);
     }
   } catch (error) {
@@ -121,7 +122,8 @@ async function grantIsValid(runtime: LinkRuntime, orgId: string, link: LinkRow, 
       [orgId, link.id, hash],
     );
     const grant = rows[0];
-    if (grant?.revoked_at !== null || grant.expires_at.getTime() <= now.getTime()) return false;
+    if (!grant) return false;
+    if (grant.revoked_at !== null || grant.expires_at.getTime() <= now.getTime()) return false;
     // LNK-021: a grant belongs to the contact version it was issued to. A changed verified email ends it with no event to listen for.
     const contact = await currentVerifiedContact(tx, orgId, contactKind, contactId);
     return contact?.versionId === grant.contact_version_id;
@@ -133,7 +135,8 @@ async function grantIsValid(runtime: LinkRuntime, orgId: string, link: LinkRow, 
 export async function authorizeLink(runtime: LinkRuntime, c: LinkContext, options: AccessOptions): Promise<Access> {
   const { clock, keys, limits, limiter, pool } = runtime;
   const netKey = networkFingerprint(keys, runtime.clientIp(c));
-  const raw = authorizationForm.exec(c.req.header('authorization') ?? '')?.[1];
+  const presented = authorizationForm.exec(c.req.header('authorization') ?? '')?.[1];
+  const raw = presented !== undefined && presented.length <= maxTokenLength ? presented : undefined;
 
   const denied = await checkRateLimits(runtime, c, options.endpoint, netKey, raw);
   if (denied) return { ok: false, response: denied };
