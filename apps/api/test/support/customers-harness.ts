@@ -70,8 +70,8 @@ export function envelopeFor(type: string, payload: unknown, token: string, comma
   };
 }
 
-export async function createCustomersHarness(): Promise<CustomersHarness> {
-  const db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword'), appPoolSize: 16 });
+export async function createCustomersHarness(options: { appPoolSize?: number } = {}): Promise<CustomersHarness> {
+  const db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword'), appPoolSize: options.appPoolSize ?? 16 });
   const clockRef = { now: fixedNow };
   const clock: Clock = { now: () => clockRef.now };
   const logs = captureLogs();

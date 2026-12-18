@@ -31,7 +31,7 @@ export function createRecipientCreate(deps: CustomerDeps): AnyCommand {
     permission: 'recipient.manage',
     schemaVersion: 1,
     schema: recipientCreateSchema,
-    redact: redactCustomerPayload,
+    redact: redactCustomerPayload('recipient.create'),
     rules: async (context) => {
       const { input, tx, actor, clock } = context;
       const customer = await lockOwner(context, 'customer', input.customer_id);
@@ -81,7 +81,7 @@ export function createRecipientUpdate(deps: CustomerDeps): AnyCommand {
     permission: 'recipient.manage',
     schemaVersion: 1,
     schema: recipientUpdateSchema,
-    redact: redactCustomerPayload,
+    redact: redactCustomerPayload('recipient.update'),
     rules: async (context) => {
       const { input, tx, actor, clock } = context;
       const owner = await lockOwner(context, 'recipient', input.recipient_id);
@@ -185,7 +185,7 @@ export function createRecipientDeactivate(): AnyCommand {
     permission: 'recipient.manage',
     schemaVersion: 1,
     schema: recipientDeactivateSchema,
-    redact: redactCustomerPayload,
+    redact: redactCustomerPayload('recipient.deactivate'),
     rules: async (context) => {
       const { input, tx, actor, clock } = context;
       const owner = await lockOwner(context, 'recipient', input.recipient_id);

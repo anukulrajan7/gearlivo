@@ -1,8 +1,8 @@
 import { contactChangeProposeSchema, contactResendVerificationSchema, contactVerifySchema } from '@gearlivo/contracts';
+import type { ContactVerify } from '@gearlivo/contracts';
 import { OTP_MAX_RESENDS, OTP_MAX_WRONG, normalizePhone, ok, otpMatches } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import type { AnyCommand, BaseContext } from '../../../pipeline/define-command.ts';
-import { withOrgTx } from '../../../pipeline/db.ts';
+import type { AnyCommand, BaseContext, CommandContext, DomainError } from '../../../pipeline/define-command.ts';
 import { redactCustomerPayload } from '../pii.ts';
 import {
   activeVersion,
@@ -12,7 +12,6 @@ import {
   insertVersion,
   invalidateLiveCodes,
   issueCode,
-  lapsedVersions,
   loadVersions,
   lockOwner,
   pendingVersion,
@@ -31,27 +30,11 @@ interface CodeRow {
   attempts: number;
 }
 
-// Runs on its own connection and transaction. A refused command rolls back, but a wrong guess must still be counted and a lapsed proposal must still be closed.
-async function inSideTransaction(deps: CustomerDeps, context: BaseContext, work: (tx: BaseContext['tx']) => Promise<void>): Promise<void> {
-  await withOrgTx(deps.pool, { orgId: context.actor.orgId, userId: context.actor.userId }, work);
-}
-
-async function closeLapsedOutsideCommand(deps: CustomerDeps, context: BaseContext, versions: readonly VersionRow[]): Promise<void> {
-  const lapsed = lapsedVersions(versions);
-  if (lapsed.length === 0) return;
-  await inSideTransaction(deps, context, async (tx) => {
-    for (const version of lapsed) {
-      await tx.query(
-        `INSERT INTO customers.contact_event (org_id, contact_version_id, kind, actor_id, command_id, occurred_at) VALUES ($1, $2, 'expired', $3, $4, $5) ON CONFLICT DO NOTHING`,
-        [context.actor.orgId, version.id, context.actor.userId, context.commandId, context.clock.now()],
-      );
-      await tx.query(`UPDATE customers.verification_code SET invalidated_at = $3 WHERE org_id = $1 AND contact_version_id = $2 AND used_at IS NULL AND invalidated_at IS NULL`, [
-        context.actor.orgId,
-        version.id,
-        context.clock.now(),
-      ]);
-    }
-  });
+// Runs in the onRejected transaction: a refused command rolled back, but its lapsed proposals must still be closed.
+async function closeLapsedAfterRejection(context: BaseContext, kind: OwnerKind, ownerId: string): Promise<VersionRow[]> {
+  const versions = await loadVersions(context, kind, ownerId);
+  await settleLapsed(context, versions);
+  return versions;
 }
 
 async function ownerDetails(context: BaseContext, kind: OwnerKind, ownerId: string): Promise<{ customerId: string; status: string } | undefined> {
@@ -65,7 +48,7 @@ export function createContactChangePropose(deps: CustomerDeps): AnyCommand {
     permission: 'contact.change',
     schemaVersion: 1,
     schema: contactChangeProposeSchema,
-    redact: redactCustomerPayload,
+    redact: redactCustomerPayload('contact.change.propose'),
     rules: async (context) => {
       const { input } = context;
       const owner = await ownerDetails(context, input.owner_kind, input.owner_id);
@@ -114,13 +97,38 @@ export function createContactChangePropose(deps: CustomerDeps): AnyCommand {
   });
 }
 
-export function createContactVerify(deps: CustomerDeps): AnyCommand {
+// CUR-017: a wrong guess is counted even though the command was refused. The counter moves in one atomic UPDATE, so parallel guesses cannot undercount.
+async function countWrongGuess(context: CommandContext<ContactVerify>, rejection: DomainError): Promise<DomainError | undefined> {
+  const { input, tx, actor, clock } = context;
+  const versions = await closeLapsedAfterRejection(context, input.owner_kind, input.owner_id);
+  if (rejection.code !== 'OTP_INVALID') return undefined;
+  const pending = pendingVersion(versions);
+  if (!pending) return undefined;
+  const { rows } = await tx.query<CodeRow>(
+    `SELECT id, salt, code_hash, expires_at, attempts FROM customers.verification_code
+      WHERE org_id = $1 AND contact_version_id = $2 AND used_at IS NULL AND invalidated_at IS NULL`,
+    [actor.orgId, pending.id],
+  );
+  const live = rows[0];
+  if (!live || live.expires_at.getTime() <= clock.now().getTime() || otpMatches(live.salt, input.code, live.code_hash)) return undefined;
+  const counted = await tx.query<{ attempts: number }>(
+    `UPDATE customers.verification_code
+        SET attempts = attempts + 1, invalidated_at = CASE WHEN attempts + 1 >= $3 THEN $4::timestamptz ELSE invalidated_at END
+      WHERE org_id = $1 AND id = $2 AND used_at IS NULL AND invalidated_at IS NULL
+      RETURNING attempts`,
+    [actor.orgId, live.id, OTP_MAX_WRONG, clock.now()],
+  );
+  return (counted.rows[0]?.attempts ?? OTP_MAX_WRONG) >= OTP_MAX_WRONG ? { code: 'RATE_LIMITED' } : undefined;
+}
+
+export function createContactVerify(): AnyCommand {
   return defineCommand({
     type: 'contact.verify',
     permission: 'contact.change',
     schemaVersion: 1,
     schema: contactVerifySchema,
-    redact: redactCustomerPayload,
+    redact: redactCustomerPayload('contact.verify'),
+    onRejected: countWrongGuess,
     rules: async (context) => {
       const { input, tx, actor, clock } = context;
       if (input.channel === 'phone') return fail('VALIDATION_FAILED', 'Invalid fields: channel (cur.error.phoneVerifyUnavailable)');
@@ -128,7 +136,7 @@ export function createContactVerify(deps: CustomerDeps): AnyCommand {
       if (!owner) return fail('NOT_FOUND');
 
       const versions = await loadVersions(context, input.owner_kind, input.owner_id);
-      await closeLapsedOutsideCommand(deps, context, versions);
+      await settleLapsed(context, versions);
       const pending = pendingVersion(versions);
       if (!pending) return fail('OTP_INVALID');
 
@@ -140,20 +148,7 @@ export function createContactVerify(deps: CustomerDeps): AnyCommand {
       const live = rows[0];
       if (!live || live.expires_at.getTime() <= clock.now().getTime()) return fail('OTP_INVALID');
 
-      if (!otpMatches(live.salt, input.code, live.code_hash)) {
-        let attempts = live.attempts + 1;
-        await inSideTransaction(deps, context, async (side) => {
-          const counted = await side.query<{ attempts: number }>(
-            `UPDATE customers.verification_code
-                SET attempts = attempts + 1, invalidated_at = CASE WHEN attempts + 1 >= $3 THEN $4::timestamptz ELSE invalidated_at END
-              WHERE org_id = $1 AND id = $2 AND used_at IS NULL AND invalidated_at IS NULL
-              RETURNING attempts`,
-            [actor.orgId, live.id, OTP_MAX_WRONG, clock.now()],
-          );
-          attempts = counted.rows[0]?.attempts ?? OTP_MAX_WRONG;
-        });
-        return attempts >= OTP_MAX_WRONG ? fail('RATE_LIMITED') : fail('OTP_INVALID');
-      }
+      if (!otpMatches(live.salt, input.code, live.code_hash)) return fail('OTP_INVALID');
 
       const claimed = await tx.query(`UPDATE customers.verification_code SET used_at = $3 WHERE org_id = $1 AND id = $2 AND used_at IS NULL AND invalidated_at IS NULL`, [
         actor.orgId,
@@ -186,14 +181,18 @@ export function createContactResendVerification(deps: CustomerDeps): AnyCommand 
     permission: 'contact.change',
     schemaVersion: 1,
     schema: contactResendVerificationSchema,
-    redact: redactCustomerPayload,
+    redact: redactCustomerPayload('contact.resendVerification'),
+    onRejected: async (context) => {
+      await closeLapsedAfterRejection(context, context.input.owner_kind, context.input.owner_id);
+      return undefined;
+    },
     rules: async (context) => {
       const { input, tx, actor } = context;
       const owner = await ownerDetails(context, input.owner_kind, input.owner_id);
       if (!owner) return fail('NOT_FOUND');
 
       const versions = await loadVersions(context, input.owner_kind, input.owner_id);
-      await closeLapsedOutsideCommand(deps, context, versions);
+      await settleLapsed(context, versions);
       const pending = pendingVersion(versions);
       if (!pending) return fail('OTP_INVALID');
 

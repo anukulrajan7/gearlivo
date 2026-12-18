@@ -37,7 +37,9 @@ export interface CommandContext<I> extends BaseContext {
 }
 
 export interface PreparedCommand {
-  run(context: BaseContext): Promise<RuleResult>;
+  run: (context: BaseContext) => Promise<RuleResult>;
+  /** Present only when the command declares onRejected. Called with a fresh transaction after the rejected one rolled back. */
+  afterRejection?: ((context: BaseContext, rejection: DomainError) => Promise<DomainError | undefined>) | undefined;
 }
 
 export interface AnyCommand {
@@ -49,6 +51,8 @@ export interface AnyCommand {
   prepare(raw: unknown): Result<PreparedCommand, FieldError[]>;
   /** Strips personal values from the payload copy kept in command_log. The payload hash is still computed over the real payload. */
   readonly redact?: ((payload: unknown) => unknown) | undefined;
+  /** Strips values from the result copy kept in command_log. The caller of the first run still gets the full result; a replay returns the stored copy. */
+  readonly redactResult?: ((result: Record<string, unknown>) => Record<string, unknown>) | undefined;
 }
 
 export interface CommandSpec<S extends z.ZodType> {
@@ -59,6 +63,13 @@ export interface CommandSpec<S extends z.ZodType> {
   schema: S;
   rules: (context: CommandContext<z.output<S>>) => Promise<RuleResult>;
   redact?: ((payload: unknown) => unknown) | undefined;
+  redactResult?: ((result: Record<string, unknown>) => Record<string, unknown>) | undefined;
+  /**
+   * Runs after the rules rejected the command and the main transaction rolled back, in its own transaction on a fresh connection.
+   * Use it for effects that must survive a rejection (a wrong-attempt counter, closing a lapsed proposal). It never runs for a
+   * validation, permission or replay rejection. It may return a replacement rejection (for example RATE_LIMITED instead of OTP_INVALID).
+   */
+  onRejected?: ((context: CommandContext<z.output<S>>, rejection: DomainError) => Promise<DomainError | undefined>) | undefined;
 }
 
 // The only way to build a write handler (STD-API-10). The pipeline order is fixed in process-command.ts.
@@ -71,13 +82,18 @@ export function defineCommand<S extends z.ZodType>(spec: CommandSpec<S>): AnyCom
     schemaVersion: spec.schemaVersion,
     deferredScopes: spec.deferredScopes,
     redact: spec.redact,
+    redactResult: spec.redactResult,
     prepare: (raw) => {
       const parsed = spec.schema.safeParse(raw);
       if (!parsed.success) {
         return err(parsed.error.issues.map((issue) => ({ field: ['payload', ...issue.path.map(String)].join('.'), message: issue.message })));
       }
       const input = parsed.data;
-      return ok({ run: (base) => spec.rules({ ...base, input }) });
+      const { onRejected } = spec;
+      return ok({
+        run: (base) => spec.rules({ ...base, input }),
+        ...(onRejected ? { afterRejection: (base: BaseContext, rejection: DomainError) => onRejected({ ...base, input }, rejection) } : {}),
+      });
     },
   };
 }

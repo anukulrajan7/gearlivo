@@ -177,7 +177,7 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
         if (command.deferredScopes !== undefined && command.deferredScopes.length > 0 && !guard.passed()) throw new ScopeCheckMissing(command.type);
         deps.trace?.('tx:command-log');
         const outcome: StoredOutcome = { status: 'synced', result: result.value };
-        await insertLogged(tx, envelope, outcome, command.redact);
+        await insertLogged(tx, envelope, outcome, command.redact, command.redactResult);
         return { outcome, replayed: false };
       }),
     );
@@ -189,7 +189,16 @@ async function run(deps: PipelineDeps, request: RequestInfo, raw: unknown): Prom
     if (!(error instanceof RuleRejected)) throw error;
     deps.trace?.('tx:rollback');
     if (error.domainError.code === 'FORBIDDEN') await auditDenied(deps, request, envelope, command.permission, 'scope_denied');
-    const rejection = rejected(error.domainError);
+    const after = checked.prepared.afterRejection;
+    let domainError = error.domainError;
+    if (after) {
+      deps.trace?.('tx:on-rejected');
+      const replacement = await withOrgTx(deps.pool, scope, (tx) =>
+        after({ tx, actor, commandId: envelope.command_id, outbox: makeOutbox(deps, tx, actor, envelope.command_id), clock: deps.clock, requireScope: makeScopeGuard(deps, actor).requireScope }, error.domainError),
+      );
+      if (replacement) domainError = replacement;
+    }
+    const rejection = rejected(domainError);
     deps.trace?.('tx:rejection-log');
     return done(
       await withOrgTx(deps.pool, scope, async (tx) => {

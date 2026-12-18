@@ -36,9 +36,9 @@ Out of this task: CUR-025..027 and CUR-029/030 reads (served by sync in S2-T12),
 
 Commands (all `online-only`): `customer.create`, `customer.update`, `recipient.create`, `recipient.update`, `recipient.deactivate`, `contact.change.propose`, `contact.verify`, `contact.resendVerification`.
 
-Why wrong codes use a second connection: a refused command rolls back its whole transaction, which would also undo "attempt 3 of 5". `contact.verify` therefore records the wrong guess (and a lapsed proposal) in its own short transaction on another pooled connection, then returns `OTP_INVALID` or `RATE_LIMITED`.
+Why wrong codes use the `onRejected` hook: a refused command rolls back its whole transaction, which would also undo "attempt 3 of 5". A command may declare `onRejected(context, rejection)`. The pipeline runs it after the main transaction has rolled back, in its own `withOrgTx` on a connection taken only once the first one is released, so a pool of one connection still works. `contact.verify` uses it to count the wrong guess and close a lapsed proposal, and it may return a replacement rejection (`RATE_LIMITED` instead of `OTP_INVALID` at the 5th guess). The API pool also has `connectionTimeoutMillis: 5000`, so a starved request fails fast.
 
-Why `command_log` is redacted: the pipeline stores the command payload. Customer commands pass a `redact` function (`pii.ts`) so email, phone, names, employee ID, address lines and the code are stored as `[redacted]`. The payload hash is computed before redaction, so replay and `IDEMPOTENCY_KEY_REUSED` still work.
+Why `command_log` is an allow-list: the pipeline stores the command payload. Customer commands pass a `redact` function built from `pii.ts`, which keeps only the keys named for that command (ids, `expected_version`, `owner_kind`, `status`, `channel`, `delivery_address_id`) and drops everything else, so a new personal field cannot leak by being forgotten. The payload hash is computed before redaction, so replay and `IDEMPOTENCY_KEY_REUSED` still work. The result is stored too: `POSSIBLE_DUPLICATE` carries `customer_id` only, never a legal name. A command can also pass `redactResult` to trim the stored result copy; the first caller still gets the full result and a replay returns the stored copy.
 
 Rules other modules call: `resolveContact` (send-time target), `requireVerifiedContact` (`CONTACT_UNVERIFIED`), `assertRecipientLinkable` (`RECIPIENT_INACTIVE`, wrong customer), `readContactHistory`. All exported from `modules/customers/index.ts`.
 
@@ -68,6 +68,9 @@ A 6-digit code has only a million values, so the hash alone would not stop an at
 | `RECIPIENT_HOLDS_DEVICES` | Latest custody movement is to the recipient, or a `reserved` or `out` line names them | `catalog.movement`, `rental.rental_line` | same |
 | `VALIDATION_FAILED` with `cur.field.stateRequired` | Billing or delivery state is not a GST table code or name | `GST_STATES` in `customer-rules.ts` | same |
 | Two admins change a contact at the same time | The owner row is locked; the second waits, then sees the first result | `lockOwner` in `shared.ts` | same |
+| `payload_hash` of `contact.verify` can be brute-forced offline | The hash is SHA-256 of the real payload, 6 digits and the owner ids, so anyone who can read `command_log` can try all million codes. Low impact: a code is single-use and dies after 10 minutes or 5 wrong tries, so a recovered code is already useless | `platform.command_log.payload_hash` | n/a |
+| The outbox still shows `to` and `customerName` after delivery | The relay strips the code but keeps the rest of the payload on the row (NTF-016 decides retention) | `platform.outbox` | `outboxId`, `topic` |
+| Same email proposed again as a first contact | A pending first email can be proposed again with `contact.change.propose`: the earlier proposal is cancelled and a fresh code is sent. `customer.update` and `recipient.update` cannot carry the email (CUR-005) | `contact_event` (`cancelled`, `proposed`) | same |
 
 ## 6. How to debug it locally
 
@@ -89,5 +92,5 @@ SELECT payload->>'to' AS to_address, payload->>'code' AS code FROM platform.outb
 | Library / standard | Version | Link | Key facts used |
 |---|---|---|---|
 | zod | 4.6.7 | https://zod.dev/api | `z.strictObject` rejects unknown keys; `z.never({ error })` gives a custom message for a forbidden key |
-| PostgreSQL | 17 **[unverified: version taken from the test container]** | https://www.postgresql.org/docs/current/sql-grant.html | Column-level `GRANT UPDATE (col, ...)`; partial unique index; `SELECT ... FOR UPDATE` serializes writers |
+| PostgreSQL | 17 (the `postgres:17` image in `packages/db/src/testing/index.ts`) | https://www.postgresql.org/docs/current/sql-grant.html | Column-level `GRANT UPDATE (col, ...)`; partial unique index; `SELECT ... FOR UPDATE` serializes writers |
 | GST state codes | n/a | https://www.gst.gov.in | The two-digit state code is the first two characters of the GSTIN. The list in `GST_STATES` is a stand-in for the reference table owned by payments-and-tax-invoices **[unverified against the official list]** |

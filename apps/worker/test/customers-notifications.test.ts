@@ -10,7 +10,7 @@ function capture() {
 }
 
 describe('CUR-016 contact verification email', () => {
-  it('CUT-017: the code mail goes to the one address with the code and ten-minute rule, and the code is a secret payload key the relay strips', async () => {
+  it('CUR-016: the code mail goes to the one address with the code and ten-minute rule, and the code is a secret payload key the relay strips', async () => {
     const { sent, port } = capture();
     const result = await port.deliver({
       orgId,
@@ -29,7 +29,7 @@ describe('CUR-016 contact verification email', () => {
     expect(RELAY_TOPICS).toEqual(expect.arrayContaining(['contact.verification.email', 'contact.changed.email']));
   });
 
-  it('CUT-017: a payload with a malformed code or address throws, so the relay counts a failed attempt and sends nothing', async () => {
+  it('CUR-016: a payload with a malformed code or address throws, so the relay counts a failed attempt and sends nothing', async () => {
     const { sent, port } = capture();
     await expect(port.deliver({ orgId, id: 'r', topic: 'contact.verification.email', payload: { to: 'rohan@acme.test', code: '12', purpose: 'first' }, idempotencyKey: 'k' })).rejects.toThrow();
     await expect(port.deliver({ orgId, id: 'r', topic: 'contact.verification.email', payload: { to: 'nope', code: '123456', purpose: 'first' }, idempotencyKey: 'k' })).rejects.toThrow();
@@ -38,7 +38,7 @@ describe('CUR-016 contact verification email', () => {
 });
 
 describe('CUR-022 contact changed email', () => {
-  it('CUT-024: the notice names the customer and the date and holds nothing else', async () => {
+  it('CUR-022: the notice names the customer and the date and holds nothing else', async () => {
     const { sent, port } = capture();
     await port.deliver({ orgId, id: 'row-2', topic: 'contact.changed.email', payload: { to: 'meera@acme.test', customerName: 'Acme Infra Pvt Ltd', changedOn: '2026-12-10' }, idempotencyKey: 'k' });
     expect(sent[0]).toMatchObject({ to: 'meera@acme.test', subject: 'A contact was changed on Gearlivo' });

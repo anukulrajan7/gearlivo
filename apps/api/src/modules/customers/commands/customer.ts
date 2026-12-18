@@ -25,13 +25,12 @@ function checkAddress(field: string, address: AddressInput, problems: FieldProbl
 
 interface Duplicate {
   customer_id: string;
-  legal_name: string;
 }
 
-// CUR-003: same normalized legal name or same GSTIN in the organization. A warning, never a block.
+// CUR-003: same normalized legal name or same GSTIN in the organization. A warning, never a block. Ids only: the result is copied to command_log (CUR-035).
 async function findDuplicates(context: BaseContext, selfId: string | undefined, key: string, gstin: string | null): Promise<Duplicate[]> {
   const { rows } = await context.tx.query<Duplicate>(
-    `SELECT id AS customer_id, legal_name FROM customers.customer
+    `SELECT id AS customer_id FROM customers.customer
       WHERE org_id = $1 AND ($4::uuid IS NULL OR id <> $4) AND (legal_name_key = $2 OR ($3::text IS NOT NULL AND gstin = $3))
       ORDER BY created_at LIMIT 10`,
     [context.actor.orgId, key, gstin, selfId ?? null],
@@ -63,7 +62,7 @@ export function createCustomerCreate(deps: CustomerDeps): AnyCommand {
     permission: 'customer.manage',
     schemaVersion: 1,
     schema: customerCreateSchema,
-    redact: redactCustomerPayload,
+    redact: redactCustomerPayload('customer.create'),
     rules: async (context) => {
       const { input, tx, actor, clock } = context;
       const problems: FieldProblem[] = [];
@@ -134,7 +133,7 @@ export function createCustomerUpdate(deps: CustomerDeps): AnyCommand {
     permission: 'customer.manage',
     schemaVersion: 1,
     schema: customerUpdateSchema,
-    redact: redactCustomerPayload,
+    redact: redactCustomerPayload('customer.update'),
     rules: async (context) => {
       const { input, tx, actor, clock } = context;
       const owner = await lockOwner(context, 'customer', input.customer_id);

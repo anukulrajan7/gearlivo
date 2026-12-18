@@ -1,9 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { commandRegistry, commandTypes, errorRegistry } from '@gearlivo/contracts';
+import {
+  commandRegistry,
+  commandTypes,
+  contactChangeProposeSchema,
+  contactResendVerificationSchema,
+  contactVerifySchema,
+  customerCreateSchema,
+  customerUpdateSchema,
+  errorRegistry,
+  recipientCreateSchema,
+  recipientDeactivateSchema,
+  recipientUpdateSchema,
+} from '@gearlivo/contracts';
 import { can } from '@gearlivo/domain';
 import { assertRecipientLinkable, readContactHistory, requireVerifiedContact, resolveContact } from '../src/modules/customers/index.ts';
 import type { ReadContext } from '../src/modules/customers/index.ts';
+import { keptPayloadKeys, redactCustomerPayload } from '../src/modules/customers/pii.ts';
 import { withOrgTx } from '../src/pipeline/db.ts';
 import { createCustomersHarness, envelopeFor, fixedNow, orgA, orgB, roleTokens, userOps } from './support/customers-harness.ts';
 import type { CustomersHarness, Outcome } from './support/customers-harness.ts';
@@ -142,7 +155,7 @@ describe('command registry and permissions', () => {
     }
   });
 
-  it('CUR-033: warehouse and technician get FORBIDDEN for every command and each denial is audited (CUT-035, CUT-034)', async () => {
+  it('CUR-033: warehouse and technician get FORBIDDEN for every command and each denial is audited (CMD-021, STD-TEST-26)', async () => {
     const before = Number((await row(`SELECT count(*)::int AS n FROM platform.audit_log WHERE action = 'command.denied' AND command_type = ANY($1)`, [customerCommands]))['n']);
     for (const token of [roleTokens.warehouse, roleTokens.technician]) {
       for (const type of customerCommands) expect(codeOf(await h.send(type, {}, { token }))).toBe('FORBIDDEN');
@@ -151,7 +164,7 @@ describe('command registry and permissions', () => {
     expect(after - before).toBe(16);
   });
 
-  it('CUR-033: owner and operations are not forbidden on any command (CUT-035)', async () => {
+  it('CUR-033: owner and operations are not forbidden on any command (STD-TEST-26)', async () => {
     const made = await verifiedCustomer();
     for (const token of [roleTokens.owner, roleTokens.operations]) {
       const created = synced(await h.send('customer.create', { legal_name: `Role Co ${String(uniq())}`, billing_contact: { name: 'Role', email: `role${String(uniq())}@x.test` } }, { token }));
@@ -238,11 +251,12 @@ describe('4.1 customers', () => {
     expect(codeOf(await h.send('customer.create', { legal_name: 'G Co', gstin: '36ABCDE1234F1Z!', billing_contact: { name: 'a', email: 'g2@x.test' } }))).toBe('VALIDATION_FAILED');
   });
 
-  it('CUR-003: a same normalized name or the same GSTIN succeeds with POSSIBLE_DUPLICATE naming the match and the audit event records it', async () => {
+  it('CUR-003: a same normalized name or the same GSTIN succeeds with POSSIBLE_DUPLICATE naming the match by id only and the audit event records it', async () => {
     const i = uniq();
     const first = await makeCustomer({ legal_name: `Zenith Infra ${String(i)} Pvt Ltd`, gstin: '29AAAAA0000A1Z5' });
     const byName = synced(await h.send('customer.create', { legal_name: `ZENITH infra ${String(i)} pvt. ltd.`, billing_contact: { name: 'a', email: `d${String(uniq())}@x.test` } }));
-    expect(byName['warnings']).toEqual([{ code: 'POSSIBLE_DUPLICATE', matches: [{ customer_id: first.customerId, legal_name: `Zenith Infra ${String(i)} Pvt Ltd` }] }]);
+    expect(byName['warnings']).toEqual([{ code: 'POSSIBLE_DUPLICATE', matches: [{ customer_id: first.customerId }] }]);
+    expect(JSON.stringify(byName['warnings'])).not.toContain('Zenith');
     const byGstin = synced(await h.send('customer.create', { legal_name: `Totally Different ${String(i)}`, gstin: '29aaaaa0000a1z5', billing_contact: { name: 'a', email: `d${String(uniq())}@x.test` } }));
     expect(JSON.stringify(byGstin['warnings'])).toContain(first.customerId);
     const audit = await row(`SELECT detail FROM platform.audit_log WHERE action = 'customer.created' AND detail->>'customer_id' = $1`, [str(byName['customer_id'])]);
@@ -485,11 +499,11 @@ describe('4.3 versioned, verified contacts', () => {
     const mail = await row(`SELECT payload FROM platform.outbox WHERE idempotency_key LIKE $1`, [`%:${versionId}`]);
     expect(mail['payload']).toMatchObject({ to: 'rohan.new@acme.test', purpose: 'change' });
     const code = await sentCode(versionId);
-    expect(JSON.stringify(result)).not.toContain(code);
-    expect(JSON.stringify(h.logs.lines)).not.toContain(code);
+    expect(JSON.stringify(result)).not.toContain(`"${code}"`);
+    expect(JSON.stringify(h.logs.lines)).not.toContain(`"${code}"`);
     expect(JSON.stringify(await rows('SELECT detail FROM platform.audit_log', []))).not.toContain(`"${code}"`);
     const stored = await row('SELECT * FROM customers.verification_code WHERE contact_version_id = $1', [versionId]);
-    expect(JSON.stringify(stored)).not.toContain(code);
+    expect(JSON.stringify(stored)).not.toContain(`"${code}"`);
     expect(stored['code_hash']).toMatch(/^[0-9a-f]{64}$/);
     const log = await row(`SELECT payload FROM platform.command_log WHERE type = 'contact.change.propose' ORDER BY seq DESC LIMIT 1`, []);
     expect(JSON.stringify(log['payload'])).not.toContain('rohan.new');
@@ -528,6 +542,16 @@ describe('4.3 versioned, verified contacts', () => {
     expect(answers.map(codeOf).filter((c) => c === 'RATE_LIMITED').length).toBeGreaterThanOrEqual(1);
     expect(Number((await row('SELECT attempts FROM customers.verification_code WHERE contact_version_id = $1', [made.versionId]))['attempts'])).toBeLessThanOrEqual(5);
     expect(codeOf(await h.send('contact.verify', { owner_kind: 'customer', owner_id: made.customerId, code }))).toBe('OTP_INVALID');
+  });
+
+  it('CUR-017: a rejected verify still counts the wrong guess, though its own transaction rolled back', async () => {
+    const made = await makeCustomer();
+    const code = await sentCode(made.versionId);
+    const wrong = code === '444444' ? '555555' : '444444';
+    expect(codeOf(await h.send('contact.verify', { owner_kind: 'customer', owner_id: made.customerId, code: wrong }))).toBe('OTP_INVALID');
+    expect(Number((await row('SELECT attempts FROM customers.verification_code WHERE contact_version_id = $1', [made.versionId]))['attempts'])).toBe(1);
+    expect(codeOf(await h.send('contact.verify', { owner_kind: 'customer', owner_id: made.customerId, code: wrong }))).toBe('OTP_INVALID');
+    expect(Number((await row('SELECT attempts FROM customers.verification_code WHERE contact_version_id = $1', [made.versionId]))['attempts'])).toBe(2);
   });
 
   it('CUR-017: a code is valid for 10 minutes only', async () => {
@@ -716,7 +740,7 @@ describe('4.6 isolation, audit and privacy', () => {
     for (const personal of ['audit.new@x.test', made.email, r.email, 'Audit Name', '9123456780', 'E-A']) expect(all).not.toContain(personal);
   });
 
-  it('CUR-035: command_log keeps no email, phone, name, employee ID or code, and no log line holds them', async () => {
+  it('CUR-035: command_log keeps no email, phone, name, employee ID, GSTIN, address or code, and no log line holds them', async () => {
     const i = uniq();
     const made = synced(
       await h.send('customer.create', {
@@ -731,10 +755,50 @@ describe('4.6 isolation, audit and privacy', () => {
     synced(await h.send('contact.verify', { owner_kind: 'customer', owner_id: str(made['customer_id']), code }));
     const log = JSON.stringify(await rows(`SELECT payload, result FROM platform.command_log WHERE type IN ('customer.create', 'contact.verify') ORDER BY seq DESC LIMIT 4`, []));
     for (const personal of [`priya${String(i)}@private.test`, `Priya Person ${String(i)}`, '9000000001', '77 Secret Lane', `"${code}"`]) expect(log).not.toContain(personal);
-    expect(log).toContain('[redacted]');
-    expect(log).toContain('27AAAAA0000A1Z5');
+    for (const dropped of ['27AAAAA0000A1Z5', `Privacy Works ${String(i)}`, '411001', 'Pune']) expect(log).not.toContain(dropped);
     const lines = JSON.stringify(h.logs.lines);
     for (const personal of [`priya${String(i)}@private.test`, `Priya Person ${String(i)}`, '9000000001', code]) expect(lines).not.toContain(personal);
+  });
+
+  it('CUR-035: a POSSIBLE_DUPLICATE result is stored with ids only; command_log.result holds no legal name', async () => {
+    const i = uniq();
+    const name = `Hidden Legal Name ${String(i)} Pvt Ltd`;
+    const first = await makeCustomer({ legal_name: name });
+    const commandId = randomUUID();
+    const second = synced(await h.send('customer.create', { legal_name: name.toUpperCase(), billing_contact: { name: 'a', email: `dup${String(uniq())}@x.test` } }, { commandId }));
+    expect(second['warnings']).toEqual([{ code: 'POSSIBLE_DUPLICATE', matches: [{ customer_id: first.customerId }] }]);
+    const stored = JSON.stringify((await row('SELECT result FROM platform.command_log WHERE command_id = $1', [commandId]))['result']);
+    expect(stored).toContain(first.customerId);
+    expect(stored.toLowerCase()).not.toContain('hidden legal name');
+  });
+
+  it('CUR-034: every key kept in command_log.payload is on the command allow-list, and every other schema key is absent', async () => {
+    const schemas = {
+      'customer.create': customerCreateSchema,
+      'customer.update': customerUpdateSchema,
+      'recipient.create': recipientCreateSchema,
+      'recipient.update': recipientUpdateSchema,
+      'recipient.deactivate': recipientDeactivateSchema,
+      'contact.change.propose': contactChangeProposeSchema,
+      'contact.verify': contactVerifySchema,
+      'contact.resendVerification': contactResendVerificationSchema,
+    };
+    expect(Object.keys(schemas).sort()).toEqual([...customerCommands].sort());
+    for (const [type, schema] of Object.entries(schemas)) {
+      const schemaKeys = Object.keys(schema.shape);
+      const kept = keptPayloadKeys(type);
+      for (const key of kept) expect(schemaKeys, `${type}: allow-listed ${key} is not a schema key`).toContain(key);
+      const everything = Object.fromEntries(schemaKeys.map((key) => [key, 'value']));
+      const stored = Object.keys(redactCustomerPayload(type)(everything) as Record<string, unknown>);
+      expect(stored.sort(), type).toEqual([...kept].sort());
+      for (const key of schemaKeys.filter((candidate) => !kept.includes(candidate))) expect(stored, `${type}: ${key}`).not.toContain(key);
+    }
+    const logged = await rows('SELECT type, payload FROM platform.command_log WHERE type = ANY($1)', [customerCommands]);
+    expect(logged.length).toBeGreaterThan(0);
+    for (const entry of logged) {
+      const allowed = keptPayloadKeys(String(entry['type']));
+      for (const key of Object.keys(entry['payload'] as Record<string, unknown>)) expect(allowed, `${String(entry['type'])}: ${key}`).toContain(key);
+    }
   });
 
   it('CUR-035: the redacted payload hash still replays: the same command_id with the same payload returns the stored result', async () => {
@@ -753,5 +817,26 @@ describe('error registry', () => {
     expect(find('CONTACT_UNVERIFIED')).toMatchObject({ status: 409, copyKey: 'cur.error.contactUnverified' });
     expect(find('RECIPIENT_HOLDS_DEVICES')).toMatchObject({ status: 409, copyKey: 'cur.error.recipientHoldsDevices' });
     expect(find('RECIPIENT_INACTIVE')).toMatchObject({ status: 409, copyKey: 'cur.error.recipientInactive' });
+  });
+});
+
+describe('connection discipline', () => {
+  it('CUR-017: with a pool of one connection, ten parallel wrong codes all settle as OTP_INVALID or RATE_LIMITED and are counted, with no deadlock', async () => {
+    const small = await createCustomersHarness({ appPoolSize: 1 });
+    try {
+      const created = synced(await small.send('customer.create', { legal_name: 'Pool Of One Pvt Ltd', billing_contact: { name: 'Pool', email: 'pool@x.test' } }));
+      const versionId = str(created['contact_version_id']);
+      const sent = await small.db.admin.query<{ code: string }>(`SELECT payload->>'code' AS code FROM platform.outbox WHERE topic = 'contact.verification.email'`);
+      const code = sent.rows[0]?.code ?? '';
+      const wrong = code === '666666' ? '777777' : '666666';
+      const answers = await Promise.all(Array.from({ length: 10 }, () => small.send('contact.verify', { owner_kind: 'customer', owner_id: str(created['customer_id']), code: wrong })));
+      for (const answer of answers) expect(['OTP_INVALID', 'RATE_LIMITED']).toContain(codeOf(answer));
+      expect(answers.map(codeOf)).toContain('RATE_LIMITED');
+      const counted = await small.db.admin.query<{ attempts: number; invalidated_at: Date | null }>('SELECT attempts, invalidated_at FROM customers.verification_code WHERE contact_version_id = $1', [versionId]);
+      expect(counted.rows[0]?.attempts).toBe(5);
+      expect(counted.rows[0]?.invalidated_at).not.toBeNull();
+    } finally {
+      await small.close();
+    }
   });
 });

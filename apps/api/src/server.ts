@@ -19,7 +19,7 @@ const env = parseEnv(process.env);
 const authConfig = parseAuthConfig(process.env);
 const logger = createLogger({ level: env.LOG_LEVEL });
 
-const pool = new pg.Pool({ connectionString: env.DATABASE_URL });
+const pool = new pg.Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000 });
 const valkey = new Valkey(env.VALKEY_URL);
 pool.on('error', (error) => {
   logger.error({ error }, 'idle postgres client error');

@@ -1,16 +1,24 @@
-// CUR-035, CUR-016: the payload copy kept in command_log carries no personal value and never the verification code.
-const redactedKeys = new Set(['email', 'phone', 'name', 'legal_name', 'employee_id', 'lines', 'code']);
+// CUR-035, CUR-034, CUR-016: the payload copy kept in command_log is an allow-list. A key not named here for the command is dropped, so a new
+// personal field can never reach the log by being forgotten. Only ids, versions and enum values stay.
+const keptKeys: Readonly<Record<string, readonly string[]>> = {
+  'customer.create': [],
+  'customer.update': ['customer_id', 'expected_version', 'retire_address_ids'],
+  'recipient.create': ['customer_id', 'delivery_address_id'],
+  'recipient.update': ['recipient_id', 'expected_version', 'delivery_address_id', 'status'],
+  'recipient.deactivate': ['recipient_id', 'expected_version'],
+  'contact.change.propose': ['owner_kind', 'owner_id'],
+  'contact.verify': ['owner_kind', 'owner_id', 'channel'],
+  'contact.resendVerification': ['owner_kind', 'owner_id'],
+};
 
-export const redactedMark = '[redacted]';
-
-function redactValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(redactValue);
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, redactedKeys.has(key) && inner !== null && inner !== undefined ? redactedMark : redactValue(inner)]));
-  }
-  return value;
+export function keptPayloadKeys(commandType: string): readonly string[] {
+  return keptKeys[commandType] ?? [];
 }
 
-export function redactCustomerPayload(payload: unknown): unknown {
-  return redactValue(payload);
+export function redactCustomerPayload(commandType: string): (payload: unknown) => unknown {
+  const kept = new Set(keptPayloadKeys(commandType));
+  return (payload) => {
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return {};
+    return Object.fromEntries(Object.entries(payload).filter(([key]) => kept.has(key)));
+  };
 }

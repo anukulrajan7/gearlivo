@@ -16,7 +16,7 @@ export function createCustomerCommands(deps: CustomerDeps): AnyCommand[] {
     createRecipientUpdate(deps),
     createRecipientDeactivate(),
     createContactChangePropose(deps),
-    createContactVerify(deps),
+    createContactVerify(),
     createContactResendVerification(deps),
   ];
 }
