@@ -16,6 +16,7 @@ export function createEvidenceCompleteUpload(storage: StoragePort): AnyCommand {
     type: 'evidence.completeUpload',
     permission: 'evidence.capture',
     schemaVersion: 1,
+    deferredScopes: ['assigned'],
     schema: evidenceCompleteUploadSchema,
     rules: async (context) => {
       const { input, tx, actor, clock } = context;
@@ -26,6 +27,8 @@ export function createEvidenceCompleteUpload(storage: StoragePort): AnyCommand {
       );
       const row = found.rows[0];
       if (!row) return fail('NOT_FOUND');
+      const linked = await tx.query<{ assignee_id: string | null }>('SELECT assignee_id FROM actions.smart_action WHERE org_id = $1 AND id = $2', [actor.orgId, row.action_id]);
+      if (!context.requireScope('evidence.capture', { assigneeId: linked.rows[0]?.assignee_id ?? null })) return fail('FORBIDDEN');
       if (row.captured_by !== actor.userId) return fail('FORBIDDEN');
       if (row.status === 'upload_expired') return fail('UPLOAD_EXPIRED');
       if (row.status === 'superseded') return fail('INVALID_TRANSITION', 'superseded');

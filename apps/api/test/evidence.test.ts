@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { evidenceLimits } from '@gearlivo/contracts';
-import { createEvidenceHarness, fixedNow, newAsset, orgA, orgB } from './support/evidence-harness.ts';
+import { createEvidenceHarness, fixedNow, newAsset, newAssignedAction, orgA, orgB, userOps, userWarehouse } from './support/evidence-harness.ts';
 import type { EvidenceHarness, Outcome } from './support/evidence-harness.ts';
 import { startRustfs } from './support/rustfs.ts';
 import type { TestStore } from './support/rustfs.ts';
@@ -48,7 +48,7 @@ function uploadOf(result: Record<string, unknown>): Upload {
 }
 
 function payload(assetId: string, bytes: Buffer, overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
+  const body: Record<string, unknown> = {
     evidence_id: randomUUID(),
     kind: 'photo',
     step: 'catalog',
@@ -59,6 +59,7 @@ function payload(assetId: string, bytes: Buffer, overrides: Record<string, unkno
     captured_at: fixedNow.toISOString(),
     ...overrides,
   };
+  return Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
 }
 
 async function put(upload: Upload, body: Buffer, headerOverrides: Record<string, string> = {}): Promise<Response> {
@@ -113,6 +114,22 @@ describe('evidence.createUpload', () => {
     for (let i = 0; i < evidenceLimits.maxPhotosPerStep; i += 1) synced(await h.send('evidence.createUpload', payload(assetId, jpeg(100))));
     expect(codeOf(await h.send('evidence.createUpload', payload(assetId, jpeg(100))))).toBe('MEDIA_LIMIT_EXCEEDED');
     synced(await h.send('evidence.createUpload', payload(assetId, jpeg(100), { step: 'inspection' })));
+  });
+
+  it('EVD-004: an abandoned upload stops counting once its PUT URL has expired; a stored one always counts', async () => {
+    const assetId = await newAsset(h.db, orgA);
+    const ids: string[] = [];
+    for (let i = 0; i < evidenceLimits.maxPhotosPerStep; i += 1) {
+      const body = payload(assetId, jpeg(100));
+      synced(await h.send('evidence.createUpload', body));
+      ids.push(String(body['evidence_id']));
+    }
+    expect(codeOf(await h.send('evidence.createUpload', payload(assetId, jpeg(100))))).toBe('MEDIA_LIMIT_EXCEEDED');
+    await h.db.admin.query(`UPDATE evidence.evidence_item SET created_at = $2::timestamptz - interval '1 second' * ($3 + 1) WHERE id = $1`, [ids[0], fixedNow.toISOString(), evidenceLimits.putUrlSeconds]);
+    synced(await h.send('evidence.createUpload', payload(assetId, jpeg(100))));
+    expect(codeOf(await h.send('evidence.createUpload', payload(assetId, jpeg(100))))).toBe('MEDIA_LIMIT_EXCEEDED');
+    await markStored(String(ids[0]));
+    expect(codeOf(await h.send('evidence.createUpload', payload(assetId, jpeg(100))))).toBe('MEDIA_LIMIT_EXCEEDED');
   });
 
   it('EVD-004: twelve parallel createUpload commands for one step cannot exceed the cap', async () => {
@@ -188,6 +205,46 @@ describe('evidence.createUpload', () => {
     expect(audit.rowCount).toBe(1);
     const res = await h.app.request('/v1/commands/batch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ commands: [] }) });
     expect(res.status).toBe(401);
+  });
+});
+
+describe('evidence capture, assigned scope', () => {
+  it('EVD-013: a warehouse user can create and complete an upload on an action assigned to them', async () => {
+    const { actionId, assetId } = await newAssignedAction(h.db, orgA, userWarehouse);
+    const bytes = jpeg(1500);
+    const body = payload(assetId, bytes, { step: 'handover', action_id: actionId, asset_id: undefined });
+    const result = synced(await h.send('evidence.createUpload', body, { token: 'wh-a' }));
+    expect((await put(uploadOf(result), bytes)).status).toBe(200);
+    expect(synced(await h.send('evidence.completeUpload', { evidence_id: body['evidence_id'] }, { token: 'wh-a' }))).toEqual({ evidence_id: body['evidence_id'], status: 'uploading' });
+  });
+
+  it('STD-TEST-26: a warehouse user on another person\'s action is FORBIDDEN on create and complete, with a scope_denied audit row', async () => {
+    const { actionId } = await newAssignedAction(h.db, orgA, userOps);
+    const bytes = jpeg(600);
+    const commandId = randomUUID();
+    const denied = await h.send('evidence.createUpload', payload('', bytes, { step: 'handover', action_id: actionId, asset_id: undefined }), { token: 'wh-a', commandId });
+    expect(codeOf(denied)).toBe('FORBIDDEN');
+    const audit = await h.db.admin.query<{ reason: string; permission: string }>(`SELECT reason, permission FROM platform.audit_log WHERE command_id = $1 AND action = 'command.denied'`, [commandId]);
+    expect(audit.rows).toEqual([{ reason: 'scope_denied', permission: 'evidence.capture' }]);
+
+    const owned = payload('', bytes, { step: 'handover', action_id: actionId, asset_id: undefined });
+    synced(await h.send('evidence.createUpload', owned, { token: 'ops-a' }));
+    const completeId = randomUUID();
+    expect(codeOf(await h.send('evidence.completeUpload', { evidence_id: owned['evidence_id'] }, { token: 'wh-a', commandId: completeId }))).toBe('FORBIDDEN');
+    const completeAudit = await h.db.admin.query(`SELECT 1 FROM platform.audit_log WHERE command_id = $1 AND reason = 'scope_denied'`, [completeId]);
+    expect(completeAudit.rowCount).toBe(1);
+  });
+
+  it('EVD-013: an item linked only to an asset cannot satisfy the assigned scope, so a warehouse user is FORBIDDEN', async () => {
+    const assetId = await newAsset(h.db, orgA);
+    expect(codeOf(await h.send('evidence.createUpload', payload(assetId, jpeg(300)), { token: 'wh-a' }))).toBe('FORBIDDEN');
+  });
+
+  it('EVD-013: owner and operations are unaffected by the assignee, with or without an action link', async () => {
+    const { actionId } = await newAssignedAction(h.db, orgA, userWarehouse);
+    synced(await h.send('evidence.createUpload', payload('', jpeg(300), { step: 'handover', action_id: actionId, asset_id: undefined }), { token: 'owner-a' }));
+    synced(await h.send('evidence.createUpload', payload('', jpeg(300), { step: 'handover', action_id: actionId, asset_id: undefined }), { token: 'ops-a' }));
+    synced(await h.send('evidence.createUpload', payload(await newAsset(h.db, orgA), jpeg(300)), { token: 'ops-a' }));
   });
 });
 
@@ -268,6 +325,28 @@ describe('evidence download (presigned GET)', () => {
     await markStored(id);
     expect((await h.get(path(id))).status).toBe(401);
     expect((await h.get(path(id), 'wh-a')).status).toBe(403);
+  });
+});
+
+describe('evidence download, assigned scope', () => {
+  const path = (id: string) => `/v1/evidence/${id}/download`;
+
+  async function storedOn(link: { action?: string; asset?: string }): Promise<string> {
+    const body = payload(link.asset ?? '', jpeg(300), { step: 'handover', ...(link.action === undefined ? {} : { action_id: link.action, asset_id: undefined }) });
+    synced(await h.send('evidence.createUpload', body, { token: 'owner-a' }));
+    await markStored(String(body['evidence_id']));
+    return String(body['evidence_id']);
+  }
+
+  it('EVD-013: an assigned warehouse user gets 200 on an item linked to their action', async () => {
+    const { actionId } = await newAssignedAction(h.db, orgA, userWarehouse);
+    expect((await h.get(path(await storedOn({ action: actionId })), 'wh-a')).status).toBe(200);
+  });
+
+  it('STD-TEST-26: a warehouse user gets 403 on an item linked to someone else\'s action, and on one with only an asset link', async () => {
+    const { actionId } = await newAssignedAction(h.db, orgA, userOps);
+    expect((await h.get(path(await storedOn({ action: actionId })), 'wh-a')).status).toBe(403);
+    expect((await h.get(path(await storedOn({ asset: await newAsset(h.db, orgA) })), 'wh-a')).status).toBe(403);
   });
 });
 

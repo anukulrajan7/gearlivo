@@ -105,8 +105,10 @@ export async function sweepExpiredUploads(deps: EvidenceDeps, limit = 100): Prom
       await client.query('BEGIN');
       await client.query(`SELECT set_config('app.org_id', $1, true)`, [ref.ref_org_id]);
       const { rows } = await client.query<{ storage_key: string }>(
-        `SELECT storage_key FROM evidence.evidence_item WHERE org_id = $1 AND id = $2 AND status = 'uploading' AND upload_expires_at < clock_timestamp() FOR UPDATE SKIP LOCKED`,
-        [ref.ref_org_id, ref.ref_id],
+        `SELECT storage_key FROM evidence.evidence_item WHERE org_id = $1 AND id = $2 AND status = 'uploading' AND upload_expires_at < clock_timestamp()
+            AND NOT EXISTS (SELECT 1 FROM platform.outbox o WHERE o.org_id = $1 AND o.topic = $3 AND o.payload->>'evidenceId' = $2::text AND o.published_at IS NULL)
+          FOR UPDATE SKIP LOCKED`,
+        [ref.ref_org_id, ref.ref_id, uploadCompletedTopic],
       );
       const row = rows[0];
       if (row) {

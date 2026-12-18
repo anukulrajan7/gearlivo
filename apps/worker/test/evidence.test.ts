@@ -150,4 +150,20 @@ describe('evidence expiry sweep', () => {
     expect((await row(done.id)).status).toBe('integrity_failed');
     expect(await sweepExpiredUploads(deps())).toBe(0);
   });
+
+  it('EVD-011: an expired upload with a pending evidence.upload_completed outbox row is left for the verify job', async () => {
+    const bytes = jpeg(200);
+    const held = await item(orgA, bytes, bytes, { expiresAt: '2020-01-01T00:00:00Z' });
+    const sent = await item(orgA, bytes, bytes, { expiresAt: '2020-01-01T00:00:00Z' });
+    for (const [it1, published] of [[held, false], [sent, true]] as const) {
+      await db.admin.query(
+        `INSERT INTO platform.outbox (org_id, command_id, actor_id, topic, payload, idempotency_key, published_at) VALUES ($1, gen_random_uuid(), $2, 'evidence.upload_completed', $3::jsonb, $4, $5)`,
+        [orgA, actor, JSON.stringify({ evidenceId: it1.id }), `sweep:${it1.id}`, published ? new Date() : null],
+      );
+    }
+    expect(await sweepExpiredUploads(deps())).toBe(1);
+    expect((await row(held.id)).status).toBe('uploading');
+    expect(await store.exists(held.key)).toBe(true);
+    expect((await row(sent.id)).status).toBe('upload_expired');
+  });
 });

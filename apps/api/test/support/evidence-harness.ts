@@ -126,3 +126,15 @@ export async function newAsset(db: TestDatabase, org: string): Promise<string> {
   );
   return unit.rows[0]?.id ?? '';
 }
+
+// An INSPECT action on a fresh unit, moved to 'assigned' the way the actions tests do it. Inserted outside RLS.
+export async function newAssignedAction(db: TestDatabase, org: string, assigneeId: string): Promise<{ actionId: string; assetId: string }> {
+  const assetId = await newAsset(db, org);
+  const created = await db.admin.query<{ id: string }>(
+    `INSERT INTO actions.smart_action (org_id, type, state, origin, asset_id, reason_code, proposed_by) VALUES ($1, 'INSPECT', 'approved', 'operator', $2, 'periodic', $3) RETURNING id`,
+    [org, assetId, userA],
+  );
+  const actionId = created.rows[0]?.id ?? '';
+  await db.admin.query(`UPDATE actions.smart_action SET state = 'assigned', assignee_id = $2, due_at = '2026-12-12T10:00:00Z' WHERE id = $1`, [actionId, assigneeId]);
+  return { actionId, assetId };
+}

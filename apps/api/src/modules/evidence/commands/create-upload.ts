@@ -32,19 +32,24 @@ export function createEvidenceCreateUpload(storage: StoragePort): AnyCommand {
     type: 'evidence.createUpload',
     permission: 'evidence.capture',
     schemaVersion: 1,
+    deferredScopes: ['assigned'],
     schema: evidenceCreateUploadSchema,
     rules: async (context) => {
       const { input, tx, actor, clock } = context;
       if (input.size_bytes > evidenceLimits.maxPhotoBytes) return fail('MEDIA_LIMIT_EXCEEDED', `A photo is at most ${String(evidenceLimits.maxPhotoBytes)} bytes`);
+      const linked = await tx.query<{ assignee_id: string | null }>('SELECT assignee_id FROM actions.smart_action WHERE org_id = $1 AND id = $2', [actor.orgId, input.action_id ?? null]);
+      if (input.action_id !== undefined && linked.rowCount === 0) return fail('NOT_FOUND', 'The linked record does not exist');
+      if (!context.requireScope('evidence.capture', { assigneeId: linked.rows[0]?.assignee_id ?? null })) return fail('FORBIDDEN');
       if (!(await linkedRecordsExist(context, input))) return fail('NOT_FOUND', 'The linked record does not exist');
 
       const scope = [actor.orgId, input.step, input.rental_id, input.rental_line_id, input.action_id, input.asset_id].map((part) => part ?? '-').join('|');
       await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`evidence-step:${scope}`]);
       const counted = await tx.query<{ n: string }>(
         `SELECT count(*) AS n FROM evidence.evidence_item
-          WHERE org_id = $1 AND step = $2 AND status IN ('uploading', 'stored')
+          WHERE org_id = $1 AND step = $2
+            AND (status = 'stored' OR (status = 'uploading' AND created_at + make_interval(secs => $7) > $8))
             AND rental_id IS NOT DISTINCT FROM $3 AND rental_line_id IS NOT DISTINCT FROM $4 AND action_id IS NOT DISTINCT FROM $5 AND asset_id IS NOT DISTINCT FROM $6`,
-        [actor.orgId, input.step, input.rental_id ?? null, input.rental_line_id ?? null, input.action_id ?? null, input.asset_id ?? null],
+        [actor.orgId, input.step, input.rental_id ?? null, input.rental_line_id ?? null, input.action_id ?? null, input.asset_id ?? null, evidenceLimits.putUrlSeconds, clock.now()],
       );
       if (Number(counted.rows[0]?.n ?? 0) >= evidenceLimits.maxPhotosPerStep) return fail('MEDIA_LIMIT_EXCEEDED', `At most ${String(evidenceLimits.maxPhotosPerStep)} photos per step`);
 

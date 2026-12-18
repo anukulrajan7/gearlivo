@@ -35,11 +35,14 @@ interface Row {
 }
 
 // EVD-013, EVD-016: the row is read under the caller's own organization (RLS), so another org's id looks like a missing one.
+// A role with no evidence.view at all is refused before the row lookup, so it sees 403 and never learns whether an id exists. The 403 is not audited, by design: a read is not a command.
 // Only 'stored' items are served; anything else answers 404 so a half-uploaded or failed object is never reachable.
 export function registerEvidenceReadRoute(app: OpenAPIHono<AppEnv>, deps: EvidenceRouteDeps): void {
   app.openapi(route, async (c) => {
     const { evidence_id: evidenceId } = c.req.valid('param');
     const actor = c.get('actor');
+
+    if (!deps.can(actor.role, 'evidence.view', { satisfied: ['assigned'] })) throw new HTTPException(403);
 
     const row = await withOrgTx(deps.pool, { orgId: actor.orgId, userId: actor.userId }, async (tx) => {
       const { rows } = await tx.query<Row>(
