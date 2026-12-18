@@ -58,6 +58,8 @@ test('GP-S10, LNK-S02, LNK-S04, SHL-035, SHL-038: a recipient opens the emailed 
   await page.getByRole('button', { name: 'English' }).click();
 
   await page.getByRole('textbox', { name: 'Your full name' }).fill('Priya Sharma');
+  await expect(page.getByRole('button', { name: 'I received this' })).toBeDisabled();
+  await page.getByRole('checkbox', { name: 'I accept the terms (version platform-terms-test)' }).check();
   await page.getByRole('button', { name: 'I received this' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Thank you. Your receipt is recorded.' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Done' })).toBeVisible();
