@@ -37,6 +37,20 @@ export function depositBalance(entries: readonly DepositEntry[]): DepositBalance
   return { heldPaise: held, releasedPaise: released, adjustedPaise: adjusted, remainingPaise: held - released - adjusted };
 }
 
+export type DepositReversalRefusal = 'hold_already_spent';
+
+/**
+ * GP-033, RF-028: reversing a hold removes it from `held`, so it is refused when releases and adjustments already took more than what would stay held.
+ * `depositBalance` itself never clamps: a negative remainder is returned as it is, and this check is what stops one from being created. Reversing a
+ * release or an adjustment only raises the remainder, so it is always allowed here.
+ */
+export function checkDepositReversal(entries: readonly DepositEntry[], targetId: string): DepositReversalRefusal | undefined {
+  const target = entries.find((entry) => entry.id === targetId);
+  if (target?.type !== 'deposit_held') return undefined;
+  const after = depositBalance([...entries, { id: `${targetId}:reversal-probe`, type: 'reversal', amountPaise: target.amountPaise, reversesEntryId: targetId }]);
+  return after.remainingPaise < 0n ? 'hold_already_spent' : undefined;
+}
+
 export type DepositRefusal = 'amount_not_positive' | 'amount_too_large' | 'exceeds_available';
 
 /** GP-030, GP-031, GP-032: a release, adjustment or approval can never take more than what is still held and not already promised to a pending adjustment. */

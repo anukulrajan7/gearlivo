@@ -46,6 +46,8 @@ platform.outbox: deposit.recorded / released / adjustment_proposed / adjusted / 
 
 - API: five commands through the batch route, all `online-only`, gate class money. One staff read, `GET /v1/deposits/pending-adjustments` (`x-route-kind: 'staff-read'`, READ ONLY transaction).
 - Permissions: `deposit.record`, `deposit.release`, `deposit.adjust.propose` (owner, operations); `deposit.adjust.approve` (owner, not the proposer, or the solo exception); `deposit.adjust.reject` (owner; operations only for their own proposal, a deferred scope checked by the handler).
+- Cancelled rental: a held deposit does not block `rental.cancel`. After the cancel, `deposit.release` is allowed for any line of that rental (line `returned` or rental `cancelled`), so the money goes back through the same command; an active, unreturned line stays refused.
+- Reversals: `reverseEntry` takes the deposit lock of the rental first and the `ledger_reversal:` lock second (this order everywhere), so a reversal and a release queue. Reversing a hold is refused (`VALIDATION_FAILED`, "hold already released or adjusted") when the balance would go negative. `depositBalance` never clamps; `checkDepositReversal` is the guard that returns a typed refusal before the reversal is posted.
 - Rejection and withdrawal are one command. The proposer who rejects is "withdrawing" (`withdrawn: true` in the result, reason code `withdrawn` is typical).
 
 ### The numbers
@@ -70,9 +72,10 @@ Choices where the spec was not exact (founder review):
 - `deposit.release` without an amount releases the whole remaining balance; a partial amount is allowed (GP-030 says "at most"). A repeat after the line is paid out is `DEPOSIT_ALREADY_RELEASED` (new code, spec section 5.2 row added). A partial repeat of the same amount is indistinguishable from a real second partial release, so it is allowed while balance remains.
 - The cap on `deposit.record` is the line's `expected_deposit_paise` (set at reserve). A line with no expectation takes no deposit; set one with `deposit_total_paise` at reserve.
 - Deposit adjustment is always on (WSP-023), so every proposal needs approval. The approval point's `thresholdPaise` is not used for deposits.
-- Typed reasons: a proposal carries free text `reason` (3 to 200 characters) plus a discrepancy or finding id; a rejection carries `reason_code` of `wrong_amount`, `not_justified`, `duplicate` or `withdrawn`.
+- Typed reasons: a proposal carries free text `reason` (3 to 200 characters) plus a discrepancy or finding id; a rejection carries `reason_code` of `wrong_amount`, `not_justified`, `duplicate` or `withdrawn`. The list is agent-proposed and now also a database CHECK in 0640; the founder confirms it in GP-OQ-30.
 - One item (discrepancy or finding) can have one live deduction (pending or approved); a rejected one frees it (RF-025 spirit).
 - `rental.discrepancy` is built in parallel (S2-T8). `discrepancyExists` in `shared.ts` uses `to_regclass`: no table means `discrepancy_ref_unverified: true` on the proposal; with the table, an unknown id is `VALIDATION_FAILED`. Findings are always unverified for now. The "no open discrepancy" condition of GP-030 also waits for S2-T8.
+- Follow-up: S2-T8 makes `discrepancy_id` a real foreign key and adds the GP-030 open-discrepancy block on release.
 - Not built here: RF-032 duplicate payment reference check on deposit entries (waits for the shared payment-reference helper of `payment.record`).
 - The read returns, for a viewer who may approve, the pending items they did not propose, plus their own when they are the only possible approver. Operations gets an empty list (200), warehouse and technician 403.
 
@@ -83,7 +86,8 @@ Choices where the spec was not exact (founder review):
 | `DEPOSIT_ALREADY_RELEASED` | The line's balance is zero after a release (a repeat refund, PRD 5.2 #10) | `finance.ledger_entry` for the line | `request_id`, `org_id`, `command_id` |
 | `VALIDATION_FAILED` "only N paise can be released" | A pending deduction holds back part of the balance | `finance.deposit_adjustment` without a decision | same |
 | `VALIDATION_FAILED` "more than its expected deposit" | Collecting twice, or a line with no expected deposit | `rental.rental_line.expected_deposit_paise` | same |
-| `INVALID_TRANSITION` on release | The line is not `returned` | `rental.rental_line.status` | same |
+| `INVALID_TRANSITION` on release | The line is not `returned` and its rental is not `cancelled` | `rental.rental_line.status`, `rental.rental.status` | same |
+| `VALIDATION_FAILED` "hold already released or adjusted" on a reversal | Reversing a `deposit_held` entry whose money was already released or adjusted would make the balance negative | `reverseEntry` in `finance/ledger.ts`, ledger entries of the line | same |
 | `STALE_STATE` "already decided" | Approve and reject raced, or a double tap | `finance.deposit_adjustment_decision` | same |
 | `FORBIDDEN ... solo_eligible: true` | Owner approving their own proposal without `soloApproval` | request payload | same |
 | `FORBIDDEN` on reject (audit `scope_denied`) | Operations rejecting a proposal of someone else | `deposit_adjustment.proposed_by` | same |

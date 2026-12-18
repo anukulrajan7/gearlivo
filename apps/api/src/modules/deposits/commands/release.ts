@@ -4,7 +4,7 @@ import { defineCommand } from '../../../pipeline/define-command.ts';
 import { postLedgerEntry } from '../../finance/index.ts';
 import { depositSource, fail, lineBalance, loadLine, lockRentalDeposits, pendingAdjustedPaise, postingContext, publish } from '../shared.ts';
 
-// GP-030, GP-032, PRD section 5.2 #10: the refund. Serialised per rental by the advisory lock, so two parallel releases queue and the second sees what the first
+// GP-030, GP-032, GP-033, PRD section 5.2 #10: the refund, for a returned line or for a cancelled rental (a held deposit does not block a cancel, so it is refunded here). Serialised per rental by the advisory lock, so two parallel releases queue and the second sees what the first
 // left. The balance is derived from the ledger, so a repeat with a new command_id after the line is paid out finds nothing left and posts nothing.
 export const depositRelease = defineCommand({
   type: 'deposit.release',
@@ -17,8 +17,10 @@ export const depositRelease = defineCommand({
     if (!found) return fail('NOT_FOUND', 'line');
     const rental = await lockRentalDeposits(tx, actor.orgId, found.rental_id);
     if (!rental) return fail('NOT_FOUND', 'rental');
+    // The first load only finds the rental to lock; the line is read again under the lock so a status change that committed while this command queued is seen.
     const line = await loadLine(tx, actor.orgId, input.rental_line_id);
-    if (line?.status !== 'returned') return fail('INVALID_TRANSITION', 'A deposit is released only after its line is returned');
+    if (!line) return fail('NOT_FOUND', 'line');
+    if (line.status !== 'returned' && rental.status !== 'cancelled') return fail('INVALID_TRANSITION', 'A deposit is released only after its line is returned or its rental is cancelled');
 
     const balance = await lineBalance(tx, actor.orgId, line.id);
     const pending = await pendingAdjustedPaise(tx, actor.orgId, line.id);

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { MAX_LEDGER_AMOUNT_PAISE, checkDepositCollect, checkDepositTake, depositBalance } from '../src/index.ts';
+import { MAX_LEDGER_AMOUNT_PAISE, checkDepositCollect, checkDepositReversal, checkDepositTake, depositBalance } from '../src/index.ts';
 import type { DepositEntry } from '../src/index.ts';
 
 const held = (id: string, amountPaise: bigint): DepositEntry => ({ id, type: 'deposit_held', amountPaise });
@@ -19,6 +19,21 @@ describe('GP-029..033: deposit balance in integer paise', () => {
     ];
     expect(depositBalance(entries).remainingPaise).toBe(500n);
     expect(depositBalance([...entries, { id: 'y', type: 'reversal', amountPaise: 500n, reversesEntryId: 'h' }]).remainingPaise).toBe(0n);
+  });
+
+  it('GP-033: a reversed adjustment gives its amount back', () => {
+    const entries: DepositEntry[] = [held('h', 500n), { id: 'a', type: 'deposit_adjusted', amountPaise: 200n }, { id: 'x', type: 'reversal', amountPaise: 200n, reversesEntryId: 'a' }];
+    expect(depositBalance(entries)).toEqual({ heldPaise: 500n, releasedPaise: 0n, adjustedPaise: 0n, remainingPaise: 500n });
+  });
+
+  it('RF-028: a hold cannot be reversed once releases or adjustments took more than what would stay held; releases and adjustments always can', () => {
+    const spent: DepositEntry[] = [held('h', 500n), { id: 'r', type: 'deposit_released', amountPaise: 500n }];
+    expect(checkDepositReversal(spent, 'h')).toBe('hold_already_spent');
+    expect(checkDepositReversal(spent, 'r')).toBeUndefined();
+    expect(checkDepositReversal([held('h', 500n), { id: 'a', type: 'deposit_adjusted', amountPaise: 1n }], 'h')).toBe('hold_already_spent');
+    expect(checkDepositReversal([held('h', 500n)], 'h')).toBeUndefined();
+    expect(checkDepositReversal([held('h', 500n), held('h2', 500n), { id: 'r', type: 'deposit_released', amountPaise: 500n }], 'h')).toBeUndefined();
+    expect(checkDepositReversal(spent, 'missing')).toBeUndefined();
   });
 
   it('GP-032: a take of exactly the available amount is allowed and one paise more is not', () => {
@@ -49,6 +64,13 @@ describe('GP-029..033: deposit balance in integer paise', () => {
           const now = depositBalance(entries);
           if (checkDepositTake(amount, now.remainingPaise, 0n) === undefined) entries.push({ id: `t${String(index)}`, type: index % 2 === 0 ? 'deposit_released' : 'deposit_adjusted', amountPaise: amount });
         });
+        const live = entries.filter((entry) => entry.type !== 'reversal');
+        for (const [index, entry] of live.entries()) {
+          if (index % 3 === 0 && checkDepositReversal(entries, entry.id) === undefined && !entries.some((other) => other.reversesEntryId === entry.id)) {
+            entries.push({ id: `rev${entry.id}`, type: 'reversal', amountPaise: entry.amountPaise, reversesEntryId: entry.id });
+          }
+          expect(depositBalance(entries).remainingPaise).toBeGreaterThanOrEqual(0n);
+        }
         const end = depositBalance(entries);
         expect(end.remainingPaise).toBeGreaterThanOrEqual(0n);
         expect(end.remainingPaise).toBeLessThanOrEqual(total);

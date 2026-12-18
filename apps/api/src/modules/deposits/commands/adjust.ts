@@ -100,7 +100,8 @@ export const depositAdjustApprove = defineCommand({
 
     const amount = BigInt(adjustment.amount_paise);
     const balance = await lineBalance(tx, actor.orgId, adjustment.rental_line_id);
-    if (checkDepositTake(amount, balance.remainingPaise, 0n) !== undefined) return fail('VALIDATION_FAILED', 'The deposit held on this line no longer covers this deduction');
+    const otherPending = (await pendingAdjustedPaise(tx, actor.orgId, adjustment.rental_line_id)) - amount;
+    if (checkDepositTake(amount, balance.remainingPaise, otherPending) !== undefined) return fail('VALIDATION_FAILED', 'The deposit held on this line no longer covers this deduction');
 
     const posted = await postLedgerEntry(
       tx,

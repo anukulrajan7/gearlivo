@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reverseLedgerEntry } from '../src/modules/finance/index.ts';
 import { withOrgTx } from '../src/pipeline/db.ts';
 import type { RateLimiter } from '../src/pipeline/rate-limit.ts';
 import { codeOf, createRentalsHarness, orgA, orgB, roleTokens, str, synced, userA, userOps, userOwner2, userTech, userWarehouse } from './support/rentals-harness.ts';
@@ -147,6 +148,23 @@ describe('GP-030, GP-032: deposit.release and the repeated refund', () => {
     synced(await collect(w));
     expect(codeOf(await h.send('deposit.release', { rental_line_id: w.lines[0], method: 'upi' }))).toBe('INVALID_TRANSITION');
     expect(await entries(w.lines[0] ?? '', 'deposit_released')).toHaveLength(0);
+  });
+
+  it('GP-033, GP-029: a deposit held on a reserved rental is refunded after the rental is cancelled; an active unreturned line is still refused', async () => {
+    const w = await reserved();
+    synced(await collect(w));
+    const line = w.lines[0] ?? '';
+    synced(await h.send('rental.cancel', { rental_id: w.rental }));
+    const out = synced(await h.send('deposit.release', { rental_line_id: line, method: 'upi', reference: 'CANCEL-REFUND' }));
+    expect(out).toMatchObject({ released_paise: EXPECTED, remaining_paise: 0 });
+    expect(await entries(line, 'deposit_released')).toHaveLength(1);
+    expect(codeOf(await h.send('deposit.release', { rental_line_id: line, method: 'upi' }))).toBe('DEPOSIT_ALREADY_RELEASED');
+
+    const active = await reserved();
+    synced(await collect(active));
+    await h.sql(`UPDATE rental.rental SET status = 'active' WHERE id = $1`, [active.rental]);
+    await h.sql(`UPDATE rental.rental_line SET status = 'out' WHERE id = $1`, [active.lines[0]]);
+    expect(codeOf(await h.send('deposit.release', { rental_line_id: active.lines[0], method: 'upi' }))).toBe('INVALID_TRANSITION');
   });
 
   it('GP-030: without an amount the whole remaining balance is released, net of approved adjustments', async () => {
@@ -491,5 +509,40 @@ describe('STD-TEST-26 / GP-033: roles, 429, isolation and append-only', () => {
       [orgA, EXPECTED, rentalRow?.['customer_id'], w.rental, line, released?.['id'], userA],
     );
     expect(synced(await h.send('deposit.release', { rental_line_id: line, method: 'upi' }))).toMatchObject({ released_paise: EXPECTED });
+  });
+  it('RF-028, GP-033: reversing a hold after the full release is refused and the balance stays', async () => {
+    const w = await reserved();
+    synced(await collect(w));
+    const line = w.lines[0] ?? '';
+    await markReturned(line);
+    synced(await h.send('deposit.release', { rental_line_id: line, method: 'upi' }));
+    const [hold] = await entries(line, 'deposit_held');
+    const result = await withOrgTx(h.db.app, { orgId: orgA, userId: userA }, (tx) => reverseLedgerEntry(tx, { orgId: orgA, actor: { type: 'user', id: userA }, commandId: randomUUID(), now: new Date() }, str(hold?.['id']), 'wrong_amount'));
+    expect(result).toMatchObject({ ok: false, error: { code: 'VALIDATION_FAILED', detail: 'hold already released or adjusted' } });
+    expect(await h.sql(`SELECT 1 FROM finance.ledger_entry WHERE reverses_entry_id = $1`, [hold?.['id']])).toHaveLength(0);
+  });
+
+  it('RF-028, GP-032: a reversal of the hold racing a release is serialised: one wins and the balance is never negative', async () => {
+    for (let round = 0; round < 4; round += 1) {
+      const w = await reserved();
+      synced(await collect(w));
+      const line = w.lines[0] ?? '';
+      await markReturned(line);
+      const [hold] = await entries(line, 'deposit_held');
+      const [reversal, release] = await Promise.all([
+        withOrgTx(h.db.app, { orgId: orgA, userId: userA }, (tx) => reverseLedgerEntry(tx, { orgId: orgA, actor: { type: 'user', id: userA }, commandId: randomUUID(), now: new Date() }, str(hold?.['id']), 'wrong_amount')),
+        h.send('deposit.release', { rental_line_id: line, method: 'upi' }),
+      ]);
+      const reversed = await h.sql(`SELECT 1 FROM finance.ledger_entry WHERE reverses_entry_id = $1`, [hold?.['id']]);
+      const released = await entries(line, 'deposit_released');
+      if (reversal.ok) {
+        expect(reversed).toHaveLength(1);
+        expect(released).toHaveLength(0);
+        expect(codeOf(release)).toBe('VALIDATION_FAILED');
+      } else {
+        expect(reversed).toHaveLength(0);
+        expect(released).toHaveLength(1);
+      }
+    }
   });
 });

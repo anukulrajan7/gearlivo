@@ -87,8 +87,8 @@ export type {
   RupeesError,
 } from './pricing.ts';
 // --- deposits (S2-T9) ---
-export { checkDepositCollect, checkDepositTake, depositBalance } from './deposit.ts';
-export type { DepositBalance, DepositEntry, DepositRefusal } from './deposit.ts';
+export { checkDepositCollect, checkDepositReversal, checkDepositTake, depositBalance } from './deposit.ts';
+export type { DepositBalance, DepositEntry, DepositRefusal, DepositReversalRefusal } from './deposit.ts';
 export { CHARGE_KINDS, LEDGER_ENTRY_TYPES, MAX_LEDGER_AMOUNT_PAISE, PAYMENT_METHODS, ledgerNet, planReversal, rentDueOn, validateLedgerEntry } from './ledger.ts';
 export type {
   ChargeKind,

@@ -1,5 +1,5 @@
-import { MAX_LEDGER_AMOUNT_PAISE, err, ok, planReversal, rentDueOn, validateLedgerEntry } from '@gearlivo/domain';
-import type { LedgerActor, NewLedgerEntry, PostedEntry, RentLine, Result } from '@gearlivo/domain';
+import { MAX_LEDGER_AMOUNT_PAISE, checkDepositReversal, err, ok, planReversal, rentDueOn, validateLedgerEntry } from '@gearlivo/domain';
+import type { DepositEntry, LedgerActor, NewLedgerEntry, PostedEntry, RentLine, Result } from '@gearlivo/domain';
 import type { Tx } from '../../pipeline/db.ts';
 import type { DomainError } from '../../pipeline/define-command.ts';
 import { fail } from './shared.ts';
@@ -67,6 +67,8 @@ export async function postLedgerEntry(tx: Tx, context: PostingContext, entry: Ne
   return existing ? ok({ id: existing.id, replayed: true }) : fail('INTERNAL');
 }
 
+const depositTypes: ReadonlySet<string> = new Set(['deposit_held', 'deposit_adjusted', 'deposit_released']);
+
 interface EntryRow {
   id: string;
   type: PostedEntry['type'];
@@ -83,6 +85,12 @@ export function reverseLedgerEntry(tx: Tx, context: PostingContext, entryId: str
 }
 
 async function reverseEntry(tx: Tx, context: PostingContext, entryId: string, reasonCode: string, viaCharge: boolean): Promise<Result<PostedRef, DomainError>> {
+  // Lock order everywhere is deposit lock first, then the reversal lock. A ledger row never changes, so type and rental can be read before any lock is held.
+  const head = await tx.query<{ type: PostedEntry['type']; rental_id: string | null }>('SELECT type, rental_id FROM finance.ledger_entry WHERE org_id = $1 AND id = $2', [context.orgId, entryId]);
+  const target = head.rows[0];
+  if (target && depositTypes.has(target.type) && target.rental_id !== null) {
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`deposit:${context.orgId}:${target.rental_id}`]);
+  }
   // The ledger grants no UPDATE, so FOR UPDATE is unavailable: concurrent reversals of one entry queue on an advisory lock instead.
   await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`ledger_reversal:${context.orgId}:${entryId}`]);
   const found = await tx.query<EntryRow>(
@@ -105,6 +113,15 @@ async function reverseEntry(tx: Tx, context: PostingContext, entryId: string, re
   const plan = planReversal(original, prior.rows[0]?.id, reasonCode, context.actor, context.commandId);
   if (!plan.ok) {
     return plan.error.code === 'already_reversed' ? fail('ALREADY_REVERSED', `Already reversed by ${plan.error.reversedBy}.`) : fail('VALIDATION_FAILED', 'A reversal cannot be reversed.');
+  }
+  if (row.type === 'deposit_held' && row.rental_line_id !== null) {
+    const line = await tx.query<{ id: string; type: DepositEntry['type']; amount_paise: string; reverses_entry_id: string | null }>(
+      `SELECT id, type, amount_paise::text, reverses_entry_id FROM finance.ledger_entry
+        WHERE org_id = $1 AND rental_line_id = $2 AND type IN ('deposit_held', 'deposit_released', 'deposit_adjusted', 'reversal') ORDER BY seq`,
+      [context.orgId, row.rental_line_id],
+    );
+    const lineEntries: DepositEntry[] = line.rows.map((entry) => ({ id: entry.id, type: entry.type, amountPaise: BigInt(entry.amount_paise), reversesEntryId: entry.reverses_entry_id ?? undefined }));
+    if (checkDepositReversal(lineEntries, entryId) !== undefined) return fail('VALIDATION_FAILED', 'hold already released or adjusted');
   }
   return postLedgerEntry(tx, context, plan.value, { source: 'manual' });
 }
