@@ -473,3 +473,11 @@ Decisions recorded by the founder in Wave 7 (D-1…D-13) are in [WAVE-7-DECISION
 | [workspace-and-team](workspace-and-team/spec.md) | WSP-OQ-12 | Error name for blocked commands: `ORG_LIFECYCLE_BLOCKED` here, `ORG_READ_ONLY` in cto-review §6 | `ORG_LIFECYCLE_BLOCKED`, because there is no read-only state (D-3). SUB may rename. |
 | [workspace-and-team](workspace-and-team/spec.md) | WSP-OQ-13 | Do pending invites count toward the `users` limit? | Yes (WSP-046), so accepting never fails on the limit. |
 | [workspace-and-team](workspace-and-team/spec.md) | WSP-OQ-14 | Fleet size bands (WSP-057) | `up_to_50`, `51_150`, `151_250`, `251_500`, `over_500`, aligned with the Starter cap test of 250 (D-9). |
+
+## Proposed defaults 2026-12-18 (not generated)
+
+Added by hand from the [wave 2 approval packet](../plans/2026-12-18-wave-2-approval-packet.md) §3 item 1, because DS-OQ-19 has no row in its spec's §8. The row above is unchanged; the founder decides. A regeneration of this file must keep this section until DS-OQ-19 is decided. The 2026-12-18 defaults for the wave 2 specs are in each spec's §8.1.
+
+| Spec | ID | Proposed default | Reason |
+|---|---|---|---|
+| [design-system](design-system/spec.md) | DS-OQ-19 | Proposed default 2026-12-18: (a) keep the two entries in `apps/workbench/gates/axe-allowlist.json` with the stale check, so the gate fails once upstream fixes Radix (#4250, #4212) | Focus is trapped in the open popup, so no user can reach the trigger; `modal={false}` would give up the focus trap and outside-click blocking |

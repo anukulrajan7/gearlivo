@@ -747,6 +747,21 @@ Rules from the template apply. Observation text is user content and is never use
 | SA-OQ-09 | Max length of the note | 500 characters | |
 | SA-OQ-10 | Should a technician be allowed to propose an INSPECT or REPAIR from a fault they find? | No in P0; they report through the owning flow and operations proposes. | |
 
+### 8.1 Proposed defaults 2026-12-18 (wave 2 approval packet)
+
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.3. Additive: the questions and their Decision cells above are unchanged, and the founder decides. "Keep" repeats the default above; "Changed" proposes a different one.
+
+| OQ | Proposed default | Reason |
+|---|---|---|
+| SA-OQ-02 | Proposed default 2026-12-18: Keep: in-house REPAIR needs no `verified`; vendor REPAIR always does | A passing inspection is already required before the unit is available (GP-027) |
+| SA-OQ-04 | Proposed default 2026-12-18: Keep: no amount limit for operations in v1 | WSP-023 has on/off and one threshold only; more is a policy engine |
+| SA-OQ-05 | Proposed default 2026-12-18: Keep: no automatic close; staff block with `awaiting_customer`; owner cancels only with no committed effect | An auto-close would hide a custody fact and turn due time into an SLA |
+| SA-OQ-06 | Proposed default 2026-12-18: Keep: reject the retire while a committed effect exists; otherwise cancel with `asset_retired` | Never loses a committed custody or money effect |
+| SA-OQ-07 | Proposed default 2026-12-18: Keep: a failed offline `action.start` creates no discrepancy | Start records no physical fact |
+| SA-OQ-08 | Proposed default 2026-12-18: Keep: mobile shows only "My jobs"; the team view is on web | The field app is a job runner (H-33 #7) |
+| SA-OQ-09 | Proposed default 2026-12-18: Keep: 500 characters | The guardrail cap that keeps notes from becoming comments (SA-043) |
+| SA-OQ-10 | Proposed default 2026-12-18: Keep: technicians report through the owning flow; operations proposes | Keeps proposals typed and with the role that owns them |
+
 ## 9. Traceability
 
 All 73 requirements (SA-001…073) are proven by at least one test (SAT-001…085); integration 2026-12-01: SA-072 by SAT-083, the amended SA-049 by SAT-084, SA-073 and the amended SA-057 by SAT-063 and SAT-085; design changes 2026-10-30: SA-066 by SAT-077; SA-067 by SAT-078; SA-068 by SAT-079 (and the amended SA-048 by SAT-079); SA-069 by SAT-080; SA-070 by SAT-081; SA-071 by SAT-082; the amended SA-047 and SA-065 by SAT-073, SAT-074, SAT-075 and SAT-080; the amended SA-047 and the new SA-065 are proven by SAT-073, SAT-074 and SAT-075; the Wave 7 amended SA-025 by SAT-028, SAT-068 and SAT-076. Every test proves at least one requirement. Every screen (SA-S01…S09) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8. Registry additions are in §5.x; cross-spec asks are in §5.z.

@@ -782,6 +782,24 @@ Tools: Vitest, Testcontainers, Playwright (web), Maestro (mobile), axe (a11y).
 | RF-OQ-12 | How far back may `received_on` go? | No limit, with a warning beyond 90 days; never in the future. | Open |
 | RF-OQ-13 | Should charge approval move to the phone (an RF-S08 sheet on mobile Today)? | Not in v1 (founder, 2026-10-30, queue #111): RF-054 keeps every money command of this spec on the web. Revisit in v1.x with the mobile money read model (RF-043 keeps ledger reads online-only) | Decided (founder, 2026-12-01): proposed default (not in v1; v1.x open, queue #111) |
 
+### 8.1 Proposed defaults 2026-12-18 (wave 2 approval packet)
+
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.6. Additive: the questions and their Decision cells above are unchanged, and the founder decides. "Keep" repeats the default above; "Changed" proposes a different one.
+
+| OQ | Proposed default | Reason |
+|---|---|---|
+| RF-OQ-01 | Proposed default 2026-12-18: Keep: inclusive, 1–3 Nov = 3 days | How operators say it; it also fixes the ADR-0001 range as `[start, end + 1)` |
+| RF-OQ-02 | Proposed default 2026-12-18: Keep: the expected deposit lives on the price policy; `deposit.record` records the actual amount | One source; GP-001 shows it |
+| RF-OQ-03 | Proposed default 2026-12-18: Keep: extensions use the locked snapshot rate | A policy change never reprices a running rental |
+| RF-OQ-04 | Proposed default 2026-12-18: Keep: "charges and fees" on, threshold ₹2,000, unless the default approval policy says otherwise | Small late fees post under policy; big ones need a second person |
+| RF-OQ-05 | Proposed default 2026-12-18: Keep: no grace period in v1; `grace_given` lowers a proposal | One less setting; staff keep discretion |
+| RF-OQ-07 | Proposed default 2026-12-18: Keep: credit stays in the balance; refunds happen outside the app | No money leaves through Gearlivo (D-12) |
+| RF-OQ-08 | Proposed default 2026-12-18: English only in v1 (D-4); human translation before each locale ships | No Indian-language money text at launch |
+| RF-OQ-09 | Proposed default 2026-12-18: Keep: customer level, with a billing-contact override | Most customers have one language |
+| RF-OQ-10 | Proposed default 2026-12-18: Keep: no; below the threshold the policy posts it | No approval is needed below the line |
+| RF-OQ-11 | Proposed default 2026-12-18: Keep: yes for drafts; the single-use rule is for tax invoices only (PTI-019) | Drafts are non-binding |
+| RF-OQ-12 | Proposed default 2026-12-18: Keep: no limit back, warning beyond 90 days, never in the future | Operators enter late; the warning catches typos |
+
 ## 9. Traceability
 
 All 65 requirements (RF-001…065) are proven by at least one test (RFT-001…082); RF-065 by RFT-082 (amended 2026-12-01, founder-accepted). Integration 2026-12-01: the amended RF-054 by RFT-062 and RFT-081; the amended RF-057 by RFT-080. Design changes 2026-10-30: RF-060 by RFT-075; RF-061 by RFT-076; RF-062 by RFT-077 (and the amended RF-052 by RFT-060); RF-063 by RFT-078; RF-064 by RFT-079; the amended RF-055 by RFT-063. The Wave 7 amended requirements are proven by their amended tests and by RFT-070…074; RFT-074 is the worked example of a 3-month rental extended by one month and returned early in month 3. Every test proves at least one requirement. Every screen (RF-S01…S11) appears in §6.3 (coverage line), §6.4, §6.6, §6.7 and §6.8. Registry additions are in §5.x; cross-spec asks are in §5.z.

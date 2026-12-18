@@ -597,6 +597,23 @@ External actors are not roles, so the role columns for LNK-S01..S04 are `n/a (ex
 | LNK-OQ-11 | Maximum link lifetime | 30 days | |
 | LNK-OQ-12 | (added 2026-12-01, slice audit) Does v1 ship the OTP step-up (LNK-014, LNK-017…020, LNK-S02)? `handover_ack` has OTP minimum "no" (Appendix A.2), so the v1 acknowledgement works without it, and launch-scope §7.1 does not say. | Keep it in v1 (tags unchanged). It reuses the email-OTP path that workspace-and-team sign-in already builds for v1; it lets the issuer require a code on an acknowledgement (GP-074 "OTP step-up where required"); and it is the step-up that LNK-016 needs on the v1 `preference_opt_out` link (many uses, no OTP). If the founder cuts it, LNK-014 and LNK-017…020 move to v1.x, "Ask for a code" is locked off in v1, and LNK-016 moves too (the opt-out link then has no step-up; acceptable, because opting out only changes that contact's own notices). | Decided (founder, 2026-12-01): proposed default |
 
+### 8.1 Proposed defaults 2026-12-18 (wave 2 approval packet)
+
+Added 2026-12-18 from the [wave 2 approval packet](../../plans/2026-12-18-wave-2-approval-packet.md) §2.2. Additive: the questions and their Decision cells above are unchanged, and the founder decides. "Keep" repeats the default above; "Changed" proposes a different one.
+
+| OQ | Proposed default | Reason |
+|---|---|---|
+| LNK-OQ-01 | Proposed default 2026-12-18: Keep: `replaceState` to `/l`, token kept in tab `sessionStorage` | Keeps the token out of screenshots and history; single-purpose links gain little from bookmarks |
+| LNK-OQ-02 | Proposed default 2026-12-18: Keep: device page always asks for a code; 7-day expiry; unlimited uses (v1.x page) | That page shows more data than an acknowledgement, so it needs the step-up |
+| LNK-OQ-03 | Proposed default 2026-12-18: Keep: no; warehouse uses the on-device signature | Matches Appendix A; issuing a link is an online command with customer data |
+| LNK-OQ-04 | Proposed default 2026-12-18: Keep: 3 distinct client networks within 24 hours | Catches a forward without flagging a normal Wi-Fi to mobile switch |
+| LNK-OQ-05 | Proposed default 2026-12-18: Keep: 14 days, at most 5 per device (v1.x page) | Enough to see a recent request without becoming a history feed |
+| LNK-OQ-06 | Proposed default 2026-12-18: Keep: `a•••@•••.in` | Shows enough to recognise the address, not enough to harvest it |
+| LNK-OQ-07 | Proposed default 2026-12-18: Keep: yes, a brand-new customer uses the on-device signature | First-contact verification can lag the first delivery; the signature is equal evidence (GP-047) |
+| LNK-OQ-08 | Proposed default 2026-12-18: Keep: no revoke of non-OTP links on an email change | Grants follow the new contact (LNK-018, LNK-021); non-OTP links show purpose-limited data only |
+| LNK-OQ-10 | Proposed default 2026-12-18: Keep: encrypted in the outbox, redacted after send | ADR-0010: no email on the request path. Reuse the same pattern to close the raw invite token item (NTF-016) |
+| LNK-OQ-11 | Proposed default 2026-12-18: Keep: 30 days maximum | Long enough for a slow customer, short enough that old links die |
+
 ## 9. Traceability
 
 All 55 requirements (LNK-001…055) are proven by at least one test (LNT-001…061; the Wave 7 LNK-051…053 by LNT-054…056; design changes 2026-10-30: LNK-054 by LNT-057, LNT-058 and LNT-059, LNK-055 by LNT-060 and LNT-061, the amended LNK-047, LNK-048 and LNK-050 by LNT-048, LNT-049, LNT-061); LNK-043 is now also proven by LNT-052 and LNK-050 by LNT-053. Every test proves at least one requirement. Every screen (LNK-S01…S07) appears in §6.3, §6.4, §6.6, §6.7 and §6.8. §5.2 scenario #11 (link forwarded to a third party) is proven by LNT-015, LNT-016, LNT-017 and LNT-021, with vendor- and golden-path-specific effects tested in their own specs.
