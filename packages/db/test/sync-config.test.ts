@@ -28,7 +28,6 @@ const publishedTables = [
   'identity.invite',
   'identity.member',
   'identity.organization',
-  'links.secure_link',
   'rental.rental',
   'rental.rental_line',
   'rental.reservation',
@@ -65,7 +64,7 @@ describe('sync config and publication', () => {
   it('CMD-027: every stream filters on the org_id claim and a role claim, and never on client parameters', () => {
     expect(syncConfig).not.toMatch(/subscription\.parameter|connection\.parameter|subscription\.parameters|connection\.parameters/);
     const queries = syncConfig.split(/\n\s+(?:query:|- )\s*\|/).slice(1);
-    expect(queries.length).toBe(45);
+    expect(queries.length).toBe(44);
     for (const query of queries) {
       expect(query).toContain("org_id = auth.parameter('org_id')");
       expect(query).toContain("auth.parameter('role')");
@@ -200,26 +199,26 @@ describe('sync config and publication', () => {
     expect(streamText('actions_technician')).not.toContain('warehouse');
   });
 
-  it('EVD-012, LNK-022: evidence and link streams select neither storage key, checksums, token hash, scope nor resource key', () => {
-    for (const name of ['evidence', 'links_staff']) expect(streamText(name)).not.toMatch(/storage_key|sha256|token|hash|scope|resource_key|link_ref|command_id|contact_owner/);
-    expect(streamText('links_staff')).not.toMatch(/warehouse|technician/);
-    expect(streamText('links_staff')).toContain('SELECT id, org_id, purpose, expires_at, revoked_at, revoke_reason, use_count, max_uses, created_at\n');
+  it('EVD-012, LNK-022: the evidence stream selects neither storage key nor checksums, and no stream reads a links table', () => {
+    expect(streamText('evidence')).not.toMatch(/storage_key|sha256|token|hash|scope|resource_key|link_ref|command_id|contact_owner/);
+    expect(syncConfig).not.toMatch(/links\./);
+    expect(syncConfig).not.toMatch(/links_staff/);
   });
 
   it('STD-DB-37: the slice-2 publication column lists leave out every secret, key, checksum and command column', async () => {
     const { rows } = await db.admin.query<{ tablename: string; attnames: string[] }>(
       `SELECT tablename, attnames::text[] AS attnames FROM pg_publication_tables
-        WHERE pubname = 'powersync' AND tablename IN ('secure_link', 'evidence_item', 'rental', 'contact_version', 'contact_event') ORDER BY 1`,
+        WHERE pubname = 'powersync' AND tablename IN ('action_event', 'evidence_item', 'rental', 'contact_version', 'contact_event') ORDER BY 1`,
     );
-    expect(rows.map((r) => r.tablename)).toEqual(['contact_event', 'contact_version', 'evidence_item', 'rental', 'secure_link']);
-    const secrets = ['token_hash', 'link_ref', 'resource_key', 'scope', 'storage_key', 'sha256_declared', 'sha256_computed', 'preview_hash', 'command_id', 'issued_by', 'upload_expires_at'];
+    expect(rows.map((r) => r.tablename)).toEqual(['action_event', 'contact_event', 'contact_version', 'evidence_item', 'rental']);
+    const secrets = ['token_hash', 'link_ref', 'resource_key', 'scope', 'storage_key', 'sha256_declared', 'sha256_computed', 'preview_hash', 'command_id', 'issued_by', 'upload_expires_at', 'size_bytes_declared'];
     for (const row of rows) for (const secret of secrets) expect(row.attnames, `${row.tablename}.${secret}`).not.toContain(secret);
   });
 
   it('STD-DB-37: the published slice-2 tables never include finance, link secrets, verification codes or the pipeline tables', async () => {
     const { rows } = await db.admin.query<{ name: string }>(
       `SELECT schemaname || '.' || tablename AS name FROM pg_publication_tables WHERE pubname = 'powersync'
-        AND (schemaname IN ('finance', 'platform') OR tablename IN ('link_otp', 'link_grant', 'link_audit', 'verification_code'))`,
+        AND (schemaname IN ('finance', 'platform', 'links') OR tablename IN ('link_otp', 'link_grant', 'link_audit', 'verification_code'))`,
     );
     expect(rows).toEqual([]);
   });

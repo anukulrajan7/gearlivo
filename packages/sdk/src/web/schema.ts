@@ -235,8 +235,6 @@ const replica = {
     created_at: text,
     updated_at: text,
   }, { indexes: { action: ['action_id'], rental: ['rental_id'], asset: ['asset_id'] } }),
-  // Link list (owner and operations): no secret, resource key or scope column exists on the device.
-  secure_link: new Table({ org_id: text, purpose: text, expires_at: text, revoked_at: text, revoke_reason: text, use_count: int, max_uses: int, created_at: text }, { indexes: { purpose: ['purpose'] } }),
 };
 
 // CMD-002: the only local write target. Local-only, so PowerSync never uploads it; our own uploader does. `id` holds command_id.

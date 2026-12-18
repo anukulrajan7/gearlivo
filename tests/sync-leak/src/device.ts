@@ -29,7 +29,7 @@ export const slice2Tables = [
   'customer', 'customer_address', 'recipient', 'contact_version', 'contact_event',
   'rental', 'rental_line', 'reservation',
   'smart_action', 'smart_action_line', 'action_event', 'action_note',
-  'evidence_item', 'secure_link',
+  'evidence_item',
 ] as const;
 export type Slice2Table = (typeof slice2Tables)[number];
 
@@ -48,7 +48,6 @@ export const slice2Columns: Record<Slice2Table, string[]> = {
   action_event: ['org_id', 'seq', 'action_id', 'kind', 'actor_type', 'actor_id', 'from_state', 'to_state', 'effect_ref', 'occurred_at', 'client_occurred_at'],
   action_note: ['org_id', 'event_id', 'author_id', 'body', 'created_at'],
   evidence_item: ['org_id', 'kind', 'step', 'status', 'checklist_item', 'rental_id', 'rental_line_id', 'action_id', 'asset_id', 'content_type', 'size_bytes_stored', 'captured_at', 'captured_by', 'supersedes_id', 'supersede_reason', 'created_at', 'updated_at'],
-  secure_link: ['org_id', 'purpose', 'expires_at', 'revoked_at', 'revoke_reason', 'use_count', 'max_uses', 'created_at'],
 };
 
 const columnsByTable: Record<SyncedTable | Slice2Table, string[]> = { ...columns, ...slice2Columns };

@@ -38,6 +38,8 @@ async function settled(device: Device, role: Role): Promise<void> {
     return slice2Tables.every((table) => counts[table] === want[table]);
   });
   await device.db.waitForFirstSync();
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  expect(await device.slice2Counts()).toEqual(want);
 }
 
 beforeAll(async () => {
@@ -74,7 +76,7 @@ describe.each(roles)('slice-2 streams, role %s', (role) => {
       const raw = device.rawBytes();
       const otherOrgStrings = Object.values(other).filter((v): v is string => typeof v === 'string').concat([String(other.ratePaise), String(other.depositPaise), String(other.effectAmountPaise), slice2Orgs.a === org ? slice2Orgs.b : slice2Orgs.a]);
       expect(findStrings(raw, otherOrgStrings)).toEqual([]);
-      expect(findStrings(raw, [own.linkTokenHash, own.codeHash, own.codeSalt, own.previewHash, own.storageKeyTag, 'token_hash', 'storage_key', 'code_hash', 'preview_hash', 'scope_marker', 'resource-'])).toEqual([]);
+      expect(findStrings(raw, [own.linkTokenHash, own.codeHash, own.codeSalt, own.previewHash, own.storageKeyTag, own.linkRef, 'token_hash', 'storage_key', 'code_hash', 'preview_hash', 'scope_marker', 'resource-'])).toEqual([]);
     });
   }
 });
@@ -87,16 +89,7 @@ describe('owner and operations', () => {
     await settled(device, role);
     const raw = device.rawBytes();
     expect(findStrings(raw, [own.legalName, own.gstin, own.contactEmail, own.contactPhone, own.recipientName, own.addressLine, own.employeeId, String(own.ratePaise), String(own.depositPaise), own.noteBody])).toHaveLength(10);
-    expect((await device.rows('rental_line')).map((r) => Number(r['rate_paise'])).sort()).toEqual([own.ratePaise, own.ratePaise]);
-    expect((await device.rows('secure_link')).filter((r) => r['revoked_at'] !== null)).toHaveLength(1);
-  });
-
-  it('LNK-022: the link list carries purpose, expiry and revocation, and no secret, scope or resource key', async () => {
-    const own = markersFor(slice2Orgs.a);
-    const device = await deviceFor('owner', slice2Orgs.a);
-    await settled(device, 'owner');
-    expect(await device.storedKeys('secure_link')).toEqual(['created_at', 'expires_at', 'id', 'max_uses', 'org_id', 'purpose', 'revoke_reason', 'revoked_at', 'use_count']);
-    expect(findStrings(device.rawBytes(), [own.linkTokenHash, own.linkRef, 'scope_marker'])).toEqual([]);
+    expect((await device.rows('rental_line')).map((r) => Number(r['rate_paise'])).sort()).toEqual([own.ratePaise, own.ratePaise, own.ratePaise]);
   });
 
   it('EVD-012: evidence items carry metadata only, never the storage key or a checksum', async () => {
@@ -182,6 +175,58 @@ describe('technician', () => {
   });
 });
 
+const sorted = (columns: string[]): string[] => [...columns].sort();
+const smartActionKeys = sorted(['id', 'org_id', 'type', 'state', 'origin', 'rental_id', 'asset_id', 'assignee_id', 'due_at', 'blocked_reason', 'resume_state', 'cancel_reason', 'approval_reason', 'approved_by', 'policy_version', 'proposed_by', 'row_version', 'created_at', 'updated_at']);
+const actionEventKeys = sorted(['id', 'org_id', 'seq', 'action_id', 'kind', 'actor_type', 'actor_id', 'from_state', 'to_state', 'occurred_at', 'client_occurred_at']);
+const evidenceKeys = sorted(['id', 'org_id', 'kind', 'step', 'status', 'checklist_item', 'rental_id', 'rental_line_id', 'action_id', 'asset_id', 'content_type', 'size_bytes_stored', 'captured_at', 'captured_by', 'supersedes_id', 'supersede_reason', 'created_at', 'updated_at']);
+const actionNoteKeys = sorted(['id', 'org_id', 'event_id', 'author_id', 'body', 'created_at']);
+const reservationKeys = sorted(['id', 'org_id', 'rental_id', 'rental_line_id', 'asset_id', 'start_on', 'end_on', 'status', 'created_by', 'created_at', 'updated_at']);
+
+describe('exact stored key lists', () => {
+  it.each(['warehouse', 'technician'] as const)('STD-TEST-13: the %s device stores exactly the declared columns of the action, evidence and reservation tables', async (role) => {
+    const device = await deviceFor(role, slice2Orgs.a);
+    await settled(device, role);
+    expect(await device.storedKeys('reservation')).toEqual(role === 'warehouse' ? reservationKeys : []);
+    expect(await device.storedKeys('smart_action')).toEqual(smartActionKeys);
+    expect(await device.storedKeys('action_event')).toEqual(actionEventKeys);
+    expect(await device.storedKeys('evidence_item')).toEqual(evidenceKeys);
+    expect(await device.storedKeys('action_note')).toEqual(actionNoteKeys);
+  });
+});
+
+describe('assignment scope', () => {
+  it('SA-051, EVD-012: the technician gets no evidence, event or note of its REPAIR action or of a DELIVER action assigned to it', async () => {
+    const seed = seeds.get(slice2Orgs.a);
+    const device = await deviceFor('technician', slice2Orgs.a);
+    await settled(device, 'technician');
+    const hidden = [seed?.actions.repairTech1 ?? '', seed?.actions.deliverTech1 ?? ''];
+    expect(hidden.every((id) => id !== '')).toBe(true);
+    for (const table of ['smart_action', 'action_event', 'evidence_item'] as const) {
+      expect((await device.rows(table)).filter((r) => hidden.includes(r['id'] as string) || hidden.includes(r['action_id'] as string)), table).toEqual([]);
+    }
+    expect((await device.rows('evidence_item')).map((r) => r['action_id'])).toEqual([seed?.actions.inspectTech1]);
+    expect(findStrings(device.rawBytes(), hidden)).toEqual([]);
+  });
+
+  it('SA-050: reassigning an action away from the warehouse user removes it and its dependent rows from the device', async () => {
+    const seed = seeds.get(slice2Orgs.a);
+    const actionId = seed?.actions.deliverWh2 ?? '';
+    const warehouse2 = slice2User(slice2Orgs.a, 'warehouse2');
+    const warehouse1 = slice2User(slice2Orgs.a, 'warehouse');
+    const device = await deviceFor('warehouse', slice2Orgs.a, 'warehouse2');
+    await device.waitFor(async () => (await device.rows('smart_action')).length === 1 && (await device.rows('evidence_item')).length === 1);
+    try {
+      await admin.query(`UPDATE actions.smart_action SET assignee_id = $3 WHERE org_id = $1 AND id = $2`, [slice2Orgs.a, actionId, warehouse1]);
+      await device.waitFor(async () => {
+        const counts = await device.slice2Counts();
+        return counts.smart_action === 0 && counts.smart_action_line === 0 && counts.action_event === 0 && counts.action_note === 0 && counts.evidence_item === 0 && counts.recipient === 0 && counts.contact_version === 0;
+      });
+    } finally {
+      await admin.query(`UPDATE actions.smart_action SET assignee_id = $3 WHERE org_id = $1 AND id = $2`, [slice2Orgs.a, actionId, warehouse2]);
+    }
+  });
+});
+
 describe('every stream', () => {
   it('STD-TEST-13: no slice-2 stream selects a secret, hash, code or storage-key column', () => {
     const selected: string[] = [];
@@ -195,10 +240,17 @@ describe('every stream', () => {
     expect(selected.filter((c) => forbiddenColumn.test(c))).toEqual([]);
   });
 
-  it('CMD-027: a token with no org or role claim syncs none of the slice-2 tables', async () => {
+  const partialClaims: [string, { orgId?: string; role?: string }][] = [
+    ['no org and no role', {}],
+    ['an org but no role', { orgId: slice2Orgs.a }],
+    ['a role but no org', { role: 'owner' }],
+    ['an unknown role viewer', { orgId: slice2Orgs.a, role: 'viewer' }],
+  ];
+
+  it.each(partialClaims)('CMD-027: a token with %s syncs none of the slice-2 tables', async (_label, claims) => {
     const device = await openDevice({
       powersyncUrl: inject('powersyncUrl'),
-      token: () => mintToken(inject('privateJwk'), { userId: slice2User(slice2Orgs.a, 'owner') }),
+      token: () => mintToken(inject('privateJwk'), { userId: slice2User(slice2Orgs.a, 'owner'), ...claims }),
     });
     devices.push(device);
     await device.db.waitForFirstSync();

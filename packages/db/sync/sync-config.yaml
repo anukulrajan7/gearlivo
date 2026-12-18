@@ -317,13 +317,3 @@ streams:
          WHERE org_id = auth.parameter('org_id')
            AND auth.parameter('role') = 'technician'
            AND action_id IN (SELECT id FROM actions.smart_action WHERE org_id = auth.parameter('org_id') AND assignee_id = auth.user_id() AND type = 'INSPECT')
-
-  # Link list for owner and operations (link.read): purpose, expiry and revocation only. The secret columns, the resource key and the scope are not published.
-  links_staff:
-    auto_subscribe: true
-    queries:
-      - |
-        SELECT id, org_id, purpose, expires_at, revoked_at, revoke_reason, use_count, max_uses, created_at
-          FROM links.secure_link
-         WHERE org_id = auth.parameter('org_id')
-           AND (auth.parameter('role') = 'owner' OR auth.parameter('role') = 'operations')

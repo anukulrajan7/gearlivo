@@ -73,7 +73,7 @@ export function markersFor(org: string): Slice2Markers {
 
 export interface Slice2Seed {
   org: string;
-  actions: { inspectTech1: string; inspectTech2: string; repairTech1: string; deliverWh1: string; deliverWh2: string };
+  actions: { inspectTech1: string; inspectTech2: string; repairTech1: string; deliverTech1: string; deliverWh1: string; deliverWh2: string };
 }
 
 async function one(db: pg.Pool | pg.PoolClient, sql: string, values: unknown[]): Promise<string> {
@@ -108,14 +108,16 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
   const recipient1 = await one(pool, `INSERT INTO customers.recipient (org_id, customer_id, employee_id, delivery_address_id, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [org, customer, m.employeeId, address1, owner]);
   const recipient2 = await one(pool, `INSERT INTO customers.recipient (org_id, customer_id, employee_id, delivery_address_id, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [org, customer, `${m.employeeId}-2`, address2, owner]);
 
-  async function contact(ownerKind: 'customer' | 'recipient', ownerId: string, name: string, withCode: boolean): Promise<void> {
+  async function contact(ownerKind: 'customer' | 'recipient', ownerId: string, name: string, withCode: boolean, events: string[]): Promise<void> {
     const version = await one(
       pool,
       `INSERT INTO customers.contact_version (org_id, owner_kind, owner_id, name, email, phone, verification_method, proposed_by, command_id)
        VALUES ($1, $2, $3, $4, $5, $6, 'code', $7, gen_random_uuid()) RETURNING id`,
       [org, ownerKind, ownerId, name, m.contactEmail, m.contactPhone, owner],
     );
-    await pool.query(`INSERT INTO customers.contact_event (org_id, contact_version_id, kind, actor_id, command_id) VALUES ($1, $2, 'proposed', $3, gen_random_uuid())`, [org, version, owner]);
+    for (const kind of events) {
+      await pool.query(`INSERT INTO customers.contact_event (org_id, contact_version_id, kind, actor_id, command_id) VALUES ($1, $2, $3, $4, gen_random_uuid())`, [org, version, kind, owner]);
+    }
     if (withCode) {
       await pool.query(
         `INSERT INTO customers.verification_code (org_id, contact_version_id, salt, code_hash, issued_at, expires_at, command_id)
@@ -124,9 +126,9 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
       );
     }
   }
-  await contact('customer', customer, m.legalName, true);
-  await contact('recipient', recipient1, m.recipientName, false);
-  await contact('recipient', recipient2, m.otherRecipientName, false);
+  await contact('customer', customer, m.legalName, true, ['proposed']);
+  await contact('recipient', recipient1, m.recipientName, false, ['proposed']);
+  await contact('recipient', recipient2, m.otherRecipientName, false, ['proposed']);
 
   const rental = await one(
     pool,
@@ -146,6 +148,7 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
   }
   const line1 = await line(asset1, recipient1);
   const line2 = await line(asset2, recipient2);
+  const line3 = await line(asset3, recipient2);
 
   const client = await pool.connect();
   const created = {} as Slice2Seed['actions'];
@@ -174,6 +177,7 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
     await action('inspectTech1', 'INSPECT', slice2User(org, 'technician'), asset1, null, effect);
     await action('inspectTech2', 'INSPECT', slice2User(org, 'technician2'), asset2, null, effect);
     await action('repairTech1', 'REPAIR', slice2User(org, 'technician'), asset3, null, effect);
+    await action('deliverTech1', 'DELIVER', slice2User(org, 'technician'), null, line3, effect);
     await action('deliverWh1', 'DELIVER', slice2User(org, 'warehouse'), null, line1, effect);
     await action('deliverWh2', 'DELIVER', slice2User(org, 'warehouse2'), null, line2, effect);
   } finally {
@@ -183,6 +187,8 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
   for (const [kind, actionId, assetId] of [
     ['inspectTech1', created.inspectTech1, asset1],
     ['inspectTech2', created.inspectTech2, asset2],
+    ['repairTech1', created.repairTech1, asset3],
+    ['deliverTech1', created.deliverTech1, null],
     ['deliverWh1', created.deliverWh1, null],
     ['deliverWh2', created.deliverWh2, null],
   ] as const) {
@@ -205,8 +211,8 @@ export async function seedSlice2Org(pool: pg.Pool, org: string): Promise<Slice2S
 }
 
 export const expectedSlice2: Record<Role, Record<Slice2Table, number>> = {
-  owner: { customer: 1, customer_address: 2, recipient: 2, contact_version: 3, contact_event: 3, rental: 1, rental_line: 2, reservation: 2, smart_action: 5, smart_action_line: 2, action_event: 5, action_note: 5, evidence_item: 4, secure_link: 2 },
-  operations: { customer: 1, customer_address: 2, recipient: 2, contact_version: 3, contact_event: 3, rental: 1, rental_line: 2, reservation: 2, smart_action: 5, smart_action_line: 2, action_event: 5, action_note: 5, evidence_item: 4, secure_link: 2 },
-  warehouse: { customer: 0, customer_address: 1, recipient: 1, contact_version: 1, contact_event: 0, rental: 1, rental_line: 2, reservation: 2, smart_action: 1, smart_action_line: 1, action_event: 1, action_note: 1, evidence_item: 1, secure_link: 0 },
-  technician: { customer: 0, customer_address: 0, recipient: 0, contact_version: 0, contact_event: 0, rental: 0, rental_line: 0, reservation: 0, smart_action: 1, smart_action_line: 0, action_event: 1, action_note: 1, evidence_item: 1, secure_link: 0 },
+  owner: { customer: 1, customer_address: 2, recipient: 2, contact_version: 3, contact_event: 3, rental: 1, rental_line: 3, reservation: 3, smart_action: 6, smart_action_line: 3, action_event: 6, action_note: 6, evidence_item: 6 },
+  operations: { customer: 1, customer_address: 2, recipient: 2, contact_version: 3, contact_event: 3, rental: 1, rental_line: 3, reservation: 3, smart_action: 6, smart_action_line: 3, action_event: 6, action_note: 6, evidence_item: 6 },
+  warehouse: { customer: 0, customer_address: 1, recipient: 1, contact_version: 1, contact_event: 0, rental: 1, rental_line: 3, reservation: 3, smart_action: 1, smart_action_line: 1, action_event: 1, action_note: 1, evidence_item: 1 },
+  technician: { customer: 0, customer_address: 0, recipient: 0, contact_version: 0, contact_event: 0, rental: 0, rental_line: 0, reservation: 0, smart_action: 1, smart_action_line: 0, action_event: 1, action_note: 1, evidence_item: 1 },
 };
