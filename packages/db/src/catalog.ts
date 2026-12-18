@@ -3,10 +3,10 @@ import { platformTablesWithoutOrgId } from './platform-tables.ts';
 import type { QueryResult, QueryResultRow } from 'pg';
 
 export interface Queryable {
-  query<R extends QueryResultRow>(text: string): Promise<QueryResult<R>>;
+  query<R extends QueryResultRow>(text: string, values?: unknown[]): Promise<QueryResult<R>>;
 }
 
-export const tenantSchemas = ['identity', 'catalog', 'platform'] as const;
+export const tenantSchemas = ['identity', 'catalog', 'platform', 'customers', 'rental', 'actions', 'finance', 'links', 'evidence'] as const;
 
 export async function findRlsCatalogViolations(db: Queryable): Promise<string[]> {
   const { rows } = await db.query<{ table_name: string; rls: boolean; forced: boolean; policies: string; has_org_id: boolean }>(
@@ -18,9 +18,10 @@ export async function findRlsCatalogViolations(db: Queryable): Promise<string[]>
                      WHERE a.attrelid = c.oid AND a.attname = 'org_id' AND NOT a.attisdropped) AS has_org_id
        FROM pg_class c
        JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = ANY (ARRAY['identity', 'catalog', 'platform'])
+      WHERE n.nspname = ANY ($1::text[])
         AND c.relkind IN ('r', 'p')
       ORDER BY 1`,
+    [tenantSchemas],
   );
   return rows.flatMap((row) => {
     const problems: string[] = [];

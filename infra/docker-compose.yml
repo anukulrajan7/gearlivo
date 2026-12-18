@@ -54,5 +54,28 @@ services:
     ports:
       - '127.0.0.1:18080:8080'
 
+  # Background worker (ADR-0010): relays platform.outbox into email. Opt in with `--profile worker`; it needs the migrations applied and
+  # app_user to have a password (see README). It talks to Postgres directly, never through PowerSync, and sends mail only to Mailpit.
+  worker:
+    profiles: [worker]
+    build:
+      context: ..
+      dockerfile: apps/worker/Dockerfile
+      target: worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      PORT: '3100'
+      DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD:-change-me}@postgres:5432/gearlivo
+      MAIL_SINK: mailpit
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+    ports:
+      - '127.0.0.1:13100:3100'
+
 volumes:
   postgres-data:

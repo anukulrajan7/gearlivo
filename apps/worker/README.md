@@ -1,0 +1,41 @@
+# @gearlivo/worker: How it works
+
+The background worker. It sends the side effects that commands record in `platform.outbox`, so a command never talks to the outside world itself.
+
+Analogy: the API is a shop counter that writes every parcel in a ledger (the outbox) in the same moment as the sale. The worker is the courier who walks the ledger, delivers each parcel once and ticks it off. If the courier faints half-way, the next courier sees the parcel is not ticked and delivers it. If the sale was cancelled, no parcel was ever written.
+
+```
+command transaction (apps/api)          worker (this app)                         outside
+  INSERT platform.outbox  ──commit──>  poll: platform.pending_outbox_refs()
+                                          │  (ids only, every organization)
+                                          ▼
+                                       pg-boss queue "outbox-relay"  (one job per row, key = org:row)
+                                          │
+                                          ▼
+                                       relayOutboxRow: BEGIN, SET app.org_id,
+                                         SELECT … FOR UPDATE SKIP LOCKED  ──deliver──> NotificationPort ─> EmailPort ─> Mailpit (dev)
+                                         UPDATE published_at, strip secret keys
+                                       COMMIT
+```
+
+Main files:
+
+- `src/main.ts`: reads env, picks the sender, starts the worker, shuts down on SIGTERM and SIGINT.
+- `src/worker.ts`: `startWorker()`. Starts pg-boss, creates the queue, registers the handler, runs the poll timer and the `/healthz` server.
+- `src/outbox-relay.ts`: `relayOutboxRow()` (claim, deliver, mark published, count a failure) and `listPendingOutbox()`.
+- `src/notifications.ts`: topic to message. The only topic with a template today is `member.invite.email`. Only topics in `RELAY_TOPICS` are polled. Other `.email` topics fail loudly if one is queued by hand; every other topic stays pending until it has a consumer.
+- `src/ports.ts`: `NotificationPort` (what the relay needs) and `EmailPort` (what an email provider must do).
+- `src/adapters/smtp-email.ts`: dev adapter, plain SMTP to Mailpit. A real provider (Resend, ADR-0010) replaces it behind `EmailPort`.
+- `src/health.ts`: `GET /healthz`, 200 only when the queue is started and Postgres answers.
+- `src/env.ts`: zod-validated environment.
+
+Rules worth knowing:
+
+- Direct Postgres connection as `app_user` (STD-DB-11). pg-boss keeps its tables in schema `pgboss`, which `app_user` owns (migration 0501); `createSchema` is off because `app_user` cannot create schemas.
+- Every job is idempotent. The job key is `org_id:outbox_id`; the queue policy `short` keeps one queued job per key; the row lock decides who delivers.
+- At-least-once delivery, exactly-once effect by design: the mail carries a stable `Message-ID` (`outbox-<id>`). The one gap is a crash after the provider accepted the mail and before the commit.
+- The worker logs ids, topics and counts. Never payloads or addresses.
+- A row that fails `RELAY_MAX_ATTEMPTS` times stays unpublished and is no longer polled; a job that finds it at the cap returns `abandoned` without calling the provider. Find them with `SELECT * FROM platform.outbox WHERE published_at IS NULL AND attempts >= 10`.
+
+Run: `pnpm --filter @gearlivo/worker dev` (needs Postgres with migrations applied and a password on `app_user`). Dev stack: `docker compose -f infra/docker-compose.yml --env-file .env --profile worker up -d --build worker`.
+Tests: `pnpm --filter @gearlivo/worker test` (Docker must be running). Full explainer: [`docs/explainers/worker.md`](../../docs/explainers/worker.md).

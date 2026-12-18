@@ -28,3 +28,7 @@ Business changes trigger side effects: emails, PDFs, reminders and AI intake. A 
 - **Easier:** exactly-once *effects* through idempotent consumers; one less infrastructure dependency for the queue.
 - **Harder:** queue load lands on Postgres. That's fine at this scale; revisit at high job volume.
 - **Must test:** worker crash mid-job, duplicate webhook delivery, rolled-back transaction producing no email.
+
+## Notes
+
+- **2026-12-18 (no status change).** Slice 2 runs the worker as `app_user`: EXECUTE on `platform.pending_outbox_refs` and ownership of the `pgboss` schema sit with that role. A dedicated `worker` database role is the target; the steps are listed in `docs/explainers/worker.md` under "Follow-ups". Also recorded there: the attempts cap is enforced inside the job, and topics with no consumer stay pending instead of being marked published.

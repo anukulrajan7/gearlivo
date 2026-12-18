@@ -1,0 +1,528 @@
+{
+  "at": "2026-12-18T05:43:50.395Z",
+  "infos": [
+    {
+      "name": "rustfs",
+      "corsReadback": [
+        {
+          "AllowedMethods": [
+            "PUT",
+            "POST",
+            "GET",
+            "HEAD"
+          ],
+          "AllowedOrigins": [
+            "http://localhost:5173"
+          ],
+          "AllowedHeaders": [
+            "content-type",
+            "content-length",
+            "x-amz-checksum-sha256"
+          ],
+          "ExposeHeaders": [
+            "ETag"
+          ],
+          "MaxAgeSeconds": 3600
+        }
+      ],
+      "signedHeaders": "content-length;content-type;host",
+      "put9Ms": 83,
+      "preflightPut": {
+        "status": 200,
+        "ms": 1,
+        "allowOrigin": "http://localhost:5173",
+        "allowMethods": "PUT, POST, GET, HEAD",
+        "allowHeaders": "content-type",
+        "maxAge": "3600"
+      },
+      "requestsSeen": 9,
+      "preflights": 5
+    },
+    {
+      "name": "garage",
+      "corsReadback": [
+        {
+          "AllowedMethods": [
+            "PUT",
+            "POST",
+            "GET",
+            "HEAD"
+          ],
+          "AllowedOrigins": [
+            "http://localhost:5173"
+          ],
+          "AllowedHeaders": [
+            "content-type",
+            "content-length",
+            "x-amz-checksum-sha256"
+          ],
+          "ExposeHeaders": [
+            "ETag"
+          ],
+          "MaxAgeSeconds": 3600
+        }
+      ],
+      "signedHeaders": "content-length;content-type;host",
+      "put9Ms": 52,
+      "preflightPut": {
+        "status": 200,
+        "ms": 1,
+        "allowOrigin": "http://localhost:5173",
+        "allowMethods": "PUT, POST, GET, HEAD",
+        "allowHeaders": "content-type, content-length, x-amz-checksum-sha256"
+      },
+      "requestsSeen": 9,
+      "preflights": 5
+    }
+  ],
+  "rows": [
+    {
+      "store": "rustfs",
+      "check": "SignedHeaders include content-length+content-type",
+      "expected": "yes",
+      "actual": "content-length;content-type;host",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "expiry in URL",
+      "expected": "600",
+      "actual": "600",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "browser PUT 9 MB, exact length+type",
+      "expected": "200",
+      "actual": 200,
+      "pass": true,
+      "note": "83 ms "
+    },
+    {
+      "store": "rustfs",
+      "check": "CORS preflight OPTIONS seen and 2xx",
+      "expected": "2xx",
+      "actual": 200,
+      "pass": true,
+      "note": "{\"status\":200,\"ms\":1,\"allowOrigin\":\"http://localhost:5173\",\"allowMethods\":\"PUT, POST, GET, HEAD\",\"allowHeaders\":\"content-type\",\"maxAge\":\"3600\"}"
+    },
+    {
+      "store": "rustfs",
+      "check": "HEAD size + streamed sha256 equals sent",
+      "expected": "match",
+      "actual": "9437184/image/jpeg",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "browser PUT 11 MB to URL signed for 9 MB",
+      "expected": "rejected",
+      "actual": 403,
+      "pass": true,
+      "note": "42 ms"
+    },
+    {
+      "store": "rustfs",
+      "check": "no object left after the rejected 11 MB PUT (HEAD)",
+      "expected": "404",
+      "actual": 404,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "browser PUT 300 KB to URL signed for 9 MB",
+      "expected": "rejected",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "browser PUT 11 MB to URL signed for 11 MB (server did not cap)",
+      "expected": "200 (cap is the server's job, EVD-004)",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "browser PUT with wrong Content-Type",
+      "expected": "rejected",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "browser PUT from a non-allowed origin",
+      "expected": "blocked by CORS",
+      "actual": "TypeError: Failed to fetch",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "node PUT exact",
+      "expected": "200",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "node PUT with other Content-Type",
+      "expected": "403",
+      "actual": 403,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match the signature you pro"
+    },
+    {
+      "store": "rustfs",
+      "check": "second PUT to same key (overwrite)",
+      "expected": "allowed by storage (immutability is ours)",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "write-once: first PUT with If-None-Match: *",
+      "expected": "200",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "write-once: second PUT to same key with If-None-Match: *",
+      "expected": "412",
+      "actual": 412,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold</Message></Er"
+    },
+    {
+      "store": "rustfs",
+      "check": "PUT after expiry (2 s URL, waited 4 s)",
+      "expected": "4xx",
+      "actual": 403,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>AccessDenied</Code><Message>Request has expired</Message></Error>"
+    },
+    {
+      "store": "rustfs",
+      "check": "PUT with x-amz-checksum-sha256 (correct)",
+      "expected": "200",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "PUT with x-amz-checksum-sha256 but different bytes",
+      "expected": "rejected (400)",
+      "actual": 400,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>BadDigest</Code><Message>The Content-Md5 you specified did not match what we received.</Message></Error>"
+    },
+    {
+      "store": "rustfs",
+      "check": "browser POST policy 9 MB (range 1..10 MB)",
+      "expected": "2xx",
+      "actual": 204,
+      "pass": true,
+      "note": "70 ms "
+    },
+    {
+      "store": "rustfs",
+      "check": "POST: stored object hash matches",
+      "expected": "match",
+      "actual": "checked",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "browser POST policy 11 MB (range 1..10 MB)",
+      "expected": "4xx EntityTooLarge",
+      "actual": 400,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>EntityTooLarge</Code><Message>Your proposed upload exceeds the maximum allowed object size.</Message></Error>"
+    },
+    {
+      "store": "rustfs",
+      "check": "browser POST policy wrong Content-Type",
+      "expected": "4xx",
+      "actual": 400,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>InvalidPolicyDocument</Code><Message>Policy condition &apos;eq&apos; for field &apos;content-type&apos; failed: expected &apos;image/jpeg&apos;, got "
+    },
+    {
+      "store": "rustfs",
+      "check": "unauthenticated GET of object",
+      "expected": "403",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "browser presigned GET (3 s expiry), fresh",
+      "expected": "200 + 9 MB",
+      "actual": "200 9437184",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "response-content-disposition honoured",
+      "expected": "attachment...",
+      "actual": "attachment; filename=\"photo.jpg\"",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "presigned GET with key swapped to another org prefix",
+      "expected": "403",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "rustfs",
+      "check": "presigned GET after expiry",
+      "expected": "4xx",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "SignedHeaders include content-length+content-type",
+      "expected": "yes",
+      "actual": "content-length;content-type;host",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "expiry in URL",
+      "expected": "600",
+      "actual": "600",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "browser PUT 9 MB, exact length+type",
+      "expected": "200",
+      "actual": 200,
+      "pass": true,
+      "note": "52 ms "
+    },
+    {
+      "store": "garage",
+      "check": "CORS preflight OPTIONS seen and 2xx",
+      "expected": "2xx",
+      "actual": 200,
+      "pass": true,
+      "note": "{\"status\":200,\"ms\":1,\"allowOrigin\":\"http://localhost:5173\",\"allowMethods\":\"PUT, POST, GET, HEAD\",\"allowHeaders\":\"content-type, content-length, x-amz-checksum-sha256\"}"
+    },
+    {
+      "store": "garage",
+      "check": "HEAD size + streamed sha256 equals sent",
+      "expected": "match",
+      "actual": "9437184/image/jpeg",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "browser PUT 11 MB to URL signed for 9 MB",
+      "expected": "rejected",
+      "actual": 403,
+      "pass": true,
+      "note": "3 ms"
+    },
+    {
+      "store": "garage",
+      "check": "no object left after the rejected 11 MB PUT (HEAD)",
+      "expected": "404",
+      "actual": 404,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "browser PUT 300 KB to URL signed for 9 MB",
+      "expected": "rejected",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "browser PUT 11 MB to URL signed for 11 MB (server did not cap)",
+      "expected": "200 (cap is the server's job, EVD-004)",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "browser PUT with wrong Content-Type",
+      "expected": "rejected",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "browser PUT from a non-allowed origin",
+      "expected": "blocked by CORS",
+      "actual": "TypeError: Failed to fetch",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "node PUT exact",
+      "expected": "200",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "node PUT with other Content-Type",
+      "expected": "403",
+      "actual": 403,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>AccessDenied</Code><Message>Forbidden: Invalid signature</Message><Resource>/evidence/org/303fd733-65b9-4ec9-"
+    },
+    {
+      "store": "garage",
+      "check": "second PUT to same key (overwrite)",
+      "expected": "allowed by storage (immutability is ours)",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "write-once: first PUT with If-None-Match: *",
+      "expected": "200",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "write-once: second PUT to same key with If-None-Match: *",
+      "expected": "412",
+      "actual": 200,
+      "pass": false,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "PUT after expiry (2 s URL, waited 4 s)",
+      "expected": "4xx",
+      "actual": 400,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>InvalidRequest</Code><Message>Bad request: Date is too old</Message><Resource>/evidence/org/303fd733-65b9-4ec"
+    },
+    {
+      "store": "garage",
+      "check": "PUT with x-amz-checksum-sha256 (correct)",
+      "expected": "200",
+      "actual": 200,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "PUT with x-amz-checksum-sha256 but different bytes",
+      "expected": "rejected (400)",
+      "actual": 400,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>InvalidDigest</Code><Message>Invalid digest: Failed to validate checksum for algorithm Sha256: calculated Som"
+    },
+    {
+      "store": "garage",
+      "check": "browser POST policy 9 MB (range 1..10 MB)",
+      "expected": "2xx",
+      "actual": 204,
+      "pass": true,
+      "note": "47 ms "
+    },
+    {
+      "store": "garage",
+      "check": "POST: stored object hash matches",
+      "expected": "match",
+      "actual": "checked",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "browser POST policy 11 MB (range 1..10 MB)",
+      "expected": "4xx EntityTooLarge",
+      "actual": 400,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>InvalidRequest</Code><Message>Bad request: File size does not match policy</Message><Resource>/evidence</Resource><Region>us-east-1</Region></Error>"
+    },
+    {
+      "store": "garage",
+      "check": "browser POST policy wrong Content-Type",
+      "expected": "4xx",
+      "actual": 400,
+      "pass": true,
+      "note": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>InvalidRequest</Code><Message>Bad request: Key &apos;content-type&apos; has value not allowed in policy</Message><Resource>/evidence</Resource><Regio"
+    },
+    {
+      "store": "garage",
+      "check": "unauthenticated GET of object",
+      "expected": "403",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "browser presigned GET (3 s expiry), fresh",
+      "expected": "200 + 9 MB",
+      "actual": "200 9437184",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "response-content-disposition honoured",
+      "expected": "attachment...",
+      "actual": "attachment; filename=\"photo.jpg\"",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "presigned GET with key swapped to another org prefix",
+      "expected": "403",
+      "actual": 403,
+      "pass": true,
+      "note": ""
+    },
+    {
+      "store": "garage",
+      "check": "presigned GET after expiry",
+      "expected": "4xx",
+      "actual": 400,
+      "pass": true,
+      "note": ""
+    }
+  ]
+}

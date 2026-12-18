@@ -93,6 +93,35 @@ services:
   api-2:
     <<: *api
 
+  worker:
+    # ADR-0010: relays platform.outbox. One instance is enough on the single VPS; a second is safe (rows are claimed with SKIP LOCKED).
+    # Direct Postgres connection as app_user (pg-boss needs LISTEN/NOTIFY, STD-DB-11). No email sender is wired yet, so MAIL_SINK stays none:
+    # email rows wait in the outbox and other topics are marked published. It exposes no port; Docker's health check calls /healthz inside the container.
+    build:
+      context: ../..
+      dockerfile: apps/worker/Dockerfile
+      target: worker
+    image: gearlivo/worker:${IMAGE_TAG:-local}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: '3100'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD:?set APP_USER_PASSWORD in .env}@postgres:5432/gearlivo?sslmode=verify-full&sslrootcert=/certs/server.crt
+      MAIL_SINK: none
+    volumes:
+      - pg-certs:/certs:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    logging: *logging
+
   valkey:
     image: valkey/valkey:8-alpine
     restart: unless-stopped

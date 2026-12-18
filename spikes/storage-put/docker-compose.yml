@@ -1,0 +1,17 @@
+name: storage-put-spike
+
+services:
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: spikeaccess
+      RUSTFS_SECRET_KEY: spikesecret-change-me
+    ports:
+      - '127.0.0.1:19000:9000'
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+    ports:
+      - '127.0.0.1:19001:3900'
