@@ -6,7 +6,7 @@
 
 ## 1. What it does, in simple English
 
-When a rental is reserved, the system prints a contract. Think of a print shop in the back room: the front desk (the API) drops an order slip in a tray (the outbox) and carries on. The print shop (the worker) picks the slip, fills a standard form with the rental's facts, prints it and files one copy in a locked cabinet (object storage). Unlike a real print shop, it never prints a second copy for the same order, and a copy in the cabinet is never changed.
+When the first line of a rental is handed over and acknowledged, the system prints a contract. Think of a print shop in the back room: the front desk (the API) drops an order slip in a tray (the outbox) and carries on. The print shop (the worker) picks the slip, fills a standard form with the rental's facts, prints it and files one copy in a locked cabinet (object storage). Unlike a real print shop, it never prints a second copy for the same order, and a copy in the cabinet is never changed.
 
 Staff then ask the API for the contract. The API checks they may read contracts (owner and operations) and hands over a link that works for 120 seconds. Until the print shop has finished, the answer is "not found". A failed print never blocks reserve, handover or return (GP-037).
 
@@ -26,7 +26,7 @@ The text is one platform template in English (`TERMS_V1`, version `terms-2026-12
 ## 3. The step-by-step flow
 
 1. **Screen / SDK:** n/a in this task. S2-T12 and the rental screen will call `GET /v1/rentals/{rental_id}/contract`.
-2. **Trigger:** `rental.reserve` (S2-T6, not built yet) writes an outbox row with topic `rental.contract.render` and payload `{ rentalId, termsVersion }` in its own transaction. Tests use `addContractOutbox` in `apps/worker/test/support.ts`.
+2. **Trigger:** the first acknowledged handover line (`apps/api/src/modules/handover/acknowledge.ts`, when no document of that terms version exists) writes an outbox row with topic `rental.contract.render` and payload `{ rentalId, termsVersion }` in its own transaction. Tests use `addContractOutbox` in `apps/worker/test/support.ts`.
 3. **Relay:** `apps/worker/src/notifications.ts` lists the topic in `RELAY_TOPICS`; `startWorker` in `src/worker.ts` polls it only when it was given storage and a renderer. The relay hands the row to pg-boss queue `contract-render`, `singletonKey = org:rental:terms_version`.
 4. **Job:** `src/contract/render.ts` `renderContract`. In one transaction under `app.org_id` it takes an advisory lock on the object key, returns `exists` if a row is there, loads the rental, lines, customer, recipient name and organization, and skips drafts, unknown terms versions and rentals of another organization.
 5. **Render:** `src/contract/template.ts` builds one escaped HTML page; `src/contract/chromium.ts` prints it. One long-lived browser, a fresh offline context per job, every request that is not `file:`, `data:` or `about:` aborted, a page CSP with no script, and page JavaScript disabled on the context (`page.evaluate` still runs, so `document.fonts.ready` works). Chromium runs with `--disable-dev-shm-usage`; compose gives the worker `shm_size: 256m` and a 128 MB `/tmp`. Timeout `CONTRACT_RENDER_TIMEOUT_MS`.

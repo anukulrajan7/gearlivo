@@ -56,7 +56,7 @@ The same 20 pairs (plus approved to completed for EXTEND) live in two places tha
 4. **DB:** one transaction per command: `SELECT ... FOR UPDATE` on the action, compare `expected_version` (`STALE_STATE`), check the pair with `transitionAction` (`INVALID_TRANSITION`), write the row, append the `action_event`, add the outbox record. The trigger is the backstop if a handler is bypassed.
 5. **Outbox:** topic `action.state_changed` with action id, type, from, to and assignee. It sends nothing itself; notifications decides (SA-053).
 
-Commands: `action.propose`, `action.assign`, `action.start` (offline-capable), `action.complete`, `action.cancel`, `action.block`, `action.unblock`, `action.addObservation` (online-only, SA-073). `action.approve`, `action.reject` and `action.amend` are not built: the four enabled types never need approval.
+Commands: `action.propose`, `action.assign`, `action.start` (offline-capable), `action.complete` (a stub since the interim path closed: every enabled type completes through its owning command, so it only answers `VALIDATION_FAILED` naming that command), `action.cancel`, `action.block`, `action.unblock`, `action.addObservation` (online-only, SA-073). `action.approve`, `action.reject` and `action.amend` are not built: the four enabled types never need approval.
 
 Permission keys: the existing `action.*` keys of Appendix A, plus one interim key `action.complete` (owner and operations yes, warehouse and technician no).
 
