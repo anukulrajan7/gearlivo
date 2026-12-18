@@ -3,7 +3,8 @@
 -- Publishes exactly the tables the sync streams in packages/db/sync/sync-config.yaml read, and gives powersync_repl its own SELECT policy on each.
 -- Under FORCE RLS the replication role copies zero rows without it (walking-skeleton RESULT problem 2). The role has no BYPASSRLS; PSYNC_S1145 is accepted (ADR-0004 amendment 2026-12-03).
 -- The policy lets the replication role read every org: it is the service that fans rows out. Which role of which org may receive a row is decided only by the sync streams, from the signed JWT.
--- Not published on purpose: identity.invite, identity.session_org, identity.approval_policy, identity.org_lifecycle_event, auth tables, platform.* and catalog.asset_counter.
+-- Not published on purpose: identity.invite, identity.session_org, identity.org_lifecycle_event, auth tables, platform.* and catalog.asset_counter.
+-- identity.approval_policy was unpublished here and is published to owners only by 0403 (2026-12-18).
 
 GRANT SELECT ON
   identity.organization,
