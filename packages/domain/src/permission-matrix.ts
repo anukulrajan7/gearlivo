@@ -67,6 +67,9 @@ const MATRIX = {
   'rental.cancel': OWNER_OPS,
   'rental.amendDates.propose': OWNER_OPS,
   'rental.amendDates.approve': APPROVE_OWNER_OPS_POLICY,
+  // --- rentals (S2-T6) ---
+  // Amendment A1 (GP-OQ-08): approves a pending "Cancel after reserve"; same cell as every other *.approve key.
+  'rental.cancel.approve': APPROVE_OWNER_OPS_POLICY,
   'contract.render': OWNER_OPS,
   'handover.scanOut': OWNER_OPS_WAREHOUSE,
   'handover.removeScan': OWNER_OPS_WAREHOUSE,
@@ -204,6 +207,7 @@ export function getPermissionCell(role: Role, key: PermissionKey): PermissionCel
 export const APPROVE_KEYS = [
   'action.approve',
   'rental.amendDates.approve',
+  'rental.cancel.approve',
   'deposit.adjust.approve',
   'charge.approve',
   'vendorAssignment.cost.approve',

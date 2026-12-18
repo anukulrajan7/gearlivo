@@ -123,3 +123,6 @@ export type { LinkExpiryInput, LinkExpiryInvalid, LinkPurpose, LinkPurposeRule, 
 // --- contract PDF (S2-T10) ---
 export { TERMS_PLACEHOLDERS, TERMS_V1, fillTerms, termsTemplateFor } from './terms.ts';
 export type { TermsClause, TermsPlaceholder, TermsTemplate, TermsValues } from './terms.ts';
+// --- rentals (S2-T6) ---
+export { PLATFORM_TERMS_VERSION, RENTAL_STATUSES, isValidRentalTransition, splitDepositPaise, transitionRental } from './rental-rules.ts';
+export type { InvalidRentalTransition } from './rental-rules.ts';
