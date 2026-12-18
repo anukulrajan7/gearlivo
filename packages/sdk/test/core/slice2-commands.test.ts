@@ -79,7 +79,7 @@ describe('slice-2 command wrappers (CMD-005, CMD-010, GP-010)', () => {
   });
 
   it('CMT-004: every online-only or offline-capable slice-2 registry key has a wrapper, and nothing else is wrapped', () => {
-    const prefixes = ['rental.', 'handover.', 'deposit.', 'return.', 'inspection.', 'pricePolicy.'];
+    const prefixes = ['rental.', 'handover.', 'deposit.', 'return.', 'inspection.', 'pricePolicy.', 'customer.', 'recipient.', 'contact.'];
     const expected = Object.entries(commandRegistry)
       .filter(([type, kind]) => (kind === 'online-only' || kind === 'offline-capable') && prefixes.some((prefix) => type.startsWith(prefix)))
       .map(([type]) => type)
@@ -134,6 +134,33 @@ describe('slice-2 command wrappers (CMD-005, CMD-010, GP-010)', () => {
     expect(readyWithFailure.kind).toBe('invalid');
     expect(h.http.requests).toEqual([]);
     expect(await h.adapter.queue.list()).toEqual([]);
+  });
+
+  // --- customers (S2-T15) ---
+  it('CMT-005: every customers command is online-only: OFFLINE_REQUIRED offline and nothing is queued', async () => {
+    const h = createHarness();
+    h.adapter.setStatus({ connected: false });
+    const cmds = createSlice2Commands(realClient(h));
+    const outcomes = await Promise.all([
+      cmds.customer.create({ legal_name: 'Acme', billing_contact: { name: 'Meera', email: 'meera@acme.in' } }),
+      cmds.recipient.create({ customer_id: id(1), name: 'Dev', email: 'dev@acme.in' }),
+      cmds.recipient.deactivate({ recipient_id: id(2), expected_version: 1 }),
+      cmds.contact.proposeChange({ owner_kind: 'customer', owner_id: id(1), email: 'rohan@acme.in' }),
+      cmds.contact.verify({ owner_kind: 'customer', owner_id: id(1), code: '123456', channel: 'email' }),
+      cmds.contact.resendVerification({ owner_kind: 'recipient', owner_id: id(2) }),
+    ]);
+    expect(outcomes.map((o) => o.kind)).toEqual(Array<string>(6).fill('OFFLINE_REQUIRED'));
+    expect(await h.adapter.queue.list()).toEqual([]);
+  });
+
+  it('CMT-001: a customers payload that breaks the contract is refused before anything is sent', async () => {
+    const h = createHarness();
+    const cmds = createSlice2Commands(realClient(h));
+    const badEmail = await cmds.contact.verify({ owner_kind: 'customer', owner_id: id(1), code: '12', channel: 'email' });
+    expect(badEmail.kind).toBe('invalid');
+    const lockedEmail = await cmds.recipient.update({ recipient_id: id(2), expected_version: 1, email: 'x@acme.in' } as never);
+    expect(lockedEmail.kind).toBe('invalid');
+    expect(h.http.requests).toEqual([]);
   });
 });
 

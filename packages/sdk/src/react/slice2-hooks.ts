@@ -22,6 +22,10 @@ import { orgToday, selectDueList, selectRentalDetail, selectRentalList } from '.
 import { selectBlockedRanges, selectCustomerOptions, selectEligibleUnits, selectRecipientOptions } from '../core/selectors/rental-wizard.selector.ts';
 import type { BlockedRange, DateRange, EligibleUnit, PickOption } from '../core/selectors/rental-wizard.selector.ts';
 import type { DueList, RentalDetail, RentalListItem } from '../core/selectors/rental.selector.ts';
+import { contactEventsQuery, contactVersionsQuery, customerAddressesQuery, customerCountQuery, customerDetailQuery, customerDuplicatesQuery, customerListQuery, customerRecipientsQuery, recipientDetailQuery, recipientDevicesQuery } from '../core/queries/customers.sql.ts';
+import type { CustomerListFilters } from '../core/queries/customers.sql.ts';
+import { selectContactHistory, selectCustomerDetail, selectCustomerList, selectRecipientDetail, selectRecipientDevices, selectRecipients } from '../core/selectors/customer.selector.ts';
+import type { ContactHistory, CustomerDetail, CustomerListItem, RecipientDetail, RecipientDevice, RecipientItem } from '../core/selectors/customer.selector.ts';
 import { text } from '../core/rows.ts';
 import { useQuery, useSession } from './hooks.ts';
 import { useSdk } from './provider.ts';
@@ -287,4 +291,77 @@ export function useEligibleUnits(modelId: string | undefined, range: DateRange |
   const eligible = useMemo(() => (modelId === undefined ? [] : selectEligibleUnits(units.data, reservations.data, startOn === undefined || endOn === undefined ? undefined : { startOn, endOn })), [modelId, units.data, reservations.data, startOn, endOn]);
   const blocked = useMemo(() => (modelId === undefined ? [] : selectBlockedRanges(units.data, reservations.data, today)), [modelId, units.data, reservations.data, today]);
   return { units: eligible, blocked, loading: units.loading || reservations.loading };
+}
+
+// --- customers (S2-T15) ---
+export interface CustomerAbilities {
+  readonly readCustomers: boolean;
+  readonly manageCustomer: boolean;
+  readonly manageRecipient: boolean;
+  readonly changeContact: boolean;
+}
+
+// STD-SDK-07: the same can() as the server (CUR-033). The server re-checks every command.
+export function useCustomerAbilities(): CustomerAbilities {
+  const { role } = useSession();
+  return useMemo(
+    () => ({
+      readCustomers: canDo(role, 'customer.read'),
+      manageCustomer: canDo(role, 'customer.manage'),
+      manageRecipient: canDo(role, 'recipient.manage'),
+      changeContact: canDo(role, 'contact.change'),
+    }),
+    [role],
+  );
+}
+
+export interface CustomerPage {
+  readonly items: readonly CustomerListItem[];
+  readonly total: number;
+  readonly loading: boolean;
+}
+
+// CUR-036: search, filters and paging are SQL on the replica; the screen keeps them in the URL.
+export function useCustomers(filter: CustomerListFilters = {}): CustomerPage {
+  const { search, hasDevices, unverified, limit, offset } = filter;
+  const list = useQuery(useMemo(() => customerListQuery({ search, hasDevices, unverified, limit, offset }), [search, hasDevices, unverified, limit, offset]), selectCustomerList);
+  const count = useQuery(useMemo(() => customerCountQuery({ search, hasDevices, unverified }), [search, hasDevices, unverified]));
+  const total = typeof count.data[0]?.['total'] === 'number' ? count.data[0]['total'] : 0;
+  return { items: list.data, total, loading: list.loading || count.loading };
+}
+
+export function useCustomer(customerId: string): Loaded<CustomerDetail | undefined> {
+  const detail = useQuery(useMemo(() => customerDetailQuery(customerId), [customerId]));
+  const addresses = useQuery(useMemo(() => customerAddressesQuery(customerId), [customerId]));
+  const data = useMemo(() => selectCustomerDetail(detail.data, addresses.data), [detail.data, addresses.data]);
+  return { data, loading: detail.loading || addresses.loading };
+}
+
+// CUR-003: matches on the normalized name or the GSTIN, from the synced customers. A warning only.
+export function useDuplicateCustomers(nameKey: string, gstin: string | undefined, excludeId?: string): Loaded<readonly { readonly id: string; readonly name: string }[]> {
+  const rows = useQuery(useMemo(() => customerDuplicatesQuery(nameKey, gstin, excludeId), [nameKey, gstin, excludeId]));
+  const data = useMemo(() => rows.data.map((row) => ({ id: text(row, 'id') ?? '', name: text(row, 'legal_name') ?? '' })), [rows.data]);
+  return { data, loading: rows.loading };
+}
+
+export function useCustomerRecipients(customerId: string): Loaded<readonly RecipientItem[]> {
+  return useQuery(useMemo(() => customerRecipientsQuery(customerId), [customerId]), selectRecipients);
+}
+
+// CUR-029: on a warehouse device every column but the display name, delivery address and status reads null; the selector tolerates that.
+export function useRecipient(recipientId: string): Loaded<RecipientDetail | undefined> {
+  return useQuery(useMemo(() => recipientDetailQuery(recipientId), [recipientId]), selectRecipientDetail);
+}
+
+export function useRecipientDevices(recipientId: string): Loaded<readonly RecipientDevice[]> {
+  return useQuery(useMemo(() => recipientDevicesQuery(recipientId), [recipientId]), selectRecipientDevices);
+}
+
+// CUR-023: every version of one customer or recipient contact, newest first, with the status derived from its events.
+export function useContactHistory(ownerKind: 'customer' | 'recipient', ownerId: string): Loaded<ContactHistory> {
+  const { now } = useSdk();
+  const versions = useQuery(useMemo(() => contactVersionsQuery(ownerKind, ownerId), [ownerKind, ownerId]));
+  const events = useQuery(useMemo(() => contactEventsQuery(ownerKind, ownerId), [ownerKind, ownerId]));
+  const data = useMemo(() => selectContactHistory(versions.data, events.data, new Date(now())), [versions.data, events.data, now]);
+  return { data, loading: versions.loading || events.loading };
 }
