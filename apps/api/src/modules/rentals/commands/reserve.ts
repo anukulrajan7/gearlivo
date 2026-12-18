@@ -2,8 +2,8 @@ import { rentalReserveSchema } from '@gearlivo/contracts';
 import { PLATFORM_TERMS_VERSION, ok, splitDepositPaise } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
 import { computeRentalPreview } from '../../finance/index.ts';
-import { checkRecipients, fail, findAlternatives, ineligibleReason, loadLines, lockRental, orgToday, postRentCharges, postingContext, publish } from '../shared.ts';
-import type { LineRow } from '../shared.ts';
+import { checkRecipients, fail, findAlternatives, findOverdueUnit, ineligibleReason, loadLines, lockRental, lockUnitsShared, orgToday, postRentCharges, postingContext, publish } from '../shared.ts';
+import type { Alternative, LineRow } from '../shared.ts';
 import type { Tx } from '../../../pipeline/db.ts';
 import type { DomainError } from '../../../pipeline/define-command.ts';
 import type { Err } from '@gearlivo/domain';
@@ -36,10 +36,16 @@ async function conflictRejection(tx: Tx, orgId: string, rentalId: string, startO
       ORDER BY l.line_no, l.id`,
     [orgId, rentalId, startOn, endOn],
   );
-  const taken = lines.map((line) => line.asset_id);
+  const excluded = lines.map((line) => line.asset_id);
+  const perLine = 5;
+  const pool = new Map<string, Alternative[]>();
+  for (const modelId of new Set(rows.map((row) => row.model_id))) {
+    const wanted = rows.filter((row) => row.model_id === modelId).length * perLine;
+    pool.set(modelId, await findAlternatives(tx, orgId, { modelId, startOn, endOn, excludeAssetIds: excluded, limit: wanted }));
+  }
   const conflicts = [];
   for (const row of rows) {
-    const alternatives = await findAlternatives(tx, orgId, { modelId: row.model_id, startOn, endOn, excludeAssetIds: taken, limit: 5 });
+    const alternatives = (pool.get(row.model_id) ?? []).splice(0, perLine);
     conflicts.push({
       line_id: row.line_id,
       asset_id: row.asset_id,
@@ -67,12 +73,16 @@ export const rentalReserve = defineCommand({
     if (!rental) return fail('NOT_FOUND', 'rental');
     if (rental.status !== 'draft') return fail('INVALID_TRANSITION', `A ${rental.status} rental cannot be reserved`);
 
+    await lockUnitsShared(tx, actor.orgId, rental.id);
     const lines = await loadLines(tx, actor.orgId, rental.id);
     if (lines.length === 0) return fail('VALIDATION_FAILED', 'A rental needs at least one line');
     for (const line of lines) {
       const reason = ineligibleReason(line.asset_state);
       if (reason !== undefined) return fail('VALIDATION_FAILED', `Unit ${line.business_id} is ${reason} and cannot be rented`);
     }
+    const today = await orgToday(tx, actor.orgId, context.clock.now());
+    const overdue = await findOverdueUnit(tx, actor.orgId, lines.map((line) => line.asset_id), rental.start_on, today);
+    if (overdue) return fail('VALIDATION_FAILED', `Unit ${overdue.business_id} is still out, overdue since ${overdue.end_on}`);
     const recipients = await checkRecipients(context, rental.customer_id, lines.map((line) => line.recipient_id));
     if (recipients) return recipients;
 
@@ -132,7 +142,6 @@ export const rentalReserve = defineCommand({
     );
 
     // GP-061: rent is owed from the start date. A future start posts nothing here; the daily job posts it then (RF-056).
-    const today = await orgToday(tx, actor.orgId, context.clock.now());
     let posted = 0;
     if (rental.start_on <= today) {
       const rent = await postRentCharges(tx, postingContext(context), { today, rentalId: rental.id, reason: 'rent_at_reserve' });

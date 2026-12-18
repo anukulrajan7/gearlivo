@@ -4,8 +4,8 @@
 -- draft -> reserved (GP-042: only rental.reserve), reserved -> active (first dispatch), active -> partially_returned -> completed, and cancelled only
 -- from draft or reserved (GP-007). completed and cancelled are terminal. A test compares this function with packages/domain transitionRental.
 -- INSERT is not restricted: fixtures and imports may create a rental in any state; the guard watches moves, not birth.
--- Reservations are never deleted (no DELETE grant). Their status only moves forward: held -> active -> ended, and held or active -> released.
--- The period of a held or active reservation may change (an extension moves end_on and ADR-0001 makes the constraint check it); an ended or released one may not.
+-- Reservations are never deleted (no DELETE grant). Their status only moves forward: held -> active, released or ended; active -> ended. Only a held reservation can be released (an active one is on a unit that is out and ends at return).
+-- An ended or released reservation accepts no change. Held and active ones may change their period (an extension moves end_on and ADR-0001 makes the constraint check it).
 
 CREATE FUNCTION rental.is_valid_rental_transition(from_status text, to_status text) RETURNS boolean
   LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = ''

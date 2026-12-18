@@ -58,9 +58,10 @@ const entries = [
   { code: 'POLICY_DATE_INVALID', status: 422, title: 'Price start date not allowed', copyKey: 'rf.error.policyDateInvalid', retryable: false },
   { code: 'NO_PRICE_POLICY', status: 422, title: 'No price for this model and basis', copyKey: 'rf.error.noPolicy', retryable: false },
   { code: 'ALREADY_REVERSED', status: 409, title: 'Already reversed', copyKey: 'rf.error.alreadyReversed', retryable: false },
-  // --- rentals (S2-T6): spec commands-and-sync section 5.2 rows for PRICE_CHANGED (rental-finance) and APPROVAL_REQUIRED (smart-actions) ---
+  // --- rentals (S2-T6): spec commands-and-sync section 5.2 rows for PRICE_CHANGED (rental-finance), APPROVAL_REQUIRED (smart-actions) and ASSET_HAS_RESERVATIONS (asset-catalog) ---
   { code: 'PRICE_CHANGED', status: 409, title: 'Price changed', copyKey: 'rf.error.priceChanged', retryable: false },
   { code: 'APPROVAL_REQUIRED', status: 403, title: 'Approval required', copyKey: 'cmd.error.approvalRequired', retryable: false },
+  { code: 'ASSET_HAS_RESERVATIONS', status: 409, title: 'Unit has reservations', copyKey: 'cat.error.hasReservations', retryable: false },
   // --- secure-links (S2-T3). LNK-012, LNK-023, spec section 5.2 additions. ---
   { code: 'LINK_INVALID', status: 404, title: 'Link not valid', copyKey: 'shl.link.invalid.body', retryable: false },
   { code: 'LINK_OTP_REQUIRED', status: 401, title: 'Code required', copyKey: 'lnk.error.otpRequired', retryable: false },

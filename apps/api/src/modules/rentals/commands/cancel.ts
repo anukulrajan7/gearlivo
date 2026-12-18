@@ -18,7 +18,7 @@ export const rentalCancel = defineCommand({
     const rental = await lockRental(tx, actor.orgId, input.rental_id);
     if (!rental) return fail('NOT_FOUND', 'rental');
     if (rental.status === 'reserved') {
-      const point = await loadApprovalPoint(tx);
+      const point = await loadApprovalPoint(tx, actor.orgId);
       const total = rental.total_paise === null ? 0n : BigInt(rental.total_paise);
       if (point.enabled && (point.thresholdPaise === null || total >= point.thresholdPaise)) return fail('APPROVAL_REQUIRED', 'Cancelling a reserved rental needs approval');
     }
@@ -28,7 +28,7 @@ export const rentalCancel = defineCommand({
   onRejected: async ({ input, tx, actor, commandId }, rejection) => {
     if (rejection.code !== 'APPROVAL_REQUIRED') return undefined;
     const rental = await lockRental(tx, actor.orgId, input.rental_id);
-    if (!rental) return undefined;
+    if (rental?.status !== 'reserved') return undefined;
     const pending = await tx.query<{ id: string }>(
       `SELECT p.id FROM rental.cancellation_proposal p
         WHERE p.org_id = $1 AND p.rental_id = $2 AND NOT EXISTS (SELECT 1 FROM rental.cancellation_decision d WHERE d.org_id = p.org_id AND d.proposal_id = p.id)
@@ -36,7 +36,7 @@ export const rentalCancel = defineCommand({
       [actor.orgId, rental.id],
     );
     const existing = pending.rows[0]?.id;
-    const point = await loadApprovalPoint(tx);
+    const point = await loadApprovalPoint(tx, actor.orgId);
     const proposalId =
       existing ??
       (

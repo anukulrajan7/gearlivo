@@ -80,6 +80,29 @@ describe('GP-OQ-08 / A1: cancel after reserve with the approval point on', () =>
     await setPoint(true);
   });
 
+  it('GP-OQ-08: a total exactly equal to the threshold needs approval; one paise above the total does not', async () => {
+    await setPoint(true, 100_000);
+    const atThreshold = await reserved();
+    expect(codeOf(await h.send('rental.cancel', { rental_id: atThreshold }))).toBe('APPROVAL_REQUIRED');
+    expect(await status(atThreshold)).toBe('reserved');
+    await setPoint(true, 100_001);
+    const below = await reserved();
+    synced(await h.send('rental.cancel', { rental_id: below }));
+    expect(await status(below)).toBe('cancelled');
+    await setPoint(true);
+  });
+
+  it('CMD-010: replaying a rejected APPROVAL_REQUIRED cancel returns the same proposal and stores one', async () => {
+    await setPoint(true);
+    const rental = await reserved();
+    const commandId = randomUUID();
+    const one = await h.send('rental.cancel', { rental_id: rental }, { commandId });
+    const two = await h.send('rental.cancel', { rental_id: rental }, { commandId });
+    expect(codeOf(two)).toBe('APPROVAL_REQUIRED');
+    expect(proposalOf(two)).toBe(proposalOf(one));
+    expect(await h.sql('SELECT 1 FROM rental.cancellation_proposal WHERE rental_id = $1', [rental])).toHaveLength(1);
+  });
+
   it('GP-OQ-08: a draft never needs approval', async () => {
     const { customer, recipient } = await h.newCustomer();
     const unit = await h.newUnit(await h.newModel());

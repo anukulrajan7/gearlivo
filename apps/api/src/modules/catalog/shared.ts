@@ -10,8 +10,26 @@ export interface CatalogDeps {
 
 export const defaultLabelDomain = 'gearlivo.com';
 
-export function fail(code: ErrorCode, detail?: string): Err<DomainError> {
-  return err(detail === undefined ? { code } : { code, detail });
+export function fail(code: ErrorCode, detail?: string, extensions?: Record<string, unknown>): Err<DomainError> {
+  return err({ code, ...(detail === undefined ? {} : { detail }), ...(extensions === undefined ? {} : { extensions }) });
+}
+
+export interface UnitReservation {
+  reservation_id: string;
+  rental_id: string;
+  status: string;
+  start_on: string;
+  end_on: string;
+}
+
+// CAT-021: held and active reservations of a unit. Read after lockUnit, so a reserve that committed first is seen (READ COMMITTED, new statement).
+export async function liveReservations(context: BaseContext, assetId: string): Promise<UnitReservation[]> {
+  const { rows } = await context.tx.query<UnitReservation>(
+    `SELECT id AS reservation_id, rental_id, status, start_on::text, end_on::text FROM rental.reservation
+      WHERE org_id = $1 AND asset_id = $2 AND status IN ('held', 'active') ORDER BY start_on, id`,
+    [context.actor.orgId, assetId],
+  );
+  return rows;
 }
 
 export function describeFields(errors: readonly FieldError[]): string {

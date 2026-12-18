@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { commandRegistry, commandTypes } from '@gearlivo/contracts';
 import { RENTAL_STATUSES, isValidRentalTransition } from '@gearlivo/domain';
-import { codeOf, createRentalsHarness, orgA, str, synced } from './support/rentals-harness.ts';
+import { codeOf, createRentalsHarness, orgA, orgB, str, synced } from './support/rentals-harness.ts';
 import type { RentalsHarness } from './support/rentals-harness.ts';
 
 let h: RentalsHarness;
@@ -170,34 +170,87 @@ describe('GP-004 / GP-036 / GP-042 / RF-016: rental.reserve', () => {
     expect((await h.sql('SELECT expected_deposit_paise::text AS d FROM rental.rental WHERE id = $1', [d.rental]))[0]?.['d']).toBe('100001');
   });
 
-  it('GP-005: an overlapping reservation answers 409 RESERVATION_CONFLICT naming the unit and up to 5 alternatives, and reserves nothing', async () => {
+  async function unitOrdered(model: string, other: string, order: 'smaller' | 'larger'): Promise<string> {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const unit = await h.newUnit(model);
+      if (order === 'smaller' ? unit < other : unit > other) return unit;
+    }
+    throw new Error('no unit with the wanted id order');
+  }
+
+  for (const order of ['smaller', 'larger'] as const) {
+    it(`GP-005: an overlapping reservation answers 409 RESERVATION_CONFLICT naming the unit and up to 5 alternatives and reserves nothing (spare unit id ${order} than the taken one)`, async () => {
+      const model = await h.newModel();
+      const first = await draft({ model, start: '2027-07-01', end: '2027-07-05' });
+      synced(await reserve(first));
+      const taken = first.units[0] ?? '';
+      const spareLine = await unitOrdered(model, taken, order);
+      const spare: string[] = [];
+      for (let i = 0; i < 7; i += 1) spare.push(await h.newUnit(model));
+      const { customer, recipient } = await h.newCustomer();
+      const second = synced(
+        await h.send('rental.createDraft', {
+          customer_id: customer,
+          rate_basis: 'daily',
+          start_on: '2027-07-04',
+          end_on: '2027-07-06',
+          lines: [{ asset_id: taken, recipient_id: recipient }, { asset_id: spareLine, recipient_id: recipient }],
+        }),
+      );
+      const hash = (second['preview'] as { preview_hash: string }).preview_hash;
+      const out = await h.send('rental.reserve', { rental_id: str(second['rental_id']), preview_hash: hash });
+      expect(codeOf(out)).toBe('RESERVATION_CONFLICT');
+      if (out.status !== 'rejected') throw new Error('unreachable');
+      expect(out.problem.status).toBe(409);
+      const conflicts = (out.problem.extensions as { conflicts: { asset_id: string; conflicting_rental_id: string; alternatives: { asset_id: string }[] }[] }).conflicts;
+      expect(conflicts).toHaveLength(1);
+      expect(conflicts[0]).toMatchObject({ asset_id: taken, conflicting_rental_id: first.rental });
+      expect(conflicts[0]?.alternatives).toHaveLength(5);
+      expect(conflicts[0]?.alternatives.map((alt) => alt.asset_id)).not.toContain(spareLine);
+      expect(await count('rental.reservation', 'rental_id = $1', [str(second['rental_id'])])).toBe(0);
+      expect((await h.sql('SELECT status FROM rental.rental WHERE id = $1', [str(second['rental_id'])]))[0]?.['status']).toBe('draft');
+    });
+  }
+
+  it('GP-005: two conflicting lines of one model get different alternatives', async () => {
     const model = await h.newModel();
-    const first = await draft({ model, start: '2027-07-01', end: '2027-07-05' });
+    const first = await draft({ model, units: 2, start: '2027-09-01', end: '2027-09-03' });
     synced(await reserve(first));
-    const spare: string[] = [];
-    for (let i = 0; i < 7; i += 1) spare.push(await h.newUnit(model));
+    for (let i = 0; i < 4; i += 1) await h.newUnit(model);
     const { customer, recipient } = await h.newCustomer();
     const second = synced(
-      await h.send('rental.createDraft', {
-        customer_id: customer,
-        rate_basis: 'daily',
-        start_on: '2027-07-04',
-        end_on: '2027-07-06',
-        lines: [{ asset_id: first.units[0], recipient_id: recipient }, { asset_id: spare[0], recipient_id: recipient }],
-      }),
+      await h.send('rental.createDraft', { customer_id: customer, rate_basis: 'daily', start_on: '2027-09-02', end_on: '2027-09-04', lines: first.units.map((asset_id) => ({ asset_id, recipient_id: recipient })) }),
     );
-    const hash = (second['preview'] as { preview_hash: string }).preview_hash;
-    const out = await h.send('rental.reserve', { rental_id: str(second['rental_id']), preview_hash: hash });
+    const out = await h.send('rental.reserve', { rental_id: str(second['rental_id']), preview_hash: (second['preview'] as { preview_hash: string }).preview_hash });
+    if (out.status !== 'rejected') throw new Error('unreachable');
+    const conflicts = (out.problem.extensions as { conflicts: { alternatives: { asset_id: string }[] }[] }).conflicts;
+    expect(conflicts).toHaveLength(2);
+    const ids = conflicts.flatMap((conflict) => conflict.alternatives.map((alt) => alt.asset_id));
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it('GP-005 / STD-TEST-26: a conflict in org A names no unit, rental or alternative of org B', async () => {
+    const model = await h.newModel();
+    const first = await draft({ model, start: '2027-10-01', end: '2027-10-05' });
+    synced(await reserve(first));
+    const modelB = await h.newModel(orgB);
+    const unitsB = [await h.newUnit(modelB, orgB), await h.newUnit(modelB, orgB)];
+    const mineB = await h.newCustomer(orgB);
+    const createdB = synced(
+      await h.send('rental.createDraft', { customer_id: mineB.customer, rate_basis: 'daily', start_on: '2027-10-01', end_on: '2027-10-05', lines: [{ asset_id: unitsB[0], recipient_id: mineB.recipient }] }, { token: 'owner-b' }),
+    );
+    synced(await h.send('rental.reserve', { rental_id: str(createdB['rental_id']), preview_hash: (createdB['preview'] as { preview_hash: string }).preview_hash }, { token: 'owner-b' }));
+    await h.newUnit(model);
+    const { customer, recipient } = await h.newCustomer();
+    const created = synced(await h.send('rental.createDraft', { customer_id: customer, rate_basis: 'daily', start_on: '2027-10-02', end_on: '2027-10-03', lines: [{ asset_id: first.units[0], recipient_id: recipient }] }));
+    const out = await h.send('rental.reserve', { rental_id: str(created['rental_id']), preview_hash: (created['preview'] as { preview_hash: string }).preview_hash });
     expect(codeOf(out)).toBe('RESERVATION_CONFLICT');
     if (out.status !== 'rejected') throw new Error('unreachable');
-    expect(out.problem.status).toBe(409);
-    const conflicts = (out.problem.extensions as { conflicts: { asset_id: string; conflicting_rental_id: string; alternatives: { asset_id: string }[] }[] }).conflicts;
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]).toMatchObject({ asset_id: first.units[0], conflicting_rental_id: first.rental });
-    expect(conflicts[0]?.alternatives).toHaveLength(5);
-    expect(conflicts[0]?.alternatives.map((alt) => alt.asset_id)).not.toContain(spare[0]);
-    expect(await count('rental.reservation', 'rental_id = $1', [str(second['rental_id'])])).toBe(0);
-    expect((await h.sql('SELECT status FROM rental.rental WHERE id = $1', [str(second['rental_id'])]))[0]?.['status']).toBe('draft');
+    const text = JSON.stringify(out.problem);
+    const conflicts = (out.problem.extensions as { conflicts: { alternatives: unknown[] }[] }).conflicts;
+    expect(conflicts[0]?.alternatives.length).toBeGreaterThan(0);
+    for (const foreign of [...unitsB, str(createdB['rental_id'])]) expect(text).not.toContain(foreign);
   });
 
   it('ADR-0001: back to back passes (end 3 Nov, start 4 Nov) and same-day turnaround conflicts', async () => {
@@ -218,6 +271,68 @@ describe('GP-004 / GP-036 / GP-042 / RF-016: rental.reserve', () => {
     await h.sql(`UPDATE catalog.asset_unit SET state = 'repair' WHERE id = $1`, [d.units[0]]);
     expect(codeOf(await reserve(d))).toBe('VALIDATION_FAILED');
     expect(await count('rental.reservation', 'rental_id = $1', [d.rental])).toBe(0);
+  });
+});
+
+describe('GP-006 / CAT-021: overdue units and the retire guard', () => {
+  async function outUnitWithRental(end: string, start: string): Promise<{ model: string; unit: string }> {
+    const d = await draft({ start, end });
+    synced(await reserve(d));
+    const unit = d.units[0] ?? '';
+    await h.sql(`UPDATE rental.reservation SET status = 'active' WHERE rental_id = $1`, [d.rental]);
+    await h.sql(`UPDATE catalog.asset_unit SET state = 'out' WHERE id = $1`, [unit]);
+    return { model: d.model, unit };
+  }
+
+  async function bookAfter(unit: string, start: string, end: string) {
+    const { customer, recipient } = await h.newCustomer();
+    const created = synced(await h.send('rental.createDraft', { customer_id: customer, rate_basis: 'daily', start_on: start, end_on: end, lines: [{ asset_id: unit, recipient_id: recipient }] }));
+    return { rental: str(created['rental_id']), out: await h.send('rental.reserve', { rental_id: str(created['rental_id']), preview_hash: (created['preview'] as { preview_hash: string }).preview_hash }) };
+  }
+
+  it('GP-006: an out unit whose rental ended before today and is not returned is refused, naming the unit', async () => {
+    const { unit } = await outUnitWithRental('2026-11-03', '2026-11-01');
+    const [row] = await h.sql('SELECT business_id FROM catalog.asset_unit WHERE id = $1', [unit]);
+    const { rental, out } = await bookAfter(unit, '2027-01-10', '2027-01-12');
+    expect(codeOf(out)).toBe('VALIDATION_FAILED');
+    if (out.status !== 'rejected') throw new Error('unreachable');
+    expect(out.detail).toContain(str(row?.['business_id']));
+    expect(out.detail).toContain('still out, overdue');
+    expect(await count('rental.reservation', 'rental_id = $1', [rental])).toBe(0);
+  });
+
+  it('GP-006: an out unit whose rental is still on time may be booked for dates after it', async () => {
+    const { unit } = await outUnitWithRental('2027-01-05', '2026-12-20');
+    const { out } = await bookAfter(unit, '2027-02-01', '2027-02-03');
+    expect(codeOf(out)).toBe('synced');
+  });
+
+  it('CAT-021: retire with a held reservation answers 409 ASSET_HAS_RESERVATIONS listing it, changes nothing; after the cancel it succeeds', async () => {
+    const d = await draft({ start: '2027-12-10', end: '2027-12-12' });
+    synced(await reserve(d));
+    const unit = d.units[0] ?? '';
+    const version = Number((await h.sql('SELECT row_version FROM catalog.asset_unit WHERE id = $1', [unit]))[0]?.['row_version']);
+    const out = await h.send('asset.retire', { asset_id: unit, row_version: version, reason: 'end_of_life' });
+    expect(codeOf(out)).toBe('ASSET_HAS_RESERVATIONS');
+    if (out.status !== 'rejected') throw new Error('unreachable');
+    expect(out.problem.status).toBe(409);
+    const reservations = (out.problem.extensions as { reservations: { rental_id: string; start_on: string; end_on: string; status: string }[] }).reservations;
+    expect(reservations).toMatchObject([{ rental_id: d.rental, start_on: '2027-12-10', end_on: '2027-12-12', status: 'held' }]);
+    expect((await h.sql('SELECT state FROM catalog.asset_unit WHERE id = $1', [unit]))[0]?.['state']).toBe('available');
+    synced(await h.send('rental.cancel', { rental_id: d.rental }));
+    synced(await h.send('asset.retire', { asset_id: unit, row_version: version, reason: 'end_of_life' }));
+  });
+
+  it('CAT-021 / GP-006: a reserve and a retire of one unit in parallel: exactly one succeeds (real transactions)', async () => {
+    for (let round = 0; round < 6; round += 1) {
+      const d = await draft({ start: '2027-12-20', end: '2027-12-22' });
+      const unit = d.units[0] ?? '';
+      const version = Number((await h.sql('SELECT row_version FROM catalog.asset_unit WHERE id = $1', [unit]))[0]?.['row_version']);
+      const [reserved, retired] = await Promise.all([reserve(d), h.send('asset.retire', { asset_id: unit, row_version: version, reason: 'end_of_life' })]);
+      expect([codeOf(reserved), codeOf(retired)].filter((code) => code === 'synced'), `round ${String(round)}`).toHaveLength(1);
+      if (codeOf(reserved) === 'synced') expect(codeOf(retired)).toBe('ASSET_HAS_RESERVATIONS');
+      else expect(codeOf(reserved)).toBe('VALIDATION_FAILED');
+    }
   });
 });
 
