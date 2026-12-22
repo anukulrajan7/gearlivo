@@ -1,14 +1,14 @@
 # Rentals and rates web screens: how it works
 
 - **Status:** Current
-- **Last updated:** 2026-12-18 (update with every behaviour change, STD-DOC-09)
+- **Last updated:** 2026-12-22 (update with every behaviour change, STD-DOC-09)
 - **Owner area:** `apps/web` (`src/app/rentals`, `src/app/rates`, routes `_app/rentals/*` and `_app/settings/rates`)
 
 ## 1. What it does, in simple English
 
 Booking laptops for a customer is like booking rooms at a hotel desk. You say who, what, and when. The desk checks the diary, quotes a price, and only then writes your name in. Unlike a hotel desk, two staff can book the same unit at once, so the server decides who wins and the screen shows the loser the alternatives.
 
-The owner and operations staff list rentals (with what is due), start a new rental in five steps, open a rental to read its lines, download the contract, cancel it, and work with the deposit. The owner also sets the daily and weekly rate for each model.
+The owner and operations staff list rentals (with what is due), start a new rental in five steps, open a rental to read its lines, download the contract, cancel it, and work with the deposit. The Money section of a rental shows what is billed, collected and due, and lets staff record a payment, propose a charge or reverse an entry. The owner also sets the daily and weekly rate for each model.
 
 ## 2. Requirement IDs
 
@@ -19,6 +19,8 @@ The owner and operations staff list rentals (with what is due), start a new rent
 | GP-S05 | Rental detail: lines, contract, cancel with approval | `apps/web/test/rentals.test.tsx` |
 | GP-S06 | Extend: not built (no `rental.extend` command exists in the registry) | n/a |
 | GP-S11 | Deposit panel and online-only deposit actions | `apps/web/test/rentals.test.tsx` |
+| RF-S05, RF-S06, RF-S07, RF-S09 | Record payment, reverse an entry, propose a charge, the rental money panel | `apps/web/test/money.test.tsx` |
+| RF-S05, RF-S09 | One path on the real stack | `tests/e2e-web/specs/rf-s05-s09-money.e2e.ts` |
 | RF-063 | Rates screen for `pricePolicy.manage` | `apps/web/test/rentals.test.tsx` |
 | GP-S01..S05, RF-063 | One path on the real stack | `tests/e2e-web/specs/gp-s01-s05-rentals.e2e.ts` |
 
@@ -31,6 +33,8 @@ The owner and operations staff list rentals (with what is due), start a new rent
 5. **Outbox:** none from the screens.
 
 Cancel: `rental.cancel`. If the org needs approval, the page keeps `proposal_id` in memory (and reads it again from `GET /v1/rentals/{id}/cancellation` after a reload), shows a pending notice, and `rental.cancel.approve` runs. A sole owner who is refused with `solo_eligible` gets a dialog for a reason (10 to 200 characters) and a confirm box.
+
+Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and never caches it (RF-043). Each form sends one online-only command through `useMoneyAction`. The command keeps its `command_id` while an attempt has no answer, so pressing the button again cannot record the payment twice; after a refusal the next attempt gets a new id. The server's rules are in [rental-finance.md](rental-finance.md).
 
 ## 4. Where the data lives
 
@@ -50,11 +54,13 @@ Cancel: `rental.cancel`. If the org needs approval, the page keeps `proposal_id`
 | Deposit buttons grey with "needs connection" | deposit commands are online-only (CMD-005) | `useOnlineGate` in `use-command-gate.ts` | `command_id` |
 | A draft is left after a conflict | drafts are cancelled only after a later successful reserve; leaving the wizard before that keeps them (harmless, nothing is held) | `submitReserve` in `new-rental-wizard.tsx` | `rental_id` |
 | Operations sees the 403 page on `/settings/rates` | the owner's "Operations can set rates" switch is off (WSP-064); the setting is read from `operations_can_set_rates` on the synced `organization` row | `useRatesAccess` in `slice2-hooks.ts` | `org_id` |
+| "Check the list" note after a payment or charge | the command got no answer, so the screen cannot say if it was saved; sending the same form again is safe | `use-money-action.ts` | `command_id` |
+| Money buttons grey with "needs connection" | money commands are online-only (RF-054) | `useOnlineGate` in `use-command-gate.ts` | `command_id` |
 
 ## 6. How to debug it locally
 
 ```sh
-pnpm --filter @gearlivo/web exec vitest run test/rentals.test.tsx
+pnpm --filter @gearlivo/web exec vitest run test/rentals.test.tsx test/money.test.tsx
 pnpm --filter @gearlivo/e2e-web-tests exec playwright test specs/gp-s01-s05-rentals.e2e.ts
 ```
 
