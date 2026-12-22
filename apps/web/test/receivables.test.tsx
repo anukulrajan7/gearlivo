@@ -182,6 +182,17 @@ describe('receivables (RF-S03)', () => {
     expect(made.router?.state.location.search).toEqual({ q: 'a' });
   });
 
+  it('RF-041: typing a name sends one read, not one per letter', async () => {
+    const made = await world();
+    seedReceivables(made, [owing], summary);
+    seedReceivables(made, [{ ...owing, customer_name: 'Searched Labs' }], summary, listPath('q=lab&'));
+    made.open('/finance');
+    await screen.findByRole('link', { name: 'Acme Infra Pvt Ltd' });
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search by customer' }), 'lab');
+    expect(await screen.findByRole('link', { name: 'Searched Labs' })).toBeInTheDocument();
+    expect(made.requests.map((request) => request.path).filter((path) => path.includes('q='))).toEqual([listPath('q=lab&')]);
+  });
+
   it('RF-041: nobody owing is a first-run empty state, and a search with no match can be cleared', async () => {
     const made = await world();
     const none = { customer_count: 0, total_due_paise: 0, includes_tax: false };

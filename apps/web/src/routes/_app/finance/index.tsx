@@ -5,6 +5,7 @@ import type { DataTableColumn } from '@gearlivo/ui-web';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { receivablesPageSize, receivablesSearchSchema, receivablesSearchWith, receivablesStateOf } from '../../../app/finance/search.ts';
 import type { ReceivablesSearch } from '../../../app/finance/search.ts';
+import { useSettled } from '../../../app/finance/use-settled.ts';
 import { requireCan } from '../../../app/guards.ts';
 import { NotAvailable } from '../../../app/not-available.tsx';
 import { PageHeader, useHomeCrumb } from '../../../app/page-header.tsx';
@@ -31,14 +32,15 @@ function ReceivablesPage() {
   const search = Route.useSearch();
   const state = receivablesStateOf(search);
   const connected = useSyncStatus().input.connected;
-  const list = useReceivables({ q: state.q === '' ? undefined : state.q, limit: receivablesPageSize, offset: (state.page - 1) * receivablesPageSize });
+  const q = useSettled(state.q);
+  const list = useReceivables({ q: q === '' ? undefined : q, limit: receivablesPageSize, offset: (state.page - 1) * receivablesPageSize });
   const summary = useReceivablesSummary();
 
   const results = [list.result, summary.result];
   if (results.some((result) => result?.kind === 'forbidden')) return <NotAvailable variant="403" />;
   const offline = !connected || results.some((result) => result?.kind === 'offline');
   const failed = !offline && results.some((result) => result !== undefined && result.kind !== 'ok');
-  const page = list.result?.kind === 'ok' ? list.result.data : undefined;
+  const page = q === state.q && list.result?.kind === 'ok' ? list.result.data : undefined;
   const total = summary.result?.kind === 'ok' ? summary.result.data : undefined;
   const count = page?.summary.customer_count ?? 0;
   const filtered = state.q !== '' || state.page > 1;
