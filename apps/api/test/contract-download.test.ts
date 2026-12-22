@@ -8,6 +8,7 @@ import { can, payloadHash } from '@gearlivo/domain';
 import { createApp } from '../src/app.ts';
 import { createLogger } from '../src/logger.ts';
 import { createS3Storage } from '../src/modules/evidence/s3-storage.ts';
+import { registerInvoicePdfRoute } from '../src/modules/finance/index.ts';
 import { registerContractReadRoute } from '../src/modules/rental/index.ts';
 import { loadOrgSettings } from '../src/modules/workspace/org-settings.ts';
 import { createCommandBook } from '../src/pipeline/command-book.ts';
@@ -38,6 +39,7 @@ function build(rateLimiter: RateLimiter): ReturnType<typeof createApp> {
     pipeline: { pool: db.app, authenticator: fakeAuthenticator(tokens), book: createCommandBook(commandRegistry, []), can, orgSettings: (_orgId, tx) => loadOrgSettings(tx), payloadHash, clock, rateLimiter },
   });
   registerContractReadRoute(built, { pool: db.app, storage: createS3Storage(store.config), clock, can });
+  registerInvoicePdfRoute(built, { pool: db.app, storage: createS3Storage(store.config), clock, can });
   return built;
 }
 
@@ -125,5 +127,52 @@ describe('contract download (presigned GET)', () => {
 
   it('STD-TEST-26: a rate-limited caller gets 429', async () => {
     expect((await get(limited, randomUUID(), 'owner-a')).status).toBe(429);
+  });
+});
+
+describe('draft invoice download (presigned GET)', () => {
+  const download = (invoice: string, token: string) => app.request(`/v1/finance/invoices/${invoice}/pdf`, { headers: { authorization: `Bearer ${token}` } });
+
+  async function invoiceWithPdf(number: number, options: { rental: boolean; rendered: boolean }): Promise<{ invoice: string; bytes: Buffer }> {
+    const { rental } = await rentalWithContract(orgA, false);
+    const invoice = await one(
+      `INSERT INTO finance.invoice_draft (org_id, prefix, number, customer_id, rental_id, issued_on, snapshot, total_paise, created_by, command_id)
+       SELECT $1, 'INV', $2, customer_id, CASE WHEN $3 THEN id END, '2029-01-01', '{}', 100, $4, gen_random_uuid() FROM rental.rental WHERE id = $5 RETURNING id`,
+      [orgA, number, options.rental, userA, rental],
+    );
+    const bytes = Buffer.from(`%PDF-1.4 ${randomUUID()}`);
+    if (options.rendered) {
+      const key = `org/${orgA}/invoices/${invoice}/en-IN/t-1_l-1.pdf`;
+      await s3.send(new PutObjectCommand({ Bucket: store.config.bucket, Key: key, Body: bytes, ContentType: 'application/pdf' }));
+      await db.admin.query(`INSERT INTO finance.invoice_document (org_id, invoice_id, locale, template_version, legal_text_version, storage_key, sha256, byte_size) VALUES ($1, $2, 'en-IN', 't-1', 'l-1', $3, $4, $5)`, [
+        orgA,
+        invoice,
+        key,
+        createHash('sha256').update(bytes).digest(),
+        bytes.length,
+      ]);
+    }
+    return { invoice, bytes };
+  }
+
+  it('RF-047: a rendered draft is served as a 120 second URL that returns the stored bytes', async () => {
+    const { invoice, bytes } = await invoiceWithPdf(1, { rental: true, rendered: true });
+    const res = await download(invoice, 'ops-a');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const body = (await res.json()) as { url: string; sha256: string };
+    expect(new URL(body.url).searchParams.get('X-Amz-Expires')).toBe(String(contractUrlSeconds));
+    expect(body.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
+    expect(Buffer.from(await (await fetch(body.url)).arrayBuffer()).equals(bytes)).toBe(true);
+  });
+
+  it('RF-050, RF-051: not rendered yet, another organization and a customer-wide draft for operations are 404; warehouse is 403', async () => {
+    const { invoice } = await invoiceWithPdf(2, { rental: true, rendered: false });
+    expect((await download(invoice, 'owner-a')).status).toBe(404);
+    const wide = await invoiceWithPdf(3, { rental: false, rendered: true });
+    expect((await download(wide.invoice, 'owner-a')).status).toBe(200);
+    expect((await download(wide.invoice, 'ops-a')).status).toBe(404);
+    expect((await download(wide.invoice, 'owner-b')).status).toBe(404);
+    expect((await download(wide.invoice, 'wh-a')).status).toBe(403);
   });
 });

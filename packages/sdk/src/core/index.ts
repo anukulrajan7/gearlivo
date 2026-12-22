@@ -165,4 +165,4 @@ export { GST_STATES, OTP_MAX_RESENDS, gstinStateCode, isPin, legalNameKey, maskE
 export { createMoneyCommands } from './commands/money-commands.ts';
 export type { MoneyCommands } from './commands/money-commands.ts';
 export { createMoneyReads } from './read/money-reads.ts';
-export type { MoneyReads, ReceivablesFilter, StatementRange } from './read/money-reads.ts';
+export type { InvoiceFilter, MoneyReads, ReceivablesFilter, StatementRange } from './read/money-reads.ts';

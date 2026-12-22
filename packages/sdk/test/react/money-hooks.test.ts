@@ -61,6 +61,8 @@ describe('money hooks (RF-051, RF-030)', () => {
       recordCustomerPayment: false,
       recordRentalPayment: true,
       reversePayment: false,
+      draftCustomerInvoice: false,
+      draftRentalInvoice: true,
     });
     expect(Object.values(abilities('owner')).every(Boolean)).toBe(true);
     expect(Object.values(abilities('warehouse')).some(Boolean)).toBe(false);

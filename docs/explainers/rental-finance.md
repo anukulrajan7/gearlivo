@@ -181,7 +181,18 @@ To see what a preview returns, send a signed-in `POST /v1/pricing/preview` with 
 
 The preview route is declared `x-route-kind: 'staff-read'`: an authenticated, org-scoped read that needs `finance.read` and runs in a READ ONLY transaction (`withReadOnlyOrgTx`). There is no route-kind registry or CI check in the repo yet (STD-API-50 asks for one), so nothing is registered.
 
-## 7. Official docs used
+## 7. Draft invoices
+
+A draft is a photo of the bill, not the bill itself: later changes to the customer, the rental or a charge never reach it.
+
+1. `invoice.createDraft` locks the rentals, then the charges, keeps the billed ones, takes the next number from `finance.invoice_counter` and inserts `finance.invoice_draft` with its lines.
+2. The counter row stays locked until commit. So drafts of one organization are created one at a time, and in exchange numbers have no gaps.
+3. `invoice.renderPdf` adds an `invoice.pdf.render` outbox row. The worker (`apps/worker/src/invoice/`) prints the stored snapshot, uploads the file and inserts `finance.invoice_document` with its versions and SHA-256.
+4. `GET /v1/finance/invoices/{id}/pdf` signs a link that works for 120 seconds, and answers 404 until the file exists.
+
+No ledger entry is written, and no tax is computed (RF-048). Tests: `apps/api/test/draft-invoices.test.ts` and `apps/worker/test/invoice.test.ts`.
+
+## 8. Official docs used
 
 | Library / standard | Version | Link | Key facts used |
 |---|---|---|---|

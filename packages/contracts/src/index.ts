@@ -230,3 +230,17 @@ export type {
   ServicePreview,
   StatementEntry,
 } from './money-commands.ts';
+// --- draft invoices (S3-T2) ---
+export {
+  documentLocales,
+  invoiceCreateDraftSchema,
+  invoiceDetailSchema,
+  invoiceDownloadSchema,
+  invoiceLineSnapshotSchema,
+  invoiceListQuerySchema,
+  invoiceListSchema,
+  invoiceRenderPdfSchema,
+  invoiceSnapshotSchema,
+  maxInvoiceCharges,
+} from './invoice-commands.ts';
+export type { DocumentLocale, InvoiceCreateDraft, InvoiceDetail, InvoiceDownload, InvoiceLineSnapshot, InvoiceList, InvoiceRenderPdf, InvoiceSnapshot } from './invoice-commands.ts';

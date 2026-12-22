@@ -76,6 +76,7 @@ const entries = [
   { code: 'OVERPAYMENT_NEEDS_CONFIRMATION', status: 409, title: 'Payment exceeds the balance and was not confirmed', copyKey: 'rf.error.overpayment', retryable: false },
   { code: 'CHARGE_DUPLICATE_LINK', status: 409, title: 'Charge is already linked to that source', copyKey: 'rf.error.chargeDuplicateLink', retryable: false },
   { code: 'CHARGE_LINK_REQUIRED', status: 422, title: 'Charge needs a linked source', copyKey: 'rf.error.chargeLinkRequired', retryable: false },
+  { code: 'INVOICE_EMPTY', status: 422, title: 'No billed charge was selected', copyKey: 'rf.error.invoiceEmpty', retryable: false },
 ] as const satisfies readonly ErrorEntry[];
 
 export const errorRegistry: readonly ErrorEntry[] = entries;

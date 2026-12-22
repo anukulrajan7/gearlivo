@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { contractRenderTopic } from './contract/render.ts';
+import { invoiceRenderTopic } from './invoice/render.ts';
 import { isNoticeTopic, noticeTopics, renderNotice } from './notices/templates.ts';
 import { openSecret } from './sealed-secret.ts';
 import type { DeliveryResult, EmailPort, NotificationPort, OutboxMessage } from './ports.ts';
@@ -76,6 +77,8 @@ export const RELAY_TOPICS: readonly string[] = [
   ...noticeTopics,
   // --- contract PDF (S2-T10): consumed by the contract-render queue; only polled while the worker has storage and a renderer (see startWorker) ---
   contractRenderTopic,
+  // --- draft invoice PDF (S3-T2): same conditions as the contract PDF ---
+  invoiceRenderTopic,
 ];
 
 export function isEmailTopic(topic: string): boolean {

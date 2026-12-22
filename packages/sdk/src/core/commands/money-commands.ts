@@ -1,4 +1,4 @@
-import { chargeApproveSchema, chargeProposeSchema, chargeRejectSchema, chargeReverseSchema, paymentRecordSchema, paymentReverseSchema } from '@gearlivo/contracts';
+import { chargeApproveSchema, chargeProposeSchema, chargeRejectSchema, chargeReverseSchema, invoiceCreateDraftSchema, invoiceRenderPdfSchema, paymentRecordSchema, paymentReverseSchema } from '@gearlivo/contracts';
 import type { CommandClient } from './client.ts';
 import { wrapSlice2Command } from './slice2-commands.ts';
 
@@ -16,6 +16,10 @@ export function createMoneyCommands(client: Pick<CommandClient, 'submit'>) {
     payment: {
       record: wrapSlice2Command(client, 'payment.record', paymentRecordSchema),
       reverse: wrapSlice2Command(client, 'payment.reverse', paymentReverseSchema),
+    },
+    invoice: {
+      createDraft: wrapSlice2Command(client, 'invoice.createDraft', invoiceCreateDraftSchema),
+      renderPdf: wrapSlice2Command(client, 'invoice.renderPdf', invoiceRenderPdfSchema),
     },
   } as const;
 }

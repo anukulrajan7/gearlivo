@@ -282,6 +282,33 @@ export const seeds: Record<string, (org: string, n: number, w: World) => Seed> =
           VALUES ($1, $2, $3, 'service', 100, '2029-01-01', 'proposed', $4, gen_random_uuid())`,
     values: [org, w.rental, w.customer, actor],
   }),
+  // --- draft invoices (S3-T2) ---
+  'finance.invoice_counter': (org, _n, _w) => ({ sql: `INSERT INTO finance.invoice_counter (org_id, last_number) VALUES ($1, 1)`, values: [org] }),
+  'finance.invoice_draft': (org, n, w) => ({
+    sql: `INSERT INTO finance.invoice_draft (org_id, prefix, number, customer_id, rental_id, issued_on, snapshot, total_paise, created_by, command_id)
+          VALUES ($1, 'INV', $5, $2, $3, '2029-01-01', '{}', 100, $4, gen_random_uuid())`,
+    values: [org, w.customer, w.rental, actor, 1000 + n],
+  }),
+  'finance.invoice_draft_line': (org, n, w) => ({
+    sql: `WITH d AS (
+            INSERT INTO finance.invoice_draft (org_id, prefix, number, customer_id, rental_id, issued_on, snapshot, total_paise, created_by, command_id)
+            VALUES ($1, 'INV', $5, $2, $3, '2029-01-01', '{}', 100, $4, gen_random_uuid()) RETURNING id
+          ), c AS (
+            INSERT INTO finance.charge (org_id, rental_id, customer_id, kind, amount_paise, effective_from, state, proposed_by, command_id)
+            VALUES ($1, $3, $2, 'service', 100, '2029-01-01', 'proposed', $4, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO finance.invoice_draft_line (org_id, invoice_id, position, charge_id, amount_paise, snapshot) SELECT $1, d.id, 1, c.id, 100, '{}' FROM d, c`,
+    values: [org, w.customer, w.rental, actor, 2000 + n],
+  }),
+  'finance.invoice_document': (org, n, w) => ({
+    sql: `WITH d AS (
+            INSERT INTO finance.invoice_draft (org_id, prefix, number, customer_id, rental_id, issued_on, snapshot, total_paise, created_by, command_id)
+            VALUES ($1::uuid, 'INV', $5, $2, $3, '2029-01-01', '{}', 100, $4, gen_random_uuid()) RETURNING id
+          )
+          INSERT INTO finance.invoice_document (org_id, invoice_id, locale, template_version, legal_text_version, storage_key, sha256, byte_size)
+          SELECT $1::uuid, id, 'en-IN', 't-1', 'l-1', 'org/' || $1::text || '/invoices/' || id::text || '/en-IN/t-1_l-1.pdf', ${hash32(org, n)}, 1000 FROM d`,
+    values: [org, w.customer, w.rental, actor, 3000 + n],
+  }),
   'finance.deposit_adjustment': (org, _n, w) => ({
     sql: `INSERT INTO finance.deposit_adjustment (org_id, rental_id, rental_line_id, amount_paise, reason_code, discrepancy_id, proposed_by, command_id)
           VALUES ($1, $2, $3, 100, 'scratch', $5, $4, gen_random_uuid())`,
@@ -343,6 +370,9 @@ export const appendOnlyTables = [
   'finance.ledger_entry',
   'finance.deposit_adjustment',
   'finance.deposit_adjustment_decision',
+  'finance.invoice_draft',
+  'finance.invoice_draft_line',
+  'finance.invoice_document',
   'rental.cancellation_proposal',
   'rental.cancellation_decision',
   'links.link_audit',

@@ -9,7 +9,7 @@ import type { Clock, Role } from '@gearlivo/domain';
 import { createApp } from '../../src/app.ts';
 import { createLogger } from '../../src/logger.ts';
 import { createCatalogCommands } from '../../src/modules/catalog/index.ts';
-import { createFinanceCommands, registerFinanceReadRoutes } from '../../src/modules/finance/index.ts';
+import { createFinanceCommands, registerFinanceReadRoutes, registerInvoiceReadRoutes } from '../../src/modules/finance/index.ts';
 import { createDepositCommands, registerDepositReadRoutes } from '../../src/modules/deposits/index.ts';
 import { createRentalCommands, registerRentalCancellationRoute } from '../../src/modules/rentals/index.ts';
 import { loadOrgSettings } from '../../src/modules/workspace/org-settings.ts';
@@ -91,6 +91,7 @@ export async function createRentalsHarness(options: RentalsHarnessOptions = {}):
   const logger = createLogger({ level: 'error', destination: logs.destination });
   const app = createApp({ logger, pipeline });
   registerFinanceReadRoutes(app, pipeline, logger);
+  registerInvoiceReadRoutes(app, pipeline);
   registerDepositReadRoutes(app, pipeline, logger);
   registerRentalCancellationRoute(app, pipeline);
 

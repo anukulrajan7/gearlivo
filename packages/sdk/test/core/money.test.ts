@@ -17,7 +17,7 @@ describe('money commands (RF-019, RF-043)', () => {
   it('RF-019: every money command answers OFFLINE_REQUIRED offline, and nothing is queued or sent', async () => {
     const h = createHarness();
     h.adapter.setStatus({ connected: false });
-    const { charge, payment } = moneyCommands(h);
+    const { charge, payment, invoice } = moneyCommands(h);
     const outcomes = await Promise.all([
       charge.propose({ rental_id: uuid, kind: 'service', amount_paise: 100 }),
       charge.approve({ charge_id: uuid }),
@@ -25,8 +25,10 @@ describe('money commands (RF-019, RF-043)', () => {
       charge.reverse({ charge_id: uuid, reason_code: 'wrong_amount' }),
       payment.record({ rental_id: uuid, amount_paise: 100, method: 'cash', received_on: '2026-12-22' }),
       payment.reverse({ payment_id: uuid, reason_code: 'duplicate' }),
+      invoice.createDraft({ customer_id: uuid, charge_ids: [uuid] }),
+      invoice.renderPdf({ invoice_id: uuid }),
     ]);
-    expect(outcomes.map((outcome) => outcome.kind)).toEqual(Array<string>(6).fill('OFFLINE_REQUIRED'));
+    expect(outcomes.map((outcome) => outcome.kind)).toEqual(Array<string>(8).fill('OFFLINE_REQUIRED'));
     expect(await h.adapter.queue.list()).toEqual([]);
     expect(h.http.requests).toEqual([]);
   });
@@ -47,6 +49,14 @@ describe('money reads (RF-038..043, RF-057)', () => {
     expect((await reads.receivables({ q: 'A & B', limit: 20, offset: 0 })).kind).toBe('ok');
     await reads.receivables({ q: '' });
     expect(http.requests.map((request) => request.path)).toEqual(['/v1/finance/receivables?q=A+%26+B&limit=20&offset=0', '/v1/finance/receivables']);
+  });
+
+  it('RF-044, RF-047: invoice reads use the filter and the draft id', async () => {
+    const http = scriptedHttp([respond(200, { items: [] }), respond(404)]);
+    const reads = createMoneyReads(createReadApi({ http, session: stubSession() }));
+    expect((await reads.invoices({ rentalId: uuid })).kind).toBe('ok');
+    await reads.invoiceDownload(uuid);
+    expect(http.requests.map((request) => request.path)).toEqual([`/v1/finance/invoices?rental_id=${uuid}`, `/v1/finance/invoices/${uuid}/pdf`]);
   });
 
   it('RF-014: a preview posts its body with the bearer', async () => {
