@@ -31,6 +31,7 @@ Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 1
 | `src/mailpit.ts` | Reads what was emailed, over the Mailpit HTTP API: the sign-in code and magic link, contact codes, recipient links and invite links. |
 | `src/database.ts` | Superuser helpers: expires an invite and seeds rows that no screen can create. |
 | `src/fixtures.ts` | `actor` (own browser context and unique email), `workspace` (an owner with a workspace, created through the pages), `joinWorkspace` (invite and accept through the pages), and the page helpers. |
+| `src/rental-setup.ts` | `reserveRental`: a reserved rental made through the pages, for the money specs. |
 | `src/overflow.ts` | The in-page check for sideways scroll and clipped text (same technique as `apps/workbench/gates/overflow.spec.ts`). |
 | `specs/*.e2e.ts` | One file per ID group: WST-074; WST-062, 036, 063; WST-011, 012; WST-037; WSP-020..025 (settings); WST-034; WST-039, 067; CTT-046, 047; GP-S10 (the recipient acknowledges by link: emailed link, emailed code, no session, staff rows); CUR-S03, S05, S07 (customer, recipient and contact verification; the code is read from Mailpit, relayed by the worker); the slice proof; DST-077. |
 | `traceability/` | `traceability.ts` (prints ID -> test file, design-review row or deferred), `in-ids.json` (the In IDs of the plan, section 1), `deferred.json` (IDs with no proof yet, each with a reason). |
