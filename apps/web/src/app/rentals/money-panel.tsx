@@ -1,4 +1,4 @@
-import type { ChargeDetail, ChargePropose, PaymentRecord, RentalMoney } from '@gearlivo/contracts';
+import type { ChargeDetail, RentalMoney } from '@gearlivo/contracts';
 import { chargeReverseSchema, paymentReverseSchema } from '@gearlivo/contracts';
 import type { RentalDetail, Slice2Outcome } from '@gearlivo/sdk';
 import { useMoneyAbilities, useMoneyCommands, useRentalMoney, useSyncStatus } from '@gearlivo/sdk/react';
@@ -11,9 +11,9 @@ import { useOrgDateText } from '../org-date.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
 import type { CommandGate } from '../use-command-gate.ts';
 import { useMoneyAction } from '../use-money-action.ts';
-import type { MoneyAttempt } from '../use-money-action.ts';
 import { ChargeDialog } from './charge-dialog.tsx';
 import { EarlierAttemptDialog } from './earlier-attempt-dialog.tsx';
+import type { EarlierAttempt } from './earlier-attempt-dialog.tsx';
 import { rentalLabel } from './labels.ts';
 import { badges, unitById, useMoneyText } from './money-text.ts';
 import { PaymentDialog } from './payment-dialog.tsx';
@@ -23,7 +23,8 @@ import type { ReverseInput, ReverseTarget } from './reverse-dialog.tsx';
 const chargeableStatuses = ['reserved', 'active', 'partially_returned', 'completed'];
 
 type Open = 'payment' | 'charge' | undefined;
-type Earlier = { readonly type: 'payment'; readonly attempt: MoneyAttempt<PaymentRecord> } | { readonly type: 'charge'; readonly attempt: MoneyAttempt<ChargePropose> } | undefined;
+// A notice names the rental when the money was saved on another one than the page shows.
+type Notice = string | { readonly key: string; readonly rental: string };
 
 // RF-054: offline is named with the shared offline copy; other gate reasons keep their own.
 function reasonOf(gate: CommandGate): string | undefined {
@@ -207,10 +208,10 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const reversePaymentGate = useOnlineGate(abilities.reversePayment);
   const reverseChargeGate = useOnlineGate(abilities.reverseCharge);
   const [open, setOpen] = useState<Open>(undefined);
-  const [earlier, setEarlier] = useState<Earlier>(undefined);
+  const [earlier, setEarlier] = useState<EarlierAttempt | undefined>(undefined);
   const [target, setTarget] = useState<ReverseTarget | undefined>(undefined);
   const arrived = useMoneyNotice();
-  const [notices, setNotices] = useState<readonly string[]>(arrived === undefined ? [] : [arrived]);
+  const [notices, setNotices] = useState<readonly Notice[]>(arrived === undefined ? [] : [arrived]);
   const [reviewing, setReviewing] = useState<string | undefined>(undefined);
 
   const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
@@ -249,7 +250,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     read.refresh();
   }
 
-  async function finish(sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[]): Promise<void> {
+  async function finish(sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[]): Promise<void> {
     const outcome = await sent;
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
@@ -293,18 +294,24 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     setEarlier({ type: 'charge', attempt });
   }
 
-  function repeatEarlier(chosen: NonNullable<Earlier>): void {
-    if (chosen.type === 'payment') void finish(record.repeat(paymentScope, chosen.attempt), paymentNotices);
-    else void finish(propose.repeat(chargeScope, chosen.attempt), chargeNotices);
+  function repeatEarlier(chosen: EarlierAttempt): void {
+    if (chosen.type === 'payment') {
+      const savedOn = chosen.attempt.payload.rental_id;
+      const elsewhere = savedOn === rental.id ? undefined : savedOn === undefined ? t('rf.money.earlier.onAccount') : rentalLabel(savedOn);
+      void finish(record.repeat(paymentScope, chosen.attempt), (result) => {
+        const [saved = 'rf.payment.saved', ...warnings] = paymentNotices(result);
+        return [elsewhere === undefined ? saved : { key: 'rf.money.earlier.savedOn', rental: elsewhere }, ...warnings];
+      });
+    } else void finish(propose.repeat(chargeScope, chosen.attempt), chargeNotices);
   }
 
   function startNew(type: 'payment' | 'charge'): void {
     if (type === 'payment') {
-      record.forget(paymentScope);
       record.clear();
+      record.startNew(paymentScope);
     } else {
-      propose.forget(chargeScope);
       propose.clear();
+      propose.startNew(chargeScope);
     }
     setEarlier(undefined);
     setOpen(type);
@@ -369,9 +376,9 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       {unanswered && open === undefined && earlier === undefined ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
       {notices.length === 0 ? null : (
         <div role="status" className="flex flex-col gap-2">
-          {notices.map((key) => (
-            <p key={key} className="text-body">
-              {t(key)}
+          {notices.map((notice) => (
+            <p key={typeof notice === 'string' ? notice : notice.key} className="text-body">
+              {typeof notice === 'string' ? t(notice) : t(notice.key, { rental: notice.rental })}
             </p>
           ))}
         </div>
@@ -390,8 +397,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       )}
       {earlier === undefined ? null : (
         <EarlierAttemptDialog
-          type={earlier.type}
-          amountPaise={earlier.attempt.payload.amount_paise}
+          earlier={earlier}
           pending={earlier.type === 'payment' ? record.pending : propose.pending}
           failure={earlier.type === 'payment' ? record.failure : propose.failure}
           onClose={close}

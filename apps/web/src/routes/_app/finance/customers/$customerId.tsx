@@ -204,15 +204,14 @@ function Statement({ customerId }: { readonly customerId: string }) {
       ) : null}
       {earlier === undefined ? null : (
         <EarlierAttemptDialog
-          type="payment"
-          amountPaise={earlier.payload.amount_paise}
+          earlier={{ type: 'payment', attempt: earlier }}
           pending={record.pending}
           failure={record.failure}
           onClose={close}
           onRepeat={() => { void finish(record.repeat(paymentScope, earlier), paymentNotices); }}
           onNew={() => {
-            record.forget(paymentScope);
             record.clear();
+            record.startNew(paymentScope);
             setEarlier(undefined);
             setPaying(true);
           }}
