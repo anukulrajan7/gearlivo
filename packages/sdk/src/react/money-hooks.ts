@@ -4,6 +4,9 @@ import type {
   CustomerBalance,
   CustomerStatement,
   ExtensionPreview,
+  InvoiceDetail,
+  InvoiceDownload,
+  InvoiceList,
   LatePreview,
   PendingCharges,
   Receivables,
@@ -15,7 +18,7 @@ import { canDo } from '../core/can.ts';
 import { createMoneyCommands } from '../core/commands/money-commands.ts';
 import type { MoneyCommands } from '../core/commands/money-commands.ts';
 import { createMoneyReads } from '../core/read/money-reads.ts';
-import type { MoneyReads, ReceivablesFilter, StatementRange } from '../core/read/money-reads.ts';
+import type { InvoiceFilter, MoneyReads, ReceivablesFilter, StatementRange } from '../core/read/money-reads.ts';
 import type { ReadResult } from '../core/read/read-api.ts';
 import { useSession } from './hooks.ts';
 import { useSdk } from './provider.ts';
@@ -44,6 +47,8 @@ export interface MoneyAbilities {
   readonly recordCustomerPayment: boolean;
   readonly recordRentalPayment: boolean;
   readonly reversePayment: boolean;
+  readonly draftCustomerInvoice: boolean;
+  readonly draftRentalInvoice: boolean;
 }
 
 // STD-SDK-07: the same can() as the server, for hiding a control.
@@ -61,6 +66,8 @@ export function useMoneyAbilities(): MoneyAbilities {
       recordCustomerPayment: canDo(role, 'payment.record'),
       recordRentalPayment: canDo(role, 'payment.record', { satisfied: ['rental_named'] }),
       reversePayment: canDo(role, 'payment.reverse'),
+      draftCustomerInvoice: canDo(role, 'invoice.manage'),
+      draftRentalInvoice: canDo(role, 'invoice.manage', { satisfied: ['one_rental'] }),
     }),
     [role],
   );
@@ -99,6 +106,23 @@ export function useCharge(chargeId: string | undefined): ServerRead<ChargeDetail
 
 export function usePendingCharges(): ServerRead<PendingCharges> {
   return useMoneyRead('charges.pendingApproval', true, (reads) => reads.pendingCharges());
+}
+
+export function useInvoices(filter: InvoiceFilter): ServerRead<InvoiceList> {
+  return useMoneyRead('finance.invoices', { customerId: filter.customerId, rentalId: filter.rentalId, limit: filter.limit, offset: filter.offset }, (reads, input) => reads.invoices(input));
+}
+
+export function useInvoice(invoiceId: string | undefined): ServerRead<InvoiceDetail> {
+  return useMoneyRead('finance.invoice', invoiceId, (reads, id) => reads.invoice(id));
+}
+
+/** Returns a function, not a value: the link expires after two minutes, so it is asked for on the click. */
+export function useInvoiceDownload(): (invoiceId: string) => Promise<ReadResult<InvoiceDownload>> {
+  const { reads } = useSdk();
+  return useMemo(() => {
+    const money = createMoneyReads(reads);
+    return (invoiceId) => money.invoiceDownload(invoiceId);
+  }, [reads]);
 }
 
 export function useLatePreview(rentalLineId: string | undefined): ServerRead<LatePreview> {

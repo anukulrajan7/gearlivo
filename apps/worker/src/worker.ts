@@ -7,6 +7,8 @@ import type { PdfRenderer } from './contract/chromium.ts';
 import { contractJobKey, contractRenderQueue, contractRenderTopic, renderContract } from './contract/render.ts';
 import type { ContractStorage } from './contract/storage.ts';
 import type { ContractRef } from './contract/types.ts';
+import { invoiceJobKey, invoiceRefFrom, invoiceRenderQueue, invoiceRenderTopic, renderInvoice } from './invoice/render.ts';
+import type { InvoiceRef } from './invoice/render.ts';
 import { createHealthServer } from './health.ts';
 import type { Logger } from './logger.ts';
 import { listPendingOutbox, outboxRelayQueue, outboxRelayQueueOptions, relayJobKey, relayOutboxRow } from './outbox-relay.ts';
@@ -31,7 +33,7 @@ export interface WorkerOptions {
   /** Object storage for evidence (S2-T4). Absent: the evidence queue, the topic and the expiry sweep are off. */
   evidenceStorage?: EvidenceStorage;
   evidenceSweepSeconds?: number;
-  /** Contract PDFs (S2-T10). Absent: the contract-render queue is off and the topic stays pending. */
+  /** Contract (S2-T10) and draft invoice (S3-T2) PDFs. Absent: both render queues are off and their topics stay pending. */
   contract?: { storage: ContractStorage; renderer: PdfRenderer; timeoutMs: number };
 }
 
@@ -50,7 +52,7 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
   const maxAttempts = options.maxAttempts ?? 10;
   const sendable = (options.linkTopics ?? false) ? RELAY_TOPICS : RELAY_TOPICS.filter((topic) => !LINK_TOPICS.includes(topic));
   const emailTopics = (options.relayEmail ?? true) ? sendable : sendable.filter((topic) => !isEmailTopic(topic));
-  const relayable = options.contract ? emailTopics : emailTopics.filter((topic) => topic !== contractRenderTopic);
+  const relayable = options.contract ? emailTopics : emailTopics.filter((topic) => topic !== contractRenderTopic && topic !== invoiceRenderTopic);
   const topics = options.evidenceStorage ? [...relayable, uploadCompletedTopic] : relayable;
   const pool = new pg.Pool({ connectionString: options.databaseUrl, max: 6 });
   pool.on('error', (error) => {
@@ -89,6 +91,11 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
         await boss.send(contractRenderQueue, ref, { singletonKey: contractJobKey(ref) });
         return 'delivered';
       }
+      if (message.topic === invoiceRenderTopic) {
+        const ref = invoiceRefFrom(message.orgId, message.payload);
+        await boss.send(invoiceRenderQueue, ref, { singletonKey: invoiceJobKey(ref) });
+        return 'delivered';
+      }
       if (message.topic !== uploadCompletedTopic) return options.port.deliver(message);
       const evidenceId = message.payload['evidenceId'];
       if (typeof evidenceId !== 'string') throw new Error('evidence.upload_completed has no evidenceId');
@@ -116,12 +123,19 @@ export async function startWorker(options: WorkerOptions): Promise<RunningWorker
 
   const contract = options.contract;
   if (contract) {
-    await boss.createQueue(contractRenderQueue, {
+    const renderQueue = {
       policy: 'short',
       retryLimit: 3,
       retryDelay: 5,
       retryBackoff: true,
       expireInSeconds: Math.max(options.jobExpireSeconds ?? 300, Math.ceil((contract.timeoutMs * 3) / 1000)),
+    } as const;
+    await boss.createQueue(contractRenderQueue, renderQueue);
+    await boss.createQueue(invoiceRenderQueue, renderQueue);
+    await boss.work<InvoiceRef>(invoiceRenderQueue, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs) => {
+      for (const job of jobs) {
+        await renderInvoice({ pool, storage: contract.storage, renderer: contract.renderer, logger }, job.data);
+      }
     });
     await boss.work<ContractRef>(contractRenderQueue, { batchSize: 1, pollingIntervalSeconds: 1 }, async (jobs) => {
       for (const job of jobs) {

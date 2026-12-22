@@ -50,5 +50,6 @@
   "rf.error.duplicateReference": "This reference was already recorded.",
   "rf.error.overpayment": "This is more than is due. Confirm to keep the extra as credit.",
   "rf.error.chargeDuplicateLink": "A charge or deposit adjustment already exists for this item.",
-  "rf.error.chargeLinkRequired": "Link a confirmed finding or a discrepancy on this rental."
+  "rf.error.chargeLinkRequired": "Link a confirmed finding or a discrepancy on this rental.",
+  "rf.error.invoiceEmpty": "Pick at least one billed charge."
 }

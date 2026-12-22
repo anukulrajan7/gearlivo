@@ -7,7 +7,7 @@ import type { ClientConfig } from '@gearlivo/contracts';
 import { createApp } from './app.ts';
 import { createLogger } from './logger.ts';
 import type { Logger } from './logger.ts';
-import { registerFinanceReadRoutes } from './modules/finance/index.ts';
+import { registerFinanceReadRoutes, registerInvoicePdfRoute, registerInvoiceReadRoutes } from './modules/finance/index.ts';
 import { registerDepositReadRoutes } from './modules/deposits/index.ts';
 import { registerRentalCancellationRoute } from './modules/rentals/index.ts';
 import { createAuthModule, resolveClientIp } from './modules/identity/auth/index.ts';
@@ -85,6 +85,9 @@ export function buildServerApp(deps: ServerDeps): ServerApp {
   const app = createApp({ logger, pipeline, authRoutes: auth.routes, ...(links ? { linkRoutes: links.routes } : {}), ...(deps.clientConfig ? { clientConfig: deps.clientConfig } : {}) });
   // --- rental-finance (S2-T2) ---
   registerFinanceReadRoutes(app, pipeline, logger);
+  // --- draft invoices (S3-T2) ---
+  registerInvoiceReadRoutes(app, pipeline);
+  if (deps.evidenceStorage) registerInvoicePdfRoute(app, { pool: deps.pool, storage: deps.evidenceStorage, clock, can });
   // --- deposits (S2-T9) ---
   registerDepositReadRoutes(app, pipeline, logger);
   // --- rentals (S2-T16): the pending cancellation of one rental, GP-S05 ---

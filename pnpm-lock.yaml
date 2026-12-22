@@ -460,6 +460,9 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1193.0
         version: 3.1193.0
+      '@gearlivo/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@gearlivo/db':
         specifier: workspace:*
         version: link:../../packages/db

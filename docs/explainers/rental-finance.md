@@ -2,7 +2,7 @@
 
 - **Status:** Current
 - **Last updated:** 2026-12-22
-- **Owner area:** `packages/domain/src/{pricing,ledger,money,org-date}.ts`, `apps/api/src/modules/finance/`, `packages/db/migrations/0570`, `0571` and `0680`
+- **Owner area:** `packages/domain/src/{pricing,ledger,money,org-date}.ts`, `apps/api/src/modules/finance/`, `packages/db/migrations/0570`, `0571`, `0680` and `0690`, `apps/worker/src/invoice/`
 
 ## 1. What it does, in simple English
 
@@ -10,7 +10,9 @@ A price policy says "this laptop model costs this much per day (or week), from t
 
 On top of that core, staff can charge for a late return, damage, a missing accessory or a service, and write down money that arrived outside the app. A big charge waits for a second person; a small one is billed at once. What a customer owes is added up from the ledger every time it is read, like totalling a khata, so there is no stored balance that could drift.
 
-Not built yet: draft invoices, the statement PDF, the web screens, monthly billing and tax invoices.
+Staff can also turn billed charges into a numbered draft invoice and get it as a PDF (section 7). It is always marked "Draft, not a tax invoice".
+
+Not built yet: the statement PDF, the web money screens, monthly billing and tax invoices.
 
 ## 2. Requirement IDs
 
@@ -36,6 +38,12 @@ Not built yet: draft invoices, the statement PDF, the web screens, monthly billi
 | RF-039..041, RF-051, RF-057 | Statement, receivables, rental money, pending approvals, and who sees what | same |
 | RF-028 | A reversal is a new row, linked, full amount, once | `apps/api/test/finance-ledger.test.ts`, `packages/db/test/finance-posting.test.ts` |
 | RF-040 | `posted_on` is the organization-timezone date | `packages/db/test/finance-posting.test.ts`, `apps/api/test/finance-ledger.test.ts` |
+| RF-043 | The SDK wrappers and hooks for charges, payments and invoices | `packages/sdk/test/core/money.test.ts` |
+| RF-044 | A draft copies billed charges once and never changes; nothing billed is `INVOICE_EMPTY` | `apps/api/test/draft-invoices.test.ts` |
+| RF-045 | Gapless numbers per organization; a failed create gives its number back | same |
+| RF-046 | Each line says if its laptop came back; the rental and deposit do not change | `apps/api/test/draft-invoices.test.ts`, `apps/worker/test/invoice.test.ts` |
+| RF-047 | The PDF, its DRAFT marks, stored versions and file hash. Only Latin and Devanagari fonts are bundled so far | same |
+| RF-048 | No tax on a draft; a tax charge is left out | same |
 | RF-050 | Permission first, two-organization isolation, 401, 403, 429, audit of denials | `apps/api/test/finance-pricing.test.ts` |
 
 ## 3. The step-by-step flow
@@ -114,6 +122,10 @@ finance.price_policy   (0530)  window EXCLUDE (org, model, basis, daterange); tr
 finance.charge         (0570)  rental_id NOT NULL; state proposed|posted|rejected|reversed; UPDATE only on decision columns
 finance.ledger_entry   (0530 + 0571)  append-only; + source, idempotency_key, posted_on; charge_id -> finance.charge
                        (0680)  + received_on, note, duplicate_of_entry_id; finance.charge gains note
+finance.invoice_counter    (0690)  one row per organization: prefix and last number; the only invoice table with UPDATE
+finance.invoice_draft      (0690)  insert-only; number unique per organization; snapshot of the customer
+finance.invoice_draft_line (0690)  insert-only; one row per charge, amount and return status copied
+finance.invoice_document   (0690)  insert-only; one stored PDF per draft, locale and versions, with its SHA-256
 ```
 
 Ledger entry types (a deposit entry always names a line; sign comes from the type, amounts are above zero):
@@ -163,6 +175,13 @@ Choices where the spec was not exact (founder review):
 | `INVALID_TRANSITION` on `charge.approve` | Already decided, or the rental was cancelled after the proposal | `finance.charge.state`, `rental.rental.status` | same |
 | An estimate disappeared | Its late fee was proposed or billed, or the rental was cancelled | `loadEstimates` in `finance/balance.ts` | n/a |
 | `40P01` deadlock | A new command broke the lock order above | `shareRental` must come first | `request_id` |
+| `INVOICE_EMPTY` | None of the chosen charges is billed: they are waiting, rejected, reversed or tax | `finance.charge.state` and `kind` | same |
+| A chosen charge is missing from the draft | It was not billed, or it is tax; the result lists it in `excluded_charge_ids` | `finance/commands/invoice.ts` | `command_id` |
+| Drafts of one organization are slow to create | Another create holds the counter row until it commits | `finance.invoice_counter` locks | `org_id` |
+| The PDF link stays 404: job not queued | The `invoice.pdf.render` outbox row is unpublished, because the worker is down, has no `S3_*`, or used up its attempts | `platform.outbox` (`published_at`, `attempts`) | `orgId`, worker log |
+| The PDF link stays 404: job failed | The render failed 4 times (first try and 3 retries); send `invoice.renderPdf` again after the cause is fixed | `pgboss.job` where `name = 'invoice-render'` and `state = 'failed'`, column `output` | `orgId`, `invoiceId`, `outcome` |
+| Empty boxes in a name on the PDF | The name is in Telugu, Tamil, Kannada or Bengali, whose fonts are not bundled yet | `apps/worker/assets/fonts/` | n/a |
+| A render failed with "browser has been closed" | Fixed 2026-12-22: the browser was replaced while another queue was still printing. It is now replaced only when idle | `apps/worker/src/contract/chromium.ts` | `invoiceId` |
 | `charge_amount_paise_max` / `ledger_entry_amount_paise_max` | Amount above 9007199254740991 paise (RF-010) | the caller should have refused it first | same |
 
 ## 6. How to debug it locally
@@ -170,7 +189,8 @@ Choices where the spec was not exact (founder review):
 ```sh
 pnpm --filter @gearlivo/domain test                       # pricing and ledger rules, no database
 pnpm --filter @gearlivo/db exec vitest run test/finance-posting.test.ts
-pnpm --filter @gearlivo/api exec vitest run test/finance-pricing.test.ts test/finance-ledger.test.ts test/charges-payments.test.ts
+pnpm --filter @gearlivo/api exec vitest run test/finance-pricing.test.ts test/finance-ledger.test.ts test/charges-payments.test.ts test/draft-invoices.test.ts
+pnpm --filter @gearlivo/worker exec vitest run test/invoice.test.ts   # needs Docker, Chromium and pdftotext
 ```
 
 To see why a balance is what it is, list the customer's rows of `finance.ledger_entry` ordered by `seq`: charges add, payments subtract, and a reversal undoes the row in `reverses_entry_id`. Deposit rows do not count.
@@ -181,7 +201,18 @@ To see what a preview returns, send a signed-in `POST /v1/pricing/preview` with 
 
 The preview route is declared `x-route-kind: 'staff-read'`: an authenticated, org-scoped read that needs `finance.read` and runs in a READ ONLY transaction (`withReadOnlyOrgTx`). There is no route-kind registry or CI check in the repo yet (STD-API-50 asks for one), so nothing is registered.
 
-## 7. Official docs used
+## 7. Draft invoices
+
+A draft is a photo of the bill, not the bill itself: later changes to the customer, the rental or a charge never reach it.
+
+1. `invoice.createDraft` locks the rentals, then the charges, keeps the billed ones, takes the next number from `finance.invoice_counter` and inserts `finance.invoice_draft` with its lines.
+2. The counter row stays locked until commit. So drafts of one organization are created one at a time, and in exchange numbers have no gaps.
+3. `invoice.renderPdf` adds an `invoice.pdf.render` outbox row. The worker (`apps/worker/src/invoice/`) prints the stored snapshot, uploads the file and inserts `finance.invoice_document` with its versions and SHA-256.
+4. `GET /v1/finance/invoices/{id}/pdf` signs a link that works for 120 seconds, and answers 404 until the file exists.
+
+No ledger entry is written, and no tax is computed (RF-048). Tests: `apps/api/test/draft-invoices.test.ts` and `apps/worker/test/invoice.test.ts`.
+
+## 8. Official docs used
 
 | Library / standard | Version | Link | Key facts used |
 |---|---|---|---|

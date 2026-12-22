@@ -52,6 +52,7 @@ export function createChromiumRenderer(options: ChromiumOptions): PdfRenderer {
   const recycleAfter = options.recycleAfter ?? 200;
   let browser: Promise<Browser> | undefined;
   let jobs = 0;
+  let running = 0;
 
   const launch = (): Promise<Browser> => {
     const started = chromium.launch({
@@ -72,7 +73,8 @@ export function createChromiumRenderer(options: ChromiumOptions): PdfRenderer {
   };
 
   const current = async (): Promise<Browser> => {
-    if (browser !== undefined && jobs >= recycleAfter) {
+    // Two queues share this renderer, so the old browser is closed only when the caller is the one job in progress.
+    if (browser !== undefined && jobs >= recycleAfter && running === 1) {
       const old = browser;
       browser = undefined;
       jobs = 0;
@@ -87,31 +89,40 @@ export function createChromiumRenderer(options: ChromiumOptions): PdfRenderer {
     }
   };
 
+  async function print(html: string): Promise<Uint8Array> {
+    const instance = await current();
+    jobs += 1;
+    const dir = await mkdtemp(path.join(tmpdir(), 'contract-'));
+    const context = await instance.newContext({ offline: true, javaScriptEnabled: false });
+    try {
+      await context.route('**/*', async (route) => {
+        const url = route.request().url();
+        if (url.startsWith('file:') || url.startsWith('data:') || url.startsWith('about:')) await route.continue();
+        else await route.abort();
+      });
+      const page = await context.newPage();
+      const file = path.join(dir, 'contract.html');
+      await writeFile(file, html, 'utf8');
+      const work = (async () => {
+        await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: options.timeoutMs });
+        await page.evaluate('document.fonts.ready');
+        return page.pdf({ preferCSSPageSize: true, printBackground: true });
+      })();
+      return await withTimeout(work, options.timeoutMs, 'contract render', () => context.close().catch(() => undefined));
+    } finally {
+      await context.close().catch(() => undefined);
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
   return {
     fontsUrl,
     async render(html) {
-      const instance = await current();
-      jobs += 1;
-      const dir = await mkdtemp(path.join(tmpdir(), 'contract-'));
-      const context = await instance.newContext({ offline: true, javaScriptEnabled: false });
+      running += 1;
       try {
-        await context.route('**/*', async (route) => {
-          const url = route.request().url();
-          if (url.startsWith('file:') || url.startsWith('data:') || url.startsWith('about:')) await route.continue();
-          else await route.abort();
-        });
-        const page = await context.newPage();
-        const file = path.join(dir, 'contract.html');
-        await writeFile(file, html, 'utf8');
-        const work = (async () => {
-          await page.goto(pathToFileURL(file).href, { waitUntil: 'load', timeout: options.timeoutMs });
-          await page.evaluate('document.fonts.ready');
-          return page.pdf({ preferCSSPageSize: true, printBackground: true });
-        })();
-        return await withTimeout(work, options.timeoutMs, 'contract render', () => context.close().catch(() => undefined));
+        return await print(html);
       } finally {
-        await context.close().catch(() => undefined);
-        await rm(dir, { recursive: true, force: true });
+        running -= 1;
       }
     },
     async close() {

@@ -7,7 +7,7 @@ export function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
-const faces = (fontsUrl: string): string => {
+export const fontFaces = (fontsUrl: string): string => {
   const rules: string[] = [];
   const add = (family: string, file: string, weight: number) => {
     rules.push(`@font-face{font-family:'${family}';font-weight:${String(weight)};src:url('${fontsUrl}${file}') format('woff');}`);
@@ -52,7 +52,7 @@ export function renderContractHtml(data: ContractData, terms: TermsTemplate, fon
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src file:">
 <title>${e(terms.title)}</title><style>
 @page{size:A4;margin:16mm}
-${faces(fontsUrl)}
+${fontFaces(fontsUrl)}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font-family:'Noto Sans','Noto Sans Ext','Noto Sans Devanagari',sans-serif;font-size:9.5pt;line-height:1.5;color:#111}

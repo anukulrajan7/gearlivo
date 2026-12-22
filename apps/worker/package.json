@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1193.0",
+    "@gearlivo/contracts": "workspace:*",
     "@gearlivo/db": "workspace:*",
     "@gearlivo/domain": "workspace:*",
     "pg": "8.23.1",

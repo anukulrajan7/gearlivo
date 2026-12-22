@@ -92,6 +92,9 @@ export const commandTypes = [
   'finance.receivables.summary',
   'finance.rentalMoney',
   'charges.pendingApproval',
+  // --- draft invoices (S3-T2) ---
+  'invoice.createDraft',
+  'invoice.renderPdf',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -192,6 +195,9 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'finance.receivables.summary': 'read',
   'finance.rentalMoney': 'read',
   'charges.pendingApproval': 'read',
+  // --- draft invoices (S3-T2) ---
+  'invoice.createDraft': 'online-only',
+  'invoice.renderPdf': 'online-only',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;
