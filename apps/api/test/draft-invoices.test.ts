@@ -73,18 +73,30 @@ describe('invoice.createDraft', () => {
     expect(synced(await draft(w, [await charge(w, 1_000)]))['number']).toBe('INV-0001');
   });
 
+  it('RFT-056: RF-048: a billed tax charge is left out of the draft', async () => {
+    const w = await newWorld();
+    const billed = await charge(w, 1_000);
+    const tax = await h.one(
+      `INSERT INTO finance.charge (org_id, rental_id, customer_id, kind, amount_paise, effective_from, state, tax_invoice_id, approver_type, decided_at, command_id)
+       VALUES ($1, $2, $3, 'tax', 180, '2026-11-01', 'posted', gen_random_uuid(), 'system', now(), gen_random_uuid()) RETURNING id`,
+      [orgA, w.rental, w.customer],
+    );
+    expect(synced(await draft(w, [billed, tax]))).toMatchObject({ total_paise: 1_000, line_count: 1, excluded_charge_ids: [tax] });
+    expect(codeOf(await draft(w, [tax]))).toBe('INVOICE_EMPTY');
+  });
+
   it('RFT-052: RF-045: parallel drafts get consecutive numbers, a rollback leaves no gap, a new prefix touches new drafts only', async () => {
     const w = await newWorld();
     const id = await charge(w, 1_000);
     const outs = await Promise.all(Array.from({ length: 10 }, () => draft(w, [id])));
     expect(outs.map((out) => synced(out)['number']).sort()).toEqual(Array.from({ length: 10 }, (_, i) => `INV-${String(i + 1).padStart(4, '0')}`));
 
-    await expect(
-      h.db.withOrg(orgA, async (q) => {
-        await q.query('UPDATE finance.invoice_counter SET last_number = last_number + 1');
-        throw new Error('roll back');
-      }),
-    ).rejects.toThrow('roll back');
+    // The line insert runs after the number is taken, so a failure there proves the command gives the number back.
+    await h.sql(`CREATE FUNCTION finance.test_refuse_line() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$`);
+    await h.sql('CREATE TRIGGER test_refuse_line BEFORE INSERT ON finance.invoice_draft_line FOR EACH ROW EXECUTE FUNCTION finance.test_refuse_line()');
+    expect(await draft(w, [id]).then(codeOf, () => 'failed')).not.toBe('synced');
+    await h.sql('DROP TRIGGER test_refuse_line ON finance.invoice_draft_line');
+    expect(await h.sql('SELECT last_number::int AS n FROM finance.invoice_counter WHERE org_id = $1', [orgA])).toEqual([{ n: 10 }]);
     await h.sql(`UPDATE finance.invoice_counter SET prefix = 'GL' WHERE org_id = $1`, [orgA]);
     expect(synced(await draft(w, [id]))['number']).toBe('GL-0011');
     const { items } = (await get<InvoiceList>(`/v1/finance/invoices?customer_id=${w.customer}`)).body;

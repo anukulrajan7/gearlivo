@@ -95,7 +95,8 @@ export const invoiceCreateDraft = defineCommand({
         WHERE c.org_id = $1 AND c.id = ANY($2::uuid[]) ORDER BY c.created_at, c.id`,
       [actor.orgId, input.charge_ids],
     );
-    const billed = rows.filter((row) => row.state === 'posted');
+    // RF-048: a tax charge belongs to the tax invoice, never to a draft, so it is left out like an unbilled one.
+    const billed = rows.filter((row) => row.state === 'posted' && row.kind !== 'tax');
     if (billed.length === 0) return fail('INVOICE_EMPTY');
     const total = billed.reduce((sum, row) => sum + BigInt(row.amount_paise), 0n);
     if (total > BigInt(Number.MAX_SAFE_INTEGER)) return fail('VALIDATION_FAILED', 'The total is too large');
@@ -121,7 +122,7 @@ export const invoiceCreateDraft = defineCommand({
       number: invoiceNumber(prefix, number),
       total_paise: Number(total),
       line_count: lines.length,
-      excluded_charge_ids: rows.filter((row) => row.state !== 'posted').map((row) => row.id),
+      excluded_charge_ids: rows.filter((row) => !billed.includes(row)).map((row) => row.id),
     });
   },
 });

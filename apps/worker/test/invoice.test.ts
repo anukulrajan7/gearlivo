@@ -63,6 +63,21 @@ describe('draft invoice page', () => {
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
   });
 
+  it('RF-047: every text that people type is escaped', () => {
+    const bad = (field: string): string => `<i>${field}</i>`;
+    const html = renderInvoiceHtml(
+      invoice({
+        number: bad('number'),
+        organization_name: bad('organization'),
+        customer: { name: bad('name'), gstin: bad('gstin'), billing_address: bad('address') },
+        lines: [line({ asset: { business_id: bad('business'), model: bad('model'), serial: bad('serial') } })],
+      }),
+      'file:///fonts/',
+    );
+    expect(html).not.toContain('<i>');
+    for (const field of ['number', 'organization', 'name', 'gstin', 'address', 'business', 'model', 'serial']) expect(html).toContain(`&lt;i&gt;${field}&lt;/i&gt;`);
+  });
+
   it('RF-047: a locale without approved legal text never reaches the renderer', () => {
     expect(() => invoiceRefFrom(orgA, { invoiceId: randomUUID(), locale: 'hi-IN' })).toThrow(/approved legal text/);
   });
@@ -136,6 +151,22 @@ describe.skipIf(!needs)('invoice-render (needs Chromium and pdftotext)', () => {
     expect(pages[0]).toContain('INV-0042');
     const { rows } = await db.admin.query<{ locale: string; template_version: string; legal_text_version: string; sha256: Buffer }>('SELECT locale, template_version, legal_text_version, sha256 FROM finance.invoice_document WHERE invoice_id = $1', [ref.invoiceId]);
     expect(rows).toEqual([{ locale: 'en-IN', template_version: invoiceTemplateVersion, legal_text_version: invoiceLegalTextVersion, sha256: createHash('sha256').update(pdf).digest() }]);
+  });
+
+  it('RF-047: replacing the old browser never breaks a render that is still running', async () => {
+    const recycling = createChromiumRenderer({ fontsDir, timeoutMs: 30_000, recycleAfter: 1 });
+    const html = renderInvoiceHtml(invoice({ lines: Array.from({ length: 300 }, () => line()) }), recycling.fontsUrl);
+    try {
+      await recycling.render(html);
+      const overlapping = Array.from({ length: 6 }, async (_, index) => {
+        await new Promise((resolve) => setTimeout(resolve, index * 60));
+        return recycling.render(html);
+      });
+      const results = await Promise.allSettled(overlapping);
+      expect(results.map((result) => result.status)).toEqual(Array.from({ length: 6 }, () => 'fulfilled'));
+    } finally {
+      await recycling.close();
+    }
   });
 
   it('RF-047: a repeated job renders nothing, and another organization finds nothing', async () => {
