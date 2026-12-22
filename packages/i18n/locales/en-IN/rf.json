@@ -70,6 +70,8 @@
   "rf.money.unread": "The figures could not be read. Try again first.",
   "rf.money.earlier.title": "Was this already recorded?",
   "rf.money.earlier.body": "The last {type, select, payment {payment} other {charge}} of {amount} got no answer. Trying the same one again cannot record it twice. For a new one, check the entries first.",
+  "rf.money.earlier.onAccount": "On the customer account",
+  "rf.money.earlier.savedOn": "The earlier payment is recorded: {rental}",
   "rf.money.earlier.repeat": "Try the same one again",
   "rf.money.earlier.new": "{type, select, payment {It is a new payment} other {It is a new charge}}",
   "rf.money.noteCount": "{count} of 200 characters",
