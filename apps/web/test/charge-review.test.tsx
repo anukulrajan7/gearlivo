@@ -142,6 +142,7 @@ describe('charge review (RF-S08)', () => {
     const commands = sent(world, 'charge.approve');
     expect(commands).toHaveLength(1);
     expect(commands[0]?.payload).toEqual({ charge_id: chargeId });
+    expect(world.router?.state.location.href).toBe(`/rentals/${rentalId}`);
   });
 
   it('RF-026: a proposer who is not the only approver sees why Approve is off, and can withdraw', async () => {

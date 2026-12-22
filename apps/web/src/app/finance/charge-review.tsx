@@ -130,8 +130,8 @@ interface ChargeReviewProps {
   readonly chargeId: string;
   /** One level under the title of the page or sheet it sits in. */
   readonly heading: SectionHeading;
-  /** Called once the server has committed the decision, with the copy key that says what happened. */
-  readonly onDecided: (noticeKey: string) => void;
+  /** Called once the server has committed the decision, with the copy key that says what happened and the rental it belongs to. */
+  readonly onDecided: (noticeKey: string, rentalId: string) => void;
 }
 
 // RF-S08: what changed and who decides. The read is online only, every command is online only, and the server decides again on each one (RF-026, RF-027, RF-054).
@@ -173,6 +173,7 @@ export function ChargeReview({ chargeId, heading, onDecided }: ChargeReviewProps
   if (read.result.kind === 'missing') return <p role="status" className="text-body">{t('shl.notAvailable.404')}</p>;
   if (charge === undefined) return <ErrorState variant="inline" onRetry={read.refresh} />;
 
+  const rentalId = charge.rental_id;
   const names = new Map(team.data.map((member) => [member.userId, member.displayName]));
   const nameOf = (id: string | null): string => (id === null ? t('rf.review.teammate') : id === userId ? t('rf.review.you') : (names.get(id) ?? t('rf.review.teammate')));
   const unit = unitById(rental.data?.lines ?? [], charge.rental_line_id);
@@ -191,7 +192,7 @@ export function ChargeReview({ chargeId, heading, onDecided }: ChargeReviewProps
     if (outcome.kind === 'committed') {
       setSoloOpen(false);
       read.refresh();
-      onDecided('rf.charge.approved');
+      onDecided('rf.charge.approved', rentalId);
       return;
     }
     if (outcome.kind !== 'rejected') return;
@@ -207,7 +208,7 @@ export function ChargeReview({ chargeId, heading, onDecided }: ChargeReviewProps
     if (outcome.kind === 'committed') {
       setRejecting(false);
       read.refresh();
-      onDecided(own ? 'rf.review.withdrawn' : 'rf.review.rejected');
+      onDecided(own ? 'rf.review.withdrawn' : 'rf.review.rejected', rentalId);
       return;
     }
     if (outcome.kind === 'rejected') {

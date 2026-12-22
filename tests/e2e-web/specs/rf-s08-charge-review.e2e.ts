@@ -77,9 +77,9 @@ test('RF-S08, RF-026, RF-027, RF-057, RF-061, WSP-053: a solo owner approves fro
   await expect(page.getByRole('heading', { level: 1, name: 'Review charge' })).toBeVisible();
   await page.getByRole('button', { name: 'Withdraw' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Withdraw' }).click();
-  await expect(page.getByText('Withdrawn. Nothing was billed.')).toBeVisible({ timeout: 45_000 });
+  await expect(money.getByRole('status').filter({ hasText: 'Charge withdrawn' })).toBeVisible({ timeout: 45_000 });
+  expect(page.url()).toBe(rentalUrl);
 
-  await page.goto(rentalUrl);
   await proposeService(page, money);
   await page.goto('/actions/approvals');
   await page.getByRole('button', { name: /^Review Service/ }).click({ timeout: 45_000 });

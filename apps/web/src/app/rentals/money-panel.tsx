@@ -6,6 +6,7 @@ import { Button, DisabledReason, ErrorState, LoadingSkeleton, MoneyAmount, Rever
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChargeReviewSheet } from '../finance/charge-review-sheet.tsx';
+import { useMoneyNotice } from '../finance/money-notice.ts';
 import { useOrgDateText } from '../org-date.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
 import type { CommandGate } from '../use-command-gate.ts';
@@ -204,7 +205,8 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const reverseChargeGate = useOnlineGate(abilities.reverseCharge);
   const [open, setOpen] = useState<Open>(undefined);
   const [target, setTarget] = useState<ReverseTarget | undefined>(undefined);
-  const [notices, setNotices] = useState<readonly string[]>([]);
+  const arrived = useMoneyNotice();
+  const [notices, setNotices] = useState<readonly string[]>(arrived === undefined ? [] : [arrived]);
   const [reviewing, setReviewing] = useState<string | undefined>(undefined);
 
   const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
