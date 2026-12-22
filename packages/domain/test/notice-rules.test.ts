@@ -90,6 +90,10 @@ describe('NTF-017: send-by and retry backoff', () => {
     expect(sendByOf({ kind: 'end_of_due_day' }, { eventAt, dueOn: '2025-11-03', timeZone: india })?.toISOString()).toBe('2025-11-03T18:30:00.000Z');
   });
 
+  it('NTF-005: where the clock skips midnight, the due day ends at the first instant of the next date', () => {
+    expect(sendByOf({ kind: 'end_of_due_day' }, { eventAt, dueOn: '2026-09-05', timeZone: 'America/Santiago' })?.toISOString()).toBe('2026-09-06T04:00:00.000Z');
+  });
+
   it('NTF-017: a rule whose fact is missing gives no send-by', () => {
     expect(sendByOf({ kind: 'end_of_due_day' }, { eventAt })).toBeUndefined();
     expect(sendByOf({ kind: 'until_link_expiry' }, { eventAt })).toBeUndefined();

@@ -98,7 +98,9 @@ export function orgInstantAt(date: string, hour: number, timeZone: string): Date
   const wall = Date.parse(`${date}T00:00:00Z`) + hour * MS_PER_HOUR;
   // The offset is read twice: a clock change can fall between the first guess and the real instant.
   const guess = wall - zoneOffsetMs(wall, timeZone);
-  return new Date(wall - zoneOffsetMs(guess, timeZone));
+  const second = wall - zoneOffsetMs(guess, timeZone);
+  // When the clocks jump over `hour`, neither reading matches it; the later one is on `date`, the earlier one can be the day before.
+  return new Date(zoneOffsetMs(second, timeZone) === wall - second ? second : Math.max(guess, second));
 }
 
 export const RETURN_REMINDER_HOUR = 9;

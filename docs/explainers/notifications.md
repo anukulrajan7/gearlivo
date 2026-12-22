@@ -51,6 +51,7 @@ A `link_issued` opt-out saved before this change stays in the row. `preferenceSu
 |---|---|---|---|
 | `VALIDATION_FAILED` when saving preferences | The list holds a type that cannot be opted out | `packages/contracts/src/notices.ts` | `request_id`, `org_id`, `command_id` |
 | No return reminder days at all | The working-day set passed in is empty (an org that saved no working hours) | `returnReminderOccurrences` | n/a until part F |
+| A send-by falls an hour before the end of the due day | The zone's clock skips midnight that night (for example `America/Santiago`) and the wrong one of two offset readings was taken | `orgInstantAt` in `packages/domain/src/notice-rules.ts` | n/a until part D |
 | `sendByOf` returns `undefined` | The caller did not pass the fact the rule needs | `packages/domain/src/notice-rules.ts` | n/a until part D |
 
 ## 6. How to debug it locally
