@@ -6,7 +6,7 @@ export interface Queryable {
   query<R extends QueryResultRow>(text: string, values?: unknown[]): Promise<QueryResult<R>>;
 }
 
-export const tenantSchemas = ['identity', 'catalog', 'platform', 'customers', 'rental', 'actions', 'finance', 'links', 'evidence'] as const;
+export const tenantSchemas = ['identity', 'catalog', 'platform', 'customers', 'rental', 'actions', 'finance', 'links', 'evidence', 'comms'] as const;
 
 export async function findRlsCatalogViolations(db: Queryable): Promise<string[]> {
   const { rows } = await db.query<{ table_name: string; rls: boolean; forced: boolean; policies: string; has_org_id: boolean }>(
