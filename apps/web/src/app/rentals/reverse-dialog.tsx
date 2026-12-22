@@ -1,0 +1,102 @@
+import { chargeReverseReasons, paymentReverseReasons } from '@gearlivo/contracts';
+import { useCustomerBalance } from '@gearlivo/sdk/react';
+import { ConfirmDangerous, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useT } from '@gearlivo/ui-web';
+import { useState } from 'react';
+import type { Failure } from '../errors.ts';
+import { useMoneyText } from './money-text.ts';
+
+const pickId = 'reverse-pick';
+
+export interface ReverseTarget {
+  readonly type: 'payment' | 'charge';
+  readonly id: string;
+  readonly amountPaise: number;
+  readonly what: string;
+}
+
+export interface ReverseInput {
+  readonly reason: string;
+  readonly note: string | undefined;
+}
+
+interface ReverseDialogProps {
+  readonly target: ReverseTarget;
+  readonly customerId: string | undefined;
+  readonly rentalNetPaise: number;
+  readonly pending: boolean;
+  readonly failure: Failure | undefined;
+  readonly offline: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onSubmit: (input: ReverseInput) => void;
+}
+
+// RF-S06, RF-053: the consequence in words, a typed reason, and only then the reversal. A reversal is owner only, so the customer balance may be read (RF-051).
+export function ReverseDialog({ target, customerId, rentalNetPaise, pending, failure, offline, onOpenChange, onSubmit }: ReverseDialogProps) {
+  const t = useT();
+  const money = useMoneyText();
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const balance = useCustomerBalance(target.type === 'payment' ? customerId : undefined);
+  const customer = balance.result?.kind === 'ok' ? balance.result.data : undefined;
+  const reasons: readonly string[] = target.type === 'payment' ? paymentReverseReasons : chargeReverseReasons;
+  const after = rentalNetPaise + (target.type === 'payment' ? target.amountPaise : -target.amountPaise);
+  const creditRemoved = customer === undefined ? 0 : Math.min(customer.credit_paise, target.amountPaise);
+  const reading = target.type === 'payment' && balance.loading;
+  const locked = failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED';
+  const blocked = reason === '' || reading || locked;
+
+  return (
+    <ConfirmDangerous
+      open
+      onOpenChange={onOpenChange}
+      needsConnection={offline}
+      onConfirm={() => {
+        if (blocked || pending) return;
+        onSubmit({ reason, note: note.trim() === '' ? undefined : note.trim() });
+      }}
+    >
+      <ConfirmDangerous.Title>{t('rf.reverse.title', { type: target.type })}</ConfirmDangerous.Title>
+      <ConfirmDangerous.Consequence>
+        {t(target.type === 'payment' ? 'rf.reverse.paymentConsequence' : 'rf.reverse.chargeConsequence', { amount: money(target.amountPaise) })}
+      </ConfirmDangerous.Consequence>
+      <div className="flex w-full flex-col gap-4">
+        <p className="text-label">{target.what}</p>
+        <div role="status" className="flex flex-col gap-2 text-body">
+          <p>{t(after < 0 ? 'rf.reverse.rentalCredit' : 'rf.reverse.rentalDue', { amount: money(Math.abs(after)) })}</p>
+          {customer === undefined || creditRemoved <= 0 ? null : (
+            <p>{t('rf.reverse.creditConsequence', { credit: money(creditRemoved), due: money(Math.max(0, customer.net_paise + target.amountPaise)) })}</p>
+          )}
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="reverse-reason">{t('rf.reverse.reason')}</Label>
+          <Select value={reason} onValueChange={setReason}>
+            <SelectTrigger id="reverse-reason">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {reasons.map((entry) => (
+                <SelectItem key={entry} value={entry}>
+                  {t('rf.reverse.reasonName', { reason: entry })}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="reverse-note">{t('rf.payment.note')}</Label>
+          <Input id="reverse-note" maxLength={200} value={note} onChange={(event) => { setNote(event.target.value); }} />
+        </div>
+        {failure === undefined ? null : (
+          <p role="alert" className="text-caption text-danger-subtle-foreground">
+            {t(failure.copyKey)}
+          </p>
+        )}
+        {reason === '' ? <p id={pickId} className="text-caption text-muted-foreground">{t('rf.reverse.pickReason')}</p> : null}
+      </div>
+      <ConfirmDangerous.Cancel />
+      <ConfirmDangerous.Confirm disabled={pending} {...(blocked ? { 'aria-disabled': true, 'aria-describedby': pickId } : {})}>
+        {pending ? t('rf.reverse.reversing') : t('rf.reverse.action')}
+      </ConfirmDangerous.Confirm>
+    </ConfirmDangerous>
+  );
+}

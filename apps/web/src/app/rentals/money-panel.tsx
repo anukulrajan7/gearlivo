@@ -1,0 +1,357 @@
+import type { ChargeDetail, ChargePropose, PaymentRecord, RentalMoney } from '@gearlivo/contracts';
+import { chargeReverseSchema, paymentReverseSchema } from '@gearlivo/contracts';
+import type { RentalDetail, Slice2Outcome } from '@gearlivo/sdk';
+import { useMoneyAbilities, useMoneyCommands, useRentalMoney, useSyncStatus } from '@gearlivo/sdk/react';
+import { Button, DisabledReason, ErrorState, LoadingSkeleton, MoneyAmount, ReversedMark, StateBadge, useT } from '@gearlivo/ui-web';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useOrgDateText } from '../org-date.ts';
+import { useOnlineGate } from '../use-command-gate.ts';
+import type { CommandGate } from '../use-command-gate.ts';
+import { useMoneyAction } from '../use-money-action.ts';
+import { ChargeDialog } from './charge-dialog.tsx';
+import { rentalLabel } from './labels.ts';
+import { badges, unitById, useMoneyText } from './money-text.ts';
+import { PaymentDialog } from './payment-dialog.tsx';
+import { ReverseDialog } from './reverse-dialog.tsx';
+import type { ReverseInput, ReverseTarget } from './reverse-dialog.tsx';
+
+const chargeableStatuses = ['reserved', 'active', 'partially_returned', 'completed'];
+
+type Open = 'payment' | 'charge' | undefined;
+
+// RF-054: offline is named with the shared offline copy; other gate reasons keep their own.
+function reasonOf(gate: CommandGate): string | undefined {
+  return gate.reason === 'needs-connection' ? 'common.offline.needsConnection' : gate.reasonKey;
+}
+
+function ActionButton({ label, reasonKey, onClick }: { readonly label: string; readonly reasonKey: string | undefined; readonly onClick: () => void }) {
+  const t = useT();
+  return (
+    <DisabledReason variant="inline" disabled={reasonKey !== undefined}>
+      <DisabledReason.Target>
+        <Button variant="outline" onClick={onClick}>
+          {label}
+        </Button>
+      </DisabledReason.Target>
+      <DisabledReason.Text>{reasonKey === undefined ? '' : t(reasonKey)}</DisabledReason.Text>
+    </DisabledReason>
+  );
+}
+
+function Group({ id, title, total, gstKey, suffix, children }: { readonly id: string; readonly title: string; readonly total?: number; readonly gstKey?: string; readonly suffix?: string; readonly children?: ReactNode }) {
+  const t = useT();
+  return (
+    <div role="group" aria-labelledby={`money-${id}`} data-money-group={id} className="flex flex-col gap-2">
+      <h3 id={`money-${id}`} className="flex flex-wrap items-baseline gap-2 text-label">
+        {title}
+        {total === undefined ? null : <MoneyAmount paise={total} />}
+        {gstKey === undefined ? null : <span className="text-caption text-muted-foreground">{t(gstKey)}</span>}
+        {suffix === undefined ? null : <span className="text-caption text-muted-foreground">{suffix}</span>}
+      </h3>
+      {children === undefined ? null : <ul className="flex flex-col gap-2">{children}</ul>}
+    </div>
+  );
+}
+
+function Row({ children }: { readonly children: ReactNode }) {
+  return <li className="flex flex-wrap items-center gap-2 border-b border-border pb-2">{children}</li>;
+}
+
+function ReverseButton({ what, gate, onClick }: { readonly what: string; readonly gate: CommandGate; readonly onClick: () => void }) {
+  const t = useT();
+  return (
+    <Button variant="outline" size="sm" aria-label={t('rf.reverse.buttonFor', { what })} aria-disabled={gate.allowed ? undefined : true} onClick={() => { if (gate.allowed) onClick(); }}>
+      {t('rf.reverse.action')}
+    </Button>
+  );
+}
+
+interface LedgerProps {
+  readonly rental: RentalDetail;
+  readonly data: RentalMoney;
+  readonly reverseChargeGate: CommandGate | undefined;
+  readonly reversePaymentGate: CommandGate | undefined;
+  readonly onReverse: (target: ReverseTarget) => void;
+}
+
+// RF-060, RF-055, RF-064: one ledger sum, then the groups; estimates and deposits are never part of the due.
+function Ledger({ rental, data, reverseChargeGate, reversePaymentGate, onReverse }: LedgerProps) {
+  const t = useT();
+  const money = useMoneyText();
+  const dateText = useOrgDateText();
+  const gstKey = data.includes_tax ? 'rf.gst.incl' : 'rf.gst.excl';
+  const billed = data.charges.filter((charge) => charge.state === 'posted' || charge.state === 'reversed');
+  const estimatedIds = new Set(data.estimated.map((item) => (item.source === 'proposed_charge' ? item.charge_id : '')));
+  // A proposal left on a cancelled rental is no longer an estimate, but it stays visible.
+  const stranded = data.charges.filter((charge) => charge.state === 'proposed' && !estimatedIds.has(charge.charge_id));
+  const empty = billed.length + data.payments.length + data.estimated.length + stranded.length === 0 && data.deposit_held_paise === 0;
+  if (empty) return <p className="text-body">{t('rf.rental.empty')}</p>;
+
+  const nameOf = (kind: ChargeDetail['kind'], lineId: string | null): string => {
+    const unit = unitById(rental.lines, lineId);
+    return unit === undefined ? t('rf.charge.kind', { kind }) : `${t('rf.charge.kind', { kind })} · ${unit}`;
+  };
+  const figures = { due: money(data.due_paise), billed: money(data.billed_paise), collected: money(data.collected_paise), credit: money(data.credit_paise) };
+
+  return (
+    <>
+      <p data-ledger-sum="" className="flex flex-wrap items-baseline gap-2 text-title-card">
+        {t(data.net_paise < 0 ? 'rf.ledgerSum.credit' : 'rf.ledgerSum.dueNow', figures)}
+        <span className="text-caption text-muted-foreground">{t(gstKey)}</span>
+      </p>
+      {billed.length === 0 ? null : (
+        <Group id="billed" title={t('common.state.qualifier.billed')} total={data.billed_paise} gstKey={gstKey}>
+          {billed.map((charge) => {
+            const what = `${nameOf(charge.kind, charge.rental_line_id)} · ${money(charge.amount_paise)}`;
+            return (
+              <Row key={charge.charge_id}>
+                <StateBadge {...badges.billed} />
+                <span className="text-body">{nameOf(charge.kind, charge.rental_line_id)}</span>
+                <span className="text-caption text-muted-foreground">{dateText(charge.effective_from)}</span>
+                <MoneyAmount paise={charge.amount_paise} />
+                {charge.self_approved ? <StateBadge {...badges.selfApproved} /> : null}
+                {charge.state === 'reversed' ? <ReversedMark label={t('rf.statement.reversed')} /> : null}
+                {charge.state === 'posted' && reverseChargeGate !== undefined ? (
+                  <ReverseButton what={what} gate={reverseChargeGate} onClick={() => { onReverse({ type: 'charge', id: charge.charge_id, amountPaise: charge.amount_paise, what }); }} />
+                ) : null}
+              </Row>
+            );
+          })}
+        </Group>
+      )}
+      {data.payments.length === 0 ? null : (
+        <Group id="collected" title={t('common.state.qualifier.collected')} total={data.collected_paise} gstKey={gstKey}>
+          {data.payments.map((payment) => {
+            const method = t('rf.payment.method', { method: payment.method });
+            const name = payment.reference === null ? method : `${method} ${payment.reference}`;
+            const what = `${name} · ${money(payment.amount_paise)}`;
+            return (
+              <Row key={payment.payment_id}>
+                <StateBadge {...badges.collected} />
+                <span className="text-body">{name}</span>
+                <span className="text-caption text-muted-foreground">{dateText(payment.received_on ?? payment.posted_on)}</span>
+                <MoneyAmount paise={payment.amount_paise} />
+                {payment.reversed ? <ReversedMark label={t('rf.statement.reversed')} /> : null}
+                {!payment.reversed && reversePaymentGate !== undefined ? (
+                  <ReverseButton what={what} gate={reversePaymentGate} onClick={() => { onReverse({ type: 'payment', id: payment.payment_id, amountPaise: payment.amount_paise, what }); }} />
+                ) : null}
+              </Row>
+            );
+          })}
+        </Group>
+      )}
+      {data.estimated.length + stranded.length === 0 ? null : (
+        <Group id="estimated" title={t('common.state.qualifier.estimated')} total={data.estimated_paise} gstKey={gstKey} suffix={t('rf.ledgerSum.notInDue')}>
+          {data.estimated.map((item) => {
+            const charge = item.source === 'proposed_charge' ? data.charges.find((entry) => entry.charge_id === item.charge_id) : undefined;
+            return (
+              <Row key={item.source === 'proposed_charge' ? item.charge_id : item.rental_line_id}>
+                <StateBadge {...badges.estimated} />
+                <span className="text-body">
+                  {item.source === 'late_estimate' ? nameOf('late_fee', item.rental_line_id) : nameOf(item.kind, charge?.rental_line_id ?? null)}
+                </span>
+                {item.source === 'late_estimate' ? <span className="text-caption text-muted-foreground">{t('rf.charge.latePeriods', { n: item.late_periods })}</span> : null}
+                <MoneyAmount paise={item.amount_paise} />
+                {item.source === 'proposed_charge' ? <StateBadge {...badges.awaitingApproval} /> : null}
+              </Row>
+            );
+          })}
+          {stranded.map((charge) => (
+            <Row key={charge.charge_id}>
+              <span className="text-body">{nameOf(charge.kind, charge.rental_line_id)}</span>
+              <MoneyAmount paise={charge.amount_paise} />
+              <span className="text-caption text-muted-foreground">{t('rf.charge.cancelledProposal')}</span>
+            </Row>
+          ))}
+        </Group>
+      )}
+      {data.deposit_held_paise === 0 ? null : <Group id="deposit" title={t('rf.rental.deposit')} total={data.deposit_held_paise} suffix={t('rf.ledgerSum.depositApart')} />}
+    </>
+  );
+}
+
+// RF-S09 with RF-S05, RF-S06 and RF-S07. Figures are read online and never cached (RF-043); every command is online-only (RF-054).
+export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
+  const t = useT();
+  const money = useMoneyText();
+  const abilities = useMoneyAbilities();
+  const commands = useMoneyCommands();
+  const connected = useSyncStatus().input.connected;
+  const read = useRentalMoney(rental.id);
+  const record = useMoneyAction(commands.payment.record);
+  const propose = useMoneyAction(commands.charge.propose);
+  const reversePayment = useMoneyAction(commands.payment.reverse);
+  const reverseCharge = useMoneyAction(commands.charge.reverse);
+  const recordGate = useOnlineGate(abilities.recordRentalPayment);
+  const proposeGate = useOnlineGate(abilities.proposeCharge);
+  const reversePaymentGate = useOnlineGate(abilities.reversePayment);
+  const reverseChargeGate = useOnlineGate(abilities.reverseCharge);
+  const [open, setOpen] = useState<Open>(undefined);
+  const [target, setTarget] = useState<ReverseTarget | undefined>(undefined);
+  const [notices, setNotices] = useState<readonly string[]>([]);
+
+  const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
+  // An open form keeps the last figures it had when the connection drops; the panel itself shows none.
+  const [kept, setKept] = useState(fresh);
+  if (fresh !== undefined && fresh !== kept) setKept(fresh);
+
+  // A change to the rental (cancel, handover, return) can change its money.
+  const version = `${rental.status}.${String(rental.rowVersion)}`;
+  const seen = useRef(version);
+  const refresh = read.refresh;
+  useEffect(() => {
+    if (seen.current === version) return;
+    seen.current = version;
+    refresh();
+  }, [version, refresh]);
+
+  if (read.result?.kind === 'forbidden') return null;
+
+  const paymentScope = `payment.record:${rental.id}`;
+  const chargeScope = `charge.propose:${rental.id}`;
+  const label = rentalLabel(rental.id);
+  const heading = rental.customerName === null ? label : `${rental.customerName} · ${label}`;
+  const offline = !connected || read.result?.kind === 'offline';
+  const failed = read.result !== undefined && read.result.kind !== 'ok' && read.result.kind !== 'offline';
+  const notChargeable = chargeableStatuses.includes(rental.status) ? undefined : 'rf.charge.notAllowed';
+  const unanswered = record.hasUnanswered(paymentScope) || propose.hasUnanswered(chargeScope);
+
+  function close(): void {
+    setOpen(undefined);
+    setTarget(undefined);
+    read.refresh();
+  }
+
+  async function finish(sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[]): Promise<void> {
+    const outcome = await sent;
+    if (outcome === undefined) return;
+    if (outcome.kind === 'committed') {
+      setNotices(noticesOf(outcome.result ?? {}));
+      close();
+      return;
+    }
+    if (outcome.kind === 'rejected') read.refresh();
+  }
+
+  function submitPayment(payload: PaymentRecord): void {
+    void finish(record.run(paymentScope, payload), (result) => {
+      const warnings = Array.isArray(result['warnings']) ? (result['warnings'] as unknown[]) : [];
+      return ['rf.payment.saved', ...warnings.map((warning) => `rf.payment.warning.${String(warning)}`)];
+    });
+  }
+
+  function submitCharge(payload: ChargePropose): void {
+    void finish(propose.run(chargeScope, payload), (result) => [result['state'] === 'posted' ? 'rf.charge.billed' : 'rf.charge.proposed']);
+  }
+
+  function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
+    const note = input.note === undefined ? {} : { note: input.note };
+    const done = (): readonly string[] => ['rf.reverse.saved'];
+    if (chosen.type === 'payment') {
+      const payload = paymentReverseSchema.parse({ payment_id: chosen.id, reason_code: input.reason, ...note });
+      void finish(reversePayment.run(`payment.reverse:${chosen.id}`, payload), done);
+      return;
+    }
+    const payload = chargeReverseSchema.parse({ charge_id: chosen.id, reason_code: input.reason, ...note });
+    void finish(reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done);
+  }
+
+  const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
+
+  return (
+    <section aria-labelledby="money-title" className="flex flex-col gap-4" data-money-panel="">
+      <h2 id="money-title" className="text-title-section">
+        {t('rf.rental.title')}
+      </h2>
+      {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+      {!offline && read.loading ? <LoadingSkeleton shape="line" count={3} /> : null}
+      {!offline && failed ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
+      {!offline && fresh !== undefined ? (
+        <Ledger
+          rental={rental}
+          data={fresh}
+          reverseChargeGate={abilities.reverseCharge ? reverseChargeGate : undefined}
+          reversePaymentGate={abilities.reversePayment ? reversePaymentGate : undefined}
+          onReverse={(chosen) => {
+            reverseCharge.clear();
+            reversePayment.clear();
+            setNotices([]);
+            setTarget(chosen);
+          }}
+        />
+      ) : null}
+      <div className="flex flex-wrap items-start gap-2">
+        {abilities.recordRentalPayment ? (
+          <ActionButton
+            label={t('rf.payment.title')}
+            reasonKey={reasonOf(recordGate) ?? (kept === undefined ? 'rf.offline.unavailable' : undefined)}
+            onClick={() => {
+              record.clear();
+              setNotices([]);
+              setOpen('payment');
+            }}
+          />
+        ) : null}
+        {abilities.proposeCharge ? (
+          <ActionButton
+            label={t('rf.charge.proposeSubmit')}
+            reasonKey={notChargeable ?? reasonOf(proposeGate) ?? (kept === undefined ? 'rf.offline.unavailable' : undefined)}
+            onClick={() => {
+              propose.clear();
+              setNotices([]);
+              setOpen('charge');
+            }}
+          />
+        ) : null}
+      </div>
+      {unanswered && open === undefined ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
+      {notices.length === 0 ? null : (
+        <div role="status" className="flex flex-col gap-2">
+          {notices.map((key) => (
+            <p key={key} className="text-body">
+              {t(key)}
+            </p>
+          ))}
+        </div>
+      )}
+      {open === 'payment' && kept !== undefined ? (
+        <PaymentDialog
+          rentalId={rental.id}
+          heading={`${heading} · ${t('rf.rental.dueShort', { amount: money(kept.due_paise) })}`}
+          duePaise={kept.due_paise}
+          netPaise={kept.net_paise}
+          pending={record.pending}
+          failure={record.failure}
+          gateReasonKey={reasonOf(recordGate)}
+          onOpenChange={(next) => { if (!next) close(); }}
+          onSubmit={submitPayment}
+        />
+      ) : null}
+      {open === 'charge' && kept !== undefined ? (
+        <ChargeDialog
+          rental={rental}
+          heading={heading}
+          charges={kept.charges}
+          pending={propose.pending}
+          failure={propose.failure}
+          gateReasonKey={reasonOf(proposeGate)}
+          onOpenChange={(next) => { if (!next) close(); }}
+          onSubmit={submitCharge}
+        />
+      ) : null}
+      {target !== undefined && kept !== undefined ? (
+        <ReverseDialog
+          target={target}
+          customerId={abilities.readLedger ? (rental.customerId ?? undefined) : undefined}
+          rentalNetPaise={kept.net_paise}
+          pending={reversing.pending}
+          failure={reversing.failure}
+          offline={!connected}
+          onOpenChange={(next) => { if (!next) close(); }}
+          onSubmit={(input) => { submitReversal(target, input); }}
+        />
+      ) : null}
+    </section>
+  );
+}

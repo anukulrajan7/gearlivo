@@ -8,7 +8,7 @@ export const Route = createFileRoute('/_app/rentals/$rentalId')({
     requireCanSee(context, 'rental.read');
   },
   loader: async ({ context }) => {
-    await context.i18n.enterRoute(['cmd', 'gp', 'sa']);
+    await context.i18n.enterRoute(['cmd', 'gp', 'sa', 'rf']);
   },
   component: RentalPage,
 });
