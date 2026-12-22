@@ -1,4 +1,5 @@
-import { expireInvite, inviteUrlFor } from '../src/database.ts';
+import { expireInvite } from '../src/database.ts';
+import { inviteUrlFor } from '../src/mailpit.ts';
 import { inviteMember, signIn, test, expect, uniqueEmail } from '../src/fixtures.ts';
 import type { Actor, Workspace } from '../src/fixtures.ts';
 

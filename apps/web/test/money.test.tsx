@@ -1,0 +1,467 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Row } from '@gearlivo/sdk';
+import { axeViolations, createWorld, expectNoMissingKeys, stubOnline } from './harness.tsx';
+import type { World, WorldOptions } from './harness.tsx';
+
+afterEach(() => {
+  stubOnline(true);
+  expectNoMissingKeys();
+});
+
+const rentalId = '30000000-0000-4000-8000-0000000000a1';
+const lineId = '40000000-0000-4000-8000-0000000000a1';
+const customerId = '50000000-0000-4000-8000-0000000000a1';
+const chargeId = '60000000-0000-4000-8000-0000000000a1';
+const proposedId = '60000000-0000-4000-8000-0000000000a2';
+const paymentId = '70000000-0000-4000-8000-0000000000a1';
+const moneyPath = `/v1/rentals/${rentalId}/money`;
+const balancePath = `/v1/finance/customers/${customerId}/balance`;
+
+const rentalRow: Row = {
+  id: rentalId,
+  status: 'active',
+  rate_basis: 'daily',
+  start_on: '2026-12-10',
+  end_on: '2026-12-14',
+  customer_id: customerId,
+  row_version: 1,
+  created_at: '2026-12-10T09:00:00.000Z',
+  updated_at: '2026-12-10T09:00:00.000Z',
+  customer_name: 'Sharma Traders',
+  line_count: 1,
+};
+
+const lineRow: Row = {
+  id: lineId,
+  rental_id: rentalId,
+  asset_id: '20000000-0000-4000-8000-0000000000a1',
+  recipient_id: 'r1',
+  status: 'delivered',
+  start_on: '2026-12-10',
+  end_on: '2026-12-14',
+  rate_basis: 'daily',
+  rate_paise: 50000,
+  expected_deposit_paise: 500000,
+  business_id: 'GL-000007',
+  serial: 'SER-7',
+  asset_state: 'rented',
+  make: 'Dell',
+  model_name: 'Latitude 5440',
+  recipient_name: 'Asha Verma',
+};
+
+function charge(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    charge_id: chargeId,
+    rental_id: rentalId,
+    rental_line_id: lineId,
+    kind: 'damage',
+    state: 'posted',
+    amount_paise: 300000,
+    estimate_paise: null,
+    amount_reason: null,
+    note: null,
+    effective_from: '2026-12-15',
+    discrepancy_id: null,
+    finding_id: null,
+    action_id: null,
+    proposed_by: null,
+    proposed_at: '2026-12-15T09:00:00.000Z',
+    approver_type: null,
+    decided_by: null,
+    decided_at: null,
+    decision_reason: null,
+    self_approved: false,
+    approval: null,
+    can_approve: false,
+    solo_eligible: false,
+    ...extra,
+  };
+}
+
+const payment = { payment_id: paymentId, amount_paise: 100000, method: 'upi', reference: '412345678901', received_on: '2026-12-16', posted_on: '2026-12-16', note: null, reversed: false };
+
+function money(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    rental_id: rentalId,
+    billed_paise: 300000,
+    collected_paise: 100000,
+    net_paise: 200000,
+    due_paise: 200000,
+    credit_paise: 0,
+    includes_tax: false,
+    estimated_paise: 150000,
+    deposit_held_paise: 500000,
+    charges: [charge(), charge({ charge_id: proposedId, kind: 'service', state: 'proposed', amount_paise: 150000 })],
+    payments: [payment],
+    estimated: [{ source: 'proposed_charge', rental_id: rentalId, charge_id: proposedId, kind: 'service', amount_paise: 150000 }],
+    ...extra,
+  };
+}
+
+const preview = {
+  late: { rental_line_id: lineId, qualifier: 'estimated', late_periods: 3, rate_basis: 'daily', rate_paise: 50000, late_fee_bp: 10000, amount_paise: 150000, rounded: false, until: '2026-12-17' },
+  service: (amount: number) => ({ qualifier: 'estimated', amount_paise: amount, approval: { required: amount >= 100000, reason: amount >= 100000 ? 'threshold_met' : 'below_threshold', threshold_paise: 100000, policy_version: 4 } }),
+};
+
+async function openMoney(data: Record<string, unknown> = money(), options: WorldOptions = {}) {
+  const world = await createWorld(options);
+  world.adapter.onQuery(/FROM rental r LEFT JOIN customer c/, () => [rentalRow]);
+  world.adapter.onQuery(/FROM rental_line l/, () => [lineRow]);
+  world.server.getBodies[moneyPath] = data;
+  Object.assign(world.sdk.reads, {
+    post: (path: string, body: { amount_paise?: number }) =>
+      Promise.resolve({ kind: 'ok', data: path.endsWith('/late') ? preview.late : preview.service(body.amount_paise ?? 0) }),
+  });
+  const view = world.open(`/rentals/${rentalId}`);
+  const panel = await screen.findByRole('region', { name: 'Money' });
+  return { world, view, panel };
+}
+
+interface Sent {
+  readonly command_id: string;
+  readonly type: string;
+  readonly payload: Record<string, unknown>;
+}
+
+function sent(world: World, type: string): Sent[] {
+  return world.requests
+    .filter((request) => request.path === '/v1/commands/batch')
+    .flatMap((request) => (request.body as { commands: Sent[] }).commands)
+    .filter((command) => command.type === type);
+}
+
+async function openPayment(panel: HTMLElement) {
+  const button = await within(panel).findByRole('button', { name: 'Record payment' });
+  await waitFor(() => {
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  });
+  await userEvent.click(button);
+  return screen.findByRole('dialog', { name: 'Record payment' });
+}
+
+async function typeReference(dialog: HTMLElement, value: string) {
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'UPI reference' }), value);
+}
+
+describe('rental money panel (RF-S09)', () => {
+  it('RF-060 RF-064 RFT-075 RFT-079: one ledger sum, then billed, collected, estimated and deposit, each total with its GST label', async () => {
+    const { panel } = await openMoney();
+    expect(await within(panel).findByText(/Due now ₹2,000(\.00)? = Billed ₹3,000(\.00)? − Collected ₹1,000(\.00)?/)).toHaveTextContent('excl. GST');
+    const groups = within(panel).getAllByRole('group');
+    expect(groups.map((group) => group.getAttribute('data-money-group'))).toEqual(['billed', 'collected', 'estimated', 'deposit']);
+    expect(groups[0]).toHaveTextContent('excl. GST');
+    expect(groups[3]).toHaveTextContent('not part of the balance');
+  });
+
+  it('RF-055 RFT-063: a proposed charge sits under estimated, not in due, and is not in the billed list', async () => {
+    const { panel } = await openMoney();
+    const estimated = await within(panel).findByRole('group', { name: /Estimated/ });
+    expect(estimated).toHaveTextContent('not in due');
+    expect(estimated).toHaveTextContent('Service');
+    expect(within(panel).getByRole('group', { name: /Billed/ })).not.toHaveTextContent('Service');
+  });
+
+  it('RF-060: with nothing billed it says so, and the estimate of a late unit still shows apart', async () => {
+    const empty = { billed_paise: 0, collected_paise: 0, net_paise: 0, due_paise: 0, estimated_paise: 0, deposit_held_paise: 0, charges: [], payments: [], estimated: [] };
+    const { panel } = await openMoney(money(empty));
+    expect(await within(panel).findByText('Nothing billed yet.')).toBeInTheDocument();
+  });
+
+  it('RF-051: operations sees rental amounts and can record a payment and propose, but cannot reverse or read a customer balance', async () => {
+    const { world, panel } = await openMoney(money(), { role: 'operations' });
+    await within(panel).findByRole('group', { name: /Billed/ });
+    expect(within(panel).queryByRole('button', { name: /^Reverse/ })).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Propose charge' })).toBeInTheDocument();
+    expect(world.requests.some((request) => request.path === balancePath)).toBe(false);
+  });
+
+  it('RF-051: the warehouse gets no money panel', async () => {
+    const world = await createWorld({ role: 'warehouse' });
+    world.adapter.onQuery(/FROM rental r LEFT JOIN customer c/, () => [rentalRow]);
+    world.adapter.onQuery(/FROM rental_line l/, () => [lineRow]);
+    world.open(`/rentals/${rentalId}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('region', { name: 'Money' })).toBeNull();
+  });
+
+  it('RF-054 RFT-062: offline, figures are unavailable and every money action is disabled with its reason', async () => {
+    stubOnline(false);
+    const { world, panel } = await openMoney(money(), { connected: false });
+    expect(await within(panel).findByText('Money figures need a connection.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('group')).toBeNull();
+    for (const name of ['Record payment', 'Propose charge']) {
+      const button = within(panel).getByRole('button', { name });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(/connection/i);
+    }
+    await userEvent.click(within(panel).getByRole('button', { name: 'Record payment' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(world.requests.some((request) => request.path === '/v1/commands/batch')).toBe(false);
+  });
+
+  it('RFT-065: the panel and the payment form have no axe violations', async () => {
+    const { view, panel } = await openMoney();
+    await within(panel).findByRole('group', { name: /Billed/ });
+    expect(await axeViolations(view.container)).toEqual([]);
+    const dialog = await openPayment(panel);
+    expect(await axeViolations(dialog)).toEqual([]);
+  });
+});
+
+describe('record payment (RF-S05)', () => {
+  it('RF-062 RFT-077: the full due is preselected and the button follows the edited amount', async () => {
+    const { world, panel } = await openMoney();
+    const dialog = await openPayment(panel);
+    expect(within(dialog).getByRole('radio', { name: /Full due ₹2,000/ })).toBeChecked();
+    expect(within(dialog).getByRole('button', { name: /Record ₹2,000/ })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Other amount' }));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Amount (₹)' }), '2500');
+    expect(within(dialog).getByText(/Balance after this payment: ₹500(\.00)? credit/)).toBeInTheDocument();
+    await typeReference(dialog, '4123 4567 8901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,500/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(sent(world, 'payment.record')[0]?.payload).toMatchObject({ rental_id: rentalId, amount_paise: 250000, method: 'upi', received_on: '2026-12-17' });
+    expect(within(panel).getByText('Payment recorded')).toBeInTheDocument();
+  });
+
+  it('RF-031: a non-cash payment without a reference is not sent', async () => {
+    const { world, panel } = await openMoney();
+    const dialog = await openPayment(panel);
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    expect(within(dialog).getByText('Enter the reference')).toBeInTheDocument();
+    expect(sent(world, 'payment.record')).toHaveLength(0);
+  });
+
+  it('RF-052 RFT-060: a double click and a retry after a lost response use one command_id', async () => {
+    const { world, panel } = await openMoney();
+    world.server.commandNetworkFailures['payment.record'] = 1;
+    const dialog = await openPayment(panel);
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('it will not be recorded twice');
+    expect(sent(world, 'payment.record')).toHaveLength(1);
+    await userEvent.dblClick(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    const attempts = sent(world, 'payment.record');
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]?.command_id).toBe(attempts[0]?.command_id);
+    expect(attempts[1]?.payload).toEqual(attempts[0]?.payload);
+  });
+
+  it('RF-052: an edit of the open form after no answer keeps the id, so the entry cannot be recorded twice', async () => {
+    const { world, panel } = await openMoney();
+    world.server.commandNetworkFailures['payment.record'] = 1;
+    const dialog = await openPayment(panel);
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    await within(dialog).findByRole('alert');
+    world.server.commandProblems['payment.record'] = { code: 'IDEMPOTENCY_KEY_REUSED', status: 409 };
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Other amount' }));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Amount (₹)' }), '100');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹100/ }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Your earlier attempt was already sent');
+    const attempts = sent(world, 'payment.record');
+    expect(attempts[1]?.command_id).toBe(attempts[0]?.command_id);
+    expect(within(dialog).getByRole('button', { name: /Record ₹100/ })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  async function unansweredPayment() {
+    const opened = await openMoney();
+    opened.world.server.commandNetworkFailures['payment.record'] = 1;
+    const dialog = await openPayment(opened.panel);
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    await within(dialog).findByRole('alert');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(within(opened.panel).getByText(/The last attempt got no answer/)).toBeInTheDocument();
+    const button = within(opened.panel).getByRole('button', { name: 'Record payment' });
+    await waitFor(() => {
+      expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    await userEvent.click(button);
+    return { ...opened, question: await screen.findByRole('dialog', { name: 'Was this already recorded?' }) };
+  }
+
+  it('RF-052: a second payment after an unanswered one gets its own id when the user says it is new', async () => {
+    const { world, question } = await unansweredPayment();
+    await userEvent.click(within(question).getByRole('button', { name: 'It is a new payment' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    await waitFor(() => {
+      expect(sent(world, 'payment.record')).toHaveLength(2);
+    });
+    const attempts = sent(world, 'payment.record');
+    expect(attempts[1]?.payload).toEqual(attempts[0]?.payload);
+    expect(attempts[1]?.command_id).not.toBe(attempts[0]?.command_id);
+  });
+
+  it('RF-052: trying the same payment again sends the first payload under the first id', async () => {
+    const { world, question } = await unansweredPayment();
+    await userEvent.click(within(question).getByRole('button', { name: 'Try the same one again' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    const attempts = sent(world, 'payment.record');
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]?.command_id).toBe(attempts[0]?.command_id);
+    expect(attempts[1]?.payload).toEqual(attempts[0]?.payload);
+  });
+
+  it('RF-052: a payment left while its request hangs is asked about, not sent again under a second id', async () => {
+    const { world, panel } = await openMoney();
+    world.server.commandHangs.add('payment.record');
+    const dialog = await openPayment(panel);
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    await waitFor(() => {
+      expect(sent(world, 'payment.record')).toHaveLength(1);
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(panel).getByRole('button', { name: 'Record payment' }));
+    expect(await screen.findByRole('dialog', { name: 'Was this already recorded?' })).toBeInTheDocument();
+    expect(sent(world, 'payment.record')).toHaveLength(1);
+  });
+
+  it('RF-052 RFT-060: duplicate and overpayment prompts are inline, and each acknowledgement goes under a new command_id', async () => {
+    const { world, panel } = await openMoney();
+    world.server.commandProblems['payment.record'] = { code: 'DUPLICATE_PAYMENT_REFERENCE', status: 409, extensions: { earlier: { entry_id: paymentId, type: 'payment_recorded', posted_on: '2026-12-16' } } };
+    const dialog = await openPayment(panel);
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    // Operations may get no amount and no customer with the warning (RF-051).
+    expect(await within(dialog).findByText(/This reference was already recorded on 16 Dec 2026\.$/)).toBeInTheDocument();
+    world.server.commandProblems['payment.record'] = { code: 'OVERPAYMENT_NEEDS_CONFIRMATION', status: 409, extensions: { excess_paise: 5000, due_paise: 195000 } };
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'This is a different payment' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    expect(await within(dialog).findByText(/This is ₹50(\.00)? more than is due/)).toBeInTheDocument();
+    delete world.server.commandProblems['payment.record'];
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Record anyway' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    const attempts = sent(world, 'payment.record');
+    expect(new Set(attempts.map((attempt) => attempt.command_id)).size).toBe(3);
+    expect(attempts[0]?.payload['acknowledge_duplicate']).toBeUndefined();
+    expect(attempts[1]?.payload['acknowledge_duplicate']).toBe(true);
+    expect(attempts[2]?.payload).toMatchObject({ acknowledge_duplicate: true, acknowledge_overpayment: true });
+  });
+});
+
+describe('reverse entry (RF-S06)', () => {
+  it('RF-053 RFT-061: the consequence is stated, and nothing is sent before a reason is picked', async () => {
+    const { world, panel } = await openMoney();
+    world.server.getBodies[balancePath] = { customer_id: customerId, billed_paise: 300000, collected_paise: 340000, net_paise: -40000, due_paise: 0, credit_paise: 40000, includes_tax: false, estimated_paise: 0, deposit_held_paise: 0 };
+    await userEvent.click(await within(panel).findByRole('button', { name: /Reverse UPI 412345678901/ }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reverse payment' });
+    expect(dialog).toHaveTextContent(/This adds ₹1,000(\.00)? back to the balance/);
+    expect(await within(dialog).findByText(/₹400(\.00)? of this payment is credit now and will be removed. The amount due after reversal is ₹600/)).toBeInTheDocument();
+    const confirm = within(dialog).getByRole('button', { name: 'Reverse' });
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(confirm);
+    expect(sent(world, 'payment.reverse')).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Reason' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Bounced cheque' }));
+    await userEvent.click(confirm);
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+    expect(sent(world, 'payment.reverse')[0]?.payload).toEqual({ payment_id: paymentId, reason_code: 'bounced_cheque' });
+  });
+
+  it('RF-037: when the customer balance cannot be read, the reversal warns that a credit may be removed and names the entry date', async () => {
+    const { panel } = await openMoney();
+    await userEvent.click(await within(panel).findByRole('button', { name: /Reverse UPI/ }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reverse payment' });
+    expect(await within(dialog).findByText(/credit could not be read/)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(/Dec 2026/);
+  });
+
+  it('RF-S09: no form opens on figures that could not be read again', async () => {
+    const { world, panel } = await openMoney();
+    world.server.commandProblems['payment.record'] = { code: 'INTERNAL', status: 409 };
+    const dialog = await openPayment(panel);
+    await typeReference(dialog, '412345678901');
+    world.server.getBodies = {};
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    await within(dialog).findByRole('alert');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    const button = within(panel).getByRole('button', { name: 'Record payment' });
+    await waitFor(() => {
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(button).toHaveAccessibleDescription('The figures could not be read. Try again first.');
+  });
+
+  it('RF-053: a charge reversal sends the charge and its reason, and a reversed entry is marked with words', async () => {
+    const { world, panel } = await openMoney(money({ payments: [{ ...payment, reversed: true }] }));
+    expect(await within(panel).findByText('Reversed')).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole('button', { name: /Reverse Damage/ }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reverse charge' });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Reason' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Charged in error' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+    expect(sent(world, 'charge.reverse')[0]?.payload).toEqual({ charge_id: chargeId, reason_code: 'charged_in_error' });
+  });
+});
+
+describe('propose charge (RF-S07)', () => {
+  async function openCharge(panel: HTMLElement) {
+    await within(panel).findByRole('group', { name: /Billed/ });
+    await userEvent.click(within(panel).getByRole('button', { name: 'Propose charge' }));
+    return screen.findByRole('dialog', { name: 'Propose a charge' });
+  }
+
+  it('RF-021 RF-025: the late fee is prefilled from the estimate, previews approval, and a changed amount needs a reason', async () => {
+    const { world, panel } = await openMoney();
+    world.server.commandResults['charge.propose'] = { state: 'proposed' };
+    const dialog = await openCharge(panel);
+    const amount = within(dialog).getByRole('textbox', { name: 'Amount (₹)' });
+    await waitFor(() => {
+      expect(amount).toHaveValue('1500');
+    });
+    expect(dialog).toHaveTextContent('3 late periods');
+    expect(await within(dialog).findByText('Needs approval (policy version 4)')).toBeInTheDocument();
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '500');
+    expect(await within(dialog).findByText('Will be billed now')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bill charge' }));
+    expect(within(dialog).getByText('Say why the amount differs from the estimate.')).toBeInTheDocument();
+    expect(sent(world, 'charge.propose')).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Why the amount differs' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Grace given' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bill charge' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(sent(world, 'charge.propose')[0]?.payload).toEqual({ rental_id: rentalId, rental_line_id: lineId, kind: 'late_fee', amount_paise: 50000, amount_reason: 'grace_given' });
+    expect(within(panel).getByText('Charge sent for approval')).toBeInTheDocument();
+  });
+
+  it('RF-023 RF-024: a damage charge needs a link, and a duplicate link shows the earlier charge', async () => {
+    const { world, panel } = await openMoney();
+    world.server.commandProblems['charge.propose'] = { code: 'CHARGE_DUPLICATE_LINK', status: 409, extensions: { charge_id: chargeId } };
+    const dialog = await openCharge(panel);
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Kind' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Damage' }));
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Amount (₹)' }), '900');
+    await within(dialog).findByText('Will be billed now');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bill charge' }));
+    expect(within(dialog).getByText('Paste the ID of the discrepancy or finding')).toBeInTheDocument();
+    expect(sent(world, 'charge.propose')).toHaveLength(0);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'ID of the discrepancy or finding' }), '90000000-0000-4000-8000-0000000000a1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Bill charge' }));
+    expect(await within(dialog).findByText(/Earlier charge: Damage, ₹3,000/)).toBeInTheDocument();
+  });
+});

@@ -53,6 +53,8 @@ export interface CommandClientDeps {
 }
 
 export interface CommandClient {
+  // For a caller that must remember the id before the command is sent, so an attempt that never answers can still be repeated under it (RF-052).
+  newCommandId(): string;
   submit(type: string, payload: unknown, options?: SubmitOptions): Promise<SubmitOutcome>;
   canSubmit(type: string): { readonly ok: true } | { readonly ok: false; readonly reason: 'needs-connection' | 'unknown-type' };
   resume(): Promise<void>;
@@ -142,6 +144,7 @@ export function createCommandClient(deps: CommandClientDeps): CommandClient {
   }
 
   return {
+    newCommandId: () => deps.ids.next(),
     canSubmit(type) {
       const kind = registry[type];
       if (kind !== 'online-only' && kind !== 'offline-capable') return { ok: false, reason: 'unknown-type' };

@@ -5,7 +5,7 @@ Playwright tests for the admin web app (`apps/web`) against the real stack: Post
 ```
 pnpm e2e:web                                  (from the repo root; builds the packages first)
 pnpm --filter @gearlivo/e2e-web-tests e2e     (when the packages are built already)
-pnpm --filter @gearlivo/e2e-web-tests e2e -- wst-034      (one spec file or test title)
+pnpm --filter @gearlivo/e2e-web-tests exec playwright test wst-034      (one spec file)
 ```
 
 Needs Docker running and Chromium (`pnpm --filter @gearlivo/e2e-web-tests exec playwright install chromium`, once). Without Docker every test skips and the run prints why.
@@ -28,8 +28,8 @@ Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 1
 | File | What it does |
 |---|---|
 | `src/stack.ts`, `src/run-stack.ts` | Bring the stack up and down (above). |
-| `src/mailpit.ts` | Waits for the next sign-in email to an address and returns its code and magic link (Mailpit HTTP API). |
-| `src/database.ts` | Reads the invite link from `platform.outbox` as the superuser, and expires an invite. No sender relays invite emails yet (NTF-016), so the "emailed link" is the row the command wrote. |
+| `src/mailpit.ts` | Reads what was emailed, over the Mailpit HTTP API: the sign-in code and magic link, contact codes, recipient links and invite links. |
+| `src/database.ts` | Superuser helpers: expires an invite and seeds rows that no screen can create. |
 | `src/fixtures.ts` | `actor` (own browser context and unique email), `workspace` (an owner with a workspace, created through the pages), `joinWorkspace` (invite and accept through the pages), and the page helpers. |
 | `src/overflow.ts` | The in-page check for sideways scroll and clipped text (same technique as `apps/workbench/gates/overflow.spec.ts`). |
 | `specs/*.e2e.ts` | One file per ID group: WST-074; WST-062, 036, 063; WST-011, 012; WST-037; WSP-020..025 (settings); WST-034; WST-039, 067; CTT-046, 047; GP-S10 (the recipient acknowledges by link: emailed link, emailed code, no session, staff rows); CUR-S03, S05, S07 (customer, recipient and contact verification; the code is read from Mailpit, relayed by the worker); the slice proof; DST-077. |
@@ -57,7 +57,9 @@ If the sign-in code is refused in every spec, check the API: `/auth/code/verify`
 limiter (30 verifies per client IP per hour) is full. All local runs share 127.0.0.1 and the persistent Valkey
 container, so repeated runs from several worktrees use the budget up. Wait for the key `gearlivo:auth:verify:*`
 to expire (TTL up to one hour) or run fewer suites. The web page renders the 429 as an invalid code, so read the
-HTTP status before trusting the UI. Never run `docker compose down -v` to clear it while another run is active.
+HTTP status before trusting the UI. Since 2026-12-22 the whole suite needs more than 30 verifies, so one full run
+cannot pass: run it in two groups of specs, an hour apart. To run some of them, use
+the `exec playwright test` form above: a filter after `e2e --` is ignored and every spec runs. Never run `docker compose down -v` to clear it while another run is active.
 
 ## Flaky when the machine is busy (and what to do)
 

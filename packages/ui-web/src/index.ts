@@ -1,6 +1,7 @@
 export { cn } from './lib/cn.ts';
 export { Icon } from './lib/icon.tsx';
 export type { IconProps, IconSize } from './lib/icon.tsx';
+export { ReversedMark } from './lib/reversed-mark.tsx';
 export { UiProvider, useT, useUi } from './lib/ui-context.tsx';
 export type { UiProviderProps, UiContextValue, Translate } from './lib/ui-context.tsx';
 

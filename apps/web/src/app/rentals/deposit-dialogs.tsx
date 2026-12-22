@@ -28,14 +28,16 @@ interface ShellProps {
   readonly submitLabel: string;
   readonly onSubmit: () => void;
   readonly gateReasonKey: string | undefined;
+  /** The form cannot be sent yet; the fields say why, so no extra line is shown. */
+  readonly blocked?: boolean;
   readonly children: ReactNode;
 }
 
-function DialogShell({ open, onOpenChange, title, description, pending, failure, submitLabel, onSubmit, gateReasonKey, children }: ShellProps) {
+export function DialogShell({ open, onOpenChange, title, description, pending, failure, submitLabel, onSubmit, gateReasonKey, blocked = false, children }: ShellProps) {
   const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-screen overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -59,7 +61,7 @@ function DialogShell({ open, onOpenChange, title, description, pending, failure,
             <Button type="button" variant="outline" onClick={() => { onOpenChange(false); }}>
               {t('common.action.cancel')}
             </Button>
-            <Button type="submit" disabled={pending} aria-disabled={gateReasonKey === undefined ? undefined : true}>
+            <Button type="submit" disabled={pending} aria-disabled={gateReasonKey === undefined && !blocked ? undefined : true}>
               {submitLabel}
             </Button>
           </div>
@@ -90,11 +92,11 @@ function MethodField({ id, value, onChange }: { readonly id: string; readonly va
   );
 }
 
-function TextField({ id, label, value, onChange, errorKey, inputMode }: { readonly id: string; readonly label: string; readonly value: string; readonly onChange: (next: string) => void; readonly errorKey: string | undefined; readonly inputMode?: 'decimal' }) {
+export function TextField({ id, label, value, onChange, errorKey, inputMode, ...rest }: { readonly id: string; readonly label: string; readonly value: string; readonly onChange: (next: string) => void; readonly errorKey: string | undefined; readonly inputMode?: 'decimal'; readonly type?: 'date'; readonly max?: string; readonly maxLength?: number }) {
   return (
     <FieldBlock>
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} value={value} {...(inputMode === undefined ? {} : { inputMode })} invalid={errorKey !== undefined} {...(errorKey === undefined ? {} : { describedBy: errorIdOf(id) })} onChange={(event) => { onChange(event.target.value); }} />
+      <Input id={id} value={value} {...rest} {...(inputMode === undefined ? {} : { inputMode })} invalid={errorKey !== undefined} {...(errorKey === undefined ? {} : { describedBy: errorIdOf(id) })} onChange={(event) => { onChange(event.target.value); }} />
       <FieldError fieldId={id} messageKey={errorKey} />
     </FieldBlock>
   );

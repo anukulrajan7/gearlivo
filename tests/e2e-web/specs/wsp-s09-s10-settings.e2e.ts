@@ -24,7 +24,8 @@ test('WSP-020, WSP-021, WSP-023, WSP-025: the owner changes timezone and hours, 
   await expect(page.getByRole('heading', { level: 1, name: 'Approvals' })).toBeVisible();
   await expect(page.getByText(/^Version 1 · /)).toBeVisible({ timeout: 45_000 });
   await page.getByRole('checkbox', { name: 'Needs a second approver: Extension' }).click();
-  await page.getByRole('checkbox', { name: 'Needs a second approver: Charges and fees' }).click();
+  // On by default since RF-OQ-04 (PR #40), so only its threshold changes here.
+  await expect(page.getByRole('checkbox', { name: 'Needs a second approver: Charges and fees' })).toBeChecked();
   await page.getByRole('textbox', { name: /^Charges and fees/ }).fill('750.50');
   await page.getByRole('button', { name: 'Save policy' }).click();
   await expect(page.getByText('Approval policy saved as version 2')).toBeVisible({ timeout: 45_000 });

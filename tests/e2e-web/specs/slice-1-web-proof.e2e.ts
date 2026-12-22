@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { inviteUrlFor } from '../src/database.ts';
+import { inviteUrlFor } from '../src/mailpit.ts';
 import { acceptInvite, addAsset, addModel, expect, inviteMember, test, uniqueEmail } from '../src/fixtures.ts';
 
 // Counts every file under the origin's private file system (OPFS), where the local database lives (CMD-029).

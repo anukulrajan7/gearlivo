@@ -12,7 +12,9 @@ On top of that core, staff can charge for a late return, damage, a missing acces
 
 Staff can also turn billed charges into a numbered draft invoice and get it as a PDF (section 7). It is always marked "Draft, not a tax invoice".
 
-Not built yet: the statement PDF, the web money screens, monthly billing and tax invoices.
+The rental page on the web has the money panel: record a payment, propose a charge, reverse an entry ([rentals-web.md](rentals-web.md)).
+
+Not built yet: the statement PDF, the other web money screens (charge review, receivables, statement, draft invoice), monthly billing and tax invoices.
 
 ## 2. Requirement IDs
 
@@ -88,7 +90,7 @@ payment.record -> reference already used? DUPLICATE_PAYMENT_REFERENCE  (send aga
 
 **Lock order** in every money command: rental row, customer balance, then charge row or payment reference. `rental.cancel` holds the rental row and then reverses rent, so a command that took the charge first could deadlock with it.
 
-- SDK: `createMoneyCommands`, `createMoneyReads` and the hooks in `packages/sdk/src/react/money-hooks.ts`. The web money screens come in S3-T4.
+- SDK: `createMoneyCommands`, `createMoneyReads` and the hooks in `packages/sdk/src/react/money-hooks.ts`. The rental money panel uses them; see [rentals-web.md](rentals-web.md).
 - Who reads what: the owner reads everything; operations reads one rental at a time and never a customer total; warehouse and technician get 403.
 - API: `pricePolicy.create` and `pricePolicy.supersede` run through the batch route (pipeline order of CMD-008). `POST /v1/pricing/preview` is a plain authenticated read under `/v1/*`, so it gets the same body limit, rate limits and organization scope. It needs `finance.read` in any scope, so owner and operations pass, warehouse and technician get 403.
 - DB: tenant tables with forced row-level security; the preview runs in a transaction set `READ ONLY`.

@@ -11,6 +11,7 @@ import { useOnlineGate } from '../use-command-gate.ts';
 import { useRentalAction } from '../use-rental-action.ts';
 import { DepositPanel } from './deposit-panel.tsx';
 import { isRateBasis, rentalLabel } from './labels.ts';
+import { MoneyPanel } from './money-panel.tsx';
 import { SoloApprovalDialog } from './solo-approval-dialog.tsx';
 import type { SoloApproval } from './solo-approval-dialog.tsx';
 
@@ -143,7 +144,7 @@ function CancelSection({ rental }: { readonly rental: RentalDetail }) {
   );
 }
 
-// GP-S05, GP-S11: header, lines, contract, cancel and the deposit panel. Money is decided by finance.read at rental level; the warehouse sees none of it (GP-051, CUR-029).
+// GP-S05, GP-S11, RF-S09: header, lines, contract, cancel, the money panel and the deposit panel. Money is decided by finance.read at rental level; the warehouse sees none of it (GP-051, CUR-029).
 export function RentalDetailView({ rentalId }: { readonly rentalId: string }) {
   const t = useT();
   const home = useHomeCrumb();
@@ -212,6 +213,7 @@ export function RentalDetailView({ rentalId }: { readonly rentalId: string }) {
       )}
       <RentalLineTable lines={lines} state={rental.loading ? 'loading' : 'ready'} />
       <CancelSection rental={data} />
+      {showMoney && data.status !== 'draft' ? <MoneyPanel key={data.id} rental={data} /> : null}
       {showMoney && data.status !== 'draft' ? <DepositPanel rental={data} /> : null}
     </>
   );

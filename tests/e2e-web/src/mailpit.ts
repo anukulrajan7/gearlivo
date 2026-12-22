@@ -87,3 +87,10 @@ export async function verificationCodeFor(address: string, seen = 0, timeoutMs =
 export async function countEmailsMatching(address: string, match: (text: string) => unknown): Promise<number> {
   return (await textsFor(address)).filter((text) => match(text) !== undefined).length;
 }
+
+export const inviteUrlIn = (text: string): string | undefined => /Open this link to accept: (\S+)/.exec(text)?.[1];
+
+// The worker relays the invite email and then strips the link from the outbox row, so the link is read from the mail, as the invited person does.
+export async function inviteUrlFor(address: string): Promise<string> {
+  return waitForEmailMatch(address, inviteUrlIn);
+}
