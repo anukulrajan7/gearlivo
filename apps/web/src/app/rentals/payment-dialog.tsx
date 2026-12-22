@@ -38,8 +38,10 @@ function excessOf(failure: Failure | undefined): number | undefined {
   return typeof excess === 'number' ? excess : undefined;
 }
 
-interface PaymentDialogProps {
-  readonly rentalId: string;
+/** A rental's payment names the rental. From the statement it names the customer (RF-030). */
+type PaymentTarget = { readonly rentalId: string; readonly customerId?: never } | { readonly customerId: string; readonly rentalId?: never };
+
+type PaymentDialogProps = PaymentTarget & {
   readonly heading: string;
   readonly duePaise: number;
   readonly netPaise: number;
@@ -48,10 +50,10 @@ interface PaymentDialogProps {
   readonly gateReasonKey: string | undefined;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (payload: PaymentRecord) => void;
-}
+};
 
 // RF-S05, RF-052, RF-062.
-export function PaymentDialog({ rentalId, heading, duePaise, netPaise, pending, failure, gateReasonKey, onOpenChange, onSubmit }: PaymentDialogProps) {
+export function PaymentDialog({ rentalId, customerId, heading, duePaise, netPaise, pending, failure, gateReasonKey, onOpenChange, onSubmit }: PaymentDialogProps) {
   const t = useT();
   const money = useMoneyText();
   const dateText = useOrgDateText();
@@ -91,7 +93,7 @@ export function PaymentDialog({ rentalId, heading, duePaise, netPaise, pending, 
     setSentFor(key);
     if (acceptOverpayment) setOverFor(key);
     onSubmit({
-      rental_id: rentalId,
+      ...(rentalId === undefined ? { customer_id: customerId } : { rental_id: rentalId }),
       amount_paise: validAmount,
       method,
       received_on: receivedOn,
