@@ -389,6 +389,26 @@ describe('payment.record', () => {
     expect(await count(`type = 'payment_recorded'`)).toBe(1);
   });
 
+  it('RFT-038: RF-032: a deposit waits for a payment that is using the same reference, whatever its case or spacing', async () => {
+    const w = await newRental();
+    await h.sql('UPDATE rental.rental_line SET expected_deposit_paise = 500000 WHERE id = $1', [w.line]);
+    const payment = await h.db.admin.connect();
+    try {
+      await payment.query('BEGIN');
+      await payment.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`payment_reference:${orgA}:neft:UTR123456`]);
+      let done = false;
+      const deposit = h.send('deposit.record', { rental_id: w.rental, method: 'neft', reference: 'utr 123456', allocations: [{ rental_line_id: w.line, amount_paise: 1_000 }] }).finally(() => {
+        done = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(done).toBe(false);
+      await payment.query('COMMIT');
+      expect(codeOf(await deposit)).toBe('synced');
+    } finally {
+      payment.release();
+    }
+  });
+
   it('RFT-038: RFT-067: RF-032: two people typing one reference at once record one payment, and both attempts are audited', async () => {
     const [w, other] = [await newRental(), await newRental()];
     await bill(w, 500_000);

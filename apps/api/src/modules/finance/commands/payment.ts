@@ -4,7 +4,7 @@ import { can, daysBetween, normalizePaymentReference, ok, overpaymentExcess } fr
 import type { PaymentMethod } from '@gearlivo/domain';
 import type { Tx } from '../../../pipeline/db.ts';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import { loadTotals, lockCustomerBalance, toPaise } from '../balance.ts';
+import { loadTotals, lockCustomerBalance, lockPaymentReference, toPaise } from '../balance.ts';
 import type { MoneyTotals } from '../balance.ts';
 import { shareRental } from '../charge-store.ts';
 import { postLedgerEntry, reverseLedgerEntry } from '../ledger.ts';
@@ -75,7 +75,7 @@ export const paymentRecord = defineCommand({
     await lockCustomerBalance(tx, actor.orgId, customerId);
     let duplicateOf: string | undefined;
     if (reference !== undefined) {
-      await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`payment_reference:${actor.orgId}:${input.method}:${reference}`]);
+      await lockPaymentReference(tx, actor.orgId, input.method, reference);
       const earlier = await earlierEntry(tx, actor.orgId, input.method, reference);
       if (earlier && input.acknowledge_duplicate !== true) {
         // RF-051: someone who sees rental amounts only learns that the reference is taken, not whose money it was.

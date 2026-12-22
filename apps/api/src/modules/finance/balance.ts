@@ -1,6 +1,6 @@
 import type { EstimatedItem } from '@gearlivo/contracts';
 import { balanceOf, lateEstimate } from '@gearlivo/domain';
-import type { Balance, ChargeKind, RateBasis } from '@gearlivo/domain';
+import type { Balance, ChargeKind, PaymentMethod, RateBasis } from '@gearlivo/domain';
 import type { Tx } from '../../pipeline/db.ts';
 
 // Balances are derived from finance.ledger_entry on every read (RF-038); no table stores one. Estimates are derived apart and never enter a balance (RF-020).
@@ -104,4 +104,9 @@ export async function loadEstimates(tx: Tx, orgId: string, today: string, filter
 
 export function estimatedTotal(rows: readonly EstimatedRow[]): number {
   return rows.reduce((sum, row) => sum + row.item.amount_paise, 0);
+}
+
+/** RF-032: payments and deposits share one set of references, so both take this lock. Case and spacing are ignored, as in the duplicate check. */
+export async function lockPaymentReference(tx: Tx, orgId: string, method: PaymentMethod, reference: string): Promise<void> {
+  await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`payment_reference:${orgId}:${method}:${reference.replace(/\s/g, '').toUpperCase()}`]);
 }

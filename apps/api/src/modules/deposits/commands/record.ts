@@ -1,7 +1,7 @@
 import { depositRecordSchema } from '@gearlivo/contracts';
 import { checkDepositCollect, ok } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import { postLedgerEntry } from '../../finance/index.ts';
+import { lockPaymentReference, postLedgerEntry } from '../../finance/index.ts';
 import { depositSource, fail, lineBalance, loadLine, lockRentalDeposits, postingContext, publish } from '../shared.ts';
 
 const collectableStatuses = ['reserved', 'active', 'partially_returned'];
@@ -19,6 +19,7 @@ export const depositRecord = defineCommand({
     if (!rental) return fail('NOT_FOUND', 'rental');
     if (!collectableStatuses.includes(rental.status)) return fail('INVALID_TRANSITION', `A ${rental.status} rental cannot take a deposit`);
 
+    if (input.reference !== undefined) await lockPaymentReference(tx, actor.orgId, input.method, input.reference);
     const entries: { rental_line_id: string; ledger_entry_id: string; amount_paise: number; held_paise: number }[] = [];
     for (const allocation of input.allocations) {
       const line = await loadLine(tx, actor.orgId, allocation.rental_line_id);

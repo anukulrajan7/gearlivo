@@ -1,9 +1,15 @@
 import type { ErrorCode } from '@gearlivo/contracts';
 import { err, orgDateOf } from '@gearlivo/domain';
-import type { Err, PricePolicy, RateBasis, ScopeRule } from '@gearlivo/domain';
+import type { Err, LedgerActor, PricePolicy, RateBasis, ScopeRule } from '@gearlivo/domain';
 import type { BaseContext, DomainError } from '../../pipeline/define-command.ts';
 import type { Tx } from '../../pipeline/db.ts';
-import type { PostingContext } from './ledger.ts';
+
+export interface PostingContext {
+  orgId: string;
+  actor: LedgerActor;
+  commandId: string;
+  now: Date;
+}
 
 export function fail(code: ErrorCode, detail?: string, extensions?: Record<string, unknown>): Err<DomainError> {
   return err({ code, ...(detail === undefined ? {} : { detail }), ...(extensions === undefined ? {} : { extensions }) });

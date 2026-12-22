@@ -1,17 +1,11 @@
 import { MAX_LEDGER_AMOUNT_PAISE, checkDepositReversal, err, ok, planReversal, rentDueOn, validateLedgerEntry } from '@gearlivo/domain';
-import type { DepositEntry, LedgerActor, NewLedgerEntry, PostedEntry, RentLine, Result } from '@gearlivo/domain';
+import type { DepositEntry, NewLedgerEntry, PostedEntry, RentLine, Result } from '@gearlivo/domain';
 import type { Tx } from '../../pipeline/db.ts';
 import type { DomainError } from '../../pipeline/define-command.ts';
 import { fail } from './shared.ts';
+import type { PostingContext } from './shared.ts';
 
 // The posting primitives later tasks call inside their own transactions (RF-017, RF-018, RF-028, RF-033). They never open a transaction.
-
-export interface PostingContext {
-  orgId: string;
-  actor: LedgerActor;
-  commandId: string;
-  now: Date;
-}
 
 export interface EntryMeta {
   source: string;
