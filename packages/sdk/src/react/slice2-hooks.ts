@@ -156,7 +156,7 @@ const refreshLeadMs = 30_000;
 
 // A read with no replica rows. It loads on mount and again when the connection returns or `refresh()` is called; an offline load reads `offline` (STD-WEB-09).
 // A rejected load is `unavailable`, never an unhandled rejection. With `expiry`, it reloads itself `refreshLeadMs` before the value expires while the hook is mounted.
-function useServerRead<T>(key: string, load: () => Promise<ReadResult<T>>, expiry?: (data: T) => number | undefined, enabled = true): ServerRead<T> {
+export function useServerRead<T>(key: string, load: () => Promise<ReadResult<T>>, expiry?: (data: T) => number | undefined, enabled = true): ServerRead<T> {
   const { adapter, now } = useSdk();
   const connected = useSyncExternalStore(adapter.status().subscribe, () => adapter.status().getSnapshot().connected, () => adapter.status().getSnapshot().connected);
   const [tick, setTick] = useState(0);

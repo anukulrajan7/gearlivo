@@ -25,6 +25,8 @@ export type PreviewOutcome = { readonly kind: 'priced'; readonly snapshot: Price
 
 export interface ReadApi {
   get<T>(path: string, schema: SchemaLike<T>): Promise<ReadResult<T>>;
+  /** A read that needs a body (the previews). It never writes. */
+  post<T>(path: string, body: unknown, schema: SchemaLike<T>): Promise<ReadResult<T>>;
   pendingDepositAdjustments(): Promise<ReadResult<DepositPendingAdjustments>>;
   contractDownload(rentalId: string): Promise<ReadResult<ContractDownload>>;
   // --- rates (S2-T16) ---
@@ -41,9 +43,9 @@ export interface ReadApiDeps {
 }
 
 export function createReadApi(deps: ReadApiDeps): ReadApi {
-  async function get<T>(path: string, schema: SchemaLike<T>): Promise<ReadResult<T>> {
+  async function read<T>(request: { readonly method: 'GET' | 'POST'; readonly path: string; readonly body?: unknown }, schema: SchemaLike<T>): Promise<ReadResult<T>> {
     const bearer = await deps.session.getAccessToken();
-    const result = await deps.http.send({ method: 'GET', path, bearer });
+    const result = await deps.http.send({ ...request, bearer });
     if (result.kind === 'network-error') return { kind: 'offline' };
     if (result.status === 401) return { kind: 'unauthenticated' };
     if (result.status === 403) return { kind: 'forbidden' };
@@ -51,6 +53,8 @@ export function createReadApi(deps: ReadApiDeps): ReadApi {
     const parsed = result.status === 200 ? schema.safeParse(result.body) : undefined;
     return parsed?.success ? { kind: 'ok', data: parsed.data } : { kind: 'unavailable' };
   }
+  const get = <T>(path: string, schema: SchemaLike<T>): Promise<ReadResult<T>> => read({ method: 'GET', path }, schema);
+  const post = <T>(path: string, body: unknown, schema: SchemaLike<T>): Promise<ReadResult<T>> => read({ method: 'POST', path, body }, schema);
   // --- rates (S2-T16) ---
   async function pricingPreview(input: PricingPreview): Promise<ReadResult<PreviewOutcome>> {
     const bearer = await deps.session.getAccessToken();
@@ -67,6 +71,7 @@ export function createReadApi(deps: ReadApiDeps): ReadApi {
   }
   return {
     get,
+    post,
     pricePolicies: () => get('/v1/pricing/policies', pricePolicyListSchema),
     pricingPreview,
     rentalDeposit: (rentalId) => get(`/v1/rentals/${encodeURIComponent(rentalId)}/deposit`, rentalDepositSchema),

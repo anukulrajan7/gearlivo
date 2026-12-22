@@ -46,5 +46,9 @@
   "rf.policy.depositInvalid": "Enter an amount in rupees or leave this empty",
   "rf.policy.dateInvalid": "Pick a start date",
   "rf.policy.modelInvalid": "Pick a model",
-  "rf.policy.basisMonthlyNote": "Monthly rentals are not available yet. A monthly rate is kept for later."
+  "rf.policy.basisMonthlyNote": "Monthly rentals are not available yet. A monthly rate is kept for later.",
+  "rf.error.duplicateReference": "This reference was already recorded.",
+  "rf.error.overpayment": "This is more than is due. Confirm to keep the extra as credit.",
+  "rf.error.chargeDuplicateLink": "A charge or deposit adjustment already exists for this item.",
+  "rf.error.chargeLinkRequired": "Link a confirmed finding or a discrepancy on this rental."
 }

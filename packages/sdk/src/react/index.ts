@@ -42,3 +42,19 @@ export {
   useRecipientDevices,
 } from './slice2-hooks.ts';
 export type { CustomerAbilities, CustomerPage } from './slice2-hooks.ts';
+// --- money (S3-T3) ---
+export {
+  useCharge,
+  useCustomerBalance,
+  useCustomerStatement,
+  useExtensionPreview,
+  useLatePreview,
+  useMoneyAbilities,
+  useMoneyCommands,
+  usePendingCharges,
+  useReceivables,
+  useReceivablesSummary,
+  useRentalMoney,
+  useServicePreview,
+} from './money-hooks.ts';
+export type { MoneyAbilities } from './money-hooks.ts';

@@ -161,3 +161,8 @@ export type {
 } from './selectors/customer.selector.ts';
 // The customer rules the forms mirror (CUR-002, CUR-003, CUR-007, CUR-048); one source with the server.
 export { GST_STATES, OTP_MAX_RESENDS, gstinStateCode, isPin, legalNameKey, maskEmail, normalizeGstin, normalizePhone, resolveGstState } from '@gearlivo/domain';
+// --- money (S3-T3) ---
+export { createMoneyCommands } from './commands/money-commands.ts';
+export type { MoneyCommands } from './commands/money-commands.ts';
+export { createMoneyReads } from './read/money-reads.ts';
+export type { MoneyReads, ReceivablesFilter, StatementRange } from './read/money-reads.ts';

@@ -89,7 +89,6 @@
     "LNK-053": "Not built: the retention job (retention.run, LGL-021) belongs to privacy-terms-and-data-lifecycle.",
     "LNK-054": "Not built: the result step with Share link and Copy link (same dialog as LNK-047).",
     "RF-002": "proven by server test only: apps/api/test/finance-pricing.test.ts.",
-    "RF-019": "proven by server test only: apps/api/test/finance-pricing.test.ts.",
     "SA-003": "proven by server test only: apps/api/test/action-transition-parity.test.ts.",
     "SA-006": "proven by server test only: apps/api/test/actions.test.ts.",
     "SA-007": "proven by server test only: apps/api/test/actions.test.ts.",

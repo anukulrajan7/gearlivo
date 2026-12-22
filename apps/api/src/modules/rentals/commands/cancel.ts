@@ -2,8 +2,8 @@ import { rentalCancelApproveSchema, rentalCancelSchema } from '@gearlivo/contrac
 import { decideApproval, ok } from '@gearlivo/domain';
 import type { ScopeRule } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import { loadApprovalMembers } from '../../workspace/index.ts';
-import { executeCancellation, fail, loadApprovalPoint, lockRental, writeAudit } from '../shared.ts';
+import { loadApprovalMembers, loadApprovalPoint } from '../../workspace/index.ts';
+import { executeCancellation, fail, lockRental, writeAudit } from '../shared.ts';
 
 // GP-007, GP-OQ-08 (amendment A1). A draft cancels at once. A reserved rental cancels at once unless the org's "Cancel after reserve" point is on (and the
 // rental total reaches its threshold): then the command answers APPROVAL_REQUIRED and onRejected records the pending proposal, because the rejected
@@ -18,7 +18,7 @@ export const rentalCancel = defineCommand({
     const rental = await lockRental(tx, actor.orgId, input.rental_id);
     if (!rental) return fail('NOT_FOUND', 'rental');
     if (rental.status === 'reserved') {
-      const point = await loadApprovalPoint(tx, actor.orgId);
+      const point = await loadApprovalPoint(tx, actor.orgId, 'cancellationAfterReservation');
       const total = rental.total_paise === null ? 0n : BigInt(rental.total_paise);
       if (point.enabled && (point.thresholdPaise === null || total >= point.thresholdPaise)) return fail('APPROVAL_REQUIRED', 'Cancelling a reserved rental needs approval');
     }
@@ -36,7 +36,7 @@ export const rentalCancel = defineCommand({
       [actor.orgId, rental.id],
     );
     const existing = pending.rows[0]?.id;
-    const point = await loadApprovalPoint(tx, actor.orgId);
+    const point = await loadApprovalPoint(tx, actor.orgId, 'cancellationAfterReservation');
     const proposalId =
       existing ??
       (

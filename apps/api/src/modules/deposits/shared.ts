@@ -1,13 +1,9 @@
-import type { ErrorCode } from '@gearlivo/contracts';
-import { depositBalance, err } from '@gearlivo/domain';
-import type { DepositBalance, DepositEntry, Err, LedgerEntryType, RentalStatus, ScopeRule } from '@gearlivo/domain';
+import { depositBalance } from '@gearlivo/domain';
+import type { DepositBalance, DepositEntry, LedgerEntryType, RentalStatus } from '@gearlivo/domain';
 import type { Tx } from '../../pipeline/db.ts';
-import type { BaseContext, DomainError } from '../../pipeline/define-command.ts';
-import type { PostingContext } from '../finance/index.ts';
+import type { BaseContext } from '../../pipeline/define-command.ts';
 
-export function fail(code: ErrorCode, detail?: string, extensions?: Record<string, unknown>): Err<DomainError> {
-  return err({ code, ...(detail === undefined ? {} : { detail }), ...(extensions === undefined ? {} : { extensions }) });
-}
+export { approverScope, fail, postingContext, writeAudit } from '../finance/index.ts';
 
 // The ledger source of every deposit entry. With the key it forms the unique (org, source, idempotency_key) of RF-033.
 export const depositSource = 'deposit';
@@ -89,24 +85,8 @@ export async function openDiscrepancyCount(tx: Tx, orgId: string, lineId: string
   return rows[0]?.n ?? 0;
 }
 
-export function postingContext(context: BaseContext): PostingContext {
-  return { orgId: context.actor.orgId, actor: { type: 'user', id: context.actor.userId }, commandId: context.commandId, now: context.clock.now() };
-}
-
 export async function publish(context: BaseContext, topic: string, subjectId: string, payload: Record<string, unknown>): Promise<void> {
   await context.outbox.add({ topic, payload, idempotencyKey: `${context.commandId}:${subjectId}` });
-}
-
-export async function writeAudit(context: BaseContext, action: string, commandType: string, detail: Record<string, unknown>): Promise<void> {
-  await context.tx.query(
-    `INSERT INTO platform.audit_log (org_id, actor_id, action, command_id, command_type, request_id, detail, occurred_at) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
-    [context.actor.orgId, context.actor.userId, action, context.commandId, commandType, context.commandId, JSON.stringify(detail), context.clock.now()],
-  );
-}
-
-// Which scope the approver's cell holds (Appendix A): only the owner cell is satisfiable until the approval policy gains a per-point switch for operations.
-export function approverScope(role: string): readonly ScopeRule[] {
-  return role === 'owner' ? ['not_proposer_or_solo'] : [];
 }
 
 export interface AdjustmentRow {

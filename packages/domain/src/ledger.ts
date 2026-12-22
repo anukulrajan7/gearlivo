@@ -30,6 +30,11 @@ export interface NewLedgerEntry {
   paymentReference?: string;
   reversesEntryId?: string;
   reasonCode?: string;
+  /** RF-030: the org date the money was received. Payments only. */
+  receivedOn?: string;
+  note?: string;
+  /** RF-032: the earlier entry with the same reference that the caller acknowledged. Payments only. */
+  duplicateOfEntryId?: string;
   actor: LedgerActor;
   commandId: string;
 }

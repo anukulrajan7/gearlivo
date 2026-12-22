@@ -141,6 +141,15 @@ describe('RF-033: idempotent posting', () => {
     expect(other.id).not.toBe(first.id);
   });
 
+  it('RFT-039: RF-033: one gateway callback delivered five times at once, then five times in a row, posts once', async () => {
+    const r = await newRental();
+    const deliver = async () => good(await inTx((tx) => postLedgerEntry(tx, context(), payment(r.customer, 1000n), { source: 'gateway', idempotencyKey: `evt-${r.customer}` })));
+    const results = await Promise.all(Array.from({ length: 5 }, deliver));
+    for (let i = 0; i < 5; i += 1) results.push(await deliver());
+    expect(new Set(results.map((result) => result.id)).size).toBe(1);
+    expect(results.filter((result) => !result.replayed)).toHaveLength(1);
+  });
+
   it('RF-033: the key is per organization', async () => {
     const a = await newRental();
     const b = await newRental(orgB);

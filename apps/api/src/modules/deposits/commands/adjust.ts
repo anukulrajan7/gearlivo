@@ -1,7 +1,7 @@
 import { depositAdjustApproveSchema, depositAdjustProposeSchema, depositAdjustRejectSchema } from '@gearlivo/contracts';
 import { checkDepositTake, decideApproval, ok } from '@gearlivo/domain';
 import { defineCommand } from '../../../pipeline/define-command.ts';
-import { postLedgerEntry } from '../../finance/index.ts';
+import { itemHasLiveCharge, lockRecoveryItems, postLedgerEntry } from '../../finance/index.ts';
 import { loadApprovalMembers } from '../../workspace/index.ts';
 import {
   approverScope,
@@ -44,6 +44,8 @@ export const depositAdjustPropose = defineCommand({
     if (input.discrepancy_id !== undefined && !(await discrepancyExists(tx, actor.orgId, input.discrepancy_id))) return fail('VALIDATION_FAILED', 'The discrepancy does not exist');
     if (input.finding_id !== undefined && !(await findingExists(tx, actor.orgId, input.finding_id))) return fail('VALIDATION_FAILED', 'The finding does not exist');
 
+    await lockRecoveryItems(tx, actor.orgId, [input.discrepancy_id, input.finding_id]);
+    if (await itemHasLiveCharge(tx, actor.orgId, { discrepancyId: input.discrepancy_id, findingId: input.finding_id })) return fail('VALIDATION_FAILED', 'That discrepancy or finding already has a charge');
     const live = await tx.query(
       `SELECT 1 FROM finance.deposit_adjustment a
         WHERE a.org_id = $1 AND (($2::uuid IS NOT NULL AND a.discrepancy_id = $2) OR ($3::uuid IS NOT NULL AND a.finding_id = $3))

@@ -1,11 +1,34 @@
 import type { ErrorCode } from '@gearlivo/contracts';
 import { err, orgDateOf } from '@gearlivo/domain';
-import type { Err, PricePolicy, RateBasis } from '@gearlivo/domain';
-import type { DomainError } from '../../pipeline/define-command.ts';
+import type { Err, LedgerActor, PricePolicy, RateBasis, ScopeRule } from '@gearlivo/domain';
+import type { BaseContext, DomainError } from '../../pipeline/define-command.ts';
 import type { Tx } from '../../pipeline/db.ts';
 
-export function fail(code: ErrorCode, detail?: string): Err<DomainError> {
-  return err(detail === undefined ? { code } : { code, detail });
+export interface PostingContext {
+  orgId: string;
+  actor: LedgerActor;
+  commandId: string;
+  now: Date;
+}
+
+export function fail(code: ErrorCode, detail?: string, extensions?: Record<string, unknown>): Err<DomainError> {
+  return err({ code, ...(detail === undefined ? {} : { detail }), ...(extensions === undefined ? {} : { extensions }) });
+}
+
+export function postingContext(context: BaseContext): PostingContext {
+  return { orgId: context.actor.orgId, actor: { type: 'user', id: context.actor.userId }, commandId: context.commandId, now: context.clock.now() };
+}
+
+export async function writeAudit(context: BaseContext, action: string, commandType: string, detail: Record<string, unknown>): Promise<void> {
+  await context.tx.query(
+    `INSERT INTO platform.audit_log (org_id, actor_id, action, command_id, command_type, request_id, detail, occurred_at) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+    [context.actor.orgId, context.actor.userId, action, context.commandId, commandType, context.commandId, JSON.stringify(detail), context.clock.now()],
+  );
+}
+
+// Which scope the approver's cell holds (Appendix A): only the owner cell is satisfiable (RF-OQ-10: operations never approves).
+export function approverScope(role: string): readonly ScopeRule[] {
+  return role === 'owner' ? ['not_proposer_or_solo'] : [];
 }
 
 /** The organization's calendar date for an instant (RF-009, RF-040). Falls back to UTC when the organization row has no timezone. */
