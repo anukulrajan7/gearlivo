@@ -297,7 +297,9 @@ export function registerMoneyReadRoutes(app: OpenAPIHono<AppEnv>, deps: Pipeline
     const showAmount = seesRentals(c);
     const items = await read(c, async (tx, { orgId, userId }) => {
       const pending = await tx.query<{ id: string; kind: ChargeKind; rental_id: string; created_at: Date; proposed_by: string; amount_paise: string }>(
-        `SELECT id, kind, rental_id, created_at, proposed_by, amount_paise::text FROM finance.charge WHERE org_id = $1 AND state = 'proposed' ORDER BY created_at, id`,
+        `SELECT c.id, c.kind, c.rental_id, c.created_at, c.proposed_by, c.amount_paise::text
+           FROM finance.charge c JOIN rental.rental r ON r.org_id = c.org_id AND r.id = c.rental_id
+          WHERE c.org_id = $1 AND c.state = 'proposed' AND r.status <> 'cancelled' ORDER BY c.created_at, c.id`,
         [orgId],
       );
       const solo = isSoloCharge(userId, await loadActiveMembers(tx));

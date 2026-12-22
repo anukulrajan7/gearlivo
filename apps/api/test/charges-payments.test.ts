@@ -279,6 +279,8 @@ describe('charge decisions', () => {
     expect((await balance(w.customer)).estimated_paise).toBe(300_000);
     synced(await h.send('rental.cancel', { rental_id: w.rental }));
     expect((await balance(w.customer)).estimated_paise).toBe(0);
+    expect((await get<PendingCharges>('/v1/finance/charges/pending-approval')).body.items).toEqual([]);
+    expect((await get<RentalMoney>(`/v1/rentals/${w.rental}/money`)).body.charges).toMatchObject([{ charge_id: charge, state: 'proposed' }]);
     expect(codeOf(await h.send('charge.approve', { charge_id: charge }))).toBe('INVALID_TRANSITION');
     synced(await h.send('charge.reject', { charge_id: charge, reason_code: 'waived' }));
   });
