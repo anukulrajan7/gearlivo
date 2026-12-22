@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { inviteUrlFor } from '../src/database.ts';
+import { inviteUrlFor } from '../src/mailpit.ts';
 import { acceptInvite, addAsset, addModel, expect, inviteMember, signIn, test, uniqueEmail } from '../src/fixtures.ts';
 import { findOffenders } from '../src/overflow.ts';
 

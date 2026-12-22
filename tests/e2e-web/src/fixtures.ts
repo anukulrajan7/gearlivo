@@ -2,9 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { expect, test as base } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { dockerDownMessage } from './config.ts';
-import { inviteUrlFor } from './database.ts';
 import { dockerIsUp } from './docker.ts';
-import { countEmails, nextSignInEmail } from './mailpit.ts';
+import { countEmails, inviteUrlFor, nextSignInEmail } from './mailpit.ts';
 
 export type Role = 'owner' | 'operations' | 'warehouse' | 'technician';
 
