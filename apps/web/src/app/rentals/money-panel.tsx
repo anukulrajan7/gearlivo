@@ -6,6 +6,7 @@ import { Button, DisabledReason, ErrorState, LoadingSkeleton, MoneyAmount, Rever
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChargeReviewSheet } from '../finance/charge-review-sheet.tsx';
+import { InvoiceSection } from '../finance/invoice-section.tsx';
 import { useMoneyNotice } from '../finance/money-notice.ts';
 import { useOrgDateText } from '../org-date.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
@@ -337,6 +338,9 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
           ))}
         </div>
       )}
+      {abilities.draftRentalInvoice && rental.customerId !== null ? (
+        <InvoiceSection customerId={rental.customerId} heading={heading} rentalScope={{ rental, money: kept, onStale: read.refresh }} />
+      ) : null}
       {reviewing === undefined ? null : (
         <ChargeReviewSheet
           chargeId={reviewing}

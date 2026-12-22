@@ -6,6 +6,7 @@ import { Button, DisabledReason, ErrorState, LoadingSkeleton, useT, useUi } from
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { BalanceTiles } from '../../../../app/finance/balance-tiles.tsx';
+import { InvoiceSection } from '../../../../app/finance/invoice-section.tsx';
 import { isStatementRange, statementSearchSchema } from '../../../../app/finance/search.ts';
 import { StatementEntries } from '../../../../app/finance/statement-entries.tsx';
 import { requireCan } from '../../../../app/guards.ts';
@@ -193,6 +194,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
           )}
         </>
       ) : null}
+      {abilities.draftCustomerInvoice ? <InvoiceSection customerId={customerId} heading={title} /> : null}
       {paying && kept !== undefined ? (
         <PaymentDialog
           customerId={customerId}
