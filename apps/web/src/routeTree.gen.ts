@@ -42,6 +42,7 @@ import { Route as AppAssetsModelsModelIdRouteImport } from './routes/_app/assets
 import { Route as AppAssetsModelsNewRouteImport } from './routes/_app/assets/models/new'
 import { Route as AppCustomersCustomerIdIndexRouteImport } from './routes/_app/customers/$customerId/index'
 import { Route as AppCustomersCustomerIdEditRouteImport } from './routes/_app/customers/$customerId/edit'
+import { Route as AppFinanceChargesChargeIdRouteImport } from './routes/_app/finance/charges/$chargeId'
 import { Route as AppSettingsTeamIndexRouteImport } from './routes/_app/settings/team/index'
 import { Route as AppSettingsTeamMemberIdRouteImport } from './routes/_app/settings/team/$memberId'
 import { Route as AppCustomersCustomerIdRecipientsRecipientIdRouteImport } from './routes/_app/customers/$customerId/recipients/$recipientId'
@@ -215,6 +216,12 @@ const AppCustomersCustomerIdEditRoute =
     path: '/customers/$customerId/edit',
     getParentRoute: () => AppRoute,
   } as any)
+const AppFinanceChargesChargeIdRoute =
+  AppFinanceChargesChargeIdRouteImport.update({
+    id: '/finance/charges/$chargeId',
+    path: '/finance/charges/$chargeId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppSettingsTeamIndexRoute = AppSettingsTeamIndexRouteImport.update({
   id: '/settings/team/',
   path: '/settings/team/',
@@ -261,6 +268,7 @@ export interface FileRoutesByFullPath {
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/assets/models/new': typeof AppAssetsModelsNewRoute
   '/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
+  '/finance/charges/$chargeId': typeof AppFinanceChargesChargeIdRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/actions/$actionId/': typeof AppActionsActionIdIndexRoute
   '/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
@@ -298,6 +306,7 @@ export interface FileRoutesByTo {
   '/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/assets/models/new': typeof AppAssetsModelsNewRoute
   '/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
+  '/finance/charges/$chargeId': typeof AppFinanceChargesChargeIdRoute
   '/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/actions/$actionId': typeof AppActionsActionIdIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdIndexRoute
@@ -337,6 +346,7 @@ export interface FileRoutesById {
   '/_app/assets/models/$modelId': typeof AppAssetsModelsModelIdRoute
   '/_app/assets/models/new': typeof AppAssetsModelsNewRoute
   '/_app/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
+  '/_app/finance/charges/$chargeId': typeof AppFinanceChargesChargeIdRoute
   '/_app/settings/team/$memberId': typeof AppSettingsTeamMemberIdRoute
   '/_app/actions/$actionId/': typeof AppActionsActionIdIndexRoute
   '/_app/assets/$assetId/': typeof AppAssetsAssetIdIndexRoute
@@ -376,6 +386,7 @@ export interface FileRouteTypes {
     | '/assets/models/$modelId'
     | '/assets/models/new'
     | '/customers/$customerId/edit'
+    | '/finance/charges/$chargeId'
     | '/settings/team/$memberId'
     | '/actions/$actionId/'
     | '/assets/$assetId/'
@@ -413,6 +424,7 @@ export interface FileRouteTypes {
     | '/assets/models/$modelId'
     | '/assets/models/new'
     | '/customers/$customerId/edit'
+    | '/finance/charges/$chargeId'
     | '/settings/team/$memberId'
     | '/actions/$actionId'
     | '/assets/$assetId'
@@ -451,6 +463,7 @@ export interface FileRouteTypes {
     | '/_app/assets/models/$modelId'
     | '/_app/assets/models/new'
     | '/_app/customers/$customerId/edit'
+    | '/_app/finance/charges/$chargeId'
     | '/_app/settings/team/$memberId'
     | '/_app/actions/$actionId/'
     | '/_app/assets/$assetId/'
@@ -701,6 +714,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCustomersCustomerIdEditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/finance/charges/$chargeId': {
+      id: '/_app/finance/charges/$chargeId'
+      path: '/finance/charges/$chargeId'
+      fullPath: '/finance/charges/$chargeId'
+      preLoaderRoute: typeof AppFinanceChargesChargeIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/team/': {
       id: '/_app/settings/team/'
       path: '/settings/team'
@@ -750,6 +770,7 @@ interface AppRouteChildren {
   AppAssetsModelsModelIdRoute: typeof AppAssetsModelsModelIdRoute
   AppAssetsModelsNewRoute: typeof AppAssetsModelsNewRoute
   AppCustomersCustomerIdEditRoute: typeof AppCustomersCustomerIdEditRoute
+  AppFinanceChargesChargeIdRoute: typeof AppFinanceChargesChargeIdRoute
   AppSettingsTeamMemberIdRoute: typeof AppSettingsTeamMemberIdRoute
   AppActionsActionIdIndexRoute: typeof AppActionsActionIdIndexRoute
   AppAssetsAssetIdIndexRoute: typeof AppAssetsAssetIdIndexRoute
@@ -784,6 +805,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssetsModelsModelIdRoute: AppAssetsModelsModelIdRoute,
   AppAssetsModelsNewRoute: AppAssetsModelsNewRoute,
   AppCustomersCustomerIdEditRoute: AppCustomersCustomerIdEditRoute,
+  AppFinanceChargesChargeIdRoute: AppFinanceChargesChargeIdRoute,
   AppSettingsTeamMemberIdRoute: AppSettingsTeamMemberIdRoute,
   AppActionsActionIdIndexRoute: AppActionsActionIdIndexRoute,
   AppAssetsAssetIdIndexRoute: AppAssetsAssetIdIndexRoute,

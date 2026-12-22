@@ -55,6 +55,7 @@
   "sa.step.status.todo": "To do",
   "sa.approval.approve": "Approve",
   "sa.approval.reject": "Reject",
+  "sa.error.selfApproval": "You proposed this, so another person must approve it.",
   "sa.approval.proposerReason": "You proposed this. Another person must approve.",
   "sa.approval.rejectTitle": "Reject this proposal?",
   "sa.approval.rejectConsequence": "The proposer is told it was rejected. This can't be undone.",
