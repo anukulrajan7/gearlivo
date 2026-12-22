@@ -54,7 +54,7 @@ Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and 
 | Deposit buttons grey with "needs connection" | deposit commands are online-only (CMD-005) | `useOnlineGate` in `use-command-gate.ts` | `command_id` |
 | A draft is left after a conflict | drafts are cancelled only after a later successful reserve; leaving the wizard before that keeps them (harmless, nothing is held) | `submitReserve` in `new-rental-wizard.tsx` | `rental_id` |
 | Operations sees the 403 page on `/settings/rates` | the owner's "Operations can set rates" switch is off (WSP-064); the setting is read from `operations_can_set_rates` on the synced `organization` row | `useRatesAccess` in `slice2-hooks.ts` | `org_id` |
-| "Check the list" note after a payment or charge | the command got no answer, so the screen cannot say if it was saved; sending the same form again is safe | `use-money-action.ts` | `command_id` |
+| "The last attempt got no answer" after a payment or charge | the command may or may not be saved; retrying in the open form reuses its `command_id`, but after closing the form check the entries first | `use-money-action.ts` | `command_id` |
 | Money buttons grey with "needs connection" | money commands are online-only (RF-054) | `useOnlineGate` in `use-command-gate.ts` | `command_id` |
 
 ## 6. How to debug it locally
