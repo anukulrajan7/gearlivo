@@ -706,13 +706,13 @@ describe('4.3 versioned, verified contacts', () => {
 });
 
 describe('4.5 preferences (CUR-028)', () => {
-  it('CUR-028: preferences persist across contact versions; otp and contact_changed cannot be opted out', async () => {
+  it('CUR-028 NTF-033: preferences persist across contact versions; otp, contact_changed, member_invite and link_issued cannot be opted out', async () => {
     const made = await verifiedCustomer();
     synced(await h.send('customer.update', { customer_id: made.customerId, expected_version: 1, preferences: { email_enabled: false, opted_out_notice_types: ['return_overdue'] } }));
     const proposed = synced(await h.send('contact.change.propose', { owner_kind: 'customer', owner_id: made.customerId, email: 'rohan@acme.test' }));
     synced(await verify('customer', made.customerId, str(proposed['contact_version_id'])));
     expect(await row('SELECT email_enabled, opted_out_notice_types FROM customers.customer WHERE id = $1', [made.customerId])).toMatchObject({ email_enabled: false, opted_out_notice_types: ['return_overdue'] });
-    for (const type of ['otp', 'contact_changed']) {
+    for (const type of ['otp', 'contact_changed', 'member_invite', 'link_issued']) {
       expect(codeOf(await h.send('customer.update', { customer_id: made.customerId, expected_version: 2, preferences: { opted_out_notice_types: [type] } }))).toBe('VALIDATION_FAILED');
       expect(codeOf(await h.send('customer.create', { legal_name: 'P Co', billing_contact: { name: 'a', email: 'p@x.test' }, preferences: { opted_out_notice_types: [type] } }))).toBe('VALIDATION_FAILED');
     }

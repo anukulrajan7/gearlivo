@@ -65,7 +65,6 @@ const noticeKeys = {
   return_due_soon: 'cur.notice.return_due_soon',
   return_overdue: 'cur.notice.return_overdue',
   action_status_changed: 'cur.notice.action_status_changed',
-  link_issued: 'cur.notice.link_issued',
 } as const;
 
 const labelKeys: Readonly<Record<string, string>> = {

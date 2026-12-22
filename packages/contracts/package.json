@@ -15,6 +15,7 @@
     "@gearlivo/config": "workspace:*"
   },
   "dependencies": {
+    "@gearlivo/domain": "workspace:*",
     "zod": "4.6.7"
   }
 }

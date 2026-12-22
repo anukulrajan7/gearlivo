@@ -27,7 +27,7 @@ SECURITY DEFINER lookups return IDs only: due send jobs, organizations with line
 
 | Part | What | Requirements | After |
 |---|---|---|---|
-| A | Notice catalogue in `packages/contracts`, pure rules in `packages/domain` | NTF-003, 024, 037, 057; pure half of 005, 011, 033 | none |
+| A (built) | Notice catalogue in `packages/contracts`, pure rules in `packages/domain` | NTF-003, 024, 037, 057; pure half of 005, 011, 033 | none |
 | B | Tables, RLS, lookups | NTF-028, 041; storage for 038 | none |
 | C | `packages/email`: Resend adapter, versioned templates | NTF-004, 012, 014, 015, 016, 049 | A |
 | D | Planner and sender in the worker | NTF-001, 002, 006 to 010, 017, 018, 036, 038, 057 | A, B, C |

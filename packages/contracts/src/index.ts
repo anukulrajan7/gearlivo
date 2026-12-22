@@ -94,7 +94,6 @@ export {
   contactVerifySchema,
   customerCreateSchema,
   customerUpdateSchema,
-  optOutNoticeTypes,
   ownerKinds,
   recipientCreateSchema,
   recipientDeactivateSchema,
@@ -244,3 +243,16 @@ export {
   maxInvoiceCharges,
 } from './invoice-commands.ts';
 export type { DocumentLocale, InvoiceCreateDraft, InvoiceDetail, InvoiceDownload, InvoiceLineSnapshot, InvoiceList, InvoiceRenderPdf, InvoiceSnapshot } from './invoice-commands.ts';
+// --- notifications (S3-T5) ---
+export {
+  enabledNoticeLocales,
+  neverOptOutNoticeTypes,
+  noticeTypeSchema,
+  optOutNoticeTypes,
+  orgNoticeCatalogue,
+  orgNoticeTypes,
+  orgNoticeTypesSentInV1,
+  platformNoticeCatalogue,
+  platformNoticeTypes,
+} from './notices.ts';
+export type { NoticeRecipientKind, NoticeType, OrgNoticeSpec, OrgNoticeType, PlatformNoticeSpec, PlatformNoticeType } from './notices.ts';
