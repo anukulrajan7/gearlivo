@@ -16,6 +16,31 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@gearlivo/sdk#test": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "outputs": []
+    },
+    "@gearlivo/sync-leak-tests#test": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "outputs": []
+    },
+    "@gearlivo/client-sync-tests#test": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "outputs": []
+    },
+    "@gearlivo/e2e-web-tests#test": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "outputs": []
+    },
+    "@gearlivo/config#test": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "outputs": []
+    },
     "e2e": {
       "dependsOn": ["^build"],
       "cache": false,
