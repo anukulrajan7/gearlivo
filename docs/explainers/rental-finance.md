@@ -14,7 +14,7 @@ Staff can also turn billed charges into a numbered draft invoice and get it as a
 
 The rental page on the web has the money panel: record a payment, propose a charge, reverse an entry ([rentals-web.md](rentals-web.md)).
 
-Not built yet: the statement PDF, the other web money screens (charge review, receivables, statement, draft invoice), monthly billing and tax invoices.
+Not built yet: the statement PDF, the other web money screens (receivables, statement, draft invoice), monthly billing and tax invoices.
 
 ## 2. Requirement IDs
 

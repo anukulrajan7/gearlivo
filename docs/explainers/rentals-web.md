@@ -2,7 +2,7 @@
 
 - **Status:** Current
 - **Last updated:** 2026-12-22 (update with every behaviour change, STD-DOC-09)
-- **Owner area:** `apps/web` (`src/app/rentals`, `src/app/rates`, routes `_app/rentals/*` and `_app/settings/rates`)
+- **Owner area:** `apps/web` (`src/app/rentals`, `src/app/rates`, `src/app/finance`, routes `_app/rentals/*`, `_app/finance/*` and `_app/settings/rates`)
 
 ## 1. What it does, in simple English
 
@@ -21,6 +21,7 @@ The owner and operations staff list rentals (with what is due), start a new rent
 | GP-S11 | Deposit panel and online-only deposit actions | `apps/web/test/rentals.test.tsx` |
 | RF-S05, RF-S06, RF-S07, RF-S09 | Record payment, reverse an entry, propose a charge, the rental money panel | `apps/web/test/money.test.tsx` |
 | RF-S05, RF-S09 | One path on the real stack | `tests/e2e-web/specs/rf-s05-s09-money.e2e.ts` |
+| RF-S08, RF-061 | Charge review as a side sheet, and as a page for links | `apps/web/test/charge-review.test.tsx`, `tests/e2e-web/specs/rf-s08-charge-review.e2e.ts` |
 | RF-063 | Rates screen for `pricePolicy.manage` | `apps/web/test/rentals.test.tsx` |
 | GP-S01..S05, RF-063 | One path on the real stack | `tests/e2e-web/specs/gp-s01-s05-rentals.e2e.ts` |
 
@@ -35,6 +36,8 @@ The owner and operations staff list rentals (with what is due), start a new rent
 Cancel: `rental.cancel`. If the org needs approval, the page keeps `proposal_id` in memory (and reads it again from `GET /v1/rentals/{id}/cancellation` after a reload), shows a pending notice, and `rental.cancel.approve` runs. A sole owner who is refused with `solo_eligible` gets a dialog for a reason (10 to 200 characters) and a confirm box.
 
 Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and never caches it (RF-043). Each form sends one online-only command through `useMoneyAction`. The command keeps its `command_id` while an attempt has no answer, so pressing the button again cannot record the payment twice; after a refusal the next attempt gets a new id. The server's rules are in [rental-finance.md](rental-finance.md).
+
+Charge review: `charge-review.tsx` is one component with two frames. The Review button in the Money section and on `/actions/approvals` opens it as a sheet over the page; `/finance/charges/{id}` shows it as a page. The server decides who may approve: a proposer cannot, unless they are the only person who can, and then a reason is required. After a decision on the page, the user goes to the rental's Money section. The message travels in browser history, not in the URL, so a copied link never claims a decision.
 
 ## 4. Where the data lives
 
@@ -56,11 +59,13 @@ Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and 
 | Operations sees the 403 page on `/settings/rates` | the owner's "Operations can set rates" switch is off (WSP-064); the setting is read from `operations_can_set_rates` on the synced `organization` row | `useRatesAccess` in `slice2-hooks.ts` | `org_id` |
 | "The last attempt got no answer" after a payment or charge | the command may or may not be saved; retrying in the open form reuses its `command_id`, but after closing the form check the entries first | `use-money-action.ts` | `command_id` |
 | Money buttons grey with "needs connection" | money commands are online-only (RF-054) | `useOnlineGate` in `use-command-gate.ts` | `command_id` |
+| Approve is grey with "You proposed this" | another person must approve; `solo_eligible` is false because someone else can | `charge-review.tsx`, `GET /v1/finance/charges/{id}` | `command_id` |
+| The review shows only an ID for a discrepancy or finding | no read returns its details yet (known gap in the slice 3 plan) | `charge-review.tsx` | n/a |
 
 ## 6. How to debug it locally
 
 ```sh
-pnpm --filter @gearlivo/web exec vitest run test/rentals.test.tsx test/money.test.tsx
+pnpm --filter @gearlivo/web exec vitest run test/rentals.test.tsx test/money.test.tsx test/charge-review.test.tsx
 pnpm --filter @gearlivo/e2e-web-tests exec playwright test specs/gp-s01-s05-rentals.e2e.ts
 ```
 
