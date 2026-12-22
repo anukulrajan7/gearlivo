@@ -52,7 +52,7 @@ describe('NTF-003 NTT-066: the code-defined catalogue', () => {
     expect(platformNoticeCatalogue.platform_app_update.fields).toEqual(['current_min', 'new_min', 'effective_date', 'store_url']);
     expect(platformNoticeCatalogue.kit_order_status.secretFields).toEqual(['claim_key']);
     expect(Object.keys(platformNoticeCatalogue)).not.toContain('maintenance_planned');
-    expect(Object.values(platformNoticeCatalogue).every((spec) => spec.scope === 'platform')).toBe(true);
+    expect(new Set(Object.values(platformNoticeCatalogue).map((spec) => spec.scope))).toEqual(new Set(['platform']));
   });
 
   it('NTF-003 NTT-066: each Appendix A type has scope org, its opt-out and its send-by', () => {
