@@ -34,7 +34,7 @@ The owner and operations staff list rentals (with what is due), start a new rent
 
 Cancel: `rental.cancel`. If the org needs approval, the page keeps `proposal_id` in memory (and reads it again from `GET /v1/rentals/{id}/cancellation` after a reload), shows a pending notice, and `rental.cancel.approve` runs. A sole owner who is refused with `solo_eligible` gets a dialog for a reason (10 to 200 characters) and a confirm box.
 
-Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and never caches it (RF-043). Each form sends one online-only command through `useMoneyAction`. The command keeps its `command_id` while an attempt has no answer, so pressing the button again cannot record the payment twice; after a refusal the next attempt gets a new id. The server's rules are in [rental-finance.md](rental-finance.md).
+Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and never caches it (RF-043). Each form sends one online-only command through `useMoneyAction`. The `command_id` and the payload are stored before the command is sent and kept until the server answers, so pressing the button again cannot record the payment twice, even if the user left the page while the request was hanging. If a new form is opened while an attempt has no answer, `earlier-attempt-dialog.tsx` asks whether to try the same entry again (same id, same payload) or record a new one (new id). Only the user can tell two equal cash payments apart (RF-052). After a refusal the next attempt gets a new id. The stored attempts are in memory, so a page reload loses them; after a reload, check the entries before recording again. The server's rules are in [rental-finance.md](rental-finance.md).
 
 ## 4. Where the data lives
 
@@ -54,7 +54,8 @@ Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and 
 | Deposit buttons grey with "needs connection" | deposit commands are online-only (CMD-005) | `useOnlineGate` in `use-command-gate.ts` | `command_id` |
 | A draft is left after a conflict | drafts are cancelled only after a later successful reserve; leaving the wizard before that keeps them (harmless, nothing is held) | `submitReserve` in `new-rental-wizard.tsx` | `rental_id` |
 | Operations sees the 403 page on `/settings/rates` | the owner's "Operations can set rates" switch is off (WSP-064); the setting is read from `operations_can_set_rates` on the synced `organization` row | `useRatesAccess` in `slice2-hooks.ts` | `org_id` |
-| "The last attempt got no answer" after a payment or charge | the command may or may not be saved; retrying in the open form reuses its `command_id`, but after closing the form check the entries first | `use-money-action.ts` | `command_id` |
+| "The last attempt got no answer" after a payment or charge | the command may or may not be saved; retrying in the open form reuses its `command_id`, and opening the form again asks "Was this already recorded?" | `use-money-action.ts` | `command_id` |
+| Record payment or Propose charge grey with "The figures could not be read" | the last read of the rental's money failed, so a form would open on old figures; press Try again | `money-panel.tsx` | `request_id` |
 | Money buttons grey with "needs connection" | money commands are online-only (RF-054) | `useOnlineGate` in `use-command-gate.ts` | `command_id` |
 
 ## 6. How to debug it locally

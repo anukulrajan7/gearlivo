@@ -12,6 +12,8 @@ export interface ReverseTarget {
   readonly id: string;
   readonly amountPaise: number;
   readonly what: string;
+  /** The entry's date, as shown in the list. */
+  readonly on: string;
 }
 
 export interface ReverseInput {
@@ -41,6 +43,7 @@ export function ReverseDialog({ target, customerId, rentalNetPaise, pending, fai
   const reasons: readonly string[] = target.type === 'payment' ? paymentReverseReasons : chargeReverseReasons;
   const after = rentalNetPaise + (target.type === 'payment' ? target.amountPaise : -target.amountPaise);
   const creditRemoved = customer === undefined ? 0 : Math.min(customer.credit_paise, target.amountPaise);
+  const creditUnknown = target.type === 'payment' && !balance.loading && customer === undefined;
   const reading = target.type === 'payment' && balance.loading;
   const locked = failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED';
   const blocked = reason === '' || reading || locked;
@@ -60,12 +63,13 @@ export function ReverseDialog({ target, customerId, rentalNetPaise, pending, fai
         {t(target.type === 'payment' ? 'rf.reverse.paymentConsequence' : 'rf.reverse.chargeConsequence', { amount: money(target.amountPaise) })}
       </ConfirmDangerous.Consequence>
       <div className="flex w-full flex-col gap-4">
-        <p className="text-label">{target.what}</p>
+        <p className="text-label">{`${target.what} · ${target.on}`}</p>
         <div role="status" className="flex flex-col gap-2 text-body">
           <p>{t(after < 0 ? 'rf.reverse.rentalCredit' : 'rf.reverse.rentalDue', { amount: money(Math.abs(after)) })}</p>
           {customer === undefined || creditRemoved <= 0 ? null : (
             <p>{t('rf.reverse.creditConsequence', { credit: money(creditRemoved), due: money(Math.max(0, customer.net_paise + target.amountPaise)) })}</p>
           )}
+          {creditUnknown ? <p>{t('rf.reverse.creditUnknown')}</p> : null}
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="reverse-reason">{t('rf.reverse.reason')}</Label>
