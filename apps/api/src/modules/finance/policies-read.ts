@@ -3,7 +3,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import { pricePolicyListSchema, problemFor, problemSchema } from '@gearlivo/contracts';
 import type { AppEnv } from '../../pipeline/context.ts';
 import type { PipelineDeps } from '../../pipeline/deps.ts';
-import { withReadOnlyOrgTx } from './pricing-read.ts';
+import { withReadOnlyOrgTx } from './read-tx.ts';
 import { policyColumns } from './shared.ts';
 import type { PolicyRow } from './shared.ts';
 

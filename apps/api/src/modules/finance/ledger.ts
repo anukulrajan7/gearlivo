@@ -49,11 +49,15 @@ export async function postLedgerEntry(tx: Tx, context: PostingContext, entry: Ne
     context.now,
     meta.source,
     key,
+    entry.receivedOn ?? null,
+    entry.note ?? null,
+    entry.duplicateOfEntryId ?? null,
   ];
   const insert = `INSERT INTO finance.ledger_entry
        (org_id, type, charge_kind, amount_paise, customer_id, rental_id, rental_line_id, charge_id, effective_from, payment_method, payment_reference,
-        reverses_entry_id, reason_code, actor_type, actor_id, command_id, occurred_at, source, idempotency_key)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`;
+        reverses_entry_id, reason_code, actor_type, actor_id, command_id, occurred_at, source, idempotency_key,
+        received_on, note, duplicate_of_entry_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`;
   if (key === null) {
     const { rows } = await tx.query<{ id: string }>(`${insert} RETURNING id`, values);
     const row = rows[0];
@@ -80,11 +84,11 @@ interface EntryRow {
 }
 
 /** RF-028: one full reversal row that names the entry it reverses. A second attempt answers ALREADY_REVERSED and writes nothing. */
-export function reverseLedgerEntry(tx: Tx, context: PostingContext, entryId: string, reasonCode: string): Promise<Result<PostedRef, DomainError>> {
-  return reverseEntry(tx, context, entryId, reasonCode, false);
+export function reverseLedgerEntry(tx: Tx, context: PostingContext, entryId: string, reasonCode: string, note?: string): Promise<Result<PostedRef, DomainError>> {
+  return reverseEntry(tx, context, entryId, reasonCode, { viaCharge: false, note });
 }
 
-async function reverseEntry(tx: Tx, context: PostingContext, entryId: string, reasonCode: string, viaCharge: boolean): Promise<Result<PostedRef, DomainError>> {
+async function reverseEntry(tx: Tx, context: PostingContext, entryId: string, reasonCode: string, options: { viaCharge: boolean; note?: string | undefined }): Promise<Result<PostedRef, DomainError>> {
   // Lock order everywhere is deposit lock first, then the reversal lock. A ledger row never changes, so type and rental can be read before any lock is held.
   const head = await tx.query<{ type: PostedEntry['type']; rental_id: string | null }>('SELECT type, rental_id FROM finance.ledger_entry WHERE org_id = $1 AND id = $2', [context.orgId, entryId]);
   const target = head.rows[0];
@@ -99,7 +103,7 @@ async function reverseEntry(tx: Tx, context: PostingContext, entryId: string, re
   );
   const row = found.rows[0];
   if (!row) return fail('NOT_FOUND');
-  if (row.type === 'charge_posted' && !viaCharge) return fail('VALIDATION_FAILED', 'A posted charge is reversed with reverseCharge, which keeps the charge state in step with the ledger.');
+  if (row.type === 'charge_posted' && !options.viaCharge) return fail('VALIDATION_FAILED', 'A posted charge is reversed with reverseCharge, which keeps the charge state in step with the ledger.');
   const prior = await tx.query<{ id: string }>('SELECT id FROM finance.ledger_entry WHERE org_id = $1 AND reverses_entry_id = $2', [context.orgId, entryId]);
   const original: PostedEntry = {
     id: row.id,
@@ -123,11 +127,11 @@ async function reverseEntry(tx: Tx, context: PostingContext, entryId: string, re
     const lineEntries: DepositEntry[] = line.rows.map((entry) => ({ id: entry.id, type: entry.type, amountPaise: BigInt(entry.amount_paise), reversesEntryId: entry.reverses_entry_id ?? undefined }));
     if (checkDepositReversal(lineEntries, entryId) !== undefined) return fail('VALIDATION_FAILED', 'hold already released or adjusted');
   }
-  return postLedgerEntry(tx, context, plan.value, { source: 'manual' });
+  return postLedgerEntry(tx, context, { ...plan.value, ...(options.note === undefined ? {} : { note: options.note }) }, { source: 'manual' });
 }
 
 /** RF-028: reverses a posted charge in full and marks it reversed. Callers must have checked the charge is not on a tax invoice (RF-058, later). */
-export async function reverseCharge(tx: Tx, context: PostingContext, chargeId: string, reasonCode: string): Promise<Result<PostedRef, DomainError>> {
+export async function reverseCharge(tx: Tx, context: PostingContext, chargeId: string, reasonCode: string, note?: string): Promise<Result<PostedRef, DomainError>> {
   const found = await tx.query<{ state: string }>('SELECT state FROM finance.charge WHERE org_id = $1 AND id = $2 FOR UPDATE', [context.orgId, chargeId]);
   const charge = found.rows[0];
   if (!charge) return fail('NOT_FOUND');
@@ -136,7 +140,7 @@ export async function reverseCharge(tx: Tx, context: PostingContext, chargeId: s
   const posting = await tx.query<{ id: string }>(`SELECT id FROM finance.ledger_entry WHERE org_id = $1 AND charge_id = $2 AND type = 'charge_posted'`, [context.orgId, chargeId]);
   const entry = posting.rows[0];
   if (!entry) return fail('INTERNAL', 'A posted charge has no ledger entry.');
-  const reversal = await reverseEntry(tx, context, entry.id, reasonCode, true);
+  const reversal = await reverseEntry(tx, context, entry.id, reasonCode, { viaCharge: true, note });
   if (!reversal.ok) return reversal;
   await tx.query(`UPDATE finance.charge SET state = 'reversed', updated_at = $3 WHERE org_id = $1 AND id = $2`, [context.orgId, chargeId, context.now]);
   return reversal;

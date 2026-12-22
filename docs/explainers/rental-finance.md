@@ -1,14 +1,16 @@
 # Rental finance: pricing and the ledger core
 
 - **Status:** Current
-- **Last updated:** 2026-12-18
-- **Owner area:** `packages/domain/src/{pricing,ledger,org-date}.ts`, `apps/api/src/modules/finance/`, `packages/db/migrations/0570` and `0571`
+- **Last updated:** 2026-12-22
+- **Owner area:** `packages/domain/src/{pricing,ledger,money,org-date}.ts`, `apps/api/src/modules/finance/`, `packages/db/migrations/0570`, `0571` and `0680`
 
 ## 1. What it does, in simple English
 
 A price policy says "this laptop model costs this much per day (or week), from this date". A preview adds up a rental from those prices and gives back one price snapshot, which the rental stores so a later price change never touches it. The ledger is a book where money is only ever added: a posted charge, a recorded payment, or a reversal that cancels an earlier line. Nothing is edited or deleted. Rent is owed from the contract start date, so a rental that starts next week posts nothing today and posts its rent when the day arrives.
 
-This task builds the pieces other tasks call: price policies, `pricing.preview`, the posting helpers and the rent posting. It does not build charge approval, payments, statements or draft invoices.
+On top of that core, staff can charge for a late return, damage, a missing accessory or a service, and write down money that arrived outside the app. A big charge waits for a second person; a small one is billed at once. What a customer owes is added up from the ledger every time it is read, like totalling a khata, so there is no stored balance that could drift.
+
+Not built yet: draft invoices, the statement PDF, the web screens, monthly billing and tax invoices.
 
 ## 2. Requirement IDs
 
@@ -26,6 +28,12 @@ This task builds the pieces other tasks call: price policies, `pricing.preview`,
 | RF-018, RF-056 | Rent from the start date for daily and weekly lines; cancel after start reverses it | `apps/api/test/finance-ledger.test.ts`, `packages/domain/test/ledger.test.ts` |
 | RF-019 | Online-only commands, same `command_id` returns the stored result | `apps/api/test/finance-pricing.test.ts` |
 | RF-022, RF-025, RF-026 | The charge table and its database rules | `packages/db/test/finance-posting.test.ts` |
+| RF-012..014 | Late, service and extension previews; they write nothing | `packages/domain/test/money.test.ts`, `apps/api/test/charges-payments.test.ts` |
+| RF-020, RF-038 | Billed, collected, due and credit from the ledger; estimates and deposits shown apart | same |
+| RF-021..027 | Propose, approve, reject and withdraw a charge | `apps/api/test/charges-payments.test.ts` |
+| RF-029 | Only a signed-in person reaches the charge and payment commands | same |
+| RF-030..037 | Record and reverse a payment; repeated reference; more money than is due | same |
+| RF-039..041, RF-051, RF-057 | Statement, receivables, rental money, pending approvals, and who sees what | same |
 | RF-028 | A reversal is a new row, linked, full amount, once | `apps/api/test/finance-ledger.test.ts`, `packages/db/test/finance-posting.test.ts` |
 | RF-040 | `posted_on` is the organization-timezone date | `packages/db/test/finance-posting.test.ts`, `apps/api/test/finance-ledger.test.ts` |
 | RF-050 | Permission first, two-organization isolation, 401, 403, 429, audit of denials | `apps/api/test/finance-pricing.test.ts` |
@@ -51,7 +59,29 @@ postRentCharges(tx, ctx, {today})  -> finance.charge (posted, approver system)
 reverseRentCharges -> reverseCharge -> reverseLedgerEntry -> one 'reversal' row per charge, charge marked reversed
 ```
 
-- Screen and SDK: none yet. The web Settings screens and the SDK selectors come in a later task.
+### Charges and payments
+
+```
+charge.propose  -> rental, line and item checks -> server works out the late fee again
+      |
+      v   "charges and fees" approval point (default: on, 2,000 rupees)
+  below, or point off               at or above
+      |                                 |
+      v                                 v
+  posted, approver "system"         proposed  -> charge.approve (not the proposer, or a solo owner with a reason) -> posted
+      |                                       -> charge.reject  (owner, or the proposer withdraws)               -> rejected
+      v
+  one charge_posted entry  -> charge.reverse (owner) -> one reversal entry, charge marked reversed
+
+payment.record -> reference already used? DUPLICATE_PAYMENT_REFERENCE  (send again with acknowledge_duplicate)
+               -> more than the due?      OVERPAYMENT_NEEDS_CONFIRMATION (send again with acknowledge_overpayment)
+               -> one payment_recorded entry -> payment.reverse (owner) -> one reversal entry
+```
+
+**Lock order** in every money command: rental row, customer balance, then charge row or payment reference. `rental.cancel` holds the rental row and then reverses rent, so a command that took the charge first could deadlock with it.
+
+- SDK: `createMoneyCommands`, `createMoneyReads` and the hooks in `packages/sdk/src/react/money-hooks.ts`. The web money screens come in S3-T4.
+- Who reads what: the owner reads everything; operations reads one rental at a time and never a customer total; warehouse and technician get 403.
 - API: `pricePolicy.create` and `pricePolicy.supersede` run through the batch route (pipeline order of CMD-008). `POST /v1/pricing/preview` is a plain authenticated read under `/v1/*`, so it gets the same body limit, rate limits and organization scope. It needs `finance.read` in any scope, so owner and operations pass, warehouse and technician get 403.
 - DB: tenant tables with forced row-level security; the preview runs in a transaction set `READ ONLY`.
 - Outbox: `finance.price_policy.created` and `finance.price_policy.superseded`. The worker leaves unknown topics pending until a consumer exists.
@@ -83,14 +113,15 @@ Each line maps one to one to the `rental.rental_line` snapshot columns of migrat
 finance.price_policy   (0530)  window EXCLUDE (org, model, basis, daterange); trigger: one UPDATE of effective_to
 finance.charge         (0570)  rental_id NOT NULL; state proposed|posted|rejected|reversed; UPDATE only on decision columns
 finance.ledger_entry   (0530 + 0571)  append-only; + source, idempotency_key, posted_on; charge_id -> finance.charge
+                       (0680)  + received_on, note, duplicate_of_entry_id; finance.charge gains note
 ```
 
 Ledger entry types (a deposit entry always names a line; sign comes from the type, amounts are above zero):
 
 | Type | Written by | Counts in the customer net? |
 |---|---|---|
-| `charge_posted` | `postRentCharges` and later charge commands | yes (adds) |
-| `payment_recorded` | payment commands (later) | yes (subtracts) |
+| `charge_posted` | `postRentCharges`, `charge.propose` (auto-posted), `charge.approve` | yes (adds) |
+| `payment_recorded` | `payment.record` | yes (subtracts) |
 | `reversal` | `reverseLedgerEntry`, `reverseCharge` | yes, undoes its target |
 | `deposit_held` | `deposit.record` (S2-T9, [deposits.md](deposits.md)) | no, shown apart (RF-038) |
 | `deposit_released` | `deposit.release` (S2-T9) | no |
@@ -127,6 +158,11 @@ Choices where the spec was not exact (founder review):
 | `23505` on `ledger_entry_idempotency_key` | A second post with the same source and key; the helper returns the first entry instead | `postLedgerEntry` | same |
 | `a reversal cannot exceed ...` or `... belongs to the rental ...` | Reversal amount above the original, or a different rental | trigger `ledger_reversal_guard` | same |
 | `VALIDATION_FAILED` mentioning `reverseCharge` | `reverseLedgerEntry` was given a `charge_posted` entry | use `reverseCharge` | same |
+| `CHARGE_DUPLICATE_LINK` | The discrepancy or finding already has a live charge or deposit deduction | the id in the problem extensions | same |
+| `VALIDATION_FAILED` on a late fee | The amount differs from the server's estimate, or the line already has a late fee; send `amount_reason` | `estimate_paise` or `charge_id` in the extensions | same |
+| `INVALID_TRANSITION` on `charge.approve` | Already decided, or the rental was cancelled after the proposal | `finance.charge.state`, `rental.rental.status` | same |
+| An estimate disappeared | Its late fee was proposed or billed, or the rental was cancelled | `loadEstimates` in `finance/balance.ts` | n/a |
+| `40P01` deadlock | A new command broke the lock order above | `shareRental` must come first | `request_id` |
 | `charge_amount_paise_max` / `ledger_entry_amount_paise_max` | Amount above 9007199254740991 paise (RF-010) | the caller should have refused it first | same |
 
 ## 6. How to debug it locally
@@ -134,8 +170,10 @@ Choices where the spec was not exact (founder review):
 ```sh
 pnpm --filter @gearlivo/domain test                       # pricing and ledger rules, no database
 pnpm --filter @gearlivo/db exec vitest run test/finance-posting.test.ts
-pnpm --filter @gearlivo/api exec vitest run test/finance-pricing.test.ts test/finance-ledger.test.ts
+pnpm --filter @gearlivo/api exec vitest run test/finance-pricing.test.ts test/finance-ledger.test.ts test/charges-payments.test.ts
 ```
+
+To see why a balance is what it is, list the customer's rows of `finance.ledger_entry` ordered by `seq`: charges add, payments subtract, and a reversal undoes the row in `reverses_entry_id`. Deposit rows do not count.
 
 To see what a preview returns, send a signed-in `POST /v1/pricing/preview` with `{ "start_on", "end_on", "rate_basis": "daily", "lines": [{ "model_id": "..." }] }`. The same input always gives the same JSON and the same `preview_hash`.
 

@@ -132,3 +132,24 @@ export type { InvalidRentalTransition } from './rental-rules.ts';
 // --- return (S2-T8) ---
 export { DUE_SOON_DAYS, latePeriods, lineDueState, returnTime } from './return-rules.ts';
 export type { LineDueState } from './return-rules.ts';
+// --- charges, payments and balances (S3-T1) ---
+export {
+  MAX_PAYMENT_REFERENCE_LENGTH,
+  balanceOf,
+  evaluateApprovalPoint,
+  extensionDelta,
+  lateEstimate,
+  normalizePaymentReference,
+  overpaymentExcess,
+} from './money.ts';
+export type {
+  ApprovalEvaluation,
+  ApprovalPoint,
+  Balance,
+  ExtensionDelta,
+  ExtensionPreviewInvalid,
+  LateEstimate,
+  LateLine,
+  NormalizedPaymentReference,
+  PaymentReferenceInvalid,
+} from './money.ts';

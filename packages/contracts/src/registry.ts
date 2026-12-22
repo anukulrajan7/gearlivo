@@ -79,6 +79,19 @@ export const commandTypes = [
   'return.recordAccessories',
   'inspection.record',
   'inspection.markReady',
+  // --- charges and payments (S3-T1) ---
+  'charge.propose',
+  'charge.approve',
+  'charge.reject',
+  'charge.reverse',
+  'payment.record',
+  'payment.reverse',
+  'finance.customerBalance',
+  'finance.statement',
+  'finance.receivables',
+  'finance.receivables.summary',
+  'finance.rentalMoney',
+  'charges.pendingApproval',
 ] as const;
 
 export type CommandType = (typeof commandTypes)[number];
@@ -166,6 +179,19 @@ export const commandRegistry = classifyCommands(commandTypes, {
   'return.recordAccessories': 'offline-capable',
   'inspection.record': 'offline-capable',
   'inspection.markReady': 'online-only',
+  // --- charges and payments (S3-T1) ---
+  'charge.propose': 'online-only',
+  'charge.approve': 'online-only',
+  'charge.reject': 'online-only',
+  'charge.reverse': 'online-only',
+  'payment.record': 'online-only',
+  'payment.reverse': 'online-only',
+  'finance.customerBalance': 'read',
+  'finance.statement': 'read',
+  'finance.receivables': 'read',
+  'finance.receivables.summary': 'read',
+  'finance.rentalMoney': 'read',
+  'charges.pendingApproval': 'read',
 });
 
 export type PipelineKind = Extract<PathKind, 'online-only' | 'offline-capable'>;

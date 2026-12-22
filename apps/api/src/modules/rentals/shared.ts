@@ -113,16 +113,6 @@ export async function findAlternatives(tx: Tx, orgId: string, input: { modelId: 
   return rows;
 }
 
-export async function loadApprovalPoint(tx: Tx, orgId: string): Promise<{ enabled: boolean; thresholdPaise: bigint | null; version: number | null }> {
-  const { rows } = await tx.query<{ version: number; points: { cancellationAfterReservation?: { enabled?: boolean; thresholdPaise?: number | null } } }>(
-    'SELECT version, points FROM identity.approval_policy WHERE org_id = $1 ORDER BY version DESC LIMIT 1',
-    [orgId],
-  );
-  const row = rows[0];
-  const point = row?.points.cancellationAfterReservation;
-  return { enabled: point?.enabled === true, thresholdPaise: point?.thresholdPaise == null ? null : BigInt(point.thresholdPaise), version: row?.version ?? null };
-}
-
 export function postingContext(context: BaseContext): PostingContext {
   return { orgId: context.actor.orgId, actor: { type: 'user', id: context.actor.userId }, commandId: context.commandId, now: context.clock.now() };
 }

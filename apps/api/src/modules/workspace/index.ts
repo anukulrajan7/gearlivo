@@ -6,6 +6,7 @@ import type { AnyCommand } from '../../pipeline/define-command.ts';
 import type { WorkspaceDeps } from './ports.ts';
 
 export { isSoloEligibleInTx, loadApprovalMembers } from './approval-members.ts';
+export { loadApprovalPoint } from './approval-point.ts';
 export { defaultApprovalPoints } from './commands/org.ts';
 export { hashInviteToken, newInviteToken } from './invite-token.ts';
 export { createFixedUsersLimit, createUnlimitedLimits } from './limits.ts';

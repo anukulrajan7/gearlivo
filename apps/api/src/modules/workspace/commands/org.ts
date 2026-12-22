@@ -5,10 +5,10 @@ import { defineCommand } from '../../../pipeline/define-command.ts';
 import type { AnyCommand } from '../../../pipeline/define-command.ts';
 import { lifecycleBlock, writeAudit } from '../shared.ts';
 
-// WSP-023: deposit adjustment is always on. The other defaults are an open question (WSP-OQ), off until the owner turns them on.
+// WSP-023: deposit adjustment is always on. Charges and fees start on at ₹2,000 (RF-OQ-04, founder 2026-12-18). The others are off until the owner turns them on.
 export const defaultApprovalPoints: ApprovalPolicyPoints = {
   depositAdjustment: { enabled: true, thresholdPaise: null },
-  chargeFee: { enabled: false, thresholdPaise: null },
+  chargeFee: { enabled: true, thresholdPaise: 200_000 },
   cancellationAfterReservation: { enabled: false, thresholdPaise: null },
   replacement: { enabled: false, thresholdPaise: null },
   extension: { enabled: false, thresholdPaise: null },

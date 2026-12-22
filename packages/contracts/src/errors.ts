@@ -71,6 +71,11 @@ const entries = [
   { code: 'ACCESSORY_UNRESOLVED', status: 422, title: 'Accessory unresolved', copyKey: 'gp.error.accessoryUnresolved', retryable: false },
   // --- deposits (S2-T9): spec commands-and-sync section 5.2 row for DEPOSIT_ALREADY_RELEASED (rental-golden-path) ---
   { code: 'DEPOSIT_ALREADY_RELEASED', status: 409, title: 'Deposit already released', copyKey: 'gp.error.depositReleased', retryable: false },
+  // --- charges and payments (S3-T1): spec commands-and-sync section 5.2 rows of rental-finance ---
+  { code: 'DUPLICATE_PAYMENT_REFERENCE', status: 409, title: 'Payment reference already recorded', copyKey: 'rf.error.duplicateReference', retryable: false },
+  { code: 'OVERPAYMENT_NEEDS_CONFIRMATION', status: 409, title: 'Payment exceeds the balance and was not confirmed', copyKey: 'rf.error.overpayment', retryable: false },
+  { code: 'CHARGE_DUPLICATE_LINK', status: 409, title: 'Charge is already linked to that source', copyKey: 'rf.error.chargeDuplicateLink', retryable: false },
+  { code: 'CHARGE_LINK_REQUIRED', status: 422, title: 'Charge needs a linked source', copyKey: 'rf.error.chargeLinkRequired', retryable: false },
 ] as const satisfies readonly ErrorEntry[];
 
 export const errorRegistry: readonly ErrorEntry[] = entries;

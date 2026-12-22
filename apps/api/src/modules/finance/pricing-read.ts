@@ -4,14 +4,15 @@ import { priceSnapshotSchema, pricingPreviewSchema, problemFor, problemSchema } 
 import type { ErrorCode } from '@gearlivo/contracts';
 import { buildRentalPreview, err, ok } from '@gearlivo/domain';
 import type { PreviewError, PriceSnapshot, RateBasis, RentalPreviewInput, Result } from '@gearlivo/domain';
-import type pg from 'pg';
 import type { Logger } from '../../logger.ts';
 import type { AppEnv } from '../../pipeline/context.ts';
-import { withOrgTx } from '../../pipeline/db.ts';
-import type { OrgScope, Tx } from '../../pipeline/db.ts';
+import type { Tx } from '../../pipeline/db.ts';
 import type { DomainError } from '../../pipeline/define-command.ts';
 import type { PipelineDeps } from '../../pipeline/deps.ts';
+import { registerMoneyReadRoutes } from './money-read.ts';
 import { registerPolicyReadRoute } from './policies-read.ts';
+import { registerPreviewVariantRoutes } from './preview-variants-read.ts';
+import { withReadOnlyOrgTx } from './read-tx.ts';
 import { policyColumns, toPricePolicy } from './shared.ts';
 import type { PolicyRow } from './shared.ts';
 
@@ -66,13 +67,6 @@ export async function computeRentalPreview(tx: Tx, orgId: string, input: RentalP
   return err({ code: refused.code, detail: refused.detail });
 }
 
-export function withReadOnlyOrgTx<T>(pool: pg.Pool, scope: OrgScope, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  return withOrgTx(pool, scope, async (tx) => {
-    await tx.query('SET TRANSACTION READ ONLY');
-    return fn(tx);
-  });
-}
-
 /**
  * `pricing.preview` (RF-007, RF-008): an online read. It runs in a READ ONLY transaction, so it cannot write even by mistake, and it needs `finance.read` in any scope.
  * A model of another organization is invisible under row-level security and answers NOT_FOUND (RF-050).
@@ -80,6 +74,9 @@ export function withReadOnlyOrgTx<T>(pool: pg.Pool, scope: OrgScope, fn: (tx: Tx
 export function registerFinanceReadRoutes(app: OpenAPIHono<AppEnv>, deps: PipelineDeps, _logger: Logger): void {
   // --- rates (S2-T16): the policy list of RF-S01 ---
   registerPolicyReadRoute(app, deps);
+  // --- charges, payments and statements (S3-T1) ---
+  registerPreviewVariantRoutes(app, deps);
+  registerMoneyReadRoutes(app, deps);
   app.openapi(previewRoute, async (c) => {
     const actor = c.get('actor');
     const instance = new URL(c.req.url).pathname;
