@@ -1,14 +1,14 @@
 # Rentals and rates web screens: how it works
 
 - **Status:** Current
-- **Last updated:** 2026-12-22 (update with every behaviour change, STD-DOC-09)
+- **Last updated:** 2026-12-23 (update with every behaviour change, STD-DOC-09)
 - **Owner area:** `apps/web` (`src/app/rentals`, `src/app/rates`, `src/app/finance`, routes `_app/rentals/*`, `_app/finance/*` and `_app/settings/rates`)
 
 ## 1. What it does, in simple English
 
 Booking laptops for a customer is like booking rooms at a hotel desk. You say who, what, and when. The desk checks the diary, quotes a price, and only then writes your name in. Unlike a hotel desk, two staff can book the same unit at once, so the server decides who wins and the screen shows the loser the alternatives.
 
-The owner and operations staff list rentals (with what is due), start a new rental in five steps, open a rental to read its lines, download the contract, cancel it, and work with the deposit. The Money section of a rental shows what is billed, collected and due, and lets staff record a payment, propose a charge or reverse an entry. The owner also sets the daily and weekly rate for each model.
+The owner and operations staff list rentals (with what is due), start a new rental in five steps, open a rental to read its lines, download the contract, cancel it, and work with the deposit. The Money section of a rental shows what is billed, collected and due, and lets staff record a payment, propose a charge, reverse an entry or make a draft invoice. The owner also sets the daily and weekly rate for each model.
 
 ## 2. Requirement IDs
 
@@ -23,6 +23,7 @@ The owner and operations staff list rentals (with what is due), start a new rent
 | RF-S05, RF-S09 | One path on the real stack | `tests/e2e-web/specs/rf-s05-s09-money.e2e.ts` |
 | RF-S08, RF-061 | Charge review as a side sheet, and as a page for links | `apps/web/test/charge-review.test.tsx`, `tests/e2e-web/specs/rf-s08-charge-review.e2e.ts` |
 | RF-S03, RF-S04, RF-041 | Receivables list and customer statement, with a customer-level payment | `apps/web/test/receivables.test.tsx`, `tests/e2e-web/specs/rf-s03-s04-receivables.e2e.ts` |
+| RF-S10, RF-044..048, RF-055 | New draft invoice dialog, the drafts list, the draft page, Create PDF and Download | `apps/web/test/invoices.test.tsx` |
 | RF-063 | Rates screen for `pricePolicy.manage` | `apps/web/test/rentals.test.tsx` |
 | GP-S01..S05, RF-063 | One path on the real stack | `tests/e2e-web/specs/gp-s01-s05-rentals.e2e.ts` |
 
@@ -42,11 +43,22 @@ Charge review: `charge-review.tsx` is one component with two frames. The Review 
 
 Receivables and statement: `/finance` lists who owes money and `/finance/customers/{id}` shows one customer's entries with a running balance. Search, page and dates live in the URL; the search waits 250 ms after the last letter before it asks the server. Estimates and deposits are shown apart and are never part of the due. The payment and reverse forms are the same ones as on the rental page, but here they act on the whole customer.
 
+Draft invoices: "New draft invoice" sits on the rental's Money section and on the customer statement, with the drafts already made listed under it (`invoice-section.tsx`). A draft is like a photo of the bill on one day.
+
+1. **Pick.** The dialog lists billed charges to tick. Estimates and proposals are listed apart under "Not included" and can never be ticked (RF-044). A customer-wide dialog reads the whole statement; a rental dialog uses the rental's money.
+2. **Create.** `invoice.createDraft` sends only the charge ids. The server takes the number and the amounts, and leaves out a ticked charge that is no longer billed; the new page says so.
+3. **Page.** `/finance/invoices/{id}` shows the stored snapshot, read with `useInvoice`. Every draft screen carries the marker "DRAFT, not a tax invoice" (RF-055).
+4. **PDF.** `invoice.renderPdf` only asks. The worker makes the file, so the page reads the draft again after 2, 4, 8, 15 and 30 seconds, then offers "Check again" (`use-pdf-wait.ts`, RF-047).
+5. **Download.** `useInvoiceDownload` asks for a link on the click, because the link lives two minutes.
+
+Operations can draft for one rental only; the owner can also draft for a whole customer (RF-051). The server's side is in [rental-finance.md](rental-finance.md#7-draft-invoices).
+
 ## 4. Where the data lives
 
 | Table | What it holds | RLS policy | Append-only? |
 |---|---|---|---|
 | `rental`, `rental_line`, `reservation` (replica) | what the list and detail read | sync rules by org | no |
+| `finance.invoice_draft`, its lines and `finance.invoice_document` | the snapshot and its PDF, read online only | `tenant_isolation` | yes |
 | `finance.price_policy` | rates; a change supersedes the old window | `tenant_isolation` | yes (superseded, never edited) |
 | `deposits.*` | held, released and adjusted amounts | `tenant_isolation` | yes |
 
@@ -65,11 +77,17 @@ Receivables and statement: `/finance` lists who owes money and `/finance/custome
 | Approve is grey with "You proposed this" | another person must approve; `solo_eligible` is false because someone else can | `charge-review.tsx`, `GET /v1/finance/charges/{id}` | `command_id` |
 | The review shows only an ID for a discrepancy or finding | no read returns its details yet (known gap in the slice 3 plan) | `charge-review.tsx` | n/a |
 | A cash payment is on the statement twice | it got no answer on one screen and was entered again on the other; each screen has its own `command_id` and cash has no reference to compare. Reverse one of them | `use-money-action.ts`, `finance.ledger_entry` | `command_id` |
+| "The PDF is taking longer than usual" | the worker is not running or the render job failed | worker logs, `apps/worker/src/invoice/`, the `invoice.pdf.render` outbox row | `invoice_id`, `command_id` |
+| "Create the PDF first" although Create PDF was pressed, after leaving the page and coming back | the wait is kept only while the page is open; pressing Create PDF again is safe and starts the wait again | `use-pdf-wait.ts` | `invoice_id` |
+| "The file could not be downloaded" | the link read failed: no connection, or the file row is missing | `GET /v1/finance/invoices/{id}/pdf` | `request_id` |
+| A ticked charge is not on the new draft | it was reversed between opening the dialog and creating; the server left it out | `excluded_charge_ids` in the `invoice.createDraft` result | `command_id` |
+| Two drafts hold the same charge | allowed: drafts do not bill anything (RF-OQ-11). After "no answer", the page asks the user to check the list first | `finance.invoice_draft` | `command_id` |
+| A name prints with missing letters in the PDF | the worker bundles Latin and Devanagari fonts only (slice 3 plan §5) | `apps/worker/src/invoice/` | `invoice_id` |
 
 ## 6. How to debug it locally
 
 ```sh
-pnpm --filter @gearlivo/web exec vitest run test/rentals.test.tsx test/money.test.tsx test/charge-review.test.tsx test/receivables.test.tsx
+pnpm --filter @gearlivo/web exec vitest run test/rentals.test.tsx test/money.test.tsx test/charge-review.test.tsx test/receivables.test.tsx test/invoices.test.tsx
 pnpm --filter @gearlivo/e2e-web-tests exec playwright test specs/gp-s01-s05-rentals.e2e.ts
 ```
 
@@ -86,3 +104,4 @@ pnpm --filter @gearlivo/e2e-web-tests exec playwright test specs/gp-s01-s05-rent
 - **One recipient per rental (GP-069).** The wizard gives every laptop the one recipient picked in step 1. Per-laptop recipient assignment is deferred.
 - **GST label (RF-064).** The preview carries no tax status, so the review total keeps the fixed label of `rf.preview.total` ("Total (excl. GST)"). A status read from the preview waits for the contract to carry one.
 - **One-day rentals.** `end_on >= start_on` is valid; only an end before the start is refused, in the wizard and in `DateRangePicker`.
+- **Draft invoices (RF-S10), not built.** No language picker: only `en-IN` has approved legal text (RF-OQ-08), so the page says the PDF is in English. No "Edit template": the template screen is v1.x (RF-049). No pre-ticked billing period and no period dates on lines: monthly billing is not built (RF-044, Wave 7). No Playwright path yet.

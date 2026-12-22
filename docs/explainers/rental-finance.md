@@ -213,6 +213,7 @@ A draft is a photo of the bill, not the bill itself: later changes to the custom
 4. `GET /v1/finance/invoices/{id}/pdf` signs a link that works for 120 seconds, and answers 404 until the file exists.
 
 No ledger entry is written, and no tax is computed (RF-048). Tests: `apps/api/test/draft-invoices.test.ts` and `apps/worker/test/invoice.test.ts`.
+The web screens (RF-S10) are in [rentals-web.md](rentals-web.md).
 
 ## 8. Official docs used
 
