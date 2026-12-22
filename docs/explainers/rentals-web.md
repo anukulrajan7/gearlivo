@@ -22,6 +22,7 @@ The owner and operations staff list rentals (with what is due), start a new rent
 | RF-S05, RF-S06, RF-S07, RF-S09 | Record payment, reverse an entry, propose a charge, the rental money panel | `apps/web/test/money.test.tsx` |
 | RF-S05, RF-S09 | One path on the real stack | `tests/e2e-web/specs/rf-s05-s09-money.e2e.ts` |
 | RF-S08, RF-061 | Charge review as a side sheet, and as a page for links | `apps/web/test/charge-review.test.tsx`, `tests/e2e-web/specs/rf-s08-charge-review.e2e.ts` |
+| RF-S03, RF-S04, RF-041 | Receivables list and customer statement, with a customer-level payment | `apps/web/test/receivables.test.tsx`, `tests/e2e-web/specs/rf-s03-s04-receivables.e2e.ts` |
 | RF-063 | Rates screen for `pricePolicy.manage` | `apps/web/test/rentals.test.tsx` |
 | GP-S01..S05, RF-063 | One path on the real stack | `tests/e2e-web/specs/gp-s01-s05-rentals.e2e.ts` |
 
@@ -35,9 +36,11 @@ The owner and operations staff list rentals (with what is due), start a new rent
 
 Cancel: `rental.cancel`. If the org needs approval, the page keeps `proposal_id` in memory (and reads it again from `GET /v1/rentals/{id}/cancellation` after a reload), shows a pending notice, and `rental.cancel.approve` runs. A sole owner who is refused with `solo_eligible` gets a dialog for a reason (10 to 200 characters) and a confirm box.
 
-Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and never caches it (RF-043). Each form sends one online-only command through `useMoneyAction`. The `command_id` and the payload are stored before the command is sent and kept until the server answers, so pressing the button again cannot record the payment twice, even if the user left the page while the request was hanging. If a new form is opened while an attempt has no answer, `earlier-attempt-dialog.tsx` asks whether to try the same entry again (same id, same payload) or record a new one (new id). It names the rental, method, reference and date, because the attempt may have been made on another of the customer's rentals. Choosing "new" keeps the old attempt until the new entry is recorded or is itself left unanswered, so cancelling loses nothing. Only the user can tell two equal cash payments apart (RF-052). After a refusal the next attempt gets a new id. The stored attempts are in memory, so a page reload loses them; after a reload, check the entries before recording again. The server's rules are in [rental-finance.md](rental-finance.md).
+Money: `money-panel.tsx` reads the rental's money online (`useRentalMoney`) and never caches it (RF-043). Each form sends one online-only command through `useMoneyAction`. The `command_id` and the payload are stored before the command is sent and kept until the server answers, so pressing the button again cannot record the payment twice, even if the user left the page while the request was hanging. If a new form is opened while an attempt has no answer, `earlier-attempt-dialog.tsx` asks whether to try the same entry again (same id, same payload) or record a new one (new id). It names the rental, method, reference and date, because the attempt may have been made on another of the customer's rentals. Choosing "new" keeps the old attempt until the new entry is recorded or is itself left unanswered, so cancelling loses nothing. Only the user can tell two equal cash payments apart (RF-052). The customer statement and the rental's money panel share this memory per customer, so a payment left unanswered on one is asked about on the other. After a refusal the next attempt gets a new id. The stored attempts are in memory, so a page reload loses them; after a reload, check the entries before recording again. The server's rules are in [rental-finance.md](rental-finance.md).
 
 Charge review: `charge-review.tsx` is one component with two frames. The Review button in the Money section and on `/actions/approvals` opens it as a sheet over the page; `/finance/charges/{id}` shows it as a page. The server decides who may approve: a proposer cannot, unless they are the only person who can, and then a reason is required. After a decision on the page, the user goes to the rental's Money section. The message travels in browser history, not in the URL, so a copied link never claims a decision.
+
+Receivables and statement: `/finance` lists who owes money and `/finance/customers/{id}` shows one customer's entries with a running balance. Search, page and dates live in the URL; the search waits 250 ms after the last letter before it asks the server. Estimates and deposits are shown apart and are never part of the due. The payment and reverse forms are the same ones as on the rental page, but here they act on the whole customer.
 
 ## 4. Where the data lives
 
@@ -63,11 +66,12 @@ Charge review: `charge-review.tsx` is one component with two frames. The Review 
 | Money buttons grey with "needs connection" | money commands are online-only (RF-054) | `useOnlineGate` in `use-command-gate.ts` | `command_id` |
 | Approve is grey with "You proposed this" | another person must approve; `solo_eligible` is false because someone else can | `charge-review.tsx`, `GET /v1/finance/charges/{id}` | `command_id` |
 | The review shows only an ID for a discrepancy or finding | no read returns its details yet (known gap in the slice 3 plan) | `charge-review.tsx` | n/a |
+| A cash payment is on the statement twice | it got no answer on one screen and was entered again on the other; each screen has its own `command_id` and cash has no reference to compare. Reverse one of them | `use-money-action.ts`, `finance.ledger_entry` | `command_id` |
 
 ## 6. How to debug it locally
 
 ```sh
-pnpm --filter @gearlivo/web exec vitest run test/rentals.test.tsx test/money.test.tsx test/charge-review.test.tsx
+pnpm --filter @gearlivo/web exec vitest run test/rentals.test.tsx test/money.test.tsx test/charge-review.test.tsx test/receivables.test.tsx
 pnpm --filter @gearlivo/e2e-web-tests exec playwright test specs/gp-s01-s05-rentals.e2e.ts
 ```
 

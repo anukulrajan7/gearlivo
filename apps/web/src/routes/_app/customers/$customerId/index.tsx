@@ -1,4 +1,4 @@
-import { useContactHistory, useCustomer, useCustomerAbilities, useCustomerDevices, useCustomerRecipients, useCommand, useRentals } from '@gearlivo/sdk/react';
+import { useContactHistory, useCustomer, useCustomerAbilities, useCustomerDevices, useCustomerRecipients, useCommand, useMoneyAbilities, useRentals } from '@gearlivo/sdk/react';
 import { Alert, Button, DetailLayout, DisabledReason, LoadingSkeleton, PrimaryActionBar, RecordHeader, Tabs, TabsContent, TabsList, TabsTrigger, useT } from '@gearlivo/ui-web';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -21,7 +21,7 @@ export const Route = createFileRoute('/_app/customers/$customerId/')({
     requireCanSee(context, 'customer.read');
   },
   loader: async ({ context }) => {
-    await context.i18n.enterRoute(['cur', 'cmd']);
+    await context.i18n.enterRoute(['cur', 'cmd', 'rf']);
   },
   component: CustomerDetailPage,
 });
@@ -43,6 +43,7 @@ function CustomerDetailPage() {
   const rentals = useRentals({ customerId });
   const history = useContactHistory('customer', customerId);
   const abilities = useCustomerAbilities();
+  const money = useMoneyAbilities();
   const changeGate = useCommandGate(useCommand('contact.change.propose'), 'contact.change');
   const recipientGate = useCommandGate(useCommand('recipient.create'), 'recipient.manage');
   const editGate = useCommandGate(useCommand('customer.update'), 'customer.manage');
@@ -85,6 +86,13 @@ function CustomerDetailPage() {
             </RecordHeader.Meta>
             <RecordHeader.Actions>
               <PrimaryActionBar variant="inline-top">
+                {money.readLedger ? (
+                  <Button variant="outline" asChild>
+                    <Link to="/finance/customers/$customerId" params={{ customerId }}>
+                      {t('rf.statement.title')}
+                    </Link>
+                  </Button>
+                ) : null}
                 {abilities.changeContact ? (
                   <PrimaryActionBar.Reason disabled={changeGate.reasonKey !== undefined}>
                     <DisabledReason.Target>
