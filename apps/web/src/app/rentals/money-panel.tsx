@@ -5,6 +5,7 @@ import { useMoneyAbilities, useMoneyCommands, useRentalMoney, useSyncStatus } fr
 import { Button, DisabledReason, ErrorState, LoadingSkeleton, MoneyAmount, ReversedMark, StateBadge, useT } from '@gearlivo/ui-web';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ChargeReviewSheet } from '../finance/charge-review-sheet.tsx';
 import { useOrgDateText } from '../org-date.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
 import type { CommandGate } from '../use-command-gate.ts';
@@ -67,16 +68,26 @@ function ReverseButton({ what, gate, onClick }: { readonly what: string; readonl
   );
 }
 
+function ReviewButton({ what, onClick }: { readonly what: string; readonly onClick: () => void }) {
+  const t = useT();
+  return (
+    <Button variant="outline" size="sm" aria-label={t('rf.review.openFor', { what })} onClick={onClick}>
+      {t('rf.review.open')}
+    </Button>
+  );
+}
+
 interface LedgerProps {
   readonly rental: RentalDetail;
   readonly data: RentalMoney;
   readonly reverseChargeGate: CommandGate | undefined;
   readonly reversePaymentGate: CommandGate | undefined;
   readonly onReverse: (target: ReverseTarget) => void;
+  readonly onReview: (chargeId: string) => void;
 }
 
 // RF-060, RF-055, RF-064: one ledger sum, then the groups; estimates and deposits are never part of the due.
-function Ledger({ rental, data, reverseChargeGate, reversePaymentGate, onReverse }: LedgerProps) {
+function Ledger({ rental, data, reverseChargeGate, reversePaymentGate, onReverse, onReview }: LedgerProps) {
   const t = useT();
   const money = useMoneyText();
   const dateText = useOrgDateText();
@@ -154,6 +165,9 @@ function Ledger({ rental, data, reverseChargeGate, reversePaymentGate, onReverse
                 {item.source === 'late_estimate' ? <span className="text-caption text-muted-foreground">{t('rf.charge.latePeriods', { n: item.late_periods })}</span> : null}
                 <MoneyAmount paise={item.amount_paise} />
                 {item.source === 'proposed_charge' ? <StateBadge {...badges.awaitingApproval} /> : null}
+                {item.source === 'proposed_charge' ? (
+                  <ReviewButton what={`${nameOf(item.kind, charge?.rental_line_id ?? null)} · ${money(item.amount_paise)}`} onClick={() => { onReview(item.charge_id); }} />
+                ) : null}
               </Row>
             );
           })}
@@ -162,6 +176,7 @@ function Ledger({ rental, data, reverseChargeGate, reversePaymentGate, onReverse
               <span className="text-body">{nameOf(charge.kind, charge.rental_line_id)}</span>
               <MoneyAmount paise={charge.amount_paise} />
               <span className="text-caption text-muted-foreground">{t('rf.charge.cancelledProposal')}</span>
+              <ReviewButton what={`${nameOf(charge.kind, charge.rental_line_id)} · ${money(charge.amount_paise)}`} onClick={() => { onReview(charge.charge_id); }} />
             </Row>
           ))}
         </Group>
@@ -171,7 +186,7 @@ function Ledger({ rental, data, reverseChargeGate, reversePaymentGate, onReverse
   );
 }
 
-// RF-S09 with RF-S05, RF-S06 and RF-S07. Figures are read online and never cached (RF-043); every command is online-only (RF-054).
+// RF-S09 with RF-S05, RF-S06, RF-S07 and the RF-S08 sheet. Figures are read online and never cached (RF-043); every command is online-only (RF-054).
 export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const t = useT();
   const money = useMoneyText();
@@ -190,6 +205,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const [open, setOpen] = useState<Open>(undefined);
   const [target, setTarget] = useState<ReverseTarget | undefined>(undefined);
   const [notices, setNotices] = useState<readonly string[]>([]);
+  const [reviewing, setReviewing] = useState<string | undefined>(undefined);
 
   const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
   // An open form keeps the last figures it had when the connection drops; the panel itself shows none.
@@ -279,6 +295,10 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
             setNotices([]);
             setTarget(chosen);
           }}
+          onReview={(chargeId) => {
+            setNotices([]);
+            setReviewing(chargeId);
+          }}
         />
       ) : null}
       <div className="flex flex-wrap items-start gap-2">
@@ -314,6 +334,18 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
             </p>
           ))}
         </div>
+      )}
+      {reviewing === undefined ? null : (
+        <ChargeReviewSheet
+          chargeId={reviewing}
+          onClose={() => {
+            setReviewing(undefined);
+            read.refresh();
+          }}
+          onDecided={(noticeKey) => {
+            setNotices([noticeKey]);
+          }}
+        />
       )}
       {open === 'payment' && kept !== undefined ? (
         <PaymentDialog

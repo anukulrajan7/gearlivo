@@ -1,14 +1,16 @@
 import { depositAdjustApproveSchema, depositAdjustRejectSchema, depositRejectReasons } from '@gearlivo/contracts';
 import { canDo } from '@gearlivo/sdk';
 import type { ProposalItem } from '@gearlivo/sdk';
-import { useProposals, useSlice2Abilities, useSyncStatus } from '@gearlivo/sdk/react';
+import { usePendingCharges, useProposals, useSlice2Abilities, useSyncStatus } from '@gearlivo/sdk/react';
 import { Button, EmptyState, LoadingSkeleton, MoneyAmount, ProposalCard, ErrorState, useT } from '@gearlivo/ui-web';
 import type { ProposalRejectReason } from '@gearlivo/ui-web';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { typeWord } from '../../../app/actions/labels.ts';
 import { ForbiddenError } from '../../../app/errors.ts';
+import { ChargeReviewSheet } from '../../../app/finance/charge-review-sheet.tsx';
 import { PageHeader, useHomeCrumb } from '../../../app/page-header.tsx';
+import { rentalLabel } from '../../../app/rentals/labels.ts';
 import { useAction } from '../../../app/use-action.ts';
 
 export const Route = createFileRoute('/_app/actions/approvals')({
@@ -19,7 +21,7 @@ export const Route = createFileRoute('/_app/actions/approvals')({
     if (!could) throw new ForbiddenError();
   },
   loader: async ({ context }) => {
-    await context.i18n.enterRoute(['sa', 'gp', 'cmd']);
+    await context.i18n.enterRoute(['sa', 'gp', 'cmd', 'rf']);
   },
   component: ApprovalsPage,
 });
@@ -80,25 +82,37 @@ function DepositProposal({ item, onDecided }: { readonly item: Extract<ProposalI
   );
 }
 
-// SA-S04, GP-077, GP-079: what waits for the viewer's decision. A deposit deduction is decided here; an action in `proposed` opens its detail (the four enabled types are auto-approved, so none waits today).
+// SA-S04, GP-077, GP-079, RF-057, RF-061: what waits for the viewer's decision. A deposit deduction is decided here; a charge opens its review sheet (RF-S08); an action in `proposed` opens its detail (the four enabled types are auto-approved, so none waits today).
 function ApprovalsPage() {
   const t = useT();
   const home = useHomeCrumb();
   const proposals = useProposals();
-  const failed = proposals.deposits !== undefined && proposals.deposits.kind !== 'ok' && proposals.deposits.kind !== 'offline';
+  const charges = usePendingCharges();
+  const chargeItems = charges.result?.kind === 'ok' ? charges.result.data.items : [];
+  const [reviewing, setReviewing] = useState<string | undefined>(undefined);
+  const [notice, setNotice] = useState<string | undefined>(undefined);
+  const failed =
+    (proposals.deposits !== undefined && proposals.deposits.kind !== 'ok' && proposals.deposits.kind !== 'offline') || charges.result?.kind === 'unavailable';
+
+  function retry(): void {
+    proposals.refresh();
+    charges.refresh();
+  }
   return (
     <>
       <PageHeader crumbs={[home, { label: t('sa.list.title'), to: '/actions' }, { label: t('sa.approvals.title') }]} title={t('sa.approvals.title')} />
-      {proposals.loading ? (
+      {notice === undefined ? null : <p role="status" className="text-body">{t(notice)}</p>}
+      {charges.result?.kind === 'offline' ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+      {proposals.loading || charges.loading ? (
         <LoadingSkeleton shape="card" count={2} />
       ) : failed ? (
         <ErrorState>
           <ErrorState.Body>{t('sa.approvals.unavailable')}</ErrorState.Body>
           <ErrorState.Action>
-            <Button onClick={proposals.refresh}>{t('shl.error.retry')}</Button>
+            <Button onClick={retry}>{t('shl.error.retry')}</Button>
           </ErrorState.Action>
         </ErrorState>
-      ) : proposals.items.length === 0 ? (
+      ) : proposals.items.length + chargeItems.length === 0 ? (
         <EmptyState variant="all-clear">
           <EmptyState.Body>{t('sa.approvals.empty')}</EmptyState.Body>
         </EmptyState>
@@ -122,8 +136,36 @@ function ApprovalsPage() {
               )}
             </li>
           ))}
+          {chargeItems.map((item) => (
+            <li key={item.charge_id} className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-4">
+              <span>{`${t('rf.charge.kind', { kind: item.kind })} · ${rentalLabel(item.rental_id)}`}</span>
+              {item.amount_paise === undefined ? null : <MoneyAmount paise={item.amount_paise} />}
+              {item.solo_eligible ? <span className="text-caption text-muted-foreground">{t('rf.review.solo')}</span> : null}
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={t('rf.review.openFor', { what: `${t('rf.charge.kind', { kind: item.kind })} · ${rentalLabel(item.rental_id)}` })}
+                onClick={() => {
+                  setNotice(undefined);
+                  setReviewing(item.charge_id);
+                }}
+              >
+                {t('rf.review.open')}
+              </Button>
+            </li>
+          ))}
         </ul>
         </section>
+      )}
+      {reviewing === undefined ? null : (
+        <ChargeReviewSheet
+          chargeId={reviewing}
+          onClose={() => {
+            setReviewing(undefined);
+            charges.refresh();
+          }}
+          onDecided={setNotice}
+        />
       )}
     </>
   );
