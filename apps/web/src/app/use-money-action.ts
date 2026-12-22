@@ -21,8 +21,8 @@ export interface MoneyAction<P> {
   run(scope: string, payload: P): Promise<Slice2Outcome | undefined>;
   /** Sends exactly what was sent before, under the same id, so the server records it at most once. */
   repeat(scope: string, attempt: MoneyAttempt<P>): Promise<Slice2Outcome | undefined>;
-  /** The user says the next entry is a different one, so it must get its own id. */
-  forget(scope: string): void;
+  /** The user says the next entry is a different one, so it gets its own id. The unanswered attempt is kept until that entry is sent. `clear` cancels this. */
+  startNew(scope: string): void;
   clear(): void;
 }
 
@@ -40,6 +40,7 @@ function failureOfMoney(outcome: Slice2Outcome): Failure | undefined {
 export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
   const { commands } = useSdk();
   const inFlight = useRef(false);
+  const newEntry = useRef<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
 
@@ -49,7 +50,7 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
     return found;
   }
 
-  async function send(scope: string, attempt: MoneyAttempt<P>, repeated: boolean): Promise<Slice2Outcome | undefined> {
+  async function send(scope: string, attempt: MoneyAttempt<P>, repeated: boolean, replaced?: MoneyAttempt<unknown>): Promise<Slice2Outcome | undefined> {
     if (inFlight.current) return undefined;
     inFlight.current = true;
     setPending(true);
@@ -62,7 +63,12 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
       // Any other outcome was never carried out, but an earlier send under the same id may have been.
       const settled = answered || (!unknown && !repeated);
       // A late answer must not remove a newer attempt.
-      if (settled && attempts().get(scope)?.commandId === attempt.commandId) attempts().delete(scope);
+      if (settled && attempts().get(scope)?.commandId === attempt.commandId) {
+        // A refused new entry recorded nothing, so the attempt it stood in for is still the one without an answer.
+        if (replaced !== undefined && outcome.kind !== 'committed') attempts().set(scope, replaced);
+        else attempts().delete(scope);
+      }
+      if (outcome.kind === 'committed' || !settled) newEntry.current = undefined;
       setFailure(failureOfMoney(outcome));
       return outcome;
     } finally {
@@ -77,14 +83,16 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
     // A scope starts with the command type, so its payload is always this command's.
     unansweredFor: (scope) => attempts().get(scope) as MoneyAttempt<P> | undefined,
     run: (scope, payload) => {
-      const earlier = attempts().get(scope);
-      return send(scope, { commandId: earlier?.commandId ?? commands.newCommandId(), payload }, earlier !== undefined);
+      const kept = attempts().get(scope);
+      const earlier = newEntry.current === scope ? undefined : kept;
+      return send(scope, { commandId: earlier?.commandId ?? commands.newCommandId(), payload }, earlier !== undefined, earlier === undefined ? kept : undefined);
     },
     repeat: (scope, attempt) => send(scope, attempt, true),
-    forget: (scope) => {
-      attempts().delete(scope);
+    startNew: (scope) => {
+      newEntry.current = scope;
     },
     clear: () => {
+      newEntry.current = undefined;
       setFailure(undefined);
     },
   };

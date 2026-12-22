@@ -9,7 +9,10 @@ export const composeFile = path.join(repoRoot, 'infra/docker-compose.yml');
 // The compose project name keeps the e2e containers and volume apart from a developer's own `gearlivo` stack.
 export const composeProject = 'gearlivo-e2e';
 
-export const ports = { api: 3000, worker: 3100, rustfs: 19000, web: 5173, postgres: 15432, valkey: 16379, powersync: 18080, mailpit: 18025, smtp: 11025, ready: 3999 } as const;
+// Another project's dev server may hold 5173, and a server that is already up is reused, so the run would test the wrong app.
+const webPort = Number(process.env['E2E_WEB_PORT'] ?? 5173);
+
+export const ports = { api: 3000, worker: 3100, rustfs: 19000, web: webPort, postgres: 15432, valkey: 16379, powersync: 18080, mailpit: 18025, smtp: 11025, ready: 3999 } as const;
 
 // Local-only values for a throwaway stack that is removed at the end of the run. Never use them anywhere else.
 export const passwords = {

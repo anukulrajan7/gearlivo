@@ -31,7 +31,7 @@ export default defineConfig({
           stderr: 'pipe',
         },
         {
-          command: 'pnpm --filter @gearlivo/web dev',
+          command: `pnpm --filter @gearlivo/web dev --port ${String(ports.web)}`,
           cwd: '../..',
           url: `http://localhost:${String(ports.web)}/sign-in`,
           reuseExistingServer: true,
