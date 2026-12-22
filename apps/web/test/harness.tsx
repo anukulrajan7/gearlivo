@@ -57,6 +57,8 @@ export interface ServerState {
   commandNetworkFailures: Record<string, number>;
   // Command types whose sends never settle, like a request that hangs.
   commandHangs: Set<string>;
+  // When set, every command is answered only after this settles, like a slow server.
+  commandHold: Promise<void> | undefined;
   // --- actions (S2-T17) ---
   // Bodies for GET paths (server reads such as /v1/deposits/pending-adjustments); a path not listed answers 404.
   getBodies: Record<string, unknown>;
@@ -196,6 +198,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     commandProblems: {},
     commandNetworkFailures: {},
     commandHangs: new Set(),
+    commandHold: undefined,
     getBodies: {},
   };
   const requests: HttpRequest[] = [];
@@ -205,6 +208,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
       if (request.path === '/v1/commands/batch') {
         const type = (request.body as { commands: { type: string }[] }).commands[0]?.type ?? '';
         if (server.commandHangs.has(type)) return new Promise(() => undefined);
+        if (server.commandHold !== undefined) return server.commandHold.then(() => handle(server, request));
         const left = server.commandNetworkFailures[type] ?? 0;
         if (left > 0) {
           server.commandNetworkFailures[type] = left - 1;
