@@ -252,6 +252,7 @@
   "rf.invoice.slow": "The PDF is taking longer than usual.",
   "rf.invoice.checkAgain": "Check again",
   "rf.invoice.notRendered": "Create the PDF first.",
+  "rf.invoice.notReady": "You can download it when it is ready.",
   "rf.invoice.downloadFailed": "The file could not be downloaded. Try again.",
   "rf.invoice.language": "The PDF is in English (India). No other language has approved legal text yet."
 }

@@ -32,7 +32,7 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
   const ready = (kept?.documents.length ?? 0) > 0;
   const wait = usePdfWait(ready, read.refresh);
   // RF-051: a draft for one rental is also open to operations; a customer-wide draft is not.
-  const gate = useOnlineGate(kept !== undefined && kept.rental_id === null ? abilities.draftCustomerInvoice : abilities.draftRentalInvoice);
+  const gate = useOnlineGate(kept?.rental_id === null ? abilities.draftCustomerInvoice : abilities.draftRentalInvoice);
   const gateReasonKey = gate.reason === 'needs-connection' ? 'common.offline.needsConnection' : gate.reasonKey;
 
   if (read.result?.kind === 'forbidden') return <NotAvailable variant="403" />;
@@ -42,6 +42,8 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
   const failed = read.result !== undefined && read.result.kind !== 'ok' && read.result.kind !== 'offline';
   const title = kept?.number ?? t('rf.invoice.title');
   const parent = abilities.readLedger ? { label: t('shl.nav.finance'), to: '/finance' as const } : { label: t('gp.list.title'), to: '/rentals' as const };
+
+  const noFileKey = wait.state === 'idle' ? 'rf.invoice.notRendered' : 'rf.invoice.notReady';
 
   async function createPdf(): Promise<void> {
     const outcome = await render.run(`invoice.renderPdf:${invoiceId}`, { invoice_id: invoiceId });
@@ -59,21 +61,21 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
       {!offline && fresh !== undefined ? <Preview invoice={fresh} /> : null}
       <div className="flex flex-wrap items-start gap-2">
         {ready ? null : (
-          <DisabledReason variant="inline" disabled={gateReasonKey !== undefined || wait.state === 'waiting'}>
+          <DisabledReason variant="inline" disabled={gateReasonKey !== undefined}>
             <DisabledReason.Target>
               <Button
-                aria-busy={render.pending ? true : undefined}
+                aria-busy={render.pending || wait.state === 'waiting' ? true : undefined}
                 onClick={() => {
-                  if (!render.pending) void createPdf();
+                  if (!render.pending && wait.state !== 'waiting') void createPdf();
                 }}
               >
                 {t('rf.invoice.render')}
               </Button>
             </DisabledReason.Target>
-            <DisabledReason.Text>{t(gateReasonKey ?? 'rf.invoice.rendering')}</DisabledReason.Text>
+            <DisabledReason.Text>{gateReasonKey === undefined ? '' : t(gateReasonKey)}</DisabledReason.Text>
           </DisabledReason>
         )}
-        <Download invoiceId={invoiceId} blockedKey={gateReasonKey ?? (ready ? undefined : wait.state === 'idle' ? 'rf.invoice.notRendered' : 'rf.invoice.rendering')} />
+        <Download invoiceId={invoiceId} blockedKey={gateReasonKey ?? (ready ? undefined : noFileKey)} />
       </div>
       <div role="status" className="flex flex-wrap items-center gap-2 text-body">
         {ready ? <p>{t('rf.invoice.rendered')}</p> : null}

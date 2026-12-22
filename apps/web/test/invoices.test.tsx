@@ -203,9 +203,10 @@ const reads = (world: World, path: string): number => world.requests.filter((req
 
 async function makeWorld(options: WorldOptions = {}): Promise<World> {
   const world = await createWorld(options);
-  seedCustomers(world);
+  // The first matching handler wins, and the customer seed has an empty one for rentals.
   world.adapter.onQuery(/FROM rental r LEFT JOIN customer c/, () => [rentalRow]);
   world.adapter.onQuery(/FROM rental_line l/, () => [lineRow]);
+  seedCustomers(world);
   world.server.getBodies[moneyPath] = rentalMoney;
   world.server.getBodies[balancePath] = balance;
   world.server.getBodies[statementPath] = statement(ledger);
@@ -234,6 +235,12 @@ async function openDialog(scope: HTMLElement | Document = document) {
   return screen.findByRole('dialog', { name: 'New draft invoice' });
 }
 
+function first(elements: readonly HTMLElement[]): HTMLElement {
+  const [element] = elements;
+  if (element === undefined) throw new Error('there is nothing to pick');
+  return element;
+}
+
 const create = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Create draft' });
 
 describe('new draft invoice (RF-S10 selection)', () => {
@@ -243,7 +250,7 @@ describe('new draft invoice (RF-S10 selection)', () => {
     expect(within(dialog).getByText('DRAFT, not a tax invoice')).toBeInTheDocument();
     const boxes = await within(dialog).findAllByRole('checkbox');
     expect(boxes).toHaveLength(2);
-    expect(within(dialog).getByRole('checkbox', { name: /Rent · GL-000007.*₹40,000\.00/ })).not.toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: /Rent · GL-000007.*40,000 rupees/ })).not.toBeChecked();
     const excluded = within(dialog).getByRole('region', { name: 'Not included: 1 estimated charge' });
     expect(excluded).toHaveTextContent('Service');
     expect(excluded).toHaveTextContent('₹500.00');
@@ -268,7 +275,7 @@ describe('new draft invoice (RF-S10 selection)', () => {
     const boxes = await within(dialog).findAllByRole('checkbox');
     expect(boxes).toHaveLength(1);
     expect(within(dialog).getByRole('region', { name: 'Not included: 1 estimated charge' })).toHaveTextContent('Late fee');
-    await userEvent.click(boxes[0] as HTMLElement);
+    await userEvent.click(first(boxes));
     await userEvent.click(create(dialog));
     await waitFor(() => {
       expect(sent(world, 'invoice.createDraft')[0]?.payload).toEqual({ customer_id: acmeId, charge_ids: [chargeId] });
@@ -299,7 +306,7 @@ describe('new draft invoice (RF-S10 selection)', () => {
     const { world, panel } = await openRental();
     world.server.commandRejection = 'INVOICE_EMPTY';
     const dialog = await openDialog(panel);
-    await userEvent.click((await within(dialog).findAllByRole('checkbox'))[0] as HTMLElement);
+    await userEvent.click(first(await within(dialog).findAllByRole('checkbox')));
     await userEvent.click(create(dialog));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Pick at least one billed charge.');
     expect(world.router?.state.location.pathname).toBe(`/rentals/${rentalId}`);
@@ -309,13 +316,13 @@ describe('new draft invoice (RF-S10 selection)', () => {
     const { world, panel } = await openRental();
     world.server.commandNetworkFailures['invoice.createDraft'] = 1;
     let dialog = await openDialog(panel);
-    await userEvent.click((await within(dialog).findAllByRole('checkbox'))[0] as HTMLElement);
+    await userEvent.click(first(await within(dialog).findAllByRole('checkbox')));
     await userEvent.click(create(dialog));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('it will not be done twice');
     await userEvent.keyboard('{Escape}');
     expect(await within(panel).findByText('The last attempt got no answer. Check the drafts before you create another.')).toBeInTheDocument();
     dialog = await openDialog(panel);
-    await userEvent.click((await within(dialog).findAllByRole('checkbox'))[0] as HTMLElement);
+    await userEvent.click(first(await within(dialog).findAllByRole('checkbox')));
     await userEvent.click(create(dialog));
     await screen.findByRole('heading', { level: 1, name: 'INV-0042' });
     const attempts = sent(world, 'invoice.createDraft');
@@ -325,7 +332,7 @@ describe('new draft invoice (RF-S10 selection)', () => {
 
   it('RF-044: a failed statement read can be retried inside the dialog', async () => {
     const world = await makeWorld();
-    delete world.server.getBodies[wholeLedgerPath];
+    Reflect.deleteProperty(world.server.getBodies, wholeLedgerPath);
     world.open(`/finance/customers/${acmeId}`);
     const dialog = await openDialog();
     const retry = await within(dialog).findByRole('button', { name: /try again|retry/i });
@@ -385,7 +392,7 @@ describe('drafts list', () => {
 
   it('RF-044: no drafts yet, and a failed list can be retried', async () => {
     const { world, panel } = await openRental({}, (made) => {
-      delete made.server.getBodies[rentalDraftsPath];
+      Reflect.deleteProperty(made.server.getBodies, rentalDraftsPath);
     });
     const retry = await within(panel).findByRole('button', { name: /try again|retry/i });
     world.server.getBodies[rentalDraftsPath] = { items: [] };
@@ -429,7 +436,10 @@ describe('draft invoice page (RF-S10)', () => {
     const { world } = await openInvoice();
     await userEvent.click(await screen.findByRole('button', { name: 'Create PDF' }));
     expect(await screen.findByText('The PDF is being made.')).toBeInTheDocument();
-    expect(button('Download')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Download')).toHaveAccessibleDescription('You can download it when it is ready.');
+    expect(button('Create PDF')).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(button('Create PDF'));
+    expect(sent(world, 'invoice.renderPdf')).toHaveLength(1);
     expect(sent(world, 'invoice.renderPdf')[0]?.payload).toEqual({ invoice_id: invoiceId });
     world.server.getBodies[detailPath] = detail({ documents: [file] });
     await act(() => vi.advanceTimersByTimeAsync(2_000));
@@ -463,13 +473,15 @@ describe('draft invoice page (RF-S10)', () => {
       made.server.getBodies[detailPath] = detail({ documents: [file] });
       made.server.getBodies[downloadPath] = { ...file, url: 'https://files.example/inv.pdf', expires_at: '2026-12-17T10:02:00.000Z', content_type: 'application/pdf' };
     });
-    const download = await screen.findByRole('button', { name: 'Download' });
+    await screen.findByText('PDF ready');
     expect(reads(world, downloadPath)).toBe(0);
+    // Looked up after the file is there: a disabled control is a different element from the enabled one.
+    const download = button('Download');
     await userEvent.click(download);
     await waitFor(() => {
       expect(opened).toEqual(['https://files.example/inv.pdf']);
     });
-    delete world.server.getBodies[downloadPath];
+    Reflect.deleteProperty(world.server.getBodies, downloadPath);
     await userEvent.click(download);
     expect(await screen.findByRole('alert')).toHaveTextContent('The file could not be downloaded. Try again.');
   });
@@ -496,7 +508,7 @@ describe('draft invoice page (RF-S10)', () => {
 
   it('RF-050: a draft the server does not have is the not-found page', async () => {
     await openInvoice({}, (made) => {
-      delete made.server.getBodies[detailPath];
+      Reflect.deleteProperty(made.server.getBodies, detailPath);
     });
     expect(await screen.findByRole('heading', { level: 1, name: "We can't find that." })).toBeInTheDocument();
   });
