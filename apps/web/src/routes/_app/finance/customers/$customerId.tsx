@@ -1,0 +1,223 @@
+import type { PaymentRecord } from '@gearlivo/contracts';
+import { chargeReverseSchema, paymentReverseSchema } from '@gearlivo/contracts';
+import type { Slice2Outcome } from '@gearlivo/sdk';
+import { useCustomer, useCustomerBalance, useMoneyAbilities, useMoneyCommands, useSdk, useSyncStatus } from '@gearlivo/sdk/react';
+import { Button, DisabledReason, ErrorState, LoadingSkeleton, useT, useUi } from '@gearlivo/ui-web';
+import { createFileRoute } from '@tanstack/react-router';
+import { useState } from 'react';
+import { BalanceTiles } from '../../../../app/finance/balance-tiles.tsx';
+import { isStatementRange, statementSearchSchema } from '../../../../app/finance/search.ts';
+import { StatementEntries } from '../../../../app/finance/statement-entries.tsx';
+import { requireCan } from '../../../../app/guards.ts';
+import { NotAvailable } from '../../../../app/not-available.tsx';
+import { addDays, isoDayIn } from '../../../../app/org-date.ts';
+import { PageHeader, useHomeCrumb } from '../../../../app/page-header.tsx';
+import { TextField } from '../../../../app/rentals/deposit-dialogs.tsx';
+import { useMoneyText } from '../../../../app/rentals/money-text.ts';
+import { PaymentDialog } from '../../../../app/rentals/payment-dialog.tsx';
+import { ReverseDialog } from '../../../../app/rentals/reverse-dialog.tsx';
+import type { ReverseInput, ReverseTarget } from '../../../../app/rentals/reverse-dialog.tsx';
+import { useOnlineGate } from '../../../../app/use-command-gate.ts';
+import type { CommandGate } from '../../../../app/use-command-gate.ts';
+import { useMoneyAction } from '../../../../app/use-money-action.ts';
+
+export const Route = createFileRoute('/_app/finance/customers/$customerId')({
+  validateSearch: statementSearchSchema,
+  beforeLoad: ({ context }) => {
+    requireCan(context, 'finance.read');
+  },
+  loader: async ({ context }) => {
+    await context.i18n.enterRoute(['cmd', 'rf']);
+  },
+  component: StatementPage,
+});
+
+const defaultRangeDays = 90;
+
+// RF-054: offline is named with the shared offline copy; other gate reasons keep their own.
+function reasonOf(gate: CommandGate): string | undefined {
+  return gate.reason === 'needs-connection' ? 'common.offline.needsConnection' : gate.reasonKey;
+}
+
+// RF-S04 with RF-S05 and RF-S06. Figures are read online and never cached (RF-043); every command is online-only (RF-054).
+function StatementPage() {
+  const { customerId } = Route.useParams();
+  return <Statement key={customerId} customerId={customerId} />;
+}
+
+function Statement({ customerId }: { readonly customerId: string }) {
+  const t = useT();
+  const money = useMoneyText();
+  const home = useHomeCrumb();
+  const navigate = Route.useNavigate();
+  const search = Route.useSearch();
+  const { orgTimeZone } = useUi();
+  const { now } = useSdk();
+  const customer = useCustomer(customerId);
+  const abilities = useMoneyAbilities();
+  const commands = useMoneyCommands();
+  const connected = useSyncStatus().input.connected;
+  const balance = useCustomerBalance(customerId);
+  const record = useMoneyAction(commands.payment.record);
+  const reversePayment = useMoneyAction(commands.payment.reverse);
+  const reverseCharge = useMoneyAction(commands.charge.reverse);
+  const recordGate = useOnlineGate(abilities.recordCustomerPayment);
+  const reversePaymentGate = useOnlineGate(abilities.reversePayment);
+  const reverseChargeGate = useOnlineGate(abilities.reverseCharge);
+  const [paying, setPaying] = useState(false);
+  const [target, setTarget] = useState<ReverseTarget | undefined>(undefined);
+  const [notices, setNotices] = useState<readonly string[]>([]);
+  const [version, setVersion] = useState(0);
+
+  const fresh = balance.result?.kind === 'ok' ? balance.result.data : undefined;
+  // An open form keeps the last figures it had when the connection drops; the page itself shows none.
+  const [kept, setKept] = useState(fresh);
+  if (fresh !== undefined && fresh !== kept) setKept(fresh);
+
+  if (balance.result?.kind === 'forbidden') return <NotAvailable variant="403" />;
+  if (balance.result?.kind === 'missing' || (!customer.loading && customer.data === undefined)) return <NotAvailable variant="404" />;
+
+  const name = customer.data?.legalName;
+  const today = isoDayIn(now(), orgTimeZone);
+  const from = search.from ?? addDays(today, 1 - defaultRangeDays);
+  const to = search.to ?? today;
+  const rangeError = isStatementRange(from, to) ? undefined : 'rf.statement.rangeInvalid';
+  const offline = !connected || balance.result?.kind === 'offline';
+  const failed = balance.result !== undefined && balance.result.kind !== 'ok' && balance.result.kind !== 'offline';
+  const paymentScope = `payment.record:customer:${customerId}`;
+  const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
+
+  function setRange(change: { readonly from?: string; readonly to?: string }): void {
+    void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true });
+  }
+
+  function reread(): void {
+    balance.refresh();
+    setVersion((value) => value + 1);
+  }
+
+  function close(): void {
+    setPaying(false);
+    setTarget(undefined);
+    reread();
+  }
+
+  async function finish(sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[]): Promise<void> {
+    const outcome = await sent;
+    if (outcome === undefined) return;
+    if (outcome.kind === 'committed') {
+      setNotices(noticesOf(outcome.result ?? {}));
+      close();
+      return;
+    }
+    if (outcome.kind === 'rejected') reread();
+  }
+
+  function submitPayment(payload: PaymentRecord): void {
+    void finish(record.run(paymentScope, payload), (result) => {
+      const warnings = Array.isArray(result['warnings']) ? (result['warnings'] as unknown[]) : [];
+      return ['rf.payment.saved', ...warnings.map((warning) => `rf.payment.warning.${String(warning)}`)];
+    });
+  }
+
+  function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
+    const note = input.note === undefined ? {} : { note: input.note };
+    const done = (): readonly string[] => ['rf.reverse.saved'];
+    if (chosen.type === 'payment') {
+      const payload = paymentReverseSchema.parse({ payment_id: chosen.id, reason_code: input.reason, ...note });
+      void finish(reversePayment.run(`payment.reverse:${chosen.id}`, payload), done);
+      return;
+    }
+    const payload = chargeReverseSchema.parse({ charge_id: chosen.id, reason_code: input.reason, ...note });
+    void finish(reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done);
+  }
+
+  const recordReason = reasonOf(recordGate) ?? (kept === undefined ? 'rf.offline.unavailable' : undefined);
+  const title = name ?? t('rf.statement.title');
+
+  return (
+    <>
+      <PageHeader crumbs={[home, { label: t('shl.nav.finance'), to: '/finance' }, { label: title }]} title={title} />
+      {abilities.recordCustomerPayment ? (
+        <div>
+          <DisabledReason variant="inline" disabled={recordReason !== undefined}>
+            <DisabledReason.Target>
+              <Button
+                onClick={() => {
+                  record.clear();
+                  setNotices([]);
+                  setPaying(true);
+                }}
+              >
+                {t('rf.payment.title')}
+              </Button>
+            </DisabledReason.Target>
+            <DisabledReason.Text>{recordReason === undefined ? '' : t(recordReason)}</DisabledReason.Text>
+          </DisabledReason>
+        </div>
+      ) : null}
+      {record.hasUnanswered(paymentScope) && !paying ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
+      {notices.length === 0 ? null : (
+        <div role="status" className="flex flex-col gap-2">
+          {notices.map((key) => (
+            <p key={key} className="text-body">
+              {t(key)}
+            </p>
+          ))}
+        </div>
+      )}
+      {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+      {!offline && balance.loading ? <LoadingSkeleton shape="line" count={3} /> : null}
+      {!offline && failed ? <ErrorState variant="inline" onRetry={reread} /> : null}
+      {!offline && fresh !== undefined ? (
+        <>
+          <BalanceTiles balance={fresh} />
+          <div className="flex flex-wrap items-start gap-4">
+            <TextField id="statement-from" type="date" label={t('rf.statement.from')} value={from} errorKey={rangeError} onChange={(next) => { setRange({ from: next }); }} />
+            <TextField id="statement-to" type="date" label={t('rf.statement.to')} value={to} errorKey={undefined} onChange={(next) => { setRange({ to: next }); }} />
+          </div>
+          {rangeError !== undefined ? null : (
+            <StatementEntries
+              customerId={customerId}
+              range={{ from, to }}
+              version={version}
+              reverseChargeGate={abilities.reverseCharge ? reverseChargeGate : undefined}
+              reversePaymentGate={abilities.reversePayment ? reversePaymentGate : undefined}
+              onReverse={(chosen) => {
+                reverseCharge.clear();
+                reversePayment.clear();
+                setNotices([]);
+                setTarget(chosen);
+              }}
+            />
+          )}
+        </>
+      ) : null}
+      {paying && kept !== undefined ? (
+        <PaymentDialog
+          customerId={customerId}
+          heading={`${title} · ${t('rf.rental.dueShort', { amount: money(kept.due_paise) })}`}
+          duePaise={kept.due_paise}
+          netPaise={kept.net_paise}
+          pending={record.pending}
+          failure={record.failure}
+          gateReasonKey={reasonOf(recordGate)}
+          onOpenChange={(next) => { if (!next) close(); }}
+          onSubmit={submitPayment}
+        />
+      ) : null}
+      {target !== undefined && kept !== undefined ? (
+        <ReverseDialog
+          target={target}
+          customerId={customerId}
+          customerNetPaise={kept.net_paise}
+          pending={reversing.pending}
+          failure={reversing.failure}
+          offline={!connected}
+          onOpenChange={(next) => { if (!next) close(); }}
+          onSubmit={(input) => { submitReversal(target, input); }}
+        />
+      ) : null}
+    </>
+  );
+}

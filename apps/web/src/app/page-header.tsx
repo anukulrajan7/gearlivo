@@ -1,7 +1,7 @@
 import { RecordHeader, useT } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
 
-export type CrumbTarget = '/' | '/assets' | '/assets/models' | '/settings/team' | '/actions' | '/rentals' | '/customers';
+export type CrumbTarget = '/' | '/assets' | '/assets/models' | '/settings/team' | '/actions' | '/rentals' | '/customers' | '/finance';
 
 export interface PageCrumb {
   readonly label: string;
@@ -10,7 +10,7 @@ export interface PageCrumb {
 
 function CrumbLink({ href, label }: { readonly href: string; readonly label: string }) {
   return (
-    <Link to={href === '/assets' ? '/assets' : href === '/assets/models' ? '/assets/models' : href === '/settings/team' ? '/settings/team' : href === '/actions' ? '/actions' : href === '/rentals' ? '/rentals' : href === '/customers' ? '/customers' : '/'} className="text-link underline">
+    <Link to={href === '/assets' ? '/assets' : href === '/assets/models' ? '/assets/models' : href === '/settings/team' ? '/settings/team' : href === '/actions' ? '/actions' : href === '/rentals' ? '/rentals' : href === '/customers' ? '/customers' : href === '/finance' ? '/finance' : '/'} className="text-link underline">
       {label}
     </Link>
   );

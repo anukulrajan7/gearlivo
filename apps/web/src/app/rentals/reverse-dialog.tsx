@@ -19,19 +19,21 @@ export interface ReverseInput {
   readonly note: string | undefined;
 }
 
-interface ReverseDialogProps {
+/** The balance the screen shows, so the consequence is stated in the same terms: one rental's, or the customer's. */
+type ReverseBalance = { readonly rentalNetPaise: number; readonly customerNetPaise?: never } | { readonly customerNetPaise: number; readonly rentalNetPaise?: never };
+
+type ReverseDialogProps = ReverseBalance & {
   readonly target: ReverseTarget;
   readonly customerId: string | undefined;
-  readonly rentalNetPaise: number;
   readonly pending: boolean;
   readonly failure: Failure | undefined;
   readonly offline: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: ReverseInput) => void;
-}
+};
 
 // RF-S06, RF-053: the consequence in words, a typed reason, and only then the reversal. A reversal is owner only, so the customer balance may be read (RF-051).
-export function ReverseDialog({ target, customerId, rentalNetPaise, pending, failure, offline, onOpenChange, onSubmit }: ReverseDialogProps) {
+export function ReverseDialog({ target, customerId, rentalNetPaise, customerNetPaise, pending, failure, offline, onOpenChange, onSubmit }: ReverseDialogProps) {
   const t = useT();
   const money = useMoneyText();
   const [reason, setReason] = useState('');
@@ -39,10 +41,11 @@ export function ReverseDialog({ target, customerId, rentalNetPaise, pending, fai
   const balance = useCustomerBalance(target.type === 'payment' ? customerId : undefined);
   const customer = balance.result?.kind === 'ok' ? balance.result.data : undefined;
   const reasons: readonly string[] = target.type === 'payment' ? paymentReverseReasons : chargeReverseReasons;
-  const after = rentalNetPaise + (target.type === 'payment' ? target.amountPaise : -target.amountPaise);
+  const after = (rentalNetPaise ?? customerNetPaise) + (target.type === 'payment' ? target.amountPaise : -target.amountPaise);
   const creditRemoved = customer === undefined ? 0 : Math.min(customer.credit_paise, target.amountPaise);
   const reading = target.type === 'payment' && balance.loading;
   const locked = failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED';
+  const afterKeys = customerNetPaise === undefined ? { due: 'rf.reverse.rentalDue', credit: 'rf.reverse.rentalCredit' } : { due: 'rf.reverse.customerDue', credit: 'rf.reverse.customerCredit' };
   const blocked = reason === '' || reading || locked;
 
   return (
@@ -62,7 +65,7 @@ export function ReverseDialog({ target, customerId, rentalNetPaise, pending, fai
       <div className="flex w-full flex-col gap-4">
         <p className="text-label">{target.what}</p>
         <div role="status" className="flex flex-col gap-2 text-body">
-          <p>{t(after < 0 ? 'rf.reverse.rentalCredit' : 'rf.reverse.rentalDue', { amount: money(Math.abs(after)) })}</p>
+          <p>{t(after < 0 ? afterKeys.credit : afterKeys.due, { amount: money(Math.abs(after)) })}</p>
           {customer === undefined || creditRemoved <= 0 ? null : (
             <p>{t('rf.reverse.creditConsequence', { credit: money(creditRemoved), due: money(Math.max(0, customer.net_paise + target.amountPaise)) })}</p>
           )}
