@@ -34,11 +34,16 @@ async function textsFor(address: string): Promise<string[]> {
   return details.map((detail) => detail.Text);
 }
 
-// Polls until `seen + 1` messages exist for the address, then returns the newest sign-in email's code and link.
+// Other mail to the same address (an invite relayed by the worker) may arrive before or after the code, so only sign-in emails are looked at.
+async function signInTextsFor(address: string): Promise<string[]> {
+  return (await textsFor(address)).filter((text) => extractCode(text) !== undefined);
+}
+
+// Polls until `seen + 1` sign-in emails exist for the address, then returns the newest one's code and link.
 export async function nextSignInEmail(address: string, seen = 0, timeoutMs = 20_000): Promise<{ code: string; link: string }> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const texts = await textsFor(address);
+    const texts = await signInTextsFor(address);
     const newest = texts[0];
     const code = newest === undefined ? undefined : extractCode(newest);
     const link = newest === undefined ? undefined : extractLink(newest);
@@ -48,8 +53,8 @@ export async function nextSignInEmail(address: string, seen = 0, timeoutMs = 20_
   }
 }
 
-export async function countEmails(address: string): Promise<number> {
-  return (await textsFor(address)).length;
+export async function countSignInEmails(address: string): Promise<number> {
+  return (await signInTextsFor(address)).length;
 }
 
 // --- link (S2-T19) ---

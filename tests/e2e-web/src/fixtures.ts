@@ -3,7 +3,7 @@ import { expect, test as base } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { dockerDownMessage } from './config.ts';
 import { dockerIsUp } from './docker.ts';
-import { countEmails, inviteUrlFor, nextSignInEmail } from './mailpit.ts';
+import { countSignInEmails, inviteUrlFor, nextSignInEmail } from './mailpit.ts';
 
 export type Role = 'owner' | 'operations' | 'warehouse' | 'technician';
 
@@ -37,7 +37,7 @@ export const roleNames: Readonly<Record<Role, string>> = { owner: 'Owner', opera
 
 // WSP-061: email first, the code cells on the same page. The code is read from Mailpit, the way a person reads their inbox.
 export async function signIn(page: Page, email: string): Promise<void> {
-  const seen = await countEmails(email);
+  const seen = await countSignInEmails(email);
   await page.getByRole('textbox', { name: /Work email/ }).fill(email);
   await page.getByRole('button', { name: 'Send code' }).click();
   const { code } = await nextSignInEmail(email, seen);

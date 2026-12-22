@@ -79,7 +79,14 @@ export function ChargeDialog({ rental, heading, charges, pending, failure, gateR
   const validAmount = amount !== undefined && Number.isSafeInteger(amount) && amount > 0 ? amount : undefined;
   const approval = useServicePreview(validAmount);
   const evaluation = approval.result?.kind === 'ok' ? approval.result.data.approval : undefined;
-  const hasLateFee = late && chargesAtOpen.some((charge) => charge.kind === 'late_fee' && charge.rental_line_id === line && (charge.state === 'proposed' || charge.state === 'posted'));
+  const hasLateFeeAtOpen = late && chargesAtOpen.some((charge) => charge.kind === 'late_fee' && charge.rental_line_id === line && (charge.state === 'proposed' || charge.state === 'posted'));
+  const earlierId = failure?.problem?.extensions?.['charge_id'];
+  // Someone else may have added a late fee after this form's figures were read. The refusal then names it (RF-025).
+  // It is remembered, so a later failure with another cause does not drop the reason again.
+  const [sentLateFor, setSentLateFor] = useState<string | undefined>(undefined);
+  const [refusedLines, setRefusedLines] = useState<readonly string[]>([]);
+  if (sentLateFor !== undefined && typeof earlierId === 'string' && !refusedLines.includes(sentLateFor)) setRefusedLines([...refusedLines, sentLateFor]);
+  const hasLateFee = hasLateFeeAtOpen || (late && line !== undefined && refusedLines.includes(line));
   const reasonNeeded = late && line !== undefined && !preview.loading && (estimate === undefined || hasLateFee || (validAmount !== undefined && validAmount !== estimate.amount_paise));
 
   const lineKey = late && line === undefined ? 'rf.charge.lineRequired' : undefined;
@@ -88,13 +95,13 @@ export function ChargeDialog({ rental, heading, charges, pending, failure, gateR
   const linkKey = needsLink && !idSchema.safeParse(linkedId.trim()).success ? 'rf.charge.linkInvalid' : undefined;
   const locked = failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED';
   const invalid = lineKey !== undefined || amountKey !== undefined || reasonKey !== undefined || linkKey !== undefined || (late && preview.loading);
-  const earlierId = failure?.problem?.extensions?.['charge_id'];
   const earlier = typeof earlierId === 'string' ? charges.find((charge) => charge.charge_id === earlierId) : undefined;
   const billedNow = evaluation?.required === false;
 
   function submit(): void {
     setTried(true);
     if (invalid || locked || gateReasonKey !== undefined || validAmount === undefined) return;
+    setSentLateFor(late ? line : undefined);
     onSubmit({
       rental_id: rental.id,
       kind,

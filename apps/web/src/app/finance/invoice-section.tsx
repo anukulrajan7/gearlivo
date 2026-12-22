@@ -74,7 +74,7 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
           <DisabledReason.Text>{reasonKey === undefined ? '' : t(reasonKey)}</DisabledReason.Text>
         </DisabledReason>
       </div>
-      {create.hasUnanswered(scope) && !open ? <p role="status" className="text-body">{t('rf.invoice.checkList')}</p> : null}
+      {create.unansweredFor(scope) !== undefined && !open ? <p role="status" className="text-body">{t('rf.invoice.checkList')}</p> : null}
       {offline ? <p role="status" className="text-body">{t('rf.invoice.listOffline')}</p> : null}
       {!offline && read.loading ? <LoadingSkeleton shape="line" count={2} /> : null}
       {!offline && read.result !== undefined && items === undefined ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}

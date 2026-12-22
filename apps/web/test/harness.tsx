@@ -55,6 +55,8 @@ export interface ServerState {
   commandProblems: Record<string, { code: string; status: number; detail?: string; extensions?: Record<string, unknown> }>;
   // CMD-010: how many sends of a command type get no answer at all (a dropped connection) before the server answers.
   commandNetworkFailures: Record<string, number>;
+  // Command types whose sends never settle, like a request that hangs.
+  commandHangs: Set<string>;
   // --- actions (S2-T17) ---
   // Bodies for GET paths (server reads such as /v1/deposits/pending-adjustments); a path not listed answers 404.
   getBodies: Record<string, unknown>;
@@ -193,6 +195,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     minWebVersion: options.minWebVersion ?? '0.0.0',
     commandProblems: {},
     commandNetworkFailures: {},
+    commandHangs: new Set(),
     getBodies: {},
   };
   const requests: HttpRequest[] = [];
@@ -201,6 +204,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
       requests.push(request);
       if (request.path === '/v1/commands/batch') {
         const type = (request.body as { commands: { type: string }[] }).commands[0]?.type ?? '';
+        if (server.commandHangs.has(type)) return new Promise(() => undefined);
         const left = server.commandNetworkFailures[type] ?? 0;
         if (left > 0) {
           server.commandNetworkFailures[type] = left - 1;

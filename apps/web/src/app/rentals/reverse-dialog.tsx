@@ -12,6 +12,8 @@ export interface ReverseTarget {
   readonly id: string;
   readonly amountPaise: number;
   readonly what: string;
+  /** The entry's date, as shown in the list. */
+  readonly on: string;
 }
 
 export interface ReverseInput {
@@ -43,6 +45,7 @@ export function ReverseDialog({ target, customerId, rentalNetPaise, customerNetP
   const reasons: readonly string[] = target.type === 'payment' ? paymentReverseReasons : chargeReverseReasons;
   const after = (rentalNetPaise ?? customerNetPaise) + (target.type === 'payment' ? target.amountPaise : -target.amountPaise);
   const creditRemoved = customer === undefined ? 0 : Math.min(customer.credit_paise, target.amountPaise);
+  const creditUnknown = target.type === 'payment' && !balance.loading && customer === undefined;
   const reading = target.type === 'payment' && balance.loading;
   const locked = failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED';
   const afterKeys = customerNetPaise === undefined ? { due: 'rf.reverse.rentalDue', credit: 'rf.reverse.rentalCredit' } : { due: 'rf.reverse.customerDue', credit: 'rf.reverse.customerCredit' };
@@ -63,12 +66,13 @@ export function ReverseDialog({ target, customerId, rentalNetPaise, customerNetP
         {t(target.type === 'payment' ? 'rf.reverse.paymentConsequence' : 'rf.reverse.chargeConsequence', { amount: money(target.amountPaise) })}
       </ConfirmDangerous.Consequence>
       <div className="flex w-full flex-col gap-4">
-        <p className="text-label">{target.what}</p>
+        <p className="text-label">{`${target.what} · ${target.on}`}</p>
         <div role="status" className="flex flex-col gap-2 text-body">
           <p>{t(after < 0 ? afterKeys.credit : afterKeys.due, { amount: money(Math.abs(after)) })}</p>
           {customer === undefined || creditRemoved <= 0 ? null : (
             <p>{t('rf.reverse.creditConsequence', { credit: money(creditRemoved), due: money(Math.max(0, customer.net_paise + target.amountPaise)) })}</p>
           )}
+          {creditUnknown ? <p>{t('rf.reverse.creditUnknown')}</p> : null}
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="reverse-reason">{t('rf.reverse.reason')}</Label>

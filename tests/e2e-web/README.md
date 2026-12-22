@@ -19,7 +19,7 @@ Playwright's `webServer` starts two things and stops them at the end.
 
 `src/warm-up.ts` loads the sign-in page once, so Vite's first dependency pre-bundle cannot reload a page in the middle of a test.
 
-Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 18025, 11025, 18080, 19000 (RustFS). Stop a dev stack on those ports first. The e2e passwords in `src/config.ts` belong to the throwaway stack only.
+Ports used: 3000 (API), 3100 (worker), 5173 (web), 3999 (ready), 15432, 16379, 18025, 11025, 18080, 19000 (RustFS). Stop a dev stack on those ports first. If another project uses 5173, set `E2E_WEB_PORT` to a free port: a server that already answers on the web port is reused, whatever app it is. The e2e passwords in `src/config.ts` belong to the throwaway stack only.
 
 - Counter flows (S2-T18): `specs/gp-s12-s14-s09-counter.e2e.ts` seeds a reserved rental and an executing DELIVER with `seedCounterRental` (superuser SQL in `src/database.ts`), then walks handover, return, inspection and mark ready. The photo needs RustFS and the worker, which the stack starts (`startWorker` in `src/stack.ts`).
 

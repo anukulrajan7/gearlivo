@@ -4,6 +4,7 @@ import type { StatementRange } from '@gearlivo/sdk';
 import { Button, EmptyState, ErrorState, LoadingSkeleton, MoneyAmount, OrgDate, ReversedMark, StateBadge, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, useT } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
+import { useOrgDateText } from '../org-date.ts';
 import { rentalLabel } from '../rentals/labels.ts';
 import { badges, useMoneyText } from '../rentals/money-text.ts';
 import type { ReverseTarget } from '../rentals/reverse-dialog.tsx';
@@ -72,6 +73,7 @@ function Estimates({ items }: { readonly items: CustomerStatement['estimated'] }
 function Entries({ statement, caption, reverseChargeGate, reversePaymentGate, onReverse }: Pick<StatementEntriesProps, 'reverseChargeGate' | 'reversePaymentGate' | 'onReverse'> & { readonly statement: CustomerStatement; readonly caption: string }) {
   const t = useT();
   const money = useMoneyText();
+  const dateText = useOrgDateText();
 
   function nameOf(entry: StatementEntry): string {
     if (entry.qualifier === 'billed') return entry.charge_kind === null ? t('common.state.qualifier.billed') : t('rf.charge.kind', { kind: entry.charge_kind });
@@ -84,9 +86,9 @@ function Entries({ statement, caption, reverseChargeGate, reversePaymentGate, on
     const amountPaise = Math.abs(entry.effect_paise);
     const what = `${name} · ${money(amountPaise)}`;
     if (entry.type === 'payment_recorded') {
-      return reversePaymentGate === undefined ? undefined : { gate: reversePaymentGate, target: { type: 'payment', id: entry.entry_id, amountPaise, what } };
+      return reversePaymentGate === undefined ? undefined : { gate: reversePaymentGate, target: { type: 'payment', id: entry.entry_id, amountPaise, what, on: dateText(entry.posted_on) } };
     }
-    return reverseChargeGate === undefined || entry.charge_id === null ? undefined : { gate: reverseChargeGate, target: { type: 'charge', id: entry.charge_id, amountPaise, what } };
+    return reverseChargeGate === undefined || entry.charge_id === null ? undefined : { gate: reverseChargeGate, target: { type: 'charge', id: entry.charge_id, amountPaise, what, on: dateText(entry.posted_on) } };
   }
 
   const opening = (
