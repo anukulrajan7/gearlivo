@@ -469,6 +469,9 @@ importers:
       '@gearlivo/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@gearlivo/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       pg:
         specifier: 8.23.1
         version: 8.23.1

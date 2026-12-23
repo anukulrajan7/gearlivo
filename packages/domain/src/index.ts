@@ -172,6 +172,7 @@ export {
   sendByOf,
   weekdayOf,
 } from './notice-rules.ts';
+export { cleanNoticeText } from './notice-text.ts';
 export type {
   ChannelNotEnabled,
   DeliveryStatus,
@@ -186,3 +187,5 @@ export type {
   SendRetryPlan,
   Weekday,
 } from './notice-rules.ts';
+export { IDEMPOTENCY_SAFE_MS, noticeFactHolds, planResend } from './notice-send-rules.ts';
+export type { NoticeCurrentState, ResendInput, ResendPlan } from './notice-send-rules.ts';

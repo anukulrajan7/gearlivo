@@ -15,6 +15,7 @@
     "@gearlivo/contracts": "workspace:*",
     "@gearlivo/db": "workspace:*",
     "@gearlivo/domain": "workspace:*",
+    "@gearlivo/email": "workspace:*",
     "pg": "8.23.1",
     "pg-boss": "12.42.1",
     "pino": "10.4.0",
