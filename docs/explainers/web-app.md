@@ -37,7 +37,7 @@ Parts a browser test cannot prove (real viewports, zoom, computed styles) are in
 ## 3. The step-by-step flow
 
 1. **Screen:** `apps/web/src/routes/**` and `apps/web/src/app/*`. A form calls `useAction('<command type>')`.
-2. **SDK:** `packages/sdk/src/core/commands/*` makes the envelope (one `command_id` per user action, reused on retry). `packages/sdk/src/web/*` opens the OPFS database and talks to PowerSync.
+2. **SDK:** `packages/sdk/src/core/commands/*` makes the envelope (one `command_id` per user action, reused on retry). `readSend` in `apps/web/src/app/command-attempt.ts` decides when that id is finished: a commit, or a rejection of the command itself. No answer keeps it. After no answer, a repeat refused as a whole request (400, 403, 413 or 422, see [sdk-commands-and-sync.md](sdk-commands-and-sync.md)) keeps it too, and the form says the earlier try may have gone through instead of saying the change was refused. An edited form is a new action with a new id, and closing and reopening a dialog forgets the id. `useAction`, `useRentalAction`, `useMoneyAction` and the counter flows all use this one rule. `packages/sdk/src/web/*` opens the OPFS database and talks to PowerSync.
 3. **API:** `apps/api` (`POST /v1/commands/batch` for staff commands, `POST /account/commands` for `org.create` and `member.acceptInvite`): authenticate, org check, replay lookup, `can()`, validate, transaction.
 4. **DB:** one transaction (`SET LOCAL app.org_id`), then rules, writes, outbox row, command log.
 5. **Back to the screen:** PowerSync streams the changed rows into the local replica. The screen reads them through SDK selectors and drops "pending".
