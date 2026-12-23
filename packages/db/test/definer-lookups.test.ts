@@ -82,9 +82,24 @@ describe('lookups across organizations (ADR-0022)', () => {
     expect(rows).toEqual([{ returns }]);
   });
 
+  it.each(lookups)('ADR-0022 rule 2: only app_user may execute $name, besides its owner', async ({ name }) => {
+    const { rows } = await db.admin.query<{ grantee: string }>(
+      `SELECT CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END AS grantee
+         FROM pg_proc p, aclexplode(p.proacl) a WHERE p.oid = $1::regproc AND a.privilege_type = 'EXECUTE' ORDER BY 1`,
+      [name],
+    );
+    expect(rows.map((row) => row.grantee)).toEqual(['app_user', 'migrator']);
+  });
+
   it.each(lookups)('ADR-0022 rule 3: the policy on $table opens only in the scope of $name', async ({ table, scope }) => {
     expect(await orgsVisibleToMigrator(table, scope), 'its own scope').toBe(2);
-    for (const other of ['', ...lookups.map((lookup) => lookup.scope).filter((value) => value !== scope)]) {
+    // Every scope any function sets, so a policy cannot open for an invite, account or link function either.
+    const { rows } = await db.admin.query<{ scope: string }>(
+      `SELECT DISTINCT substr(setting, length('app.definer_scope=') + 1) AS scope FROM pg_proc p, unnest(p.proconfig) AS setting WHERE setting LIKE 'app.definer_scope=%'`,
+    );
+    const scopes = rows.map((row) => row.scope);
+    expect(scopes).toEqual(expect.arrayContaining([...lookups.map((lookup) => lookup.scope), 'accept_invite', 'account_read', 'resolve_link']));
+    for (const other of ['', ...scopes.filter((value) => value !== scope)]) {
       expect(await orgsVisibleToMigrator(table, other), `scope "${other}"`).toBe(0);
     }
   });
@@ -96,7 +111,7 @@ describe('lookups across organizations (ADR-0022)', () => {
 
   it('ADR-0022 rule 6: no other SECURITY DEFINER function appears without a decision', async () => {
     const { rows } = await db.admin.query<{ name: string }>(
-      `SELECT DISTINCT n.nspname || '.' || p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      `SELECT n.nspname || '.' || p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1`,
     );
     expect(rows.map((row) => row.name)).toEqual([...lookups.map((lookup) => lookup.name), ...otherDefinerFunctions].sort());

@@ -1,7 +1,7 @@
 # Worker and outbox relay: how it works
 
 - **Status:** Current
-- **Last updated:** 2026-12-18
+- **Last updated:** 2026-12-23
 - **Owner area:** `apps/worker`, `packages/db` (migrations 0103, 0501)
 
 ## 1. What it does, in simple English
@@ -86,9 +86,9 @@ Mail shows in the Mailpit inbox at `http://localhost:18025`. Example log line: `
 
 ## 9. Follow-ups
 
-- **Dedicated `worker` database role.** For slice 2 the worker connects as `app_user`, so `app_user` holds EXECUTE on the five background lookups in [ADR-0022](../architecture/adr/0022-id-only-cross-organization-lookups.md), the worker's only cross-organization reads, and owns the `pgboss` schema (migration 0501). The API runs as the same role and never needs them. The target is a separate `worker` role. Moving to it needs:
+- **Dedicated `worker` database role.** For slice 2 the worker connects as `app_user`, so `app_user` holds EXECUTE on the five background lookups in [ADR-0022](../architecture/adr/0022-id-only-cross-organization-lookups.md), the worker's only cross-organization reads, and owns the `pgboss` schema (migration 0501). The API runs as the same role. It never needs the first four; the provider webhook (notifications part G) will need `comms.attempt_by_provider_message`. The target is a separate `worker` role. Moving to it needs:
   - a migration that creates the role (`NOLOGIN NOSUPERUSER NOBYPASSRLS`, like the others in `0001`);
-  - grants: EXECUTE on all five of those lookups moved from `app_user` to `worker`; ownership of schema `pgboss` moved to `worker`; the tenant-table grants the relay uses (`SELECT`, `UPDATE (published_at, attempts, payload)` on `platform.outbox`) and the `tenant_isolation` policy extended to the role;
+  - grants: EXECUTE on the lookups moved from `app_user` to `worker`, except `comms.attempt_by_provider_message`, which the API keeps for the webhook; ownership of schema `pgboss` moved to `worker`; the tenant-table grants the relay uses (`SELECT`, `UPDATE (published_at, attempts, payload)` on `platform.outbox`) and the `tenant_isolation` policy extended to the role;
   - compose credentials: a `WORKER_DB_PASSWORD` in `infra/docker-compose.yml`, `infra/deploy/docker-compose.yml` and both `.env.example` files, and the worker's `DATABASE_URL` pointed at that role;
   - `infra/deploy/bootstrap.sh`: set the role's LOGIN and password next to the other role passwords;
   - the tests that assert `app_user` can execute the function (`packages/db/test/outbox-relay-refs.test.ts`, `evidence-expired-refs.test.ts`, `comms-lookups.test.ts`) updated to the new role.
