@@ -15,6 +15,7 @@ import { useOrgDateText } from '../org-date.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
 import type { CommandGate } from '../use-command-gate.ts';
 import { failureOfMoney, useMoneyAction, useMoneyAnswer } from '../use-money-action.ts';
+import type { MoneyOutcome } from '../use-money-action.ts';
 import { ChargeDialog } from './charge-dialog.tsx';
 import { EarlierAttemptDialog } from './earlier-attempt-dialog.tsx';
 import type { EarlierAttempt } from './earlier-attempt-dialog.tsx';
@@ -311,7 +312,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     close();
   }
 
-  async function finish(type: EntryType, sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[], late?: (outcome: Slice2Outcome) => Notice): Promise<void> {
+  async function finish(type: EntryType, sent: Promise<MoneyOutcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[], late?: (outcome: MoneyOutcome) => Notice): Promise<void> {
     const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
@@ -327,7 +328,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     }
     const closed = form !== openedForm.current;
     if (closed && late !== undefined) say(type, [late(outcome)]);
-    if (closed || outcome.kind === 'rejected') read.refresh();
+    if (closed || outcome.kind === 'rejected' || outcome.kind === 'refused-repeat') read.refresh();
   }
 
   function paymentNotices(result: Readonly<Record<string, unknown>>): readonly string[] {
@@ -404,7 +405,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
     const note = input.note === undefined ? {} : { note: input.note };
     const done = (): readonly string[] => ['rf.reverse.saved'];
-    const late = (outcome: Slice2Outcome): Notice => lateReversal(money(chosen.amountPaise), outcome);
+    const late = (outcome: MoneyOutcome): Notice => lateReversal(money(chosen.amountPaise), outcome);
     if (chosen.type === 'payment') {
       const payload = paymentReverseSchema.parse({ payment_id: chosen.id, reason_code: input.reason, ...note });
       void finish('reversal', reversePayment.run(`payment.reverse:${chosen.id}`, payload), done, late);

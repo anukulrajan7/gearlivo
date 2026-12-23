@@ -1,6 +1,6 @@
-import type { Slice2Outcome } from '@gearlivo/sdk';
 import type { Failure } from '../errors.ts';
 import { failureOfMoney } from '../use-money-action.ts';
+import type { MoneyOutcome } from '../use-money-action.ts';
 
 export type EntryType = 'payment' | 'charge' | 'reversal';
 
@@ -36,7 +36,7 @@ export function refusedEntry(type: EntryType, amount: string, failure: Failure, 
 }
 
 /** What the page says when a reversal's form was closed before the answer came. */
-export function lateReversal(amount: string, outcome: Slice2Outcome): Notice {
+export function lateReversal(amount: string, outcome: MoneyOutcome): Notice {
   const refusal = outcome.kind === 'rejected' ? failureOfMoney(outcome) : undefined;
   // Anything but a refusal leaves it open whether an earlier send was carried out.
   return refusal === undefined ? { key: 'rf.money.checkListFor', values: { type: 'reversal' } } : refusedEntry('reversal', amount, refusal);

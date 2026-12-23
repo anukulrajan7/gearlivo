@@ -1,6 +1,5 @@
 import type { PaymentRecord } from '@gearlivo/contracts';
 import { chargeReverseSchema, paymentReverseSchema } from '@gearlivo/contracts';
-import type { Slice2Outcome } from '@gearlivo/sdk';
 import { useCustomer, useCustomerBalance, useMoneyAbilities, useMoneyCommands, useSdk, useSyncStatus } from '@gearlivo/sdk/react';
 import { Button, DisabledReason, ErrorState, LoadingSkeleton, useT, useUi } from '@gearlivo/ui-web';
 import { createFileRoute } from '@tanstack/react-router';
@@ -25,7 +24,7 @@ import type { ReverseInput, ReverseTarget } from '../../../../app/rentals/revers
 import { useOnlineGate } from '../../../../app/use-command-gate.ts';
 import type { CommandGate } from '../../../../app/use-command-gate.ts';
 import { failureOfMoney, useMoneyAction, useMoneyAnswer } from '../../../../app/use-money-action.ts';
-import type { MoneyAttempt } from '../../../../app/use-money-action.ts';
+import type { MoneyAttempt, MoneyOutcome } from '../../../../app/use-money-action.ts';
 
 export const Route = createFileRoute('/_app/finance/customers/$customerId')({
   validateSearch: statementSearchSchema,
@@ -151,7 +150,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
     reread();
   }
 
-  async function finish(type: EntryType, sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[], late?: (outcome: Slice2Outcome) => Notice): Promise<void> {
+  async function finish(type: EntryType, sent: Promise<MoneyOutcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[], late?: (outcome: MoneyOutcome) => Notice): Promise<void> {
     const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
@@ -167,7 +166,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
     }
     const closed = form !== openedForm.current;
     if (closed && late !== undefined) say(type, [late(outcome)]);
-    if (closed || outcome.kind === 'rejected') reread();
+    if (closed || outcome.kind === 'rejected' || outcome.kind === 'refused-repeat') reread();
   }
 
   function paymentNotices(result: Readonly<Record<string, unknown>>): readonly string[] {
@@ -192,7 +191,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
   function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
     const note = input.note === undefined ? {} : { note: input.note };
     const done = (): readonly string[] => ['rf.reverse.saved'];
-    const late = (outcome: Slice2Outcome): Notice => lateReversal(money(chosen.amountPaise), outcome);
+    const late = (outcome: MoneyOutcome): Notice => lateReversal(money(chosen.amountPaise), outcome);
     if (chosen.type === 'payment') {
       const payload = paymentReverseSchema.parse({ payment_id: chosen.id, reason_code: input.reason, ...note });
       void finish('reversal', reversePayment.run(`payment.reverse:${chosen.id}`, payload), done, late);
