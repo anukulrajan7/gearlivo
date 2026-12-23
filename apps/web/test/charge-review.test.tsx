@@ -280,6 +280,19 @@ describe('charge review (RF-S08)', () => {
     expect(screen.getByRole('button', { name: 'Reject' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('RF-054: when only the server cannot be reached, the review offers a retry', async () => {
+    const world = await setup();
+    world.server.unreachablePaths.add(chargePath);
+    world.open(`/finance/charges/${chargeId}`);
+    const retry = await screen.findByRole('button', { name: /try again|retry/i });
+    world.server.unreachablePaths.clear();
+    await userEvent.click(retry);
+    await waitFor(() => {
+      expect(screen.queryByText('Money figures need a connection.')).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+  });
+
   it('RF-054: offline, the figures are unavailable and both decisions are off with the reason', async () => {
     stubOnline(false);
     const { world } = await openPage(charge(), { connected: false });

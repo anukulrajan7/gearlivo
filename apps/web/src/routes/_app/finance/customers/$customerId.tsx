@@ -85,12 +85,21 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const [kept, setKept] = useState(fresh);
   if (fresh !== undefined && fresh !== kept) setKept(fresh);
 
-  // The question is moot once its attempt is answered, so it closes and the answer is said instead.
-  useMoneyAnswer(earlier?.commandId, (outcome) => {
-    saved.current = outcome.kind === 'committed';
+  // Shared with the rental's money panel, so an unanswered payment entered there is asked about here too.
+  const paymentScope = `payment.record:${customerId}`;
+  const sending = record.sendingFor(paymentScope);
+  const unanswered = record.unansweredFor(paymentScope);
+  // An open form handles its own answer. Any other answer is said here, also when the question was cancelled or the page was left while it was being sent.
+  useMoneyAnswer(earlier?.commandId ?? (sending && !paying ? unanswered?.commandId : undefined), (outcome) => {
     const refusal = failureOfMoney(outcome)?.copyKey;
     if (outcome.kind === 'committed') setNotices(paymentNotices(outcome.result ?? {}));
     else setNotices(refusal === undefined ? [] : [refusal]);
+    // The question is moot once its attempt is answered. A form opened since then stays.
+    if (earlier === undefined) {
+      reread();
+      return;
+    }
+    saved.current = outcome.kind === 'committed';
     close();
   });
 
@@ -105,8 +114,6 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const rangeError = isStatementRange(from, to) ? undefined : 'rf.statement.rangeInvalid';
   const offline = !connected || balance.result?.kind === 'offline';
   const failed = balance.result !== undefined && balance.result.kind !== 'ok' && balance.result.kind !== 'offline';
-  // Shared with the rental's money panel, so an unanswered payment entered there is asked about here too.
-  const paymentScope = `payment.record:${customerId}`;
   const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
   const reverseScope = target === undefined ? '' : `${target.type}.reverse:${target.id}`;
 
@@ -200,7 +207,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
           </DisabledReason>
         </div>
       ) : null}
-      {record.unansweredFor(paymentScope) !== undefined && !paying && earlier === undefined ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
+      {unanswered !== undefined && !paying && earlier === undefined ? <p role="status" className="text-body">{t(sending ? 'rf.money.stillSending' : 'rf.money.checkList')}</p> : null}
       {notices.length === 0 ? null : (
         <div ref={noticeRef} role="status" tabIndex={-1} className="flex flex-col gap-2">
           {notices.map((key) => (

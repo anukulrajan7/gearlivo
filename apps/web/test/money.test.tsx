@@ -649,10 +649,12 @@ const noPrompt = () =>
   });
 
 // The first send hangs, the form is cancelled and the same button is pressed again.
-async function askedWhileHeld(kind: 'payment' | 'charge') {
+async function askedWhileHeld(kind: 'payment' | 'charge', first: 'held' | 'no answer' = 'held') {
   const opened = await openMoney();
   await within(opened.panel).findByRole('group', { name: /Billed/ });
-  const release = hold(opened.world);
+  let release = (): void => undefined;
+  if (first === 'held') release = hold(opened.world);
+  else opened.world.server.commandNetworkFailures[kind === 'payment' ? 'payment.record' : 'charge.propose'] = 1;
   const name = kind === 'payment' ? 'Record payment' : 'Propose charge';
   await press(opened.panel, name);
   const dialog = await screen.findByRole('dialog', { name: kind === 'payment' ? 'Record payment' : 'Propose a charge' });
@@ -665,9 +667,11 @@ async function askedWhileHeld(kind: 'payment' | 'charge') {
     });
     await userEvent.click(within(dialog).getByRole('button', { name: /charge$/ }));
   }
+  if (first === 'no answer') await within(dialog).findByRole('alert');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   await press(opened.panel, name);
   await asked();
+  if (first === 'no answer') release = hold(opened.world);
   return { ...opened, release };
 }
 
@@ -695,6 +699,52 @@ describe('an answer to the attempt the question is about (RF-052)', () => {
     release();
     await noPrompt();
     expect(within(panel).getByText(world.i18n.t('cmd.error.forbidden'))).toBeInTheDocument();
+  });
+});
+
+describe('an answer after the question was cancelled (RF-052)', () => {
+  it.each([
+    ['payment', 'Payment recorded'],
+    ['charge', 'Charge sent for approval'],
+  ] as const)('RF-052: cancelling while a %s is sent again still says it was saved and reads the figures again', async (kind, said) => {
+    const opened = await askedWhileHeld(kind, 'no answer');
+    const { world, panel } = opened;
+    world.server.commandResults['charge.propose'] = { state: 'proposed' };
+    await userEvent.click(within(await asked()).getByRole('button', { name: 'Try the same one again' }));
+    await userEvent.click(within(await asked()).getByRole('button', { name: 'Cancel' }));
+    await noPrompt();
+    expect(within(panel).queryByText(/The last attempt got no answer/)).toBeNull();
+    expect(within(panel).getByText('The previous entry is still being sent. Wait for its answer.')).toBeInTheDocument();
+    const reads = () => world.requests.filter((request) => request.path === moneyPath).length;
+    const before = reads();
+    opened.release();
+    expect(await within(panel).findByText(said)).toBeInTheDocument();
+    expect(within(panel).queryByText('The previous entry is still being sent. Wait for its answer.')).toBeNull();
+    await waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
+  });
+
+  it('RF-052: a payment refused after its form was cancelled gives the refusal', async () => {
+    const { world, panel, release } = await askedWhileHeld('payment');
+    await userEvent.click(within(await asked()).getByRole('button', { name: 'Cancel' }));
+    await noPrompt();
+    world.server.commandProblems['payment.record'] = { code: 'FORBIDDEN', status: 403 };
+    release();
+    expect(await within(panel).findByText(world.i18n.t('cmd.error.forbidden'))).toBeInTheDocument();
+  });
+
+  it('RF-052: an answer that comes while another form is open leaves that form open', async () => {
+    const { panel, release } = await askedWhileHeld('payment');
+    await userEvent.click(within(await asked()).getByRole('button', { name: 'Cancel' }));
+    await noPrompt();
+    await press(panel, 'Propose charge');
+    const dialog = await screen.findByRole('dialog', { name: 'Propose a charge' });
+    release();
+    await waitFor(() => {
+      expect(panel).toHaveTextContent('Payment recorded');
+    });
+    expect(dialog).toBeInTheDocument();
   });
 });
 

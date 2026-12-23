@@ -588,7 +588,7 @@ describe('a create that is still pending (RF-044)', () => {
 });
 
 describe('statement payment question (RF-052)', () => {
-  it('RF-052: an answer to the attempt closes the question and says what happened', async () => {
+  async function askedOnStatement() {
     const world = await makeWorld();
     const release = hold(world);
     world.open(`/finance/customers/${acmeId}`);
@@ -604,11 +604,34 @@ describe('statement payment question (RF-052)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(record());
     await screen.findByRole('dialog', { name: 'Was this already recorded?' });
+    return { world, release };
+  }
+
+  it('RF-052: an answer to the attempt closes the question and says what happened', async () => {
+    const { release } = await askedOnStatement();
     release();
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(screen.getByText('Payment recorded')).toBeInTheDocument();
+  });
+
+  it.each(['cancelled', 'left and opened again'] as const)('RF-052: an answer that comes after the question was %s is still said, and the figures are read again', async (how) => {
+    const { world, release } = await askedOnStatement();
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    if (how !== 'cancelled') {
+      await act(() => world.router?.navigate({ to: '/finance' }));
+      await act(() => world.router?.navigate({ to: '/finance/customers/$customerId', params: { customerId: acmeId } }));
+    }
+    expect(await screen.findByText('The previous entry is still being sent. Wait for its answer.')).toBeInTheDocument();
+    await screen.findByRole('table', { name: 'Entries' });
+    const reads = () => world.requests.filter((request) => request.path.includes('balance')).length;
+    const before = reads();
+    release();
+    expect(await screen.findByText('Payment recorded')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
   });
 });
 

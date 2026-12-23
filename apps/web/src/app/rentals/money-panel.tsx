@@ -237,21 +237,23 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     refresh();
   }, [version, refresh]);
 
-  // The question is moot once its attempt is answered, so it closes and the answer is said instead.
-  useMoneyAnswer(earlier?.attempt.commandId, (outcome) => {
-    if (earlier === undefined) return;
-    saved.current = outcome.kind === 'committed';
-    const refusal = failureOfMoney(outcome)?.copyKey;
-    if (outcome.kind === 'committed') setNotices(earlierNotices(earlier, outcome.result ?? {}));
-    else setNotices(refusal === undefined ? [] : [refusal]);
-    close();
+  // By customer, not by rental: the same money can be entered from any of the customer's rentals or from the statement.
+  const paymentScope = `payment.record:${rental.customerId ?? rental.id}`;
+  const chargeScope = `charge.propose:${rental.id}`;
+  const sendingPayment = open !== 'payment' && record.sendingFor(paymentScope) ? record.unansweredFor(paymentScope) : undefined;
+  const sendingCharge = open !== 'charge' && propose.sendingFor(chargeScope) ? propose.unansweredFor(chargeScope) : undefined;
+  const askedPayment = earlier?.type === 'payment' ? earlier.attempt : sendingPayment;
+  const askedCharge = earlier?.type === 'charge' ? earlier.attempt : sendingCharge;
+  // An open form handles its own answer. Any other answer is said here, also when the question was cancelled or the page was left while it was being sent.
+  useMoneyAnswer(askedPayment?.commandId, (outcome) => {
+    if (askedPayment !== undefined) answered({ type: 'payment', attempt: askedPayment }, outcome);
+  });
+  useMoneyAnswer(askedCharge?.commandId, (outcome) => {
+    if (askedCharge !== undefined) answered({ type: 'charge', attempt: askedCharge }, outcome);
   });
 
   if (read.result?.kind === 'forbidden') return null;
 
-  // By customer, not by rental: the same money can be entered from any of the customer's rentals or from the statement.
-  const paymentScope = `payment.record:${rental.customerId ?? rental.id}`;
-  const chargeScope = `charge.propose:${rental.id}`;
   const label = rentalLabel(rental.id);
   const heading = rental.customerName === null ? label : `${rental.customerName} · ${label}`;
   const offline = !connected || read.result?.kind === 'offline';
@@ -259,7 +261,10 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   // A form is not opened on figures that could not be read again.
   const unread = kept === undefined || failed ? 'rf.money.unread' : undefined;
   const notChargeable = chargeableStatuses.includes(rental.status) ? undefined : 'rf.charge.notAllowed';
-  const unanswered = record.unansweredFor(paymentScope) !== undefined || propose.unansweredFor(chargeScope) !== undefined;
+  const sending = record.sendingFor(paymentScope) || propose.sendingFor(chargeScope);
+  const unanswered =
+    (record.unansweredFor(paymentScope) !== undefined && !record.sendingFor(paymentScope)) ||
+    (propose.unansweredFor(chargeScope) !== undefined && !propose.sendingFor(chargeScope));
 
   function openingForm(): void {
     openedForm.current += 1;
@@ -279,6 +284,19 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     setEarlier(undefined);
     setTarget(undefined);
     read.refresh();
+  }
+
+  function answered(sent: EarlierAttempt, outcome: Slice2Outcome): void {
+    const refusal = failureOfMoney(outcome)?.copyKey;
+    if (outcome.kind === 'committed') setNotices(earlierNotices(sent, outcome.result ?? {}));
+    else setNotices(refusal === undefined ? [] : [refusal]);
+    // The question is moot once its attempt is answered. A form opened since then stays.
+    if (earlier?.attempt.commandId !== sent.attempt.commandId) {
+      read.refresh();
+      return;
+    }
+    saved.current = outcome.kind === 'committed';
+    close();
   }
 
   async function finish(sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[]): Promise<void> {
@@ -424,6 +442,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
         ) : null}
       </div>
       {unanswered && open === undefined && earlier === undefined ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
+      {sending && open === undefined && earlier === undefined ? <p role="status" className="text-body">{t('rf.money.stillSending')}</p> : null}
       {notices.length === 0 ? null : (
         <div ref={noticeRef} role="status" tabIndex={-1} className="flex flex-col gap-2">
           {notices.map((notice) => (

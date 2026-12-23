@@ -176,6 +176,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
     return (
       <div className="flex flex-col gap-4">
         <p role="status" className="text-body">{t('rf.offline.unavailable')}</p>
+        {connected ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
         <div className="flex flex-wrap items-start gap-2">
           {abilities.approveChargePossible ? <DecisionButton label={t('rf.review.approve')} variant="default" reasonKey={needs} onClick={() => undefined} /> : null}
           {abilities.rejectAnyCharge || abilities.withdrawOwnCharge ? <DecisionButton label={t('rf.review.reject')} variant="outline" reasonKey={needs} onClick={() => undefined} /> : null}
