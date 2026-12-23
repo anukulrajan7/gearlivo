@@ -713,3 +713,42 @@ describe('a late answer about a draft (RF-044)', () => {
     expect(screen.queryByText(/No answer from the server/)).toBeNull();
   });
 });
+
+describe('a draft sent again and refused as a whole request (RF-044, CMD-008, CMD-010)', () => {
+  const refused = 'This try was not accepted. The earlier attempt got no answer and may have created a draft. Check the drafts before you create another.';
+  const checkList = 'The last attempt got no answer. Check the drafts before you create another.';
+
+  async function unanswered() {
+    const world = await makeWorld();
+    world.server.commandNetworkFailures['invoice.createDraft'] = 1;
+    world.open(`/finance/customers/${acmeId}`);
+    const dialog = await openDialog();
+    await userEvent.click(await within(dialog).findByRole('checkbox'));
+    await userEvent.click(create(dialog));
+    await within(dialog).findByRole('alert');
+    world.server.commandRefusals['invoice.createDraft'] = 403;
+    return { world, dialog };
+  }
+
+  it('RF-044 CMD-010: the dialog asks to check the drafts, and the next send keeps the id', async () => {
+    const { world, dialog } = await unanswered();
+    await userEvent.click(create(dialog));
+    expect(await within(dialog).findByText(refused)).toBeInTheDocument();
+    delete world.server.commandRefusals['invoice.createDraft'];
+    await userEvent.click(create(dialog));
+    await waitFor(() => {
+      expect(sent(world, 'invoice.createDraft')).toHaveLength(3);
+    });
+    expect(new Set(sent(world, 'invoice.createDraft').map((command) => command.command_id)).size).toBe(1);
+  });
+
+  it('RF-044 CMD-010: after the dialog was closed, nothing says the draft was not created', async () => {
+    const { world, dialog } = await unanswered();
+    const release = hold(world);
+    await userEvent.click(create(dialog));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    release();
+    expect(await screen.findByText(checkList)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/was not created/);
+  });
+});

@@ -4,6 +4,7 @@ import { lateReasonKey } from './late-answer.ts';
 const draftKeys: Readonly<Record<string, string>> = {
   'rf.money.noAnswer': 'rf.invoice.noAnswer',
   'rf.money.earlierAttempt': 'rf.invoice.earlierAttempt',
+  'rf.money.refusedRepeat': 'rf.invoice.refusedRepeat',
 };
 
 // The money copy speaks of recording an entry; a draft and its file get their own words.

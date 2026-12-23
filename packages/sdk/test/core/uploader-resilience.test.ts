@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { abortableSleep, maxRetryAfterMs, parseRetryAfter } from '../../src/core/commands/uploader.ts';
 import { countQueueBuckets } from '../../src/core/commands/queue.ts';
 import type { QueueRow, QueueStore } from '../../src/core/sync-adapter.ts';
-import { batchSynced, createHarness, respond, sentIds, userA, userB } from '../support/harness.ts';
+import { batchRejected, batchSynced, createHarness, respond, sentIds, userA, userB } from '../support/harness.ts';
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -139,6 +139,18 @@ describe('uploader resilience', () => {
     const outcome = await h.client.submit('org.create', { name: 'Acme' });
     expect(outcome.kind).toBe('rejected');
     if (outcome.kind === 'rejected') expect(outcome.problem.instance).toBe('/account/commands');
+  });
+
+  it.each([400, 403, 413, 422])('CMD-008: a whole-request %i is marked as one, because it says nothing about an earlier send', async (status) => {
+    const h = createHarness({ script: [respond(status, {})] });
+    expect(await h.client.submit('org.create', { name: 'Acme' })).toMatchObject({ kind: 'rejected', wholeRequest: true });
+  });
+
+  it('CMD-008: a command refused inside a 200 batch answer is not marked as a whole-request refusal', async () => {
+    const h = createHarness({ fallback: batchRejected('FORBIDDEN', 403) });
+    const outcome = await h.client.submit('org.create', { name: 'Acme' });
+    expect(outcome.kind).toBe('rejected');
+    expect(outcome).not.toHaveProperty('wholeRequest');
   });
 
   it('CMT-018: Retry-After as an HTTP date is the floor of the wait', async () => {

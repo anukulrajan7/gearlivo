@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import type { Problem } from '@gearlivo/contracts';
 import type { Slice2Command, Slice2Outcome } from '@gearlivo/sdk';
 import { useSdk } from '@gearlivo/sdk/react';
 import type { Failure } from './errors.ts';
@@ -70,6 +71,9 @@ export function useMoneyAnswer(commandId: string | undefined, listener: (outcome
   }, [session, commandId]);
 }
 
+/** `refused-repeat`: a later send of an unanswered attempt was refused as a whole request, so the attempt is still unanswered. */
+export type MoneyOutcome = Slice2Outcome | { readonly kind: 'refused-repeat'; readonly commandId: string; readonly problem: Problem };
+
 export interface MoneyAction<P> {
   /** A send from this form's hook is in flight, whatever its scope. */
   readonly busy: boolean;
@@ -84,15 +88,16 @@ export interface MoneyAction<P> {
   /** The attempt for this scope that was sent and has not been answered. A new form must ask about it before it sends anything (RF-052). */
   unansweredFor(scope: string): MoneyAttempt<P> | undefined;
   /** `undefined` when an attempt is already in flight and nothing was sent. */
-  run(scope: string, payload: P): Promise<Slice2Outcome | undefined>;
+  run(scope: string, payload: P): Promise<MoneyOutcome | undefined>;
   /** Sends exactly what was sent before, under the same id, so the server records it at most once. */
-  repeat(scope: string, attempt: MoneyAttempt<P>): Promise<Slice2Outcome | undefined>;
+  repeat(scope: string, attempt: MoneyAttempt<P>): Promise<MoneyOutcome | undefined>;
   /** The user says the next entry is a different one, so it gets its own id. The unanswered attempt is kept until that entry is sent. `clear` cancels this. */
   startNew(scope: string): void;
   clear(): void;
 }
 
-export function failureOfMoney(outcome: Slice2Outcome): Failure | undefined {
+export function failureOfMoney(outcome: MoneyOutcome): Failure | undefined {
+  if (outcome.kind === 'refused-repeat') return { kind: 'unavailable', copyKey: 'rf.money.refusedRepeat' };
   if (outcome.kind === 'network-error' || outcome.kind === 'transient') return { kind: 'unavailable', copyKey: 'rf.money.noAnswer' };
   const failure = failureOfSlice2(outcome);
   if (failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED') return { ...failure, copyKey: 'rf.money.earlierAttempt' };
@@ -103,6 +108,7 @@ export function failureOfMoney(outcome: Slice2Outcome): Failure | undefined {
 // A rejection means nothing was recorded and the server keeps the rejection under that id, so the next attempt takes a new id.
 // No answer means it may have been recorded: the id is kept even if the open form is edited. The same payload then returns the first result, and a changed
 // one is refused (IDEMPOTENCY_KEY_REUSED) when the first attempt was recorded. Either way one id records money at most once.
+// A repeat refused as a whole request never reached the command (CMD-008), so it is no answer either.
 export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
   const { commands } = useSdk();
   const session = useSession();
@@ -114,7 +120,7 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
 
   const pendingFor = (scope: string): boolean => busyScope === scope;
 
-  async function send(scope: string, attempt: MoneyAttempt<P>, repeated: boolean, replaced?: MoneyAttempt<unknown>): Promise<Slice2Outcome | undefined> {
+  async function send(scope: string, attempt: MoneyAttempt<P>, repeated: boolean, replaced?: MoneyAttempt<unknown>): Promise<MoneyOutcome | undefined> {
     if (inFlight.current) return undefined;
     inFlight.current = true;
     setBusyScope(scope);
@@ -124,7 +130,8 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
     countSending(session, scope, 1);
     try {
       const outcome = await command(attempt.payload, { commandId: attempt.commandId });
-      const answered = outcome.kind === 'committed' || outcome.kind === 'rejected';
+      const refusedRepeat = repeated && outcome.kind === 'rejected' && outcome.wholeRequest === true ? outcome : undefined;
+      const answered = outcome.kind === 'committed' || (outcome.kind === 'rejected' && refusedRepeat === undefined);
       const unknown = outcome.kind === 'network-error' || outcome.kind === 'transient';
       // Any other outcome was never carried out, but an earlier send under the same id may have been.
       const settled = answered || (!unknown && !repeated);
@@ -135,11 +142,12 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
         else attempts.delete(scope);
       }
       if (outcome.kind === 'committed' || !settled) newEntry.current = undefined;
-      const failure = failureOfMoney(outcome);
+      const result: MoneyOutcome = refusedRepeat === undefined ? outcome : { kind: 'refused-repeat', commandId: refusedRepeat.commandId, problem: refusedRepeat.problem };
+      const failure = failureOfMoney(result);
       setFailed(failure === undefined ? undefined : { scope, failure });
       if (settled) session.answers.set(attempt.commandId, outcome);
       for (const waiter of session.waiting.get(attempt.commandId) ?? []) waiter(outcome, settled);
-      return outcome;
+      return result;
     } finally {
       inFlight.current = false;
       setBusyScope(undefined);
