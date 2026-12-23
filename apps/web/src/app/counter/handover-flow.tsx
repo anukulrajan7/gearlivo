@@ -1,6 +1,6 @@
 import { useAction, useActionAccessories, useCan, useContractUrl, useEvidenceUpload, useRental, useSdk, useSlice2Commands } from '@gearlivo/sdk/react';
 import { fillTerms, termsTemplateFor } from '@gearlivo/sdk';
-import type { ActionLine, RentalDetail, Slice2Outcome } from '@gearlivo/sdk';
+import type { ActionLine, RentalDetail } from '@gearlivo/sdk';
 import {
   AccessoryChecklist,
   Button,
@@ -24,7 +24,7 @@ import { Link } from '@tanstack/react-router';
 import { useReducer, useState } from 'react';
 import { NotAvailable } from '../not-available.tsx';
 import { PageHeader, useHomeCrumb } from '../page-header.tsx';
-import { UseMyPhone, problemText, retryOptions, textOf, toSent, useConnected } from './counter-common.tsx';
+import { UseMyPhone, problemText, sendAttempt, textOf, useConnected } from './counter-common.tsx';
 import type { Sent } from './counter-common.tsx';
 import { commandKey, freshLine, lastFour, lineChecked, photosAfterScan, reduceLine, serialKey, unresolvedItems } from './counter-state.ts';
 import type { LineEvent, LineProgress } from './counter-state.ts';
@@ -108,19 +108,16 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
   const base = { action_id: actionId };
   const stamp = (): string => new Date(now()).toISOString();
 
-  // CMD-010, GP-065: the first attempt of an action gets a command_id from the SDK; if nothing came back the id and its client time are kept and the retry sends both again.
-  async function send(lineId: string, key: string, run: (options: ReturnType<typeof retryOptions>, occurredAt: string) => Promise<Slice2Outcome>): Promise<Sent> {
-    const prior = lineOf(lineId).commandIds[key];
-    const occurredAt = prior?.occurredAt ?? stamp();
-    const sent = toSent(await run(retryOptions(prior?.id), occurredAt));
-    if (sent.kind === 'failed' && sent.commandId !== undefined) dispatch({ lineId, event: { kind: 'idKept', key, attempt: { id: sent.commandId, occurredAt } } });
-    else if (sent.kind === 'ok' || sent.kind === 'rejected') dispatch({ lineId, event: { kind: 'idSettled', key } });
+  async function send(lineId: string, key: string, run: Parameters<typeof sendAttempt>[2]): Promise<Sent> {
+    const { sent, attempt } = await sendAttempt(lineOf(lineId).commandIds[key], stamp(), run);
+    dispatch({ lineId, event: attempt === undefined ? { kind: 'idSettled', key } : { kind: 'idKept', key, attempt } });
     return sent;
   }
 
   function failure(sent: Sent, again: Again): void {
     if (sent.kind === 'rejected') setNotice({ text: problemText(t, sent.problem), again: undefined });
     else if (sent.kind === 'failed') setNotice({ text: t('gp.counter.sendFailed'), again });
+    else if (sent.kind === 'refused-repeat') setNotice({ text: t('gp.counter.refusedRepeat'), again });
   }
 
   async function scan(serial: string, manualReason?: 'label_unreadable'): Promise<void> {
@@ -268,10 +265,20 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
           ),
         );
         if (sent.kind === 'ok') accepted = true;
-        if (sent.kind === 'failed') stopped = true;
+        if (sent.kind === 'failed' || sent.kind === 'refused-repeat') stopped = true;
         dispatch({
           lineId: line.rentalLineId,
-          event: { kind: 'ack', state: sent.kind === 'ok' ? { kind: 'done' } : sent.kind === 'rejected' ? { kind: 'rejected', problem: sent.problem } : sent.kind === 'failed' ? { kind: 'failed' } : { kind: 'idle' } },
+          event: {
+            kind: 'ack',
+            state:
+              sent.kind === 'ok'
+                ? { kind: 'done' }
+                : sent.kind === 'rejected'
+                  ? { kind: 'rejected', problem: sent.problem }
+                  : sent.kind === 'failed' || sent.kind === 'refused-repeat'
+                    ? { kind: sent.kind }
+                    : { kind: 'idle' },
+          },
         });
       }
     }
@@ -500,6 +507,13 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
                 </p>,
               ];
             }
+            if (ack.kind === 'refused-repeat') {
+              return [
+                <p key={line.id} role="alert" className="text-body text-danger-subtle-foreground">
+                  {t('gp.counter.lineRefusedRepeat', { unit: unitName(line) })}
+                </p>,
+              ];
+            }
             return ack.kind === 'rejected'
               ? [
                   <p key={line.id} role="alert" className="text-body text-danger-subtle-foreground">
@@ -539,6 +553,8 @@ export function HandoverFlow({ actionId }: { readonly actionId: string }) {
                     </>
                   ) : ack.kind === 'failed' ? (
                     <span role="alert">{`${t('gp.counter.receiveFailed', { unit: unitName(line) })} ${t('gp.counter.sendFailed')}`}</span>
+                  ) : ack.kind === 'refused-repeat' ? (
+                    <span role="alert">{t('gp.counter.lineRefusedRepeat', { unit: unitName(line) })}</span>
                   ) : handedOver(line) || ack.kind === 'done' ? (
                     <span>{t('gp.counter.handedOver')}</span>
                   ) : null}

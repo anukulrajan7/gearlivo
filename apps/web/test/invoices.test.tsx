@@ -752,3 +752,42 @@ describe('a draft sent again and refused as a whole request (RF-044, CMD-008, CM
     expect(document.body).not.toHaveTextContent(/was not created/);
   });
 });
+
+describe('Create PDF sent again and refused as a whole request (RF-047, CMD-008, CMD-010)', () => {
+  const noAnswer = 'No answer from the server, so the PDF may already be on its way. Try Create PDF again: it will not be done twice.';
+  const refused = 'This try was not accepted. The earlier request got no answer, so the PDF may still be on its way. Try Create PDF again.';
+
+  it('RF-047 CMD-010: speaks of the PDF, not of a draft, and keeps one id until it is answered', async () => {
+    const { world } = await openInvoice({}, (prepared) => {
+      prepared.server.commandNetworkFailures['invoice.renderPdf'] = 1;
+    });
+    const createPdf = await screen.findByRole('button', { name: 'Create PDF' });
+    await userEvent.click(createPdf);
+    expect(await screen.findByText(noAnswer)).toHaveAttribute('role', 'alert');
+    world.server.commandRefusals['invoice.renderPdf'] = 403;
+    await userEvent.click(createPdf);
+    expect(await screen.findByText(refused)).toHaveAttribute('role', 'alert');
+    delete world.server.commandRefusals['invoice.renderPdf'];
+    await userEvent.click(createPdf);
+    expect(await screen.findByText('The PDF is being made.')).toBeInTheDocument();
+    expect(screen.queryByText(refused)).toBeNull();
+    expect(sent(world, 'invoice.renderPdf')).toHaveLength(3);
+    expect(new Set(sent(world, 'invoice.renderPdf').map((command) => command.command_id)).size).toBe(1);
+  });
+
+  it('RF-044 CMD-008: a refused repeat of Create draft reads the figures again', async () => {
+    const world = await makeWorld();
+    world.server.commandNetworkFailures['invoice.createDraft'] = 1;
+    world.open(`/finance/customers/${acmeId}`);
+    const dialog = await openDialog();
+    await userEvent.click(await within(dialog).findByRole('checkbox'));
+    await userEvent.click(create(dialog));
+    await within(dialog).findByRole('alert');
+    world.server.commandRefusals['invoice.createDraft'] = 403;
+    const seen = reads(world, wholeLedgerPath);
+    await userEvent.click(create(dialog));
+    await waitFor(() => {
+      expect(reads(world, wholeLedgerPath)).toBeGreaterThan(seen);
+    });
+  });
+});

@@ -7,6 +7,16 @@ const draftKeys: Readonly<Record<string, string>> = {
   'rf.money.refusedRepeat': 'rf.invoice.refusedRepeat',
 };
 
+const pdfKeys: Readonly<Record<string, string>> = {
+  'rf.money.noAnswer': 'rf.invoice.pdfNoAnswer',
+  'rf.money.earlierAttempt': 'rf.invoice.pdfEarlierAttempt',
+  'rf.money.refusedRepeat': 'rf.invoice.pdfRefusedRepeat',
+};
+
+export function pdfFailureKey(failure: Failure): string {
+  return pdfKeys[failure.copyKey] ?? failure.copyKey;
+}
+
 // The money copy speaks of recording an entry; a draft and its file get their own words.
 export function invoiceFailureKey(failure: Failure): string {
   return draftKeys[failure.copyKey] ?? failure.copyKey;

@@ -1,6 +1,7 @@
 import { errorRegistry } from '@gearlivo/contracts';
 import type { Problem } from '@gearlivo/contracts';
 import type { SubmitOutcome } from '@gearlivo/sdk';
+import type { RefusedRepeat } from './command-attempt.ts';
 
 // SHL-S09: the 403 variant is for a route the role can never open. It carries no record and no identifier.
 export class ForbiddenError extends Error {
@@ -34,11 +35,14 @@ export interface Failure {
 }
 
 // Turns what the SDK returned into the one line of copy the screen shows. `undefined` means the command went through.
-export function failureOf(outcome: SubmitOutcome): Failure | undefined {
+export function failureOf(outcome: SubmitOutcome | RefusedRepeat): Failure | undefined {
   switch (outcome.kind) {
     case 'committed':
     case 'queued':
       return undefined;
+    // No problem: a field error from this refusal would say the value is wrong.
+    case 'refused-repeat':
+      return { kind: 'unavailable', copyKey: 'cmd.error.refusedRepeat' };
     case 'needs-connection':
       return { kind: 'needs-connection', copyKey: 'cmd.disabled.needsConnection' };
     case 'rejected':

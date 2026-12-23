@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
-import type { Problem } from '@gearlivo/contracts';
 import type { Slice2Command, Slice2Outcome } from '@gearlivo/sdk';
 import { useSdk } from '@gearlivo/sdk/react';
+import { readSend } from './command-attempt.ts';
+import type { RefusedRepeat } from './command-attempt.ts';
 import type { Failure } from './errors.ts';
 import { failureOfSlice2 } from './use-rental-action.ts';
 
@@ -71,8 +72,7 @@ export function useMoneyAnswer(commandId: string | undefined, listener: (outcome
   }, [session, commandId]);
 }
 
-/** `refused-repeat`: a later send of an unanswered attempt was refused as a whole request, so the attempt is still unanswered. */
-export type MoneyOutcome = Slice2Outcome | { readonly kind: 'refused-repeat'; readonly commandId: string; readonly problem: Problem };
+export type MoneyOutcome = Slice2Outcome | RefusedRepeat;
 
 export interface MoneyAction<P> {
   /** A send from this form's hook is in flight, whatever its scope. */
@@ -130,8 +130,8 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
     countSending(session, scope, 1);
     try {
       const outcome = await command(attempt.payload, { commandId: attempt.commandId });
-      const refusedRepeat = repeated && outcome.kind === 'rejected' && outcome.wholeRequest === true ? outcome : undefined;
-      const answered = outcome.kind === 'committed' || (outcome.kind === 'rejected' && refusedRepeat === undefined);
+      const { answer: result } = readSend(outcome, repeated ? { commandId: attempt.commandId, mayBeRecorded: true } : undefined);
+      const answered = result.kind === 'committed' || result.kind === 'rejected';
       const unknown = outcome.kind === 'network-error' || outcome.kind === 'transient';
       // Any other outcome was never carried out, but an earlier send under the same id may have been.
       const settled = answered || (!unknown && !repeated);
@@ -142,7 +142,6 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
         else attempts.delete(scope);
       }
       if (outcome.kind === 'committed' || !settled) newEntry.current = undefined;
-      const result: MoneyOutcome = refusedRepeat === undefined ? outcome : { kind: 'refused-repeat', commandId: refusedRepeat.commandId, problem: refusedRepeat.problem };
       const failure = failureOfMoney(result);
       setFailed(failure === undefined ? undefined : { scope, failure });
       if (settled) session.answers.set(attempt.commandId, outcome);

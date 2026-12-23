@@ -467,3 +467,38 @@ describe('rates screen (RF-063)', () => {
     expect(await screen.findByText('No rates yet')).toBeInTheDocument();
   });
 });
+
+describe('new rental: a repeat refused as a whole request (GP-056, CMD-008, CMD-010)', () => {
+  const refused = 'This try was refused, but your earlier try may have gone through. Try again without changing anything, or check first and then start again.';
+
+  async function throughRefusal(type: 'rental.createDraft' | 'rental.reserve'): Promise<World> {
+    const world = await createWorld();
+    seedRentals(world, [rentalRow('reserved')]);
+    world.server.commandResults['rental.createDraft'] = { rental_id: rentalId, line_ids: [lineId], preview: { preview_hash: shownHash, total_paise: 200000 } };
+    world.server.commandNetworkFailures[type] = 1;
+    await toReview(world);
+    const reserve = () => screen.findByRole('button', { name: /^Reserve/ });
+    await userEvent.click(await reserve());
+    await screen.findByRole('alert');
+    world.server.commandRefusals[type] = 403;
+    await userEvent.click(await reserve());
+    expect(await screen.findByText(refused)).toHaveAttribute('role', 'alert');
+    Reflect.deleteProperty(world.server.commandRefusals, type);
+    await userEvent.click(await reserve());
+    expect(await screen.findByRole('heading', { level: 1, name: /^R-30000000/ })).toBeInTheDocument();
+    return world;
+  }
+
+  it('CMD-008 CMD-010: the draft is repeated under one id until it is answered', async () => {
+    const world = await throughRefusal('rental.createDraft');
+    expect(sent(world, 'rental.createDraft')).toHaveLength(3);
+    expect(new Set(sent(world, 'rental.createDraft').map((command) => command.command_id)).size).toBe(1);
+  });
+
+  it('CMD-008 CMD-010: the reserve is repeated under one id, and no second draft is made', async () => {
+    const world = await throughRefusal('rental.reserve');
+    expect(sent(world, 'rental.reserve')).toHaveLength(3);
+    expect(new Set(sent(world, 'rental.reserve').map((command) => command.command_id)).size).toBe(1);
+    expect(sent(world, 'rental.createDraft')).toHaveLength(1);
+  });
+});

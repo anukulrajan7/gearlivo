@@ -113,6 +113,12 @@ function sent(world: World, type: string): Sent[] {
     .filter((command) => command.type === type);
 }
 
+function first(elements: readonly HTMLElement[]): HTMLElement {
+  const [element] = elements;
+  if (element === undefined) throw new Error('there is nothing to pick');
+  return element;
+}
+
 const approveButton = () => screen.findByRole('button', { name: 'Approve and bill' });
 
 describe('charge review (RF-S08)', () => {
@@ -444,5 +450,52 @@ describe('charge review entry points', () => {
     world.open('/actions/approvals');
     expect(await screen.findByText('Money figures need a connection.')).toBeInTheDocument();
     expect(screen.queryByText('Nothing is waiting for your approval.')).toBeNull();
+  });
+});
+
+describe('a decision sent again and refused as a whole request (RF-043, RF-052, CMD-008, CMD-010)', () => {
+  const noAnswer = 'No answer from the server, so your decision may or may not be saved. If the charge still waits for a decision, send the same one again: it will not be recorded twice.';
+  const refused = 'This try was not accepted. Your earlier decision may still have been saved. If the charge still waits for a decision, send the same one again.';
+  const chargeReads = (world: World) => world.requests.filter((request) => request.path === chargePath).length;
+
+  async function decide(type: 'charge.approve' | 'charge.reject') {
+    const { world } = await openPage();
+    if (type === 'charge.approve') return { world, send: async () => userEvent.click(await approveButton()) };
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.click(first(screen.getAllByRole('option')));
+    return { world, send: async () => userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Reject' })) };
+  }
+
+  for (const type of ['charge.approve', 'charge.reject'] as const) {
+    it(`RF-052 CMD-010: ${type} reads the charge again after no answer and after a refused repeat, keeping one id`, async () => {
+      const { world, send } = await decide(type);
+      world.server.commandNetworkFailures[type] = 1;
+      let seen = chargeReads(world);
+      await send();
+      expect(await screen.findByText(noAnswer)).toHaveAttribute('role', 'alert');
+      await waitFor(() => { expect(chargeReads(world)).toBeGreaterThan(seen); });
+      world.server.commandRefusals[type] = 403;
+      seen = chargeReads(world);
+      await send();
+      expect(await screen.findByText(refused)).toHaveAttribute('role', 'alert');
+      await waitFor(() => { expect(chargeReads(world)).toBeGreaterThan(seen); });
+      Reflect.deleteProperty(world.server.commandRefusals, type);
+      await send();
+      await waitFor(() => { expect(sent(world, type)).toHaveLength(3); });
+      await waitFor(() => { expect(screen.queryByText(refused)).toBeNull(); });
+      expect(new Set(sent(world, type).map((command) => command.command_id)).size).toBe(1);
+    });
+  }
+
+  it('RF-043: the message stays when the charge cannot be read again', async () => {
+    const { world } = await openPage();
+    world.server.commandNetworkFailures['charge.approve'] = 1;
+    const button = await approveButton();
+    world.server.unreachablePaths.add(chargePath);
+    await userEvent.click(button);
+    expect(await screen.findByText(noAnswer)).toHaveAttribute('role', 'alert');
+    expect(await screen.findByRole('button', { name: /try again|retry/i })).toBeInTheDocument();
+    expect(screen.getByText(noAnswer)).toBeInTheDocument();
   });
 });

@@ -30,6 +30,7 @@ import type { SoloApproval } from '../rentals/solo-approval-dialog.tsx';
 import { useOnlineGate } from '../use-command-gate.ts';
 import type { CommandGate } from '../use-command-gate.ts';
 import { useMoneyAction } from '../use-money-action.ts';
+import type { MoneyOutcome } from '../use-money-action.ts';
 import type { Failure } from '../errors.ts';
 
 const reasonId = 'charge-reject-reason';
@@ -37,9 +38,21 @@ const reasonId = 'charge-reject-reason';
 const withdrawal: ChargeReject['reason_code'] = 'withdrawn';
 const rejectReasons = chargeRejectReasons.filter((reason) => reason !== withdrawal);
 
+// The money copy speaks of recording an entry; a decision gets its own words.
+const decisionKeys: Readonly<Record<string, string>> = {
+  'rf.money.noAnswer': 'rf.review.noAnswer',
+  'rf.money.earlierAttempt': 'rf.review.earlierAttempt',
+  'rf.money.refusedRepeat': 'rf.review.refusedRepeat',
+};
+
+// No answer, or a repeat refused as a whole request: the decision may be saved.
+function unconfirmed(outcome: MoneyOutcome): boolean {
+  return outcome.kind === 'network-error' || outcome.kind === 'transient' || outcome.kind === 'refused-repeat';
+}
+
 function copyKeyOf(failure: Failure): string {
   if (failure.problem?.extensions?.['solo_eligible'] === true) return 'wsp.error.soloEligible';
-  return failure.problem?.extensions?.['reason'] === 'separation_of_duties' ? 'sa.error.selfApproval' : failure.copyKey;
+  return failure.problem?.extensions?.['reason'] === 'separation_of_duties' ? 'sa.error.selfApproval' : (decisionKeys[failure.copyKey] ?? failure.copyKey);
 }
 
 function reasonOf(gate: CommandGate): string | undefined {
@@ -170,6 +183,14 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
     };
   }, []);
 
+  const failure = approveFailure ?? rejectFailure;
+  // Also shown when the charge cannot be read again, which is likely right after no answer.
+  const failureLine =
+    failure === undefined ? null : (
+      <p role="alert" className="text-caption text-danger-subtle-foreground">
+        {t(copyKeyOf(failure))}
+      </p>
+    );
   const offline = !connected || read.result?.kind === 'offline';
   if (offline) {
     const needs = 'common.offline.needsConnection';
@@ -177,6 +198,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
       <div className="flex flex-col gap-4">
         <p role="status" className="text-body">{t('rf.offline.unavailable')}</p>
         {connected ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
+        {failureLine}
         <div className="flex flex-wrap items-start gap-2">
           {abilities.approveChargePossible ? <DecisionButton label={t('rf.review.approve')} variant="default" reasonKey={needs} onClick={() => undefined} /> : null}
           {abilities.rejectAnyCharge || abilities.withdrawOwnCharge ? <DecisionButton label={t('rf.review.reject')} variant="outline" reasonKey={needs} onClick={() => undefined} /> : null}
@@ -187,7 +209,14 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
   if (read.result === undefined) return <LoadingSkeleton shape="line" count={4} />;
   if (read.result.kind === 'forbidden') return <p role="status" className="text-body">{t('shl.notAvailable.403')}</p>;
   if (read.result.kind === 'missing') return <p role="status" className="text-body">{t('shl.notAvailable.404')}</p>;
-  if (charge === undefined) return <ErrorState variant="inline" onRetry={read.refresh} />;
+  if (charge === undefined) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ErrorState variant="inline" onRetry={read.refresh} />
+        {failureLine}
+      </div>
+    );
+  }
 
   const rentalId = charge.rental_id;
   const names = new Map(team.data.map((member) => [member.userId, member.displayName]));
@@ -219,6 +248,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
       finish('rf.charge.approved');
       return;
     }
+    if (unconfirmed(outcome)) read.refresh();
     if (outcome.kind !== 'rejected') return;
     // The list said a second person was needed, or the reverse: the server is the authority, so ask for the reason or read the charge again.
     const soloAsked = approval === undefined && outcome.problem.extensions?.['solo_eligible'] === true;
@@ -234,13 +264,10 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
       finish(own ? 'rf.review.withdrawn' : 'rf.review.rejected');
       return;
     }
-    if (outcome.kind === 'rejected') {
-      setRejecting(false);
-      read.refresh();
-    }
+    if (outcome.kind === 'rejected') setRejecting(false);
+    if (outcome.kind === 'rejected' || unconfirmed(outcome)) read.refresh();
   }
 
-  const failure = approveFailure ?? rejectFailure;
   const evaluation = charge.approval;
 
   return (
@@ -312,11 +339,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
           ) : null}
         </div>
       ) : null}
-      {failure === undefined || soloOpen || rejecting ? null : (
-        <p role="alert" className="text-caption text-danger-subtle-foreground">
-          {t(copyKeyOf(failure))}
-        </p>
-      )}
+      {soloOpen || rejecting ? null : failureLine}
       <ConfirmDangerous
         open={rejecting}
         onOpenChange={setRejecting}
