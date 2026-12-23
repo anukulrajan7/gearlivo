@@ -65,6 +65,8 @@ Rules for part D:
 - Cut the serial's last four from the normalised serial key.
 - The worker image must build `packages/tokens`.
 - For quota errors, use our own backoff, not the provider's wait.
+- A stored name must never stop a notice. The API accepts control, bidirectional and invisible characters in names, and `packages/email` refuses them, so remove them before rendering. If nothing visible is left, record the failure and alert.
+- An organization name can have 120 characters and the sender display name 60. Shorten the name when it stands in for a missing display name.
 
 What the provider means for parts D and J (checked in its docs on 2026-12-23, links in [`email-templates.md`](../explainers/email-templates.md)):
 
