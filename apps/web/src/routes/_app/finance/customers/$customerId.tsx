@@ -21,7 +21,7 @@ import { ReverseDialog } from '../../../../app/rentals/reverse-dialog.tsx';
 import type { ReverseInput, ReverseTarget } from '../../../../app/rentals/reverse-dialog.tsx';
 import { useOnlineGate } from '../../../../app/use-command-gate.ts';
 import type { CommandGate } from '../../../../app/use-command-gate.ts';
-import { useMoneyAction } from '../../../../app/use-money-action.ts';
+import { failureOfMoney, useMoneyAction, useMoneyAnswer } from '../../../../app/use-money-action.ts';
 import type { MoneyAttempt } from '../../../../app/use-money-action.ts';
 
 export const Route = createFileRoute('/_app/finance/customers/$customerId')({
@@ -78,11 +78,21 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const opener = useRef<HTMLElement | null>(null);
   const saved = useRef(false);
   const noticeRef = useRef<HTMLDivElement>(null);
+  const switched = useRef(false);
 
   const fresh = balance.result?.kind === 'ok' ? balance.result.data : undefined;
   // An open form keeps the last figures it had when the connection drops; the page itself shows none.
   const [kept, setKept] = useState(fresh);
   if (fresh !== undefined && fresh !== kept) setKept(fresh);
+
+  // The question is moot once its attempt is answered, so it closes and the answer is said instead.
+  useMoneyAnswer(earlier?.commandId, (outcome) => {
+    saved.current = outcome.kind === 'committed';
+    const refusal = failureOfMoney(outcome)?.copyKey;
+    if (outcome.kind === 'committed') setNotices(paymentNotices(outcome.result ?? {}));
+    else setNotices(refusal === undefined ? [] : [refusal]);
+    close();
+  });
 
   if (balance.result?.kind === 'forbidden') return <NotAvailable variant="403" />;
   // RF-043: only the server says a customer does not exist; this device may not have synced it yet.
@@ -98,6 +108,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
   // Shared with the rental's money panel, so an unanswered payment entered there is asked about here too.
   const paymentScope = `payment.record:${customerId}`;
   const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
+  const reverseScope = target === undefined ? '' : `${target.type}.reverse:${target.id}`;
 
   function setRange(change: { readonly from?: string; readonly to?: string }): void {
     void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true });
@@ -111,7 +122,10 @@ function Statement({ customerId }: { readonly customerId: string }) {
   function openingForm(): void {
     openedForm.current += 1;
     saved.current = false;
+    switched.current = false;
   }
+
+  const returnFocus = (): HTMLElement | null => (saved.current ? noticeRef.current : opener.current);
 
   function close(): void {
     setPaying(false);
@@ -230,14 +244,16 @@ function Statement({ customerId }: { readonly customerId: string }) {
       {earlier === undefined ? null : (
         <EarlierAttemptDialog
           earlier={{ type: 'payment', attempt: earlier }}
-          pending={record.pending}
-          failure={record.failure}
+          pending={record.busy || record.sendingFor(paymentScope)}
+          failure={record.failureFor(paymentScope)}
           onClose={close}
-          onRepeat={() => { void finish(record.repeat(paymentScope, earlier), paymentNotices); }}
+          returnFocus={() => (switched.current ? null : returnFocus())}
+          onRepeat={() => { void record.repeat(paymentScope, earlier); }}
           onNew={() => {
             record.clear();
             record.startNew(paymentScope);
             openingForm();
+            switched.current = true;
             setEarlier(undefined);
             setPaying(true);
           }}
@@ -249,12 +265,12 @@ function Statement({ customerId }: { readonly customerId: string }) {
           heading={`${title} · ${t('rf.rental.dueShort', { amount: money(kept.due_paise) })}`}
           duePaise={kept.due_paise}
           netPaise={kept.net_paise}
-          pending={record.pending}
-          failure={record.failure}
-          gateReasonKey={reasonOf(recordGate)}
+          pending={record.pendingFor(paymentScope)}
+          failure={record.failureFor(paymentScope)}
+          gateReasonKey={reasonOf(recordGate) ?? record.waitingKeyFor(paymentScope)}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(payload) => { void finish(record.run(paymentScope, payload), paymentNotices); }}
-          returnFocus={() => (saved.current ? noticeRef.current : opener.current)}
+          returnFocus={returnFocus}
         />
       ) : null}
       {target !== undefined && kept !== undefined ? (
@@ -262,8 +278,9 @@ function Statement({ customerId }: { readonly customerId: string }) {
           target={target}
           customerId={customerId}
           customerNetPaise={kept.net_paise}
-          pending={reversing.pending}
-          failure={reversing.failure}
+          pending={reversing.pendingFor(reverseScope)}
+          failure={reversing.failureFor(reverseScope)}
+          waitingKey={reversing.waitingKeyFor(reverseScope)}
           offline={!connected}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(input) => { submitReversal(target, input); }}

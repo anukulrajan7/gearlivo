@@ -623,3 +623,142 @@ describe('propose charge (RF-S07)', () => {
     expect(attempts[1]).toMatchObject({ command_id: attempts[0]?.command_id, payload: attempts[0]?.payload });
   });
 });
+
+function hold(world: World): () => void {
+  let release = (): void => undefined;
+  world.server.commandHold = new Promise((resolve) => {
+    release = resolve;
+  });
+  return () => {
+    release();
+  };
+}
+
+async function press(panel: HTMLElement, name: string) {
+  const button = await within(panel).findByRole('button', { name });
+  await waitFor(() => {
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+  });
+  await userEvent.click(button);
+}
+
+const asked = () => screen.findByRole('dialog', { name: 'Was this already recorded?' });
+const noPrompt = () =>
+  waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+// The first send hangs, the form is cancelled and the same button is pressed again.
+async function askedWhileHeld(kind: 'payment' | 'charge') {
+  const opened = await openMoney();
+  await within(opened.panel).findByRole('group', { name: /Billed/ });
+  const release = hold(opened.world);
+  const name = kind === 'payment' ? 'Record payment' : 'Propose charge';
+  await press(opened.panel, name);
+  const dialog = await screen.findByRole('dialog', { name: kind === 'payment' ? 'Record payment' : 'Propose a charge' });
+  if (kind === 'payment') {
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+  } else {
+    await waitFor(() => {
+      expect(within(dialog).getByRole('textbox', { name: 'Amount (₹)' })).toHaveValue('1500');
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: /charge$/ }));
+  }
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await press(opened.panel, name);
+  await asked();
+  return { ...opened, release };
+}
+
+describe('an answer to the attempt the question is about (RF-052)', () => {
+  it('RF-052: a recorded payment closes the question, says so and takes the focus', async () => {
+    const { panel, release } = await askedWhileHeld('payment');
+    release();
+    await noPrompt();
+    await waitFor(() => {
+      expect(within(panel).getByText('Payment recorded').closest('[role="status"]')).toHaveFocus();
+    });
+  });
+
+  it('RF-052: a recorded charge closes the question and says so', async () => {
+    const { world, panel, release } = await askedWhileHeld('charge');
+    world.server.commandResults['charge.propose'] = { state: 'proposed' };
+    release();
+    await noPrompt();
+    expect(within(panel).getByText('Charge sent for approval')).toBeInTheDocument();
+  });
+
+  it.each(['payment', 'charge'] as const)('RF-052: a refused %s closes the question and gives the refusal', async (kind) => {
+    const { world, panel, release } = await askedWhileHeld(kind);
+    world.server.commandProblems[kind === 'payment' ? 'payment.record' : 'charge.propose'] = { code: 'FORBIDDEN', status: 403 };
+    release();
+    await noPrompt();
+    expect(within(panel).getByText(world.i18n.t('cmd.error.forbidden'))).toBeInTheDocument();
+  });
+});
+
+describe('an old command and a newer form (RF-052)', () => {
+  it('RF-052 RF-053: a reversal still being sent does not show as the next one, and its refusal stays out of that form', async () => {
+    const second = { ...payment, payment_id: '70000000-0000-4000-8000-0000000000a2', reference: '999999999999' };
+    const { world, panel } = await openMoney(money({ payments: [payment, second] }));
+    const release = hold(world);
+    await userEvent.click(await within(panel).findByRole('button', { name: /Reverse UPI 412345678901/ }));
+    let dialog = await screen.findByRole('alertdialog', { name: 'Reverse payment' });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Reason' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Bounced cheque' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(panel).getByRole('button', { name: /Reverse UPI 999999999999/ }));
+    dialog = await screen.findByRole('alertdialog', { name: 'Reverse payment' });
+    expect(within(dialog).queryByRole('button', { name: 'Reversing…' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Reverse' })).toHaveAttribute('aria-disabled', 'true');
+    expect(within(dialog).getByText('The previous entry is still being sent. Wait for its answer.')).toBeInTheDocument();
+    world.server.commandProblems['payment.reverse'] = { code: 'FORBIDDEN', status: 403 };
+    release();
+    await waitFor(() => {
+      expect(within(dialog).queryByText('The previous entry is still being sent. Wait for its answer.')).toBeNull();
+    });
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('focus after closing (RF-S07, RF-052)', () => {
+  it('RF-S07: closing the charge form returns the focus to Propose charge', async () => {
+    const { panel } = await openMoney();
+    await within(panel).findByRole('group', { name: /Billed/ });
+    await press(panel, 'Propose charge');
+    const dialog = await screen.findByRole('dialog', { name: 'Propose a charge' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(within(panel).getByRole('button', { name: 'Propose charge' })).toHaveFocus();
+    });
+  });
+
+  it('RF-052: closing the question returns the focus to Record payment', async () => {
+    const { panel } = await askedWhileHeld('payment');
+    await userEvent.click(within(await asked()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(within(panel).getByRole('button', { name: 'Record payment' })).toHaveFocus();
+    });
+  });
+});
+
+describe('retry when only the server cannot be reached (RF-054)', () => {
+  it('RF-054: the money panel’s retry reads the drafts again too', async () => {
+    const draftsPath = `/v1/finance/invoices?rental_id=${rentalId}&limit=50`;
+    const { world, panel } = await openMoney(money(), {}, (made) => {
+      made.server.unreachablePaths.add(moneyPath);
+      made.server.unreachablePaths.add(draftsPath);
+      made.server.getBodies[draftsPath] = { items: [] };
+    });
+    await waitFor(() => {
+      expect(within(panel).getAllByRole('button', { name: /try again|retry/i })).toHaveLength(2);
+    });
+    world.server.unreachablePaths.clear();
+    const [retry] = within(panel).getAllByRole('button', { name: /try again|retry/i });
+    if (retry === undefined) throw new Error('there is nothing to retry');
+    await userEvent.click(retry);
+    expect(await within(panel).findByText('No drafts yet.')).toBeInTheDocument();
+  });
+});

@@ -387,7 +387,7 @@ describe('drafts list', () => {
     world.open(path);
     const link = await screen.findByRole('link', { name: 'INV-0042' });
     expect(link).toHaveAttribute('href', `/finance/invoices/${invoiceId}`);
-    expect(link.closest('li')).toHaveTextContent('₹41,000.00');
+    expect(link.closest('li')).toHaveTextContent('Total (no tax)₹41,000.00');
   });
 
   it('RF-044: no drafts yet, and a failed list can be retried', async () => {
@@ -524,31 +524,145 @@ describe('draft invoice page (RF-S10)', () => {
   });
 });
 
-describe('a late draft answer (RF-044)', () => {
-  it('RF-044: a draft answered after its dialog was closed does not close a later one or move the page', async () => {
-    const made = await createWorld();
-    seedCustomers(made);
-    made.server.getBodies[balancePath] = balance;
-    made.server.getBodies[statementPath] = statement(ledger);
-    made.server.getBodies[wholeLedgerPath] = statement(ledger);
-    made.server.getBodies[customerDraftsPath] = { items: [] };
-    made.server.commandResults['invoice.createDraft'] = { invoice_id: invoiceId, number: 'INV-0042', excluded_charge_ids: [] };
-    let release = (): void => undefined;
-    made.server.commandHold = new Promise((resolve) => {
-      release = resolve;
+function hold(world: World): () => void {
+  let release = (): void => undefined;
+  world.server.commandHold = new Promise((resolve) => {
+    release = resolve;
+  });
+  return () => {
+    release();
+  };
+}
+
+const newDraft = () => screen.getByRole('button', { name: 'New draft invoice' });
+const stillCreating = 'A draft is still being created. Wait for its answer.';
+
+async function closedWhileCreating() {
+  const world = await makeWorld();
+  const release = hold(world);
+  world.open(`/finance/customers/${acmeId}`);
+  const dialog = await openDialog();
+  await userEvent.click(await within(dialog).findByRole('checkbox'));
+  await userEvent.click(create(dialog));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  return { world, release };
+}
+
+describe('a create that is still pending (RF-044)', () => {
+  it('RF-044: no second draft can be started, and the answer is shown in the section', async () => {
+    const { world, release } = await closedWhileCreating();
+    expect(newDraft()).toHaveAttribute('aria-disabled', 'true');
+    expect(newDraft()).toHaveAccessibleDescription(stillCreating);
+    await waitFor(() => {
+      expect(newDraft()).toHaveFocus();
     });
-    made.open(`/finance/customers/${acmeId}`);
-    const button = await screen.findByRole('button', { name: 'New draft invoice' });
-    await userEvent.click(button);
-    const first = await screen.findByRole('dialog', { name: 'New draft invoice' });
-    await userEvent.click(await within(first).findByRole('checkbox'));
-    await userEvent.click(within(first).getByRole('button', { name: 'Create draft' }));
-    await userEvent.click(within(first).getByRole('button', { name: 'Close' }));
-    await userEvent.click(button);
-    await screen.findByRole('dialog', { name: 'New draft invoice' });
+    expect(screen.queryByText('The last attempt got no answer. Check the drafts before you create another.')).toBeNull();
+    await userEvent.click(newDraft());
+    expect(screen.queryByRole('dialog')).toBeNull();
     release();
     expect(await screen.findByText('Draft INV-0042 created')).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'New draft invoice' })).toBeInTheDocument();
-    expect(made.router?.state.location.pathname).toBe(`/finance/customers/${acmeId}`);
+    expect(newDraft()).not.toHaveAttribute('aria-disabled', 'true');
+    expect(world.router?.state.location.pathname).toBe(`/finance/customers/${acmeId}`);
+    expect(sent(world, 'invoice.createDraft')).toHaveLength(1);
+  });
+
+  it('RF-044: a refusal that arrives after the dialog was closed is shown in the section, not in the next dialog', async () => {
+    const { world, release } = await closedWhileCreating();
+    world.server.commandProblems['invoice.createDraft'] = { code: 'INVOICE_EMPTY', status: 409 };
+    release();
+    expect(await screen.findByText('Pick at least one billed charge.')).toBeInTheDocument();
+    const dialog = await openDialog();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('RF-044: after leaving the page and coming back it is still blocked, and the answer is shown', async () => {
+    const { world, release } = await closedWhileCreating();
+    await act(() => world.router?.navigate({ to: '/finance' }));
+    await act(() => world.router?.navigate({ to: '/finance/customers/$customerId', params: { customerId: acmeId } }));
+    await waitFor(() => {
+      expect(newDraft()).toHaveAccessibleDescription(stillCreating);
+    });
+    release();
+    expect(await screen.findByText('Draft INV-0042 created')).toBeInTheDocument();
+  });
+});
+
+describe('statement payment question (RF-052)', () => {
+  it('RF-052: an answer to the attempt closes the question and says what happened', async () => {
+    const world = await makeWorld();
+    const release = hold(world);
+    world.open(`/finance/customers/${acmeId}`);
+    const record = () => screen.getByRole('button', { name: 'Record payment' });
+    await screen.findByRole('button', { name: 'Record payment' });
+    await waitFor(() => {
+      expect(record()).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    await userEvent.click(record());
+    const dialog = await screen.findByRole('dialog', { name: 'Record payment' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'UPI reference' }), '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹41,000/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(record());
+    await screen.findByRole('dialog', { name: 'Was this already recorded?' });
+    release();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(screen.getByText('Payment recorded')).toBeInTheDocument();
+  });
+});
+
+describe('focus and retry (RF-S10)', () => {
+  it('RF-044: closing the draft dialog returns the focus to New draft invoice', async () => {
+    const { panel } = await openRental();
+    await openDialog(panel);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(within(panel).getByRole('button', { name: 'New draft invoice' })).toHaveFocus();
+    });
+  });
+
+  it('RF-054: a draft page the server cannot be reached for offers a retry', async () => {
+    const { world } = await openInvoice({}, (made) => {
+      made.server.unreachablePaths.add(detailPath);
+    });
+    const retry = await screen.findByRole('button', { name: /try again|retry/i });
+    world.server.unreachablePaths.clear();
+    await userEvent.click(retry);
+    expect(await screen.findByRole('table', { name: 'Lines' })).toBeInTheDocument();
+  });
+
+  it('RF-054: a drafts list the server cannot be reached for offers a retry', async () => {
+    const world = await makeWorld();
+    world.server.unreachablePaths.add(customerDraftsPath);
+    world.open(`/finance/customers/${acmeId}`);
+    const retry = await screen.findByRole('button', { name: /try again|retry/i });
+    world.server.unreachablePaths.clear();
+    await userEvent.click(retry);
+    expect(await screen.findByText('No drafts yet.')).toBeInTheDocument();
+  });
+
+  it('RF-054: a draft dialog whose charges cannot be reached offers a retry', async () => {
+    const world = await makeWorld();
+    world.server.unreachablePaths.add(wholeLedgerPath);
+    world.open(`/finance/customers/${acmeId}`);
+    const dialog = await openDialog();
+    const retry = await within(dialog).findByRole('button', { name: /try again|retry/i });
+    world.server.unreachablePaths.clear();
+    await userEvent.click(retry);
+    expect(await within(dialog).findByRole('checkbox')).toBeInTheDocument();
+  });
+});
+
+describe('a proposal left on a cancelled rental (RF-044)', () => {
+  it('RF-044 RF-055: it is listed as not billable, not as an estimate', async () => {
+    const { panel } = await openRental({}, (made) => {
+      made.server.getBodies[moneyPath] = { ...rentalMoney, estimated: [] };
+    });
+    const dialog = await openDialog(panel);
+    const row = within(dialog).getByText(/^Service/).closest('li');
+    expect(row).toHaveTextContent('Rental cancelled: this proposal cannot be billed');
+    expect(row).not.toHaveTextContent('Estimated');
+    expect(dialog).not.toHaveTextContent(/estimated charge/);
   });
 });

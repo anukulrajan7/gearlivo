@@ -11,7 +11,7 @@ import { useMoneyNotice } from '../finance/money-notice.ts';
 import { useOrgDateText } from '../org-date.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
 import type { CommandGate } from '../use-command-gate.ts';
-import { useMoneyAction } from '../use-money-action.ts';
+import { failureOfMoney, useMoneyAction, useMoneyAnswer } from '../use-money-action.ts';
 import { ChargeDialog } from './charge-dialog.tsx';
 import { EarlierAttemptDialog } from './earlier-attempt-dialog.tsx';
 import type { EarlierAttempt } from './earlier-attempt-dialog.tsx';
@@ -219,6 +219,8 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const openedForm = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
   const saved = useRef(false);
+  const switched = useRef(false);
+  const [retries, setRetries] = useState(0);
 
   const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
   // An open form keeps the last figures it had when the connection drops; the panel itself shows none.
@@ -234,6 +236,16 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     seen.current = version;
     refresh();
   }, [version, refresh]);
+
+  // The question is moot once its attempt is answered, so it closes and the answer is said instead.
+  useMoneyAnswer(earlier?.attempt.commandId, (outcome) => {
+    if (earlier === undefined) return;
+    saved.current = outcome.kind === 'committed';
+    const refusal = failureOfMoney(outcome)?.copyKey;
+    if (outcome.kind === 'committed') setNotices(earlierNotices(earlier, outcome.result ?? {}));
+    else setNotices(refusal === undefined ? [] : [refusal]);
+    close();
+  });
 
   if (read.result?.kind === 'forbidden') return null;
 
@@ -252,7 +264,15 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   function openingForm(): void {
     openedForm.current += 1;
     saved.current = false;
+    switched.current = false;
   }
+
+  function retry(): void {
+    read.refresh();
+    setRetries((value) => value + 1);
+  }
+
+  const returnFocus = (): HTMLElement | null => (saved.current ? noticeRef.current : opener.current);
 
   function close(): void {
     setOpen(undefined);
@@ -301,8 +321,9 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     setEarlier({ type: 'payment', attempt });
   }
 
-  function startCharge(): void {
+  function startCharge(button: HTMLElement): void {
     openingForm();
+    opener.current = button;
     const attempt = propose.unansweredFor(chargeScope);
     propose.clear();
     setNotices([]);
@@ -314,15 +335,18 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     setEarlier({ type: 'charge', attempt });
   }
 
+  function earlierNotices(chosen: EarlierAttempt, result: Readonly<Record<string, unknown>>): readonly Notice[] {
+    if (chosen.type === 'charge') return chargeNotices(result);
+    const savedOn = chosen.attempt.payload.rental_id;
+    const elsewhere = savedOn === rental.id ? undefined : savedOn === undefined ? t('rf.money.earlier.onAccount') : rentalLabel(savedOn);
+    const [first = 'rf.payment.saved', ...warnings] = paymentNotices(result);
+    return [elsewhere === undefined ? first : { key: 'rf.money.earlier.savedOn', rental: elsewhere }, ...warnings];
+  }
+
+  // The answer, whenever it comes, is handled by useMoneyAnswer.
   function repeatEarlier(chosen: EarlierAttempt): void {
-    if (chosen.type === 'payment') {
-      const savedOn = chosen.attempt.payload.rental_id;
-      const elsewhere = savedOn === rental.id ? undefined : savedOn === undefined ? t('rf.money.earlier.onAccount') : rentalLabel(savedOn);
-      void finish(record.repeat(paymentScope, chosen.attempt), (result) => {
-        const [saved = 'rf.payment.saved', ...warnings] = paymentNotices(result);
-        return [elsewhere === undefined ? saved : { key: 'rf.money.earlier.savedOn', rental: elsewhere }, ...warnings];
-      });
-    } else void finish(propose.repeat(chargeScope, chosen.attempt), chargeNotices);
+    if (chosen.type === 'payment') void record.repeat(paymentScope, chosen.attempt);
+    else void propose.repeat(chargeScope, chosen.attempt);
   }
 
   function startNew(type: 'payment' | 'charge'): void {
@@ -334,6 +358,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       propose.startNew(chargeScope);
     }
     openingForm();
+    switched.current = true;
     setEarlier(undefined);
     setOpen(type);
   }
@@ -351,6 +376,8 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   }
 
   const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
+  const reverseScope = target === undefined ? '' : `${target.type}.reverse:${target.id}`;
+  const asking = earlier?.type === 'charge' ? { action: propose, scope: chargeScope } : { action: record, scope: paymentScope };
 
   return (
     <section aria-labelledby="money-title" className="flex flex-col gap-4" data-money-panel="">
@@ -358,9 +385,9 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
         {t('rf.rental.title')}
       </h2>
       {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
-      {offline && connected ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
+      {offline && connected ? <ErrorState variant="inline" onRetry={retry} /> : null}
       {!offline && read.loading ? <LoadingSkeleton shape="line" count={3} /> : null}
-      {!offline && failed ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
+      {!offline && failed ? <ErrorState variant="inline" onRetry={retry} /> : null}
       {!offline && fresh !== undefined ? (
         <Ledger
           rental={rental}
@@ -407,7 +434,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
         </div>
       )}
       {abilities.draftRentalInvoice && rental.customerId !== null ? (
-        <InvoiceSection customerId={rental.customerId} heading={heading} rentalScope={{ rental, money: kept, onStale: read.refresh }} />
+        <InvoiceSection customerId={rental.customerId} heading={heading} rentalScope={{ rental, money: kept, onStale: read.refresh, retries }} />
       ) : null}
       {reviewing === undefined ? null : (
         <ChargeReviewSheet
@@ -426,11 +453,12 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       {earlier === undefined ? null : (
         <EarlierAttemptDialog
           earlier={earlier}
-          pending={earlier.type === 'payment' ? record.pending : propose.pending}
-          failure={earlier.type === 'payment' ? record.failure : propose.failure}
+          pending={asking.action.busy || asking.action.sendingFor(asking.scope)}
+          failure={asking.action.failureFor(asking.scope)}
           onClose={close}
           onRepeat={() => { repeatEarlier(earlier); }}
           onNew={() => { startNew(earlier.type); }}
+          returnFocus={() => (switched.current ? null : returnFocus())}
         />
       )}
       {open === 'payment' && kept !== undefined ? (
@@ -439,12 +467,12 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
           heading={`${heading} · ${t('rf.rental.dueShort', { amount: money(kept.due_paise) })}`}
           duePaise={kept.due_paise}
           netPaise={kept.net_paise}
-          pending={record.pending}
-          failure={record.failure}
-          gateReasonKey={reasonOf(recordGate)}
+          pending={record.pendingFor(paymentScope)}
+          failure={record.failureFor(paymentScope)}
+          gateReasonKey={reasonOf(recordGate) ?? record.waitingKeyFor(paymentScope)}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(payload) => { void finish(record.run(paymentScope, payload), paymentNotices); }}
-          returnFocus={() => (saved.current ? noticeRef.current : opener.current)}
+          returnFocus={returnFocus}
         />
       ) : null}
       {open === 'charge' && kept !== undefined ? (
@@ -452,9 +480,10 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
           rental={rental}
           heading={heading}
           charges={kept.charges}
-          pending={propose.pending}
-          failure={propose.failure}
-          gateReasonKey={reasonOf(proposeGate)}
+          pending={propose.pendingFor(chargeScope)}
+          failure={propose.failureFor(chargeScope)}
+          gateReasonKey={reasonOf(proposeGate) ?? propose.waitingKeyFor(chargeScope)}
+          returnFocus={returnFocus}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(payload) => { void finish(propose.run(chargeScope, payload), chargeNotices); }}
         />
@@ -464,8 +493,9 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
           target={target}
           customerId={abilities.readLedger ? (rental.customerId ?? undefined) : undefined}
           rentalNetPaise={kept.net_paise}
-          pending={reversing.pending}
-          failure={reversing.failure}
+          pending={reversing.pendingFor(reverseScope)}
+          failure={reversing.failureFor(reverseScope)}
+          waitingKey={reversing.waitingKeyFor(reverseScope)}
           offline={!connected}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(input) => { submitReversal(target, input); }}

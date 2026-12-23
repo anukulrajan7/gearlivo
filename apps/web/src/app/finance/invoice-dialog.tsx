@@ -1,11 +1,12 @@
 import { maxInvoiceCharges } from '@gearlivo/contracts';
 import type { InvoiceCreateDraft, RentalMoney } from '@gearlivo/contracts';
 import type { RentalDetail } from '@gearlivo/sdk';
-import { useCustomerStatement } from '@gearlivo/sdk/react';
+import { useCustomerStatement, useSyncStatus } from '@gearlivo/sdk/react';
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DisabledReason, ErrorState, Label, LoadingSkeleton, MoneyAmount, StateBadge, useT } from '@gearlivo/ui-web';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useOrgDateText } from '../org-date.ts';
+import { focusOnClose } from '../return-focus.ts';
 import { rentalLabel } from '../rentals/labels.ts';
 import { badges, unitById } from '../rentals/money-text.ts';
 import type { MoneyAction } from '../use-money-action.ts';
@@ -27,11 +28,13 @@ interface Excluded {
   readonly name: string;
   readonly amountPaise: number;
   readonly awaitingApproval: boolean;
+  /** A proposal left on a cancelled rental: not billed, and no longer an estimate. */
+  readonly cancelled?: boolean;
 }
 
 type Source =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'offline' }
+  | { readonly kind: 'offline'; readonly retry?: () => void }
   | { readonly kind: 'failed'; readonly retry: () => void }
   | { readonly kind: 'ready'; readonly choices: readonly Choice[]; readonly excluded: readonly Excluded[] };
 
@@ -42,8 +45,7 @@ interface DialogProps {
   readonly action: MoneyAction<InvoiceCreateDraft>;
   readonly gateReasonKey: string | undefined;
   readonly onClose: () => void;
-  /** The draft was made after this dialog was closed: the page may say so and read again, but must not move or close another dialog. */
-  readonly onLate: (noticeKey: string, number: string) => void;
+  readonly returnFocus: () => HTMLElement | null;
 }
 
 export function CustomerInvoiceDialog(props: DialogProps) {
@@ -51,7 +53,7 @@ export function CustomerInvoiceDialog(props: DialogProps) {
   const read = useCustomerStatement(props.customerId, wholeLedger);
   const source = ((): Source => {
     if (read.result === undefined) return { kind: 'loading' };
-    if (read.result.kind === 'offline') return { kind: 'offline' };
+    if (read.result.kind === 'offline') return { kind: 'offline', retry: read.refresh };
     if (read.result.kind !== 'ok') return { kind: 'failed', retry: read.refresh };
     const { entries, estimated } = read.result.data;
     const choices = entries.flatMap((entry) => {
@@ -88,19 +90,19 @@ export function RentalInvoiceDialog({ rental, money, onStale, ...props }: Dialog
       const lineId = money.charges.find((charge) => charge.charge_id === item.charge_id)?.rental_line_id ?? null;
       return { id: item.charge_id, name: nameOf(item.kind, lineId), amountPaise: item.amount_paise, awaitingApproval: true };
     }),
-    // A proposal left on a cancelled rental is no longer an estimate, but it is still not billed.
     ...money.charges
       .filter((charge) => charge.state === 'proposed' && !estimatedIds.has(charge.charge_id))
-      .map((charge) => ({ id: charge.charge_id, name: nameOf(charge.kind, charge.rental_line_id), amountPaise: charge.amount_paise, awaitingApproval: false })),
+      .map((charge) => ({ id: charge.charge_id, name: nameOf(charge.kind, charge.rental_line_id), amountPaise: charge.amount_paise, awaitingApproval: false, cancelled: true })),
   ];
   return <Picker {...props} rentalId={rental.id} source={{ kind: 'ready', choices, excluded }} onStale={onStale} />;
 }
 
 // RF-044, RF-S10 step 1: only billed charges can be ticked; the draft itself is made by the server.
-function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, source, onStale, onClose, onLate }: DialogProps & { readonly rentalId?: string; readonly source: Source; readonly onStale: () => void }) {
+function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, source, onStale, onClose, returnFocus }: DialogProps & { readonly rentalId?: string; readonly source: Source; readonly onStale: () => void }) {
   const t = useT();
   const dateText = useOrgDateText();
   const navigate = useNavigate();
+  const connected = useSyncStatus().input.connected;
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const mounted = useRef(false);
   useEffect(() => {
@@ -112,11 +114,14 @@ function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, s
 
   const choices = source.kind === 'ready' ? source.choices : [];
   const excluded = source.kind === 'ready' ? source.excluded : [];
+  const estimates = excluded.filter((item) => item.cancelled !== true).length;
+  const pending = action.pendingFor(scope);
+  const failure = action.failureFor(scope);
   const chosen = choices.filter((choice) => ticked.has(choice.id));
   const total = chosen.reduce((sum, choice) => sum + choice.amountPaise, 0);
   // The same key with other charges is refused; only a fresh dialog may send again.
-  const locked = action.failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED';
-  let reasonKey = gateReasonKey;
+  const locked = failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED';
+  let reasonKey = gateReasonKey ?? action.waitingKeyFor(scope);
   if (reasonKey === undefined && chosen.length === 0) reasonKey = 'rf.invoice.empty';
   if (reasonKey === undefined && chosen.length > maxInvoiceCharges) reasonKey = 'rf.invoice.tooMany';
   if (reasonKey === undefined && locked) reasonKey = 'rf.invoice.earlierAttempt';
@@ -131,19 +136,15 @@ function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, s
   }
 
   async function submit(): Promise<void> {
-    if (reasonKey !== undefined || action.pending) return;
+    if (reasonKey !== undefined || pending) return;
     const payload = { customer_id: customerId, ...(rentalId === undefined ? {} : { rental_id: rentalId }), charge_ids: chosen.map((choice) => choice.id) };
     const outcome = await action.run(scope, payload);
     if (outcome?.kind === 'rejected') onStale();
-    if (outcome?.kind !== 'committed') return;
+    // Closed before the answer: the section says it, and nothing here may move the page.
+    if (outcome?.kind !== 'committed' || !mounted.current) return;
     const invoiceId = outcome.result?.['invoice_id'];
     const leftOut = outcome.result?.['excluded_charge_ids'];
     const moneyNotice = Array.isArray(leftOut) && leftOut.length > 0 ? 'rf.invoice.createdLeftOut' : 'rf.invoice.created';
-    if (!mounted.current) {
-      const number = outcome.result?.['number'];
-      onLate(moneyNotice, typeof number === 'string' ? number : '');
-      return;
-    }
     onClose();
     if (typeof invoiceId !== 'string') return;
     await navigate({ to: '/finance/invoices/$invoiceId', params: { invoiceId }, state: { moneyNotice } });
@@ -151,7 +152,7 @@ function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, s
 
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="max-h-dvh overflow-y-auto">
+      <DialogContent className="max-h-dvh overflow-y-auto" onCloseAutoFocus={focusOnClose(returnFocus)}>
         <DialogHeader>
           <DialogTitle>{t('rf.invoice.new')}</DialogTitle>
           <DialogDescription>{`${heading} · ${t('rf.invoice.select')}`}</DialogDescription>
@@ -159,6 +160,7 @@ function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, s
         <DraftMarker />
         {source.kind === 'loading' ? <LoadingSkeleton shape="line" count={3} /> : null}
         {source.kind === 'offline' ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+        {source.kind === 'offline' && connected && source.retry !== undefined ? <ErrorState variant="inline" onRetry={source.retry} /> : null}
         {source.kind === 'failed' ? <ErrorState variant="inline" onRetry={source.retry} /> : null}
         {source.kind === 'ready' && choices.length === 0 ? <p role="status" className="text-body">{t('rf.invoice.empty')}</p> : null}
         {choices.length === 0 ? null : (
@@ -182,32 +184,35 @@ function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, s
           </p>
         )}
         {excluded.length === 0 ? null : (
-          <section aria-labelledby="invoice-excluded" className="flex flex-col gap-2">
-            <h3 id="invoice-excluded" className="text-label">
-              {t('rf.invoice.excluded', { count: excluded.length })}
-            </h3>
+          <section aria-labelledby={estimates === 0 ? undefined : 'invoice-excluded'} className="flex flex-col gap-2">
+            {estimates === 0 ? null : (
+              <h3 id="invoice-excluded" className="text-label">
+                {t('rf.invoice.excluded', { count: estimates })}
+              </h3>
+            )}
             <ul className="flex flex-col gap-2">
               {excluded.map((item) => (
                 <li key={item.id} className="flex flex-wrap items-center gap-2">
-                  <StateBadge {...badges.estimated} />
+                  {item.cancelled === true ? null : <StateBadge {...badges.estimated} />}
                   <span className="text-body">{item.name}</span>
                   <MoneyAmount paise={item.amountPaise} />
                   {item.awaitingApproval ? <StateBadge {...badges.awaitingApproval} /> : null}
+                  {item.cancelled === true ? <span className="text-caption text-muted-foreground">{t('rf.charge.cancelledProposal')}</span> : null}
                 </li>
               ))}
             </ul>
           </section>
         )}
-        {action.failure === undefined ? null : (
+        {failure === undefined ? null : (
           <p role="alert" className="text-caption text-danger-subtle-foreground">
-            {t(invoiceFailureKey(action.failure))}
+            {t(invoiceFailureKey(failure))}
           </p>
         )}
         <DialogFooter>
           <DisabledReason variant="inline" disabled={reasonKey !== undefined}>
             <DisabledReason.Target>
-              <Button aria-busy={action.pending ? true : undefined} onClick={() => { void submit(); }}>
-                {t(action.pending ? 'rf.invoice.creating' : 'rf.invoice.create')}
+              <Button aria-busy={pending ? true : undefined} onClick={() => { void submit(); }}>
+                {t(pending ? 'rf.invoice.creating' : 'rf.invoice.create')}
               </Button>
             </DisabledReason.Target>
             <DisabledReason.Text>{reasonKey === undefined ? '' : t(reasonKey)}</DisabledReason.Text>

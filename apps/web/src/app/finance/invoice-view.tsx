@@ -23,6 +23,9 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
   const connected = useSyncStatus().input.connected;
   const read = useInvoice(invoiceId);
   const render = useMoneyAction(commands.invoice.renderPdf);
+  const renderScope = `invoice.renderPdf:${invoiceId}`;
+  const rendering = render.pendingFor(renderScope);
+  const renderFailure = render.failureFor(renderScope);
   const arrived = useMoneyNotice();
 
   const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
@@ -46,7 +49,7 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
   const noFileKey = wait.state === 'idle' ? 'rf.invoice.notRendered' : 'rf.invoice.notReady';
 
   async function createPdf(): Promise<void> {
-    const outcome = await render.run(`invoice.renderPdf:${invoiceId}`, { invoice_id: invoiceId });
+    const outcome = await render.run(renderScope, { invoice_id: invoiceId });
     if (outcome?.kind === 'committed') wait.start();
   }
 
@@ -56,6 +59,7 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
       <DraftMarker />
       {arrived === undefined || kept === undefined ? null : <p role="status" className="text-body">{t(arrived, { number: kept.number })}</p>}
       {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+      {offline && connected ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
       {!offline && read.loading ? <LoadingSkeleton shape="row" count={3} /> : null}
       {!offline && failed ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
       {!offline && fresh !== undefined ? <Preview invoice={fresh} /> : null}
@@ -64,9 +68,9 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
           <DisabledReason variant="inline" disabled={gateReasonKey !== undefined}>
             <DisabledReason.Target>
               <Button
-                aria-busy={render.pending || wait.state === 'waiting' ? true : undefined}
+                aria-busy={rendering || wait.state === 'waiting' ? true : undefined}
                 onClick={() => {
-                  if (!render.pending && wait.state !== 'waiting') void createPdf();
+                  if (!rendering && wait.state !== 'waiting') void createPdf();
                 }}
               >
                 {t('rf.invoice.render')}
@@ -89,9 +93,9 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
           </>
         ) : null}
       </div>
-      {render.failure === undefined ? null : (
+      {renderFailure === undefined ? null : (
         <p role="alert" className="text-caption text-danger-subtle-foreground">
-          {t(invoiceFailureKey(render.failure))}
+          {t(invoiceFailureKey(renderFailure))}
         </p>
       )}
       <p className="text-caption text-muted-foreground">{t('rf.invoice.language')}</p>

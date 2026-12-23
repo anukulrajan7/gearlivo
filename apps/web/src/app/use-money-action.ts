@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import type { Slice2Command, Slice2Outcome } from '@gearlivo/sdk';
 import { useSdk } from '@gearlivo/sdk/react';
 import type { Failure } from './errors.ts';
@@ -9,12 +9,76 @@ export interface MoneyAttempt<P> {
   readonly payload: P;
 }
 
-// Attempts with no answer yet, per app session, so they survive a closed dialog and a change of page. They do not survive a reload.
-const unanswered = new WeakMap<object, Map<string, MoneyAttempt<unknown>>>();
+interface Session {
+  // Attempts with no answer yet, per app session, so they survive a closed dialog and a change of page. They do not survive a reload.
+  readonly attempts: Map<string, MoneyAttempt<unknown>>;
+  /** How many sends are in flight per scope, from any page. */
+  readonly sending: Map<string, number>;
+  readonly answers: Map<string, Slice2Outcome>;
+  readonly waiting: Map<string, Set<(outcome: Slice2Outcome) => void>>;
+  readonly watchers: Set<() => void>;
+  version: number;
+}
+
+const sessions = new WeakMap<object, Session>();
+
+function sessionOf(commands: object): Session {
+  const found = sessions.get(commands) ?? { attempts: new Map(), sending: new Map(), answers: new Map(), waiting: new Map(), watchers: new Set(), version: 0 };
+  sessions.set(commands, found);
+  return found;
+}
+
+function countSending(session: Session, scope: string, change: 1 | -1): void {
+  session.sending.set(scope, (session.sending.get(scope) ?? 0) + change);
+  session.version += 1;
+  for (const watcher of session.watchers) watcher();
+}
+
+function useSession(): Session {
+  const { commands } = useSdk();
+  const session = sessionOf(commands);
+  useSyncExternalStore(
+    (watcher) => {
+      session.watchers.add(watcher);
+      return () => {
+        session.watchers.delete(watcher);
+      };
+    },
+    () => session.version,
+  );
+  return session;
+}
+
+/** Calls `listener` when the attempt with this command_id is answered, whichever form or page sent it. */
+export function useMoneyAnswer(commandId: string | undefined, listener: (outcome: Slice2Outcome) => void): void {
+  const session = useSession();
+  const answered = useEffectEvent(listener);
+  useEffect(() => {
+    if (commandId === undefined) return undefined;
+    const waiter = (outcome: Slice2Outcome): void => {
+      answered(outcome);
+    };
+    const waiters = session.waiting.get(commandId) ?? new Set();
+    session.waiting.set(commandId, waiters.add(waiter));
+    const already = session.answers.get(commandId);
+    if (already !== undefined) queueMicrotask(() => { if (waiters.has(waiter)) waiter(already); });
+    return () => {
+      waiters.delete(waiter);
+    };
+  }, [session, commandId]);
+}
 
 export interface MoneyAction<P> {
-  readonly pending: boolean;
-  readonly failure: Failure | undefined;
+  /** A send from this form's hook is in flight, whatever its scope. */
+  readonly busy: boolean;
+  /** This form's hook has a send in flight for this scope. */
+  pendingFor(scope: string): boolean;
+  /** A send for this scope is in flight from any page, also one that was left and opened again. */
+  sendingFor(scope: string): boolean;
+  /** The last failure, only for the scope that sent the command. */
+  failureFor(scope: string): Failure | undefined;
+  /** Why a form for this scope cannot send yet: another entry is still in flight. */
+  waitingKeyFor(scope: string): string | undefined;
   /** The attempt for this scope that was sent and has not been answered. A new form must ask about it before it sends anything (RF-052). */
   unansweredFor(scope: string): MoneyAttempt<P> | undefined;
   /** `undefined` when an attempt is already in flight and nothing was sent. */
@@ -26,7 +90,7 @@ export interface MoneyAction<P> {
   clear(): void;
 }
 
-function failureOfMoney(outcome: Slice2Outcome): Failure | undefined {
+export function failureOfMoney(outcome: Slice2Outcome): Failure | undefined {
   if (outcome.kind === 'network-error' || outcome.kind === 'transient') return { kind: 'unavailable', copyKey: 'rf.money.noAnswer' };
   const failure = failureOfSlice2(outcome);
   if (failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED') return { ...failure, copyKey: 'rf.money.earlierAttempt' };
@@ -39,23 +103,23 @@ function failureOfMoney(outcome: Slice2Outcome): Failure | undefined {
 // one is refused (IDEMPOTENCY_KEY_REUSED) when the first attempt was recorded. Either way one id records money at most once.
 export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
   const { commands } = useSdk();
+  const session = useSession();
   const inFlight = useRef(false);
   const newEntry = useRef<string | undefined>(undefined);
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<Failure | undefined>(undefined);
+  const [busyScope, setBusyScope] = useState<string | undefined>(undefined);
+  const [failed, setFailed] = useState<{ readonly scope: string; readonly failure: Failure } | undefined>(undefined);
+  const { attempts } = session;
 
-  function attempts(): Map<string, MoneyAttempt<unknown>> {
-    const found = unanswered.get(commands) ?? new Map<string, MoneyAttempt<unknown>>();
-    unanswered.set(commands, found);
-    return found;
-  }
+  const pendingFor = (scope: string): boolean => busyScope === scope;
 
   async function send(scope: string, attempt: MoneyAttempt<P>, repeated: boolean, replaced?: MoneyAttempt<unknown>): Promise<Slice2Outcome | undefined> {
     if (inFlight.current) return undefined;
     inFlight.current = true;
-    setPending(true);
-    setFailure(undefined);
-    attempts().set(scope, attempt);
+    setBusyScope(scope);
+    setFailed(undefined);
+    session.answers.delete(attempt.commandId);
+    attempts.set(scope, attempt);
+    countSending(session, scope, 1);
     try {
       const outcome = await command(attempt.payload, { commandId: attempt.commandId });
       const answered = outcome.kind === 'committed' || outcome.kind === 'rejected';
@@ -63,27 +127,36 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
       // Any other outcome was never carried out, but an earlier send under the same id may have been.
       const settled = answered || (!unknown && !repeated);
       // A late answer must not remove a newer attempt.
-      if (settled && attempts().get(scope)?.commandId === attempt.commandId) {
+      if (settled && attempts.get(scope)?.commandId === attempt.commandId) {
         // A refused new entry recorded nothing, so the attempt it stood in for is still the one without an answer.
-        if (replaced !== undefined && outcome.kind !== 'committed') attempts().set(scope, replaced);
-        else attempts().delete(scope);
+        if (replaced !== undefined && outcome.kind !== 'committed') attempts.set(scope, replaced);
+        else attempts.delete(scope);
       }
       if (outcome.kind === 'committed' || !settled) newEntry.current = undefined;
-      setFailure(failureOfMoney(outcome));
+      const failure = failureOfMoney(outcome);
+      setFailed(failure === undefined ? undefined : { scope, failure });
+      if (settled) {
+        session.answers.set(attempt.commandId, outcome);
+        for (const waiter of session.waiting.get(attempt.commandId) ?? []) waiter(outcome);
+      }
       return outcome;
     } finally {
       inFlight.current = false;
-      setPending(false);
+      setBusyScope(undefined);
+      countSending(session, scope, -1);
     }
   }
 
   return {
-    pending,
-    failure,
+    busy: busyScope !== undefined,
+    pendingFor,
+    sendingFor: (scope) => (session.sending.get(scope) ?? 0) > 0,
+    failureFor: (scope) => (failed?.scope === scope ? failed.failure : undefined),
+    waitingKeyFor: (scope) => (busyScope !== undefined && busyScope !== scope ? 'rf.money.stillSending' : undefined),
     // A scope starts with the command type, so its payload is always this command's.
-    unansweredFor: (scope) => attempts().get(scope) as MoneyAttempt<P> | undefined,
+    unansweredFor: (scope) => attempts.get(scope) as MoneyAttempt<P> | undefined,
     run: (scope, payload) => {
-      const kept = attempts().get(scope);
+      const kept = attempts.get(scope);
       const earlier = newEntry.current === scope ? undefined : kept;
       return send(scope, { commandId: earlier?.commandId ?? commands.newCommandId(), payload }, earlier !== undefined, earlier === undefined ? kept : undefined);
     },
@@ -93,7 +166,7 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
     },
     clear: () => {
       newEntry.current = undefined;
-      setFailure(undefined);
+      setFailed(undefined);
     },
   };
 }

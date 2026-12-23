@@ -6,6 +6,7 @@ import type { Failure } from '../errors.ts';
 import { useMoneyText } from './money-text.ts';
 
 const pickId = 'reverse-pick';
+const waitingId = 'reverse-waiting';
 
 export interface ReverseTarget {
   readonly type: 'payment' | 'charge';
@@ -30,12 +31,14 @@ type ReverseDialogProps = ReverseBalance & {
   readonly pending: boolean;
   readonly failure: Failure | undefined;
   readonly offline: boolean;
+  /** Set while another entry is still being sent; nothing can be sent until it is answered. */
+  readonly waitingKey: string | undefined;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (input: ReverseInput) => void;
 };
 
 // RF-S06, RF-053: the consequence in words, a typed reason, and only then the reversal. A reversal is owner only, so the customer balance may be read (RF-051).
-export function ReverseDialog({ target, customerId, rentalNetPaise, customerNetPaise, pending, failure, offline, onOpenChange, onSubmit }: ReverseDialogProps) {
+export function ReverseDialog({ target, customerId, rentalNetPaise, customerNetPaise, pending, failure, offline, waitingKey, onOpenChange, onSubmit }: ReverseDialogProps) {
   const t = useT();
   const money = useMoneyText();
   const [reason, setReason] = useState('');
@@ -49,7 +52,8 @@ export function ReverseDialog({ target, customerId, rentalNetPaise, customerNetP
   const reading = target.type === 'payment' && balance.loading;
   const locked = failure?.problem?.code === 'IDEMPOTENCY_KEY_REUSED';
   const afterKeys = customerNetPaise === undefined ? { due: 'rf.reverse.rentalDue', credit: 'rf.reverse.rentalCredit' } : { due: 'rf.reverse.customerDue', credit: 'rf.reverse.customerCredit' };
-  const blocked = reason === '' || reading || locked;
+  const blocked = reason === '' || reading || locked || waitingKey !== undefined;
+  const describedBy = waitingKey === undefined ? pickId : waitingId;
 
   return (
     <ConfirmDangerous
@@ -98,10 +102,11 @@ export function ReverseDialog({ target, customerId, rentalNetPaise, customerNetP
             {t(failure.copyKey)}
           </p>
         )}
+        {waitingKey === undefined ? null : <p id={waitingId} role="status" className="text-caption text-muted-foreground">{t(waitingKey)}</p>}
         {reason === '' ? <p id={pickId} className="text-caption text-muted-foreground">{t('rf.reverse.pickReason')}</p> : null}
       </div>
       <ConfirmDangerous.Cancel />
-      <ConfirmDangerous.Confirm disabled={pending} {...(blocked ? { 'aria-disabled': true, 'aria-describedby': pickId } : {})}>
+      <ConfirmDangerous.Confirm disabled={pending} {...(blocked ? { 'aria-disabled': true, 'aria-describedby': describedBy } : {})}>
         {pending ? t('rf.reverse.reversing') : t('rf.reverse.action')}
       </ConfirmDangerous.Confirm>
     </ConfirmDangerous>

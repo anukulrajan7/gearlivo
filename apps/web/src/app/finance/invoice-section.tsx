@@ -3,10 +3,11 @@ import type { RentalDetail } from '@gearlivo/sdk';
 import { useInvoices, useMoneyAbilities, useMoneyCommands, useSyncStatus } from '@gearlivo/sdk/react';
 import { Button, DisabledReason, ErrorState, LoadingSkeleton, MoneyAmount, OrgDate, useT } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOnlineGate } from '../use-command-gate.ts';
-import { useMoneyAction } from '../use-money-action.ts';
+import { failureOfMoney, useMoneyAction, useMoneyAnswer } from '../use-money-action.ts';
 import { CustomerInvoiceDialog, RentalInvoiceDialog } from './invoice-dialog.tsx';
+import { invoiceFailureKey } from './invoice-failure.ts';
 
 const listSize = 50;
 
@@ -15,6 +16,8 @@ interface RentalScope {
   /** Undefined until the money was read once; a draft cannot be picked before that. */
   readonly money: RentalMoney | undefined;
   readonly onStale: () => void;
+  /** Counts the money panel's retries: each one reads the drafts again too. */
+  readonly retries: number;
 }
 
 interface InvoiceSectionProps {
@@ -36,12 +39,33 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
   const [late, setLate] = useState<{ readonly key: string; readonly number: string } | undefined>(undefined);
   const rentalId = rentalScope?.rental.id;
   const read = useInvoices(rentalId === undefined ? { customerId, limit: listSize } : { rentalId, limit: listSize });
+  const scope = `invoice.createDraft:${rentalId ?? customerId}`;
+  const creating = create.sendingFor(scope);
+  const buttonRow = useRef<HTMLDivElement>(null);
+
+  const retries = rentalScope?.retries;
+  const retried = useRef(retries);
+  const refresh = read.refresh;
+  useEffect(() => {
+    if (retried.current === retries) return;
+    retried.current = retries;
+    refresh();
+  }, [retries, refresh]);
+
+  // An open dialog handles its own answer; after it was closed, the section says it.
+  useMoneyAnswer(creating && !open ? create.unansweredFor(scope)?.commandId : undefined, (outcome) => {
+    const number = outcome.kind === 'committed' ? outcome.result?.['number'] : undefined;
+    const leftOut = outcome.kind === 'committed' ? outcome.result?.['excluded_charge_ids'] : undefined;
+    const refusal = failureOfMoney(outcome);
+    if (outcome.kind === 'committed') setLate({ key: Array.isArray(leftOut) && leftOut.length > 0 ? 'rf.invoice.createdLeftOut' : 'rf.invoice.created', number: typeof number === 'string' ? number : '' });
+    else if (refusal !== undefined) setLate({ key: invoiceFailureKey(refusal), number: '' });
+    refresh();
+  });
 
   if (read.result?.kind === 'forbidden') return null;
 
-  const scope = `invoice.createDraft:${rentalId ?? customerId}`;
   const gateReasonKey = gate.reason === 'needs-connection' ? 'common.offline.needsConnection' : gate.reasonKey;
-  const reasonKey = gateReasonKey ?? (rentalScope !== undefined && rentalScope.money === undefined ? 'rf.offline.unavailable' : undefined);
+  const reasonKey = gateReasonKey ?? (rentalScope !== undefined && rentalScope.money === undefined ? 'rf.offline.unavailable' : creating || create.busy ? 'rf.invoice.stillCreating' : undefined);
   const titleId = `invoice-drafts-${rentalId ?? customerId}`;
   const Title = rentalScope === undefined ? 'h2' : 'h3';
   const offline = !connected || read.result?.kind === 'offline';
@@ -52,19 +76,14 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
     read.refresh();
   }
 
-  function sayLate(key: string, number: string): void {
-    setLate({ key, number });
-    read.refresh();
-  }
-
-  const dialog = { customerId, heading, scope, action: create, gateReasonKey, onClose: close, onLate: sayLate };
+  const dialog = { customerId, heading, scope, action: create, gateReasonKey, onClose: close, returnFocus: () => buttonRow.current?.querySelector('button') ?? null };
 
   return (
     <div className="flex flex-col gap-2" data-invoice-drafts="">
       <Title id={titleId} className="text-label">
         {t('rf.invoice.drafts')}
       </Title>
-      <div>
+      <div ref={buttonRow}>
         <DisabledReason variant="inline" disabled={reasonKey !== undefined}>
           <DisabledReason.Target>
             <Button
@@ -82,8 +101,9 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
         </DisabledReason>
       </div>
       {late === undefined ? null : <p role="status" className="text-body">{t(late.key, { number: late.number })}</p>}
-      {create.unansweredFor(scope) !== undefined && !open ? <p role="status" className="text-body">{t('rf.invoice.checkList')}</p> : null}
+      {create.unansweredFor(scope) !== undefined && !creating && !open ? <p role="status" className="text-body">{t('rf.invoice.checkList')}</p> : null}
       {offline ? <p role="status" className="text-body">{t('rf.invoice.listOffline')}</p> : null}
+      {offline && connected ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
       {!offline && read.loading ? <LoadingSkeleton shape="line" count={2} /> : null}
       {!offline && read.result !== undefined && items === undefined ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
       {!offline && items?.length === 0 ? <p className="text-body">{t('rf.invoice.noDrafts')}</p> : null}
@@ -97,6 +117,7 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
               <span className="text-caption text-muted-foreground">
                 <OrgDate value={item.issued_on} kind="date" />
               </span>
+              <span className="text-caption text-muted-foreground">{t('rf.invoice.total')}</span>
               <MoneyAmount paise={item.total_paise} />
             </li>
           ))}

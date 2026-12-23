@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { Failure } from '../errors.ts';
 import { rupeesToPaise } from '../money.ts';
 import { isoDayIn, useOrgDateText } from '../org-date.ts';
+import { focusOnClose } from '../return-focus.ts';
 import { DialogShell, TextField } from './deposit-dialogs.tsx';
 import { useMoneyText } from './money-text.ts';
 
@@ -121,12 +122,7 @@ export function PaymentDialog({ rentalId, customerId, heading, duePaise, netPais
       gateReasonKey={gateReasonKey}
       blocked={invalid || locked}
       onSubmit={() => { send(false); }}
-      onCloseAutoFocus={(event) => {
-        const target = returnFocus();
-        if (!target?.isConnected) return;
-        event.preventDefault();
-        target.focus();
-      }}
+      onCloseAutoFocus={focusOnClose(returnFocus)}
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="text-label">{t('rf.payment.amount')}</legend>
