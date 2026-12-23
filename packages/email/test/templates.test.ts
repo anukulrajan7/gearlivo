@@ -58,6 +58,6 @@ describe('NTF-012: versioned templates', () => {
 
   it('keeps as draft what cannot be sent yet', () => {
     const drafts = orgNoticeTypes.filter((type) => noticeTemplates[type]['en-IN'].status === 'draft');
-    expect(drafts).toEqual(['return_due_soon', 'action_status_changed', 'member_invite']);
+    expect(drafts).toEqual(['return_due_soon', 'action_status_changed', 'member_invite', 'link_issued']);
   });
 });

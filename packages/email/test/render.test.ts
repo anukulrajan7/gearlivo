@@ -58,7 +58,7 @@ describe('renderNotice', () => {
 
   it('NTF-004: refuses a purpose that has no title', () => {
     const fields = { purposeTitle: 'vendor_upload', expiry: '2026-11-05T12:30:00Z', link: 'https://app.example/l/x' };
-    expect(errorOf(renderNotice(inputFor('link_issued', { fields })))).toEqual({ code: 'INVALID_FIELDS', fields: ['purposeTitle'] });
+    expect(errorOf(renderFrom(everyTemplate, inputFor('link_issued', { fields })))).toEqual({ code: 'INVALID_FIELDS', fields: ['purposeTitle'] });
   });
 
   it('NTF-039: refuses a sender with a line break or a link in the footer, and an unknown time zone', () => {

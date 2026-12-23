@@ -24,13 +24,7 @@ export const layoutCopy: Readonly<Partial<Record<NoticeLocale, { readonly footer
   },
 };
 
-const approved = (subject: string, body: string, labels?: NoticeTemplate['labels']): NoticeTemplate => ({
-  version: 1,
-  status: 'approved',
-  subject,
-  body,
-  ...(labels === undefined ? {} : { labels }),
-});
+const approved = (subject: string, body: string): NoticeTemplate => ({ version: 1, status: 'approved', subject, body });
 
 // Every org type must have en-IN here (NTF-003), and the type below makes a missing one a compile error.
 export const noticeTemplates: Readonly<Record<OrgNoticeType, Readonly<Record<'en-IN', NoticeTemplate> & Partial<Record<NoticeLocale, NoticeTemplate>>>>> = {
@@ -81,10 +75,14 @@ export const noticeTemplates: Readonly<Record<OrgNoticeType, Readonly<Record<'en
   member_invite: {
     'en-IN': { version: 1, status: 'draft', subject: '{inviter} invited you to {org} on Gearlivo' },
   },
+  // Draft: no spec gives the titles. This one is what the link page already shows (lnk.purpose.handover_ack); NTF-057 sends only this purpose.
   link_issued: {
-    'en-IN': approved('{org}: {purposeTitle}', 'Open this link before {expiry}: {link}', {
-      // Not notifications copy: the title the link page already shows (lnk.purpose.handover_ack). NTF-057 sends only this purpose.
-      purposeTitle: { handover_ack: 'Receipt of your device' },
-    }),
+    'en-IN': {
+      version: 1,
+      status: 'draft',
+      subject: '{org}: {purposeTitle}',
+      body: 'Open this link before {expiry}: {link}',
+      labels: { purposeTitle: { handover_ack: 'Receipt of your device' } },
+    },
   },
 };

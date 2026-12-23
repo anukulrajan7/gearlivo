@@ -58,6 +58,7 @@ In code only. No table is read or written.
 | Every org type in `hi-IN` | No human translation yet |
 | `return_due_soon` `en-IN` is draft | Its text points to a link v1 does not have; founder decision |
 | `member_invite` `en-IN` is draft | The spec has a subject but no body |
+| `link_issued` `en-IN` is draft | No spec gives the link titles; the one used is from the link page and needs the founder's yes |
 | `action_status_changed` `en-IN` is draft | `subjectLine` is not defined, status labels are open (NTF-OQ-05) |
 | Every platform type | The spec has no copy for them |
 

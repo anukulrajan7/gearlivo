@@ -58,6 +58,13 @@ D must ignore old `rental.reserved` rows past their send-by time, or the first d
 4. The first scan creates only occurrences still inside their send-by time.
 5. Customer notices are `en-IN` in v1, because the contact locale is v1.x.
 
+What the provider means for parts D and J (checked in its docs on 2026-12-23, links in [`email-templates.md`](../explainers/email-templates.md)):
+
+- It forgets an idempotency key after 24 hours. An attempt whose outcome is unknown must not be repeated after that, or the customer can get it twice.
+- The same key with a changed address or text is refused, so that needs the next attempt number.
+- 401 and 403 are our own setup errors: alert, and never mark the recipient's address as bad.
+- Mail apps send a `POST` to the stop link, so that must opt the contact out. `GET` still changes nothing.
+
 ## 5. For the founder
 
 1. An email provider account, sending domain, DNS and secrets. Production sends no email until then, including sign-in codes.
@@ -66,3 +73,5 @@ D must ignore old `rental.reserved` rows past their send-by time, or the first d
 4. `return_due_soon` tells customers to use a link that is v1.x. Proposed: drop that sentence for v1.
 5. New organizations have no working hours, which reads as closed every day, so no reminder would be sent. Proposed: Monday to Saturday.
 6. No v1 screen shows delivery status, though the launch scope mentions it.
+7. `member_invite` has a subject but no body in the spec. Invites stay on the current path until there is approved text.
+8. `link_issued` needs a title per link purpose. Proposed for the handover link: "Receipt of your device", as on the link page. A draft until then.

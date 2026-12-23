@@ -6,7 +6,7 @@ import type { TemplateStore } from '../src/templates.ts';
 
 const known = [
   ...orgNoticeTypes.flatMap((type) => [
-    ...(['return_due_soon', 'action_status_changed', 'member_invite'].includes(type) ? [`${type} en-IN not_approved`] : []),
+    ...(['return_due_soon', 'action_status_changed', 'member_invite', 'link_issued'].includes(type) ? [`${type} en-IN not_approved`] : []),
     `${type} hi-IN missing`,
   ]),
   ...platformNoticeTypes.map((type) => `${type} en-IN missing`),
