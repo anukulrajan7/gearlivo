@@ -1,3 +1,3 @@
-import { planted } from '../../db/src/index';
+import { query } from '../../db/src/index';
 
-export const alsoPlanted = planted;
+export const alsoPlanted = query;
