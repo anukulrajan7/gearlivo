@@ -1,7 +1,7 @@
 # Customers, recipients and verified contacts: how it works
 
 - **Status:** Current
-- **Last updated:** 2026-12-18
+- **Last updated:** 2026-12-23
 - **Owner area:** `apps/api/src/modules/customers`, `packages/domain/src/customer-rules.ts`, `packages/contracts/src/customer-commands.ts`, `apps/worker/src/notifications.ts`, migration `0560`
 
 ## 1. What it does, in simple English
@@ -20,7 +20,7 @@ Nothing is ever edited in place. Every contact change is a new row (a version) p
 | CUR-013, CUR-014, CUR-015 | Insert-only versions and events; one active and one pending version; first contact is pending | `apps/api/test/customers.test.ts`, `packages/db/test/slice2-tables.test.ts` |
 | CUR-016, CUR-017, CUR-018 | Code to the new email only, hashed, 10 minutes, 5 wrong tries, 3 resends, 24-hour expiry, atomic switch | `apps/api/test/customers.test.ts`, `packages/db/test/customers-verification.test.ts` |
 | CUR-019, CUR-020, CUR-021, CUR-022, CUR-023, CUR-024 | Old contact stays active while pending; send-time resolver; carried version; notice to old address; history; `CONTACT_UNVERIFIED` | `apps/api/test/customers.test.ts` |
-| CUR-028 | Channel preferences persist; `otp` and `contact_changed` cannot be opted out | `apps/api/test/customers.test.ts` |
+| CUR-028, NTF-033 | Channel preferences persist; `otp`, `contact_changed`, `member_invite` and `link_issued` cannot be opted out (`VALIDATION_FAILED`) | `apps/api/test/customers.test.ts` |
 | CUR-031, CUR-032, CUR-033, CUR-035, CUR-044 | Other org is `NOT_FOUND`; audit without personal values; permissions; no personal value in `command_log`; phone verification unavailable | `apps/api/test/customers.test.ts` |
 | CUR-016, CUR-022 (mail) | The two email templates render | `apps/worker/test/customers-notifications.test.ts` |
 

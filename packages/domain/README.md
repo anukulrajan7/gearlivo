@@ -18,6 +18,7 @@ Pure business rules. It imports nothing outside itself: no framework, no `node:*
 | `spec-attributes.ts`, `asset-fields.ts` | Spec attribute, date and paise validators with per-field errors. | CAT-003, 015 |
 | `label.ts` | QR text and label model; picks fields one by one so a serial can never leak. | CAT-026 |
 | `solo-owner.ts` | One predicate for the solo-owner exception, plus `decideApproval`. | WSP-024, 053..055 |
+| `notice-rules.ts` | Delivery status rank, locale order, opt-out check, return reminder days, send-by and retry backoff. Times are passed in. | NTF-005, 011, 017, 024, 033, 037 |
 | `canonical-json.ts`, `sha256.ts`, `payload-hash.ts` | Key-sorted JSON and a pure-JS SHA-256. `payloadHash` is the idempotency hash. | CMD-001, CMD-010, CMD-011 |
 
 ```

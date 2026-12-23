@@ -32,7 +32,7 @@ describe('platform.pending_outbox_refs (SECURITY DEFINER, founder review item)',
   });
 
   const refs = (topics: string[]) =>
-    db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT ref_org_id, ref_id FROM platform.pending_outbox_refs(100, 10, $1::text[])', [topics]);
+    db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT * FROM platform.pending_outbox_refs(100, 10, $1::text[])', [topics]);
   const allTopics = ['asset.created', 'member.invite.email'];
 
   it('ADR-0010: the relay sees unpublished rows of every organization with no organization set, and nothing but two ids', async () => {
@@ -60,6 +60,16 @@ describe('platform.pending_outbox_refs (SECURITY DEFINER, founder review item)',
   it('STD-DB-10: the function does not widen app_user: a direct SELECT on the outbox without an organization still returns nothing', async () => {
     const direct = await db.app.query('SELECT 1 FROM platform.outbox');
     expect(direct.rowCount).toBe(0);
+  });
+
+  it('ADR-0022: app_user gains nothing by setting the scope itself, because the policy is for migrator only', async () => {
+    expect((await db.admin.query(`SELECT 1 FROM platform.outbox WHERE org_id = $1`, [orgB])).rowCount, 'B has rows to leak').toBeGreaterThan(0);
+    await db.withOrg(orgA, async (q) => {
+      await q.query(`SELECT set_config('app.definer_scope', 'outbox_refs', true)`);
+      expect((await q.query(`SELECT 1 FROM platform.outbox WHERE org_id = $1`, [orgB])).rowCount).toBe(0);
+    });
+    const { rows } = await db.admin.query(`SELECT roles::text[] AS roles, cmd FROM pg_policies WHERE policyname = 'definer_outbox_refs'`);
+    expect(rows).toEqual([{ roles: ['migrator'], cmd: 'SELECT' }]);
   });
 
   it('STD-DB-10: the function is owned by migrator, is SECURITY DEFINER with a pinned search_path, and PUBLIC cannot execute it', async () => {

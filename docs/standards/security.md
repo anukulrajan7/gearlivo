@@ -124,7 +124,7 @@ Wave 7 adds anonymous routes, an operator console, support access and cross-org 
 
 ### STD-SEC-16 (MUST) No application role bypasses RLS, including for platform data (added 2026-12-01; ADR-0019 accepted 2026-12-01)
 
-**Rule:** No role used by `apps/api` or `apps/worker` has `BYPASSRLS` or `SUPERUSER` or owns a table. Cross-org platform data is read only by `platform_ops`, only on the closed list of platform tables in ADR-0019 §3, with per-role policies. `platform_ops` has no grant on any tenant schema. A table without `org_id` exists only if it is on the ADR-0019 P2 list and in the platform-table registry. No `SECURITY DEFINER` function returns another tenant's rows.
+**Rule:** No role used by `apps/api` or `apps/worker` has `BYPASSRLS` or `SUPERUSER` or owns a table. Cross-org platform data is read only by `platform_ops`, only on the closed list of platform tables in ADR-0019 §3, with per-role policies. `platform_ops` has no grant on any tenant schema. A table without `org_id` exists only if it is on the ADR-0019 P2 list and in the platform-table registry. No `SECURITY DEFINER` function returns another tenant's rows. Exception: the background lookups listed in ADR-0022 (accepted 2026-12-23) may return another tenant's IDs, and nothing else.
 **Why:** Postgres skips RLS for superusers, `BYPASSRLS` roles and non-forced owners; one such credential is a full cross-tenant leak (ADR-0019 Option A).
 **Enforced by:** catalog test on `pg_roles` (`rolbypassrls`, `rolsuper`), `information_schema.role_table_grants` and `pg_proc.prosecdef`; the table-without-`org_id` check against the registry.
 

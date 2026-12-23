@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { optOutNoticeTypes } from './notices.ts';
 
 // Payload shapes of the customers commands (spec section 5). Strict objects: an unknown key is VALIDATION_FAILED.
 // The email of an existing contact is never a field of an update (CUR-005, CUR-008): the key is declared as `never` so the
@@ -12,9 +13,6 @@ const personName = z.string().trim().min(1).max(200);
 const phone = z.string().trim().min(1).max(30);
 
 export const ownerKinds = ['customer', 'recipient'] as const;
-
-// notice.type values a contact may opt out of (CUR-028). `otp` and `contact_changed` are not here on purpose: they can never be opted out.
-export const optOutNoticeTypes = ['rental_reserved', 'handover_acknowledged', 'line_returned', 'return_due_soon', 'return_overdue', 'action_status_changed', 'link_issued'] as const;
 
 const preferences = z.strictObject({
   email_enabled: z.boolean().optional(),

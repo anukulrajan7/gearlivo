@@ -153,3 +153,36 @@ export type {
   NormalizedPaymentReference,
   PaymentReferenceInvalid,
 } from './money.ts';
+// --- notifications (S3-T5) ---
+export {
+  MAX_RETURN_OVERDUE_NOTICES,
+  MAX_SEND_RETRIES,
+  RETURN_OVERDUE_EVERY_WORKING_DAYS,
+  RETURN_REMINDER_HOUR,
+  deliveryStatusOf,
+  deliveryStatuses,
+  isPastSendBy,
+  nextDeliveryStatus,
+  orgInstantAt,
+  planSendRetry,
+  preferenceSuppression,
+  resolveNoticeChannel,
+  resolveNoticeLocale,
+  returnReminderOccurrences,
+  sendByOf,
+  weekdayOf,
+} from './notice-rules.ts';
+export type {
+  ChannelNotEnabled,
+  DeliveryStatus,
+  LocaleChoice,
+  NoticeChannel,
+  PreferenceCheck,
+  ReturnReminderInput,
+  ReturnReminderOccurrence,
+  SendByFacts,
+  SendByRule,
+  SendRetryInput,
+  SendRetryPlan,
+  Weekday,
+} from './notice-rules.ts';
