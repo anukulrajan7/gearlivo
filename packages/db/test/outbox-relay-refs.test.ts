@@ -32,7 +32,7 @@ describe('platform.pending_outbox_refs (SECURITY DEFINER, founder review item)',
   });
 
   const refs = (topics: string[]) =>
-    db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT ref_org_id, ref_id FROM platform.pending_outbox_refs(100, 10, $1::text[])', [topics]);
+    db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT * FROM platform.pending_outbox_refs(100, 10, $1::text[])', [topics]);
   const allTopics = ['asset.created', 'member.invite.email'];
 
   it('ADR-0010: the relay sees unpublished rows of every organization with no organization set, and nothing but two ids', async () => {

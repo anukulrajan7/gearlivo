@@ -71,6 +71,7 @@ Every table has the policy `tenant_isolation`: `org_id` must equal `app.org_id`.
 | Insert fails on `delivery_event_check1` | A `svix_id` was given without `provider_event_type`; only webhook events have a `svix_id` | The insert | `org_id` |
 | Insert fails on `notice_org_id_event_id_recipient_kind_key` or `notice_org_id_dedupe_key_key` | The event or reminder was already planned | The planner should treat it as done | `org_id`, `event_id` |
 | Insert fails on `delivery_event_message_one_org` | Another organization already has this provider message ID, so one of the two rows is wrong | The sender's insert | `org_id` |
+| Migration `0701` stops with a lock timeout | Rental queries held `rental.rental_line` for more than 5 seconds; nothing was changed | Run the migration again | none |
 | A job is never picked up | `done_at` is set, or `next_try_at` is in the future | `comms.send_job` | `org_id`, `notice_id` |
 
 ## 6. How to debug it locally

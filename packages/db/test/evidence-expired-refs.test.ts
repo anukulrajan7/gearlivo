@@ -41,7 +41,7 @@ describe('evidence.expired_upload_refs (SECURITY DEFINER, founder review item)',
   });
 
   it('EVD-011: the sweep sees expired uploads of every organization with no organization set, and nothing but two ids', async () => {
-    const { rows, fields } = await db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT ref_org_id, ref_id FROM evidence.expired_upload_refs(100)');
+    const { rows, fields } = await db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT * FROM evidence.expired_upload_refs(100)');
     expect(fields.map((f) => f.name)).toEqual(['ref_org_id', 'ref_id']);
     expect(rows.map((r) => r.ref_id).sort()).toEqual([ids['a-late'], ids['b-late']].sort());
     expect(new Set(rows.map((r) => r.ref_org_id))).toEqual(new Set([orgA, orgB]));

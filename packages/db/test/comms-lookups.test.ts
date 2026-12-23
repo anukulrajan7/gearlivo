@@ -99,6 +99,9 @@ describe('comms lookups (SECURITY DEFINER, ADR-0022)', () => {
     const { rows, fields } = await db.app.query('SELECT * FROM comms.attempt_by_provider_message($1)', [ids[orgB]?.message]);
     expect(fields.map((f) => f.name)).toEqual(['ref_org_id', 'ref_id']);
     expect(rows).toEqual([{ ref_org_id: orgB, ref_id: ids[orgB]?.attempt }]);
+    // A provider reports several events for one message; the lookup still answers once.
+    await db.admin.query(`INSERT INTO comms.delivery_event (org_id, attempt_id, status, provider_message_id) VALUES ($1, $2, 'delivered', $3)`, [orgB, ids[orgB]?.attempt, ids[orgB]?.message]);
+    expect((await db.app.query('SELECT * FROM comms.attempt_by_provider_message($1)', [ids[orgB]?.message])).rowCount).toBe(1);
     expect((await db.app.query(`SELECT * FROM comms.attempt_by_provider_message('msg-unknown')`)).rows).toEqual([]);
     expect((await db.app.query(`SELECT * FROM comms.attempt_by_provider_message(NULL)`)).rows).toEqual([]);
   });
