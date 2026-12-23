@@ -23,13 +23,17 @@ export function escapeHtml(value: string): string {
 }
 
 // A run of name-like characters, and what makes such a run look like a domain.
-const RUN = /[\p{L}\p{M}\p{N}@._%+-]+/gu;
+const RUN = /([\p{L}\p{M}\p{N}@._%+'-]+)/u;
 const DOMAIN = /[\p{L}\p{M}\p{N}-]\.\p{L}[\p{L}\p{M}]/u;
 
 // A name such as "Acme.in" sits in an anchor with no target: mail apps tend not to make a second link inside one, and the
-// visible and copied text do not change. Email addresses are left alone. Takes escaped text only.
-const unlinked = (escaped: string): string =>
-  escaped.replace(RUN, (run) => (DOMAIN.test(run) && !run.includes('@') ? `<a style="color:inherit;text-decoration:none">${run}</a>` : run));
+// visible and copied text do not change. Email addresses are left alone. Takes raw text and escapes it: escaping first would
+// cut a run at an apostrophe.
+const escapeUnlinked = (value: string): string =>
+  value
+    .split(RUN)
+    .map((part) => (DOMAIN.test(part) && !part.includes('@') ? `<a style="color:inherit;text-decoration:none">${escapeHtml(part)}</a>` : escapeHtml(part)))
+    .join('');
 
 const { light, dark } = emailColours;
 const TEXT = 'font-size:16px;line-height:1.5;margin:0 0 16px;overflow-wrap:anywhere';
@@ -40,10 +44,10 @@ const anchor = (url: string, text: string): string =>
 const paragraph = (inner: string, style = TEXT): string => `<p style="${style}">${inner}</p>`;
 
 export function renderHtml(input: LayoutInput): string {
-  const body = unlinked(escapeHtml(input.body)).replace(LINK_MARK, () => (input.link === undefined ? '' : anchor(input.link, input.link)));
+  const body = escapeUnlinked(input.body).replace(LINK_MARK, () => (input.link === undefined ? '' : anchor(input.link, input.link)));
   const footer = [
     ...(input.optOut === undefined ? [] : [paragraph(anchor(input.optOut.url, input.optOut.label))]),
-    ...[input.footerAddress, input.supportPhone, input.footer].flatMap((line) => (line === undefined ? [] : [paragraph(unlinked(escapeHtml(line)))])),
+    ...[input.footerAddress, input.supportPhone, input.footer].flatMap((line) => (line === undefined ? [] : [paragraph(escapeUnlinked(line))])),
   ];
   return `<!doctype html>
 <html lang="${escapeHtml(input.locale)}">
@@ -63,7 +67,7 @@ export function renderHtml(input: LayoutInput): string {
 </head>
 <body class="gl-page" style="margin:0;padding:24px;background-color:${light.background};color:${light.foreground};font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:16px">
 <div style="max-width:560px;margin:0 auto">
-<header>${paragraph(`<strong>${unlinked(escapeHtml(input.orgName))}</strong>`)}</header>
+<header>${paragraph(`<strong>${escapeUnlinked(input.orgName)}</strong>`)}</header>
 <main>${paragraph(body)}</main>
 <footer class="gl-muted" style="border-top:1px solid ${light.border};padding-top:16px;color:${light.muted}">
 ${footer.join('\n')}

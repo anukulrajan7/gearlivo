@@ -130,14 +130,19 @@ describe('NTF-004: names that look like domains', () => {
   const named = () =>
     rendered('handover_acknowledged', {
       fields: { ...sampleFields.handover_acknowledged, recipientName: 'Acme.in', model: 'Book bit.ly' },
-      sender: { ...sender, displayName: 'Rentals.co.in', replyTo: 'first.last@acme.example', footerAddress: 'Acme.in House, M.G. Road, No.5' },
+      sender: { ...sender, displayName: 'Rentals.co.in', replyTo: 'first.last@acme.example', footerAddress: 'Footer.shop House, M.G. Road, No.5' },
     });
 
   it('NTF-004: are wrapped in an anchor with no target, so mail apps leave them alone', () => {
     const { html } = named();
-    for (const name of ['Acme.in', 'bit.ly', 'Rentals.co.in']) expect(html).toContain(unlinked(name));
+    for (const name of ['Acme.in', 'bit.ly', 'Rentals.co.in', 'Footer.shop']) expect(html).toContain(unlinked(name));
     expect(html).not.toContain(unlinked('M.G'));
     expect(html).not.toContain(unlinked('No.5'));
+  });
+
+  it('NTF-004: an email address with an apostrophe stays whole', () => {
+    const { html } = rendered('otp', { sender: { ...sender, replyTo: "sean.mc'neil@acme.example" } });
+    expect(html).toContain('Replies go to sean.mc&#39;neil@acme.example.');
   });
 
   it('NTF-004: the visible text, the subject and the plain text are unchanged, and an email address stays whole', () => {

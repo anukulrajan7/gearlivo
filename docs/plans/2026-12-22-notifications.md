@@ -65,7 +65,8 @@ Rules for part D:
 - Cut the serial's last four from the normalised serial key.
 - The worker image must build `packages/tokens`.
 - For quota errors, use our own backoff, not the provider's wait.
-- A stored name must never stop a notice. The API accepts control, bidirectional and invisible characters in names, and `packages/email` refuses them, so remove them before rendering. If nothing visible is left, record the failure and alert.
+- A stored name must never stop a notice. The API accepts characters in names that `packages/email` refuses. Before rendering, remove control characters, line and paragraph separators, `Bidi_Control` and lone surrogates from names, make and model, and shorten by code points. Keep ZWJ and ZWNJ: Indic names need them. If nothing visible is left, record the failure and alert.
+- The database accepts any footer address, phone and reply-to within its length. Part H saves them through `noticeSenderSchema`, after turning special spaces and dashes in the phone into plain ones. Part D drops an invalid footer or phone and alerts; it does not fail the notice.
 - An organization name can have 120 characters and the sender display name 60. Shorten the name when it stands in for a missing display name.
 
 What the provider means for parts D and J (checked in its docs on 2026-12-23, links in [`email-templates.md`](../explainers/email-templates.md)):

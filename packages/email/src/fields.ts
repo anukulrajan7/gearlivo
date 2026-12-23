@@ -35,7 +35,7 @@ export const fieldKinds = {
   serial4: z.string().regex(/^[^\s\p{C}]{1,4}$/u),
   count: z.number().int().min(1),
   minutes: z.number().int().min(1).max(1440),
-  // customers.customer.legal_name and customers.recipient.display_name.
+  // customers.customer.legal_name and customers.contact_version.name.
   name: oneLine(200),
   // identity.member.display_name has no limit in the database.
   memberName: oneLine(Number.POSITIVE_INFINITY),
@@ -79,10 +79,12 @@ export function fieldSchemaOf(type: OrgNoticeType, { allowLocalhostLinks = false
   return z.strictObject(Object.fromEntries(Object.entries<FieldKind>(noticeFields[type]).map(([name, kind]) => [name, schemaOf(kind)])));
 }
 
-// Schemes that run or open without `//`. A list, so that "Ph:040 2345" in an address stays allowed.
-const SCHEME = /:\/\/|(?<![\p{L}\p{N}])(?:https?|ftp|mailto|tel|sms|data|javascript|file|geo|callto|facetime|skype|whatsapp|intent|market|magnet|xmpp|urn):(?=\S)/iu;
-// A domain followed by a path. The last label is two letters or more, so "M.G. Road", "No.5/2" and "H.No.8-2/A" pass.
-const DOMAIN_WITH_PATH = /[\p{L}\p{N}-]\.(?:\p{L}{2,}|xn--[a-z0-9-]+)(?::\d+)?\//iu;
+// Schemes that run or open without `//`. A list, so that address labels such as "Ph:040 2345" and "Tel:040 2345" stay allowed.
+const SCHEME = /:\/\/|(?<![\p{L}\p{N}])(?:(?:https?|ftp|mailto|data|javascript|file|geo|callto|facetime|skype|whatsapp|intent|magnet|xmpp|urn):(?=\S)|(?:tel|sms):\+)/iu;
+// A domain followed by a path. Indian addresses hold "H.No/12" and "Opp.SBI/ATM Road", so the last label is a common ending in
+// any case, or lower case and not an address word. The footer HTML also unlinks what looks like a domain.
+const DOMAIN_WITH_PATH =
+  /[\p{L}\p{N}-]\.(?:[cC][oO][mM]|[oO][rR][gG]|[nN][eE][tT]|(?!(?:nos?|rd|st|fl|flr|floor|road|street|lane|plot|block|bldg|opp|near)[:/])[a-z]{2,}|[xX][nN]--[a-zA-Z0-9-]+)(?::\d+)?\//u;
 const hasLink = (value: string): boolean => SCHEME.test(value) || /www\./i.test(value) || DOMAIN_WITH_PATH.test(value);
 
 // NTF-039. The lengths match comms.org_sender.
