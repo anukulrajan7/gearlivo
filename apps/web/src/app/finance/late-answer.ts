@@ -6,8 +6,10 @@ export type EntryType = 'payment' | 'charge' | 'reversal';
 
 export type Notice = string | { readonly key: string; readonly values?: Readonly<Record<string, string>>; readonly reasonKey?: string };
 
-/** One message per entry type, so the answer about one entry does not replace the answer about another. */
-export type Notices = Partial<Record<EntryType, readonly Notice[]>>;
+/** One message per payment, charge and reversed entry, so the answer about one does not replace the answer about another. */
+export type NoticeSlot = Exclude<EntryType, 'reversal'> | `reversal:${string}`;
+
+export type Notices = Partial<Record<NoticeSlot, readonly Notice[]>>;
 
 // Copy written for an open form names things the page does not have.
 const lateKeys: Readonly<Record<string, string>> = {
@@ -35,9 +37,12 @@ export function refusedEntry(type: EntryType, amount: string, failure: Failure, 
   return { key: 'rf.money.late.notRecorded', values: { type, amount }, reasonKey };
 }
 
-/** What the page says when a reversal's form was closed before the answer came. */
+/** What the page says when a reversal's form was closed before the answer came. Each line names its amount, because several can stand together. */
 export function lateReversal(amount: string, outcome: MoneyOutcome): Notice {
+  const line = (key: string): Notice => ({ key, values: { amount } });
+  if (outcome.kind === 'committed') return line('rf.money.late.reversed');
   const refusal = outcome.kind === 'rejected' ? failureOfMoney(outcome) : undefined;
   // Anything but a refusal leaves it open whether an earlier send was carried out.
-  return refusal === undefined ? { key: 'rf.money.checkListFor', values: { type: 'reversal' } } : refusedEntry('reversal', amount, refusal);
+  if (refusal === undefined) return line('rf.money.late.reversalNoAnswer');
+  return mayBeRecorded(refusal) ? line('rf.money.late.reversalMayBeRecorded') : refusedEntry('reversal', amount, refusal);
 }

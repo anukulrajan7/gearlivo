@@ -9,7 +9,7 @@ import { ChargeReviewSheet } from '../finance/charge-review-sheet.tsx';
 import { EntryNotices } from '../finance/entry-notices.tsx';
 import { InvoiceSection } from '../finance/invoice-section.tsx';
 import { lateReversal, refusedEntry } from '../finance/late-answer.ts';
-import type { EntryType, Notice, Notices } from '../finance/late-answer.ts';
+import type { Notice, NoticeSlot, Notices } from '../finance/late-answer.ts';
 import { useMoneyNotice } from '../finance/money-notice.ts';
 import { useOrgDateText } from '../org-date.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
@@ -223,6 +223,8 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const opener = useRef<HTMLElement | null>(null);
   const saved = useRef(false);
   const switched = useRef(false);
+  // The reversal whose dialog is open: it shows its own refusal, so the page does not repeat it.
+  const shownReversal = useRef<NoticeSlot | undefined>(undefined);
   const [retries, setRetries] = useState(0);
 
   const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
@@ -274,8 +276,8 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     return entry.action.unansweredFor(entry.scope) === undefined ? [] : [{ type: entry.type, key: 'rf.money.checkList' }];
   });
 
-  function say(type: EntryType, lines: readonly Notice[]): void {
-    setNotices((current) => ({ ...current, [type]: lines }));
+  function say(slot: NoticeSlot, lines: readonly Notice[]): void {
+    setNotices((current) => ({ ...current, [slot]: lines }));
   }
 
   function openingForm(): void {
@@ -293,6 +295,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
 
   function close(): void {
     openedForm.current += 1;
+    shownReversal.current = undefined;
     setOpen(undefined);
     setEarlier(undefined);
     setTarget(undefined);
@@ -312,12 +315,13 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     close();
   }
 
-  async function finish(type: EntryType, sent: Promise<MoneyOutcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[], late?: (outcome: MoneyOutcome) => Notice): Promise<void> {
+  async function finish(slot: NoticeSlot, sent: Promise<MoneyOutcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[], late?: (outcome: MoneyOutcome) => Notice): Promise<void> {
     const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
-      say(type, noticesOf(outcome.result ?? {}));
+      const closedReversal = form !== openedForm.current && late !== undefined;
+      say(slot, closedReversal ? [late(outcome)] : noticesOf(outcome.result ?? {}));
       if (form !== openedForm.current) {
         read.refresh();
         return;
@@ -327,7 +331,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       return;
     }
     const closed = form !== openedForm.current;
-    if (closed && late !== undefined) say(type, [late(outcome)]);
+    if (closed && late !== undefined && shownReversal.current !== slot) say(slot, [late(outcome)]);
     if (closed || outcome.kind === 'rejected' || outcome.kind === 'refused-repeat') read.refresh();
   }
 
@@ -405,14 +409,15 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
     const note = input.note === undefined ? {} : { note: input.note };
     const done = (): readonly string[] => ['rf.reverse.saved'];
+    const slot: NoticeSlot = `reversal:${chosen.id}`;
     const late = (outcome: MoneyOutcome): Notice => lateReversal(money(chosen.amountPaise), outcome);
     if (chosen.type === 'payment') {
       const payload = paymentReverseSchema.parse({ payment_id: chosen.id, reason_code: input.reason, ...note });
-      void finish('reversal', reversePayment.run(`payment.reverse:${chosen.id}`, payload), done, late);
+      void finish(slot, reversePayment.run(`payment.reverse:${chosen.id}`, payload), done, late);
       return;
     }
     const payload = chargeReverseSchema.parse({ charge_id: chosen.id, reason_code: input.reason, ...note });
-    void finish('reversal', reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done, late);
+    void finish(slot, reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done, late);
   }
 
   const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
@@ -439,6 +444,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
             reverseCharge.clear();
             reversePayment.clear();
             setNotices({});
+            shownReversal.current = `reversal:${chosen.id}`;
             setTarget(chosen);
           }}
           onReview={(chargeId) => {

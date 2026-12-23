@@ -8,7 +8,7 @@ import { BalanceTiles } from '../../../../app/finance/balance-tiles.tsx';
 import { EntryNotices } from '../../../../app/finance/entry-notices.tsx';
 import { InvoiceSection } from '../../../../app/finance/invoice-section.tsx';
 import { lateReversal, refusedEntry } from '../../../../app/finance/late-answer.ts';
-import type { EntryType, Notice, Notices } from '../../../../app/finance/late-answer.ts';
+import type { Notice, NoticeSlot, Notices } from '../../../../app/finance/late-answer.ts';
 import { isStatementRange, statementSearchSchema } from '../../../../app/finance/search.ts';
 import { StatementEntries } from '../../../../app/finance/statement-entries.tsx';
 import { requireCan } from '../../../../app/guards.ts';
@@ -81,6 +81,8 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const saved = useRef(false);
   const noticeRef = useRef<HTMLDivElement>(null);
   const switched = useRef(false);
+  // The reversal whose dialog is open: it shows its own refusal, so the page does not repeat it.
+  const shownReversal = useRef<NoticeSlot | undefined>(undefined);
 
   const fresh = balance.result?.kind === 'ok' ? balance.result.data : undefined;
   // An open form keeps the last figures it had when the connection drops; the page itself shows none.
@@ -130,8 +132,8 @@ function Statement({ customerId }: { readonly customerId: string }) {
     setVersion((value) => value + 1);
   }
 
-  function say(type: EntryType, lines: readonly Notice[]): void {
-    setNotices((current) => ({ ...current, [type]: lines }));
+  function say(slot: NoticeSlot, lines: readonly Notice[]): void {
+    setNotices((current) => ({ ...current, [slot]: lines }));
   }
 
   function openingForm(): void {
@@ -144,18 +146,20 @@ function Statement({ customerId }: { readonly customerId: string }) {
 
   function close(): void {
     openedForm.current += 1;
+    shownReversal.current = undefined;
     setPaying(false);
     setEarlier(undefined);
     setTarget(undefined);
     reread();
   }
 
-  async function finish(type: EntryType, sent: Promise<MoneyOutcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[], late?: (outcome: MoneyOutcome) => Notice): Promise<void> {
+  async function finish(slot: NoticeSlot, sent: Promise<MoneyOutcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[], late?: (outcome: MoneyOutcome) => Notice): Promise<void> {
     const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
-      say(type, noticesOf(outcome.result ?? {}));
+      const closedReversal = form !== openedForm.current && late !== undefined;
+      say(slot, closedReversal ? [late(outcome)] : noticesOf(outcome.result ?? {}));
       if (form !== openedForm.current) {
         reread();
         return;
@@ -165,7 +169,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
       return;
     }
     const closed = form !== openedForm.current;
-    if (closed && late !== undefined) say(type, [late(outcome)]);
+    if (closed && late !== undefined && shownReversal.current !== slot) say(slot, [late(outcome)]);
     if (closed || outcome.kind === 'rejected' || outcome.kind === 'refused-repeat') reread();
   }
 
@@ -191,14 +195,15 @@ function Statement({ customerId }: { readonly customerId: string }) {
   function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
     const note = input.note === undefined ? {} : { note: input.note };
     const done = (): readonly string[] => ['rf.reverse.saved'];
+    const slot: NoticeSlot = `reversal:${chosen.id}`;
     const late = (outcome: MoneyOutcome): Notice => lateReversal(money(chosen.amountPaise), outcome);
     if (chosen.type === 'payment') {
       const payload = paymentReverseSchema.parse({ payment_id: chosen.id, reason_code: input.reason, ...note });
-      void finish('reversal', reversePayment.run(`payment.reverse:${chosen.id}`, payload), done, late);
+      void finish(slot, reversePayment.run(`payment.reverse:${chosen.id}`, payload), done, late);
       return;
     }
     const payload = chargeReverseSchema.parse({ charge_id: chosen.id, reason_code: input.reason, ...note });
-    void finish('reversal', reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done, late);
+    void finish(slot, reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done, late);
   }
 
   const recordReason = reasonOf(recordGate) ?? (kept === undefined || failed ? 'rf.money.unread' : undefined);
@@ -245,6 +250,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
                 reverseCharge.clear();
                 reversePayment.clear();
                 setNotices({});
+                shownReversal.current = `reversal:${chosen.id}`;
                 setTarget(chosen);
               }}
             />

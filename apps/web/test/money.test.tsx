@@ -915,7 +915,7 @@ describe('a reversal whose form was closed (RF-043 RF-052 RF-053)', () => {
     const before = reads();
     world.server.commandNetworkFailures['charge.reverse'] = 1;
     release();
-    expect(await within(panel).findByText('The last reversal got no answer. Check the entries before you record it again.')).toBeInTheDocument();
+    expect(await within(panel).findByText('The reversal of ₹3,000.00 got no answer. Check the entries before you record it again.')).toBeInTheDocument();
     await waitFor(() => {
       expect(reads()).toBeGreaterThan(before);
     });
@@ -1067,3 +1067,68 @@ async function openReversal(panel: HTMLElement, button: RegExp, title: string, r
   await userEvent.click(await screen.findByRole('option', { name: reason }));
   return dialog;
 }
+
+describe('late reversal answers, one line for each entry (RF-052, RF-053)', () => {
+  const second = { ...payment, payment_id: '70000000-0000-4000-8000-0000000000a2', reference: '999999999999', amount_paise: 70000 };
+
+  async function reverseAndClose(panel: HTMLElement, reference: string) {
+    const dialog = await openReversal(panel, new RegExp(`Reverse UPI ${reference}`), 'Reverse payment', 'Bounced cheque');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  }
+
+  // The first reversal is answered by the first release, the second by the second.
+  async function twoReversals() {
+    const { world, panel } = await openMoney(money({ payments: [payment, second] }));
+    await within(panel).findByRole('group', { name: /Billed/ });
+    const first = hold(world);
+    await reverseAndClose(panel, '412345678901');
+    const next = hold(world);
+    const dialog = await openReversal(panel, /Reverse Damage/, 'Reverse charge', 'Charged in error');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    return { world, panel, first, next };
+  }
+
+  it('RF-053: a refusal is not lost behind a success, and each line names its amount', async () => {
+    const { world, panel, first, next } = await twoReversals();
+    world.server.commandProblems['payment.reverse'] = { code: 'FORBIDDEN', status: 403 };
+    first();
+    expect(await within(panel).findByText('The reversal of ₹1,000.00 was not recorded.')).toBeInTheDocument();
+    next();
+    expect(await within(panel).findByText('The reversal of ₹3,000.00 was recorded.')).toBeInTheDocument();
+    expect(within(panel).getByText('The reversal of ₹1,000.00 was not recorded.')).toBeInTheDocument();
+    await press(panel, 'Record payment');
+    expect(panel).not.toHaveTextContent(/The reversal of/);
+  });
+
+  it.each([
+    ['refused as already sent', { code: 'IDEMPOTENCY_KEY_REUSED', status: 409 }, 'The last change to the reversal of ₹1,000.00 was not accepted. An earlier attempt was already sent and may be recorded. Check the entries before you record it again.'],
+    ['not answered', undefined, 'The reversal of ₹1,000.00 got no answer. Check the entries before you record it again.'],
+  ] as const)('RF-053 CMD-010: a reversal that is %s names its amount', async (_how, refusal, line) => {
+    const { world, panel, first } = await twoReversals();
+    if (refusal === undefined) world.server.commandNetworkFailures['payment.reverse'] = 1;
+    else world.server.commandProblems['payment.reverse'] = refusal;
+    first();
+    expect(await within(panel).findByText(line)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['refused', ''],
+    ['not answered', 'No answer from the server, so this may already be recorded. Try again: it will not be recorded twice.'],
+  ] as const)('RF-053: a reversal %s while its entry is open again is shown once', async (how, said) => {
+    const { world, panel } = await openMoney();
+    await within(panel).findByRole('group', { name: /Billed/ });
+    const release = hold(world);
+    const dialog = await openReversal(panel, /Reverse UPI 412345678901/, 'Reverse payment', 'Bounced cheque');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(panel).getByRole('button', { name: /Reverse UPI 412345678901/ }));
+    const reopened = await screen.findByRole('alertdialog', { name: 'Reverse payment' });
+    if (how === 'refused') world.server.commandProblems['payment.reverse'] = { code: 'FORBIDDEN', status: 403 };
+    else world.server.commandNetworkFailures['payment.reverse'] = 1;
+    release();
+    expect(await within(reopened).findByRole('alert')).toHaveTextContent(how === 'refused' ? world.i18n.t('cmd.error.forbidden') : said);
+    expect(document.body).not.toHaveTextContent(/The reversal of/);
+  });
+});
