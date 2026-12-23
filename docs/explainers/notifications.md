@@ -4,7 +4,7 @@
 - **Last updated:** 2026-12-23
 - **Owner area:** `packages/contracts`, `packages/domain`, `packages/db`
 
-**Only the rules and the tables exist so far** (parts A and B of the [plan](../plans/2026-12-22-notifications.md)). There is no planner, sender, webhook or screen. Nothing calls these rules or writes to the tables yet. The emails that go out today still come from [notices](notices.md), unchanged.
+**Only the rules and the tables exist so far** (parts A and B of the [plan](../plans/2026-12-22-notifications.md)). The planner of part D is written but not connected ([worker](worker.md#10-notice-planner-built-not-connected-yet)), and there is no sender, webhook or screen. Nothing in the running system writes to the tables yet. The emails that go out today still come from [notices](notices.md), unchanged.
 
 ## 1. What it does, in simple English
 

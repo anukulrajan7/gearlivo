@@ -92,3 +92,26 @@ Mail shows in the Mailpit inbox at `http://localhost:18025`. Example log line: `
   - compose credentials: a `WORKER_DB_PASSWORD` in `infra/docker-compose.yml`, `infra/deploy/docker-compose.yml` and both `.env.example` files, and the worker's `DATABASE_URL` pointed at that role;
   - `infra/deploy/bootstrap.sh`: set the role's LOGIN and password next to the other role passwords;
   - the tests that assert `app_user` can execute the function (`packages/db/test/outbox-relay-refs.test.ts`, `evidence-expired-refs.test.ts`, `comms-lookups.test.ts`) updated to the new role.
+
+## 10. Notice planner (built, not connected yet)
+
+**Nothing calls the planner.** `worker.ts` and the relay topics are unchanged, so the running worker sends exactly what it sent before. The sender (notifications part D) connects it.
+
+`planNotice` in `apps/worker/src/notices/planner.ts` turns one outbox event into at most one `comms.notice` and its `comms.send_job`. Think of a clerk who fills in the envelope but does not post it: unlike a clerk, it looks up no address, because that is read on the day of posting.
+
+| Outbox topic | Result in v1 |
+|---|---|
+| `rental.reserved` | `rental_reserved` to the customer's billing contact; fields `ref`, `count`, `startDate`, `endDate` |
+| `contact.changed.email` | `contact_changed`; fields `customerName`, `date` (the day in the organization's time zone). The previous address stays in the outbox row, found through `notice.event_id` |
+| `notice.handover_done.email`, `notice.return_received.email`, `action.state_changed` | Nothing is written: v1 does not send these types (NTF-057, NTT-067) |
+| Any other topic | Nothing |
+
+It also writes nothing when the send-by time has passed, when the older `notice.reservation_confirmed.email` row exists for the rental, or when a name has nothing visible left (logged as an error). It never suppresses for opt-outs, missing contacts or a changed fact: those are decided at send time.
+
+The notice and the job are written in one transaction under `app.org_id`, and the unique keys of `comms.notice` keep a second or parallel call from adding another. Tests: `apps/worker/test/notice-planner.test.ts` (NTF-001, 002, 004, 006 to 009, 017, 041, 057).
+
+| Symptom | Likely cause | Log fields |
+|---|---|---|
+| `NoticePayloadError` | An event writer changed its payload, or `contact.verify` changed the shape of its outbox key | the message names the topic and fields, never values |
+| `NoticeSourceError` | The event names a rental or contact version that this organization does not have | the message names the topic and what is missing |
+| `notice plan` with `reason: past_send_by` | The event is older than its send-by, for example reservations from before the first deployment | `orgId`, `outboxId`, `topic`, `noticeType` |
