@@ -73,7 +73,7 @@ In code only. No table is read or written.
 | `permanent` with status 401 or 403 | Wrong or inactive API key, or an unverified sending domain. This is our setup, not the recipient: part D should alert and not treat the address as bad | Resend dashboard | `status`, `code` |
 | `permanent`, code `invalid_idempotent_request` | A retry under the same key had different content, for example the address or wording changed | Part D: open a new attempt number | `code` |
 | The same email twice | A retry more than 24 hours after the first call: Resend forgets the key then | Part D retry timing | `provider_message_id` |
-| `retryable`, `quota_exceeded` | The daily or monthly send quota is used up | Part D: back off on our own schedule; Resend dashboard |
+| `retryable`, `quota_exceeded` | The daily or monthly send quota is used up | Part D: back off on our own schedule; Resend dashboard | `status`, `code` |
 | Long subject | A long organization or model name. Spec §6.5 asks for 78 characters; nothing shortens values | `src/templates.ts` | `type` |
 
 ## 6. How to debug it locally

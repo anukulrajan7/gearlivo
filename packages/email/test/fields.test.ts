@@ -162,6 +162,14 @@ describe('NTF-039: links in the sender settings', () => {
     'Plot No.5/2, H.No.8-2/A, Road No.12, Hyderabad 500034',
     'Address: 5 Test Road, Ph:040 2345 6789',
     'Acme.in House, 2nd Floor/Block B',
+    'H.No/12-3, Sy.No/45',
+    'h.no/12-3, sy.no/45, 4th rd.no/3',
+    'D.No/5, S.No/4/2, Bldg.No/12',
+    'Gr.Flr/Unit 4, M.G.Road/Church St.',
+    'Opp.SBI/ATM Road',
+    'म.नं/12, गांधी रोड',
+    'Tel:040 2345 6789',
+    'Near Market:Gate 2',
     'Gr. Fl./Unit 4, S.No. 41/2',
   ])('NTF-039: footer address accepts %s', (footerAddress) => {
     expect(senderAccepts({ footerAddress })).toBe(true);
