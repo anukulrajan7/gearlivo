@@ -109,11 +109,12 @@ const preview = {
 // Another rental of the same customer.
 const otherRentalId = 'b0000000-0000-4000-8000-0000000000b2';
 
-async function openMoney(data: Record<string, unknown> = money(), options: WorldOptions = {}) {
+async function openMoney(data: Record<string, unknown> = money(), options: WorldOptions = {}, prepare?: (world: World) => void) {
   const world = await createWorld(options);
   world.adapter.onQuery(/FROM rental r LEFT JOIN customer c/, (_sql, params) => [params.includes(otherRentalId) ? { ...rentalRow, id: otherRentalId } : rentalRow]);
   world.adapter.onQuery(/FROM rental_line l/, () => [lineRow]);
   world.server.getBodies[moneyPath] = data;
+  prepare?.(world);
   Object.assign(world.sdk.reads, {
     post: (path: string, body: { amount_paise?: number }) =>
       Promise.resolve({ kind: 'ok', data: path.endsWith('/late') ? preview.late : preview.service(body.amount_paise ?? 0) }),
@@ -189,6 +190,18 @@ describe('rental money panel (RF-S09)', () => {
     world.open(`/rentals/${rentalId}`);
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('region', { name: 'Money' })).toBeNull();
+  });
+
+  it('RF-054: when only the server cannot be reached, the panel offers a retry', async () => {
+    const { world, panel } = await openMoney(money(), {}, (made) => {
+      made.server.unreachablePaths.add(moneyPath);
+      made.server.getBodies[`/v1/finance/invoices?rental_id=${rentalId}&limit=50`] = { items: [] };
+    });
+    const retry = await within(panel).findByRole('button', { name: /try again|retry/i });
+    expect(within(panel).getByText('Money figures need a connection.', { selector: '[role="status"]' })).toBeInTheDocument();
+    world.server.unreachablePaths.clear();
+    await userEvent.click(retry);
+    expect(await within(panel).findAllByRole('group')).not.toHaveLength(0);
   });
 
   it('RF-054 RFT-062: offline, figures are unavailable and every money action is disabled with its reason', async () => {

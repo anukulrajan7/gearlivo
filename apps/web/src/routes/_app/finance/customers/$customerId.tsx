@@ -85,9 +85,8 @@ function Statement({ customerId }: { readonly customerId: string }) {
   if (fresh !== undefined && fresh !== kept) setKept(fresh);
 
   if (balance.result?.kind === 'forbidden') return <NotAvailable variant="403" />;
-  // RF-043: the figures come from the server, so a customer this device has not synced yet is not "not found".
-  const unsynced = !customer.loading && customer.data === undefined;
-  if (balance.result?.kind === 'missing' || (unsynced && balance.result?.kind === 'unauthenticated')) return <NotAvailable variant="404" />;
+  // RF-043: only the server says a customer does not exist; this device may not have synced it yet.
+  if (balance.result?.kind === 'missing') return <NotAvailable variant="404" />;
 
   const name = customer.data?.legalName ?? serverName;
   const today = isoDayIn(now(), orgTimeZone);

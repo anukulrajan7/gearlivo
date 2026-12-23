@@ -358,6 +358,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
         {t('rf.rental.title')}
       </h2>
       {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+      {offline && connected ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
       {!offline && read.loading ? <LoadingSkeleton shape="line" count={3} /> : null}
       {!offline && failed ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
       {!offline && fresh !== undefined ? (
