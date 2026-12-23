@@ -60,6 +60,8 @@ export interface ServerState {
   // When set, every command is answered only after this settles, like a slow server.
   commandHold: Promise<void> | undefined;
   // --- actions (S2-T17) ---
+  // GET paths that get no answer at all, while sync may still say connected.
+  unreachablePaths: Set<string>;
   // Bodies for GET paths (server reads such as /v1/deposits/pending-adjustments); a path not listed answers 404.
   getBodies: Record<string, unknown>;
 }
@@ -199,6 +201,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     commandNetworkFailures: {},
     commandHangs: new Set(),
     commandHold: undefined,
+    unreachablePaths: new Set(),
     getBodies: {},
   };
   const requests: HttpRequest[] = [];
@@ -215,6 +218,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
           return Promise.resolve({ kind: 'network-error' } as const);
         }
       }
+      if (server.unreachablePaths.has(request.path)) return Promise.resolve({ kind: 'network-error' } as const);
       return Promise.resolve(handle(server, request));
     },
   };

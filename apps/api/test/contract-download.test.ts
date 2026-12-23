@@ -102,6 +102,7 @@ describe('contract download (presigned GET)', () => {
     expect(body).toMatchObject({ content_type: 'application/pdf', terms_version: version, byte_size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
     expect(JSON.stringify(body)).not.toContain(store.config.secretAccessKey);
     const object = await fetch(body.url);
+    expect(object.headers.get('content-disposition')).toBe('inline');
     expect(Buffer.from(await object.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
@@ -163,7 +164,15 @@ describe('draft invoice download (presigned GET)', () => {
     const body = (await res.json()) as { url: string; sha256: string };
     expect(new URL(body.url).searchParams.get('X-Amz-Expires')).toBe(String(contractUrlSeconds));
     expect(body.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
-    expect(Buffer.from(await (await fetch(body.url)).arrayBuffer()).equals(bytes)).toBe(true);
+    const object = await fetch(body.url);
+    expect(object.headers.get('content-disposition')).toBe('attachment; filename="INV-0001.pdf"');
+    expect(Buffer.from(await object.arrayBuffer()).equals(bytes)).toBe(true);
+  });
+
+  it('RF-047: a file name is signed with safe characters only', async () => {
+    const storage = createS3Storage(store.config);
+    const url = await storage.presignGet({ key: 'any', contentType: 'application/pdf', expiresInSeconds: 60, fileName: 'a"; b\r\n/é.pdf' });
+    expect(new URL(url).searchParams.get('response-content-disposition')).toBe('attachment; filename="a___b____.pdf"');
   });
 
   it('RF-050, RF-051: not rendered yet, another organization and a customer-wide draft for operations are 404; warehouse is 403', async () => {

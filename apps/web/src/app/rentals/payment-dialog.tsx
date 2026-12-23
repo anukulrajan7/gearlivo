@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { Failure } from '../errors.ts';
 import { rupeesToPaise } from '../money.ts';
 import { isoDayIn, useOrgDateText } from '../org-date.ts';
+import { focusOnClose } from '../return-focus.ts';
 import { DialogShell, TextField } from './deposit-dialogs.tsx';
 import { useMoneyText } from './money-text.ts';
 
@@ -50,10 +51,12 @@ type PaymentDialogProps = PaymentTarget & {
   readonly gateReasonKey: string | undefined;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (payload: PaymentRecord) => void;
+  /** Where the focus goes when the dialog closes. It has no trigger of its own, so the focus would drop to the page. */
+  readonly returnFocus: () => HTMLElement | null;
 };
 
 // RF-S05, RF-052, RF-062.
-export function PaymentDialog({ rentalId, customerId, heading, duePaise, netPaise, pending, failure, gateReasonKey, onOpenChange, onSubmit }: PaymentDialogProps) {
+export function PaymentDialog({ rentalId, customerId, heading, duePaise, netPaise, pending, failure, gateReasonKey, onOpenChange, onSubmit, returnFocus }: PaymentDialogProps) {
   const t = useT();
   const money = useMoneyText();
   const dateText = useOrgDateText();
@@ -119,6 +122,7 @@ export function PaymentDialog({ rentalId, customerId, heading, duePaise, netPais
       gateReasonKey={gateReasonKey}
       blocked={invalid || locked}
       onSubmit={() => { send(false); }}
+      onCloseAutoFocus={focusOnClose(returnFocus)}
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="text-label">{t('rf.payment.amount')}</legend>

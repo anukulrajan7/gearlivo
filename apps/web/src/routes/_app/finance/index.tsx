@@ -45,6 +45,11 @@ function ReceivablesPage() {
   const count = page?.summary.customer_count ?? 0;
   const filtered = state.q !== '' || state.page > 1;
 
+  function retry(): void {
+    list.refresh();
+    summary.refresh();
+  }
+
   function go(change: Partial<Record<keyof ReceivablesSearch, string | undefined>>, replace = false): void {
     void navigate({ search: (previous) => receivablesSearchWith(previous, change), replace });
   }
@@ -73,15 +78,7 @@ function ReceivablesPage() {
     <>
       <PageHeader crumbs={[home, { label: t('shl.nav.finance') }]} title={t('rf.receivables.title')} />
       {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
-      {failed ? (
-        <ErrorState
-          variant="inline"
-          onRetry={() => {
-            list.refresh();
-            summary.refresh();
-          }}
-        />
-      ) : null}
+      {failed || (offline && connected) ? <ErrorState variant="inline" onRetry={retry} /> : null}
       {offline ? null : (
         <div className="flex max-w-read flex-col gap-2">
           <Label htmlFor="receivables-search">{t('rf.receivables.search')}</Label>

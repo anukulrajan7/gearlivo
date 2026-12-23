@@ -25,6 +25,11 @@ function makeClient(config: S3Config, endpoint: string): S3Client {
   });
 }
 
+// The name goes into a response header, so anything that could end the quoted value or the line is replaced.
+function disposition(fileName: string | undefined): string {
+  return fileName === undefined ? 'inline' : `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, '_')}"`;
+}
+
 function isNotFound(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const named = error as { name?: string; $metadata?: { httpStatusCode?: number } };
@@ -48,7 +53,7 @@ export function createS3Storage(config: S3Config): StoragePort {
     },
 
     presignGet(request: GetRequest): Promise<string> {
-      const command = new GetObjectCommand({ Bucket: bucket, Key: request.key, ResponseContentType: request.contentType, ResponseContentDisposition: 'inline' });
+      const command = new GetObjectCommand({ Bucket: bucket, Key: request.key, ResponseContentType: request.contentType, ResponseContentDisposition: disposition(request.fileName) });
       return getSignedUrl(signer, command, { expiresIn: request.expiresInSeconds });
     },
 

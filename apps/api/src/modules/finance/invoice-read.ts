@@ -155,12 +155,16 @@ export function registerInvoicePdfRoute(app: OpenAPIHono<AppEnv>, deps: Pick<Pip
     const problem = (code: 'FORBIDDEN' | 'NOT_FOUND') => problemFor(code, { instance: new URL(c.req.url).pathname, requestId: c.get('requestId') });
     const may = (rentalId: string | null): boolean => deps.can(role, 'invoice.manage', { satisfied: rentalId === null ? [] : ['one_rental'] });
     if (!may('any')) return c.json(problem('FORBIDDEN'), 403, problemHeaders);
-    const document = await withReadOnlyOrgTx(deps.pool, { orgId, userId }, async (tx) => {
+    const found = await withReadOnlyOrgTx(deps.pool, { orgId, userId }, async (tx) => {
       const draft = await loadDraft(tx, orgId, c.req.valid('param').invoice_id);
-      return draft && may(draft.rental_id) ? (await loadDocuments(tx, orgId, draft.id))[0] : undefined;
+      if (!draft || !may(draft.rental_id)) return undefined;
+      const [document] = await loadDocuments(tx, orgId, draft.id);
+      return document && { document, fileName: `${invoiceNumber(draft.prefix, draft.number)}.pdf` };
     });
-    if (!document) return c.json(problem('NOT_FOUND'), 404, problemHeaders);
-    const url = await deps.storage.presignGet({ key: document.storage_key, contentType: 'application/pdf', expiresInSeconds: contractUrlSeconds });
+    if (!found) return c.json(problem('NOT_FOUND'), 404, problemHeaders);
+    const { document, fileName } = found;
+    // Saved, not opened: opening would replace the app with the file and leave the signed URL in history.
+    const url = await deps.storage.presignGet({ key: document.storage_key, contentType: 'application/pdf', expiresInSeconds: contractUrlSeconds, fileName });
     return c.json({ ...documentJson(document), url, expires_at: new Date(deps.clock.now().getTime() + contractUrlSeconds * 1000).toISOString(), content_type: 'application/pdf' as const }, 200, noStore);
   });
 }

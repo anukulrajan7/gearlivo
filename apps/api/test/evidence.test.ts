@@ -309,6 +309,7 @@ describe('evidence download (presigned GET)', () => {
     expect(body.content_type).toBe('image/jpeg');
     expect(JSON.stringify(body)).not.toContain(store.config.secretAccessKey);
     const object = await fetch(body.url);
+    expect(object.headers.get('content-disposition')).toBe('inline');
     expect(Buffer.from(await object.arrayBuffer()).equals(bytes)).toBe(true);
     expect((await fetch(body.url.replace(`/${id}/`, `/${randomUUID()}/`))).status).toBeGreaterThanOrEqual(400);
   });

@@ -14,6 +14,8 @@ export interface GetRequest {
   key: string;
   contentType: string;
   expiresInSeconds: number;
+  /** Set to have the browser save the object under this name; without it the object opens in the browser. */
+  fileName?: string;
 }
 
 export interface ObjectInfo {

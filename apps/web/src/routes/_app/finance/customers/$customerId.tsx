@@ -4,8 +4,9 @@ import type { Slice2Outcome } from '@gearlivo/sdk';
 import { useCustomer, useCustomerBalance, useMoneyAbilities, useMoneyCommands, useSdk, useSyncStatus } from '@gearlivo/sdk/react';
 import { Button, DisabledReason, ErrorState, LoadingSkeleton, useT, useUi } from '@gearlivo/ui-web';
 import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BalanceTiles } from '../../../../app/finance/balance-tiles.tsx';
+import { InvoiceSection } from '../../../../app/finance/invoice-section.tsx';
 import { isStatementRange, statementSearchSchema } from '../../../../app/finance/search.ts';
 import { StatementEntries } from '../../../../app/finance/statement-entries.tsx';
 import { requireCan } from '../../../../app/guards.ts';
@@ -20,7 +21,7 @@ import { ReverseDialog } from '../../../../app/rentals/reverse-dialog.tsx';
 import type { ReverseInput, ReverseTarget } from '../../../../app/rentals/reverse-dialog.tsx';
 import { useOnlineGate } from '../../../../app/use-command-gate.ts';
 import type { CommandGate } from '../../../../app/use-command-gate.ts';
-import { useMoneyAction } from '../../../../app/use-money-action.ts';
+import { failureOfMoney, useMoneyAction, useMoneyAnswer } from '../../../../app/use-money-action.ts';
 import type { MoneyAttempt } from '../../../../app/use-money-action.ts';
 
 export const Route = createFileRoute('/_app/finance/customers/$customerId')({
@@ -71,25 +72,50 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const [target, setTarget] = useState<ReverseTarget | undefined>(undefined);
   const [notices, setNotices] = useState<readonly string[]>([]);
   const [version, setVersion] = useState(0);
+  const [serverName, setServerName] = useState<string | undefined>(undefined);
+  // Counts the forms opened on this page: an answer acts only on the form that sent it.
+  const openedForm = useRef(0);
+  const opener = useRef<HTMLElement | null>(null);
+  const saved = useRef(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const switched = useRef(false);
 
   const fresh = balance.result?.kind === 'ok' ? balance.result.data : undefined;
   // An open form keeps the last figures it had when the connection drops; the page itself shows none.
   const [kept, setKept] = useState(fresh);
   if (fresh !== undefined && fresh !== kept) setKept(fresh);
 
-  if (balance.result?.kind === 'forbidden') return <NotAvailable variant="403" />;
-  if (balance.result?.kind === 'missing' || (!customer.loading && customer.data === undefined)) return <NotAvailable variant="404" />;
+  // Shared with the rental's money panel, so an unanswered payment entered there is asked about here too.
+  const paymentScope = `payment.record:${customerId}`;
+  const sending = record.sendingFor(paymentScope);
+  const unanswered = record.unansweredFor(paymentScope);
+  // An open form handles its own answer. Any other answer is said here, also when the question was cancelled or the page was left while it was being sent.
+  useMoneyAnswer(earlier?.commandId ?? (sending && !paying ? unanswered?.commandId : undefined), (outcome) => {
+    const refusal = failureOfMoney(outcome)?.copyKey;
+    if (outcome.kind === 'committed') setNotices(paymentNotices(outcome.result ?? {}));
+    else setNotices(refusal === undefined ? [] : [refusal]);
+    // The question is moot once its attempt is answered. A form opened since then stays.
+    if (earlier === undefined) {
+      reread();
+      return;
+    }
+    saved.current = outcome.kind === 'committed';
+    close();
+  });
 
-  const name = customer.data?.legalName;
+  if (balance.result?.kind === 'forbidden') return <NotAvailable variant="403" />;
+  // RF-043: only the server says a customer does not exist; this device may not have synced it yet.
+  if (balance.result?.kind === 'missing') return <NotAvailable variant="404" />;
+
+  const name = customer.data?.legalName ?? serverName;
   const today = isoDayIn(now(), orgTimeZone);
   const from = search.from ?? addDays(today, 1 - defaultRangeDays);
   const to = search.to ?? today;
   const rangeError = isStatementRange(from, to) ? undefined : 'rf.statement.rangeInvalid';
   const offline = !connected || balance.result?.kind === 'offline';
   const failed = balance.result !== undefined && balance.result.kind !== 'ok' && balance.result.kind !== 'offline';
-  // Shared with the rental's money panel, so an unanswered payment entered there is asked about here too.
-  const paymentScope = `payment.record:${customerId}`;
   const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
+  const reverseScope = target === undefined ? '' : `${target.type}.reverse:${target.id}`;
 
   function setRange(change: { readonly from?: string; readonly to?: string }): void {
     void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true });
@@ -100,6 +126,14 @@ function Statement({ customerId }: { readonly customerId: string }) {
     setVersion((value) => value + 1);
   }
 
+  function openingForm(): void {
+    openedForm.current += 1;
+    saved.current = false;
+    switched.current = false;
+  }
+
+  const returnFocus = (): HTMLElement | null => (saved.current ? noticeRef.current : opener.current);
+
   function close(): void {
     setPaying(false);
     setEarlier(undefined);
@@ -108,10 +142,16 @@ function Statement({ customerId }: { readonly customerId: string }) {
   }
 
   async function finish(sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[]): Promise<void> {
+    const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
       setNotices(noticesOf(outcome.result ?? {}));
+      if (form !== openedForm.current) {
+        reread();
+        return;
+      }
+      saved.current = true;
       close();
       return;
     }
@@ -123,7 +163,9 @@ function Statement({ customerId }: { readonly customerId: string }) {
     return ['rf.payment.saved', ...warnings.map((warning) => `rf.payment.warning.${String(warning)}`)];
   }
 
-  function startPayment(): void {
+  function startPayment(button: HTMLElement): void {
+    openingForm();
+    opener.current = button;
     const attempt = record.unansweredFor(paymentScope);
     record.clear();
     setNotices([]);
@@ -157,7 +199,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
         <div>
           <DisabledReason variant="inline" disabled={recordReason !== undefined}>
             <DisabledReason.Target>
-              <Button onClick={startPayment}>
+              <Button onClick={(event) => { startPayment(event.currentTarget); }}>
                 {t('rf.payment.title')}
               </Button>
             </DisabledReason.Target>
@@ -165,9 +207,9 @@ function Statement({ customerId }: { readonly customerId: string }) {
           </DisabledReason>
         </div>
       ) : null}
-      {record.unansweredFor(paymentScope) !== undefined && !paying && earlier === undefined ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
+      {unanswered !== undefined && !paying && earlier === undefined ? <p role="status" className="text-body">{t(sending ? 'rf.money.stillSending' : 'rf.money.checkList')}</p> : null}
       {notices.length === 0 ? null : (
-        <div role="status" className="flex flex-col gap-2">
+        <div ref={noticeRef} role="status" tabIndex={-1} className="flex flex-col gap-2">
           {notices.map((key) => (
             <p key={key} className="text-body">
               {t(key)}
@@ -176,6 +218,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
         </div>
       )}
       {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+      {offline && connected ? <ErrorState variant="inline" onRetry={reread} /> : null}
       {!offline && balance.loading ? <LoadingSkeleton shape="line" count={3} /> : null}
       {!offline && failed ? <ErrorState variant="inline" onRetry={reread} /> : null}
       {!offline && fresh !== undefined ? (
@@ -190,9 +233,11 @@ function Statement({ customerId }: { readonly customerId: string }) {
               customerId={customerId}
               range={{ from, to }}
               version={version}
+              onCustomerName={setServerName}
               reverseChargeGate={abilities.reverseCharge ? reverseChargeGate : undefined}
               reversePaymentGate={abilities.reversePayment ? reversePaymentGate : undefined}
               onReverse={(chosen) => {
+                openingForm();
                 reverseCharge.clear();
                 reversePayment.clear();
                 setNotices([]);
@@ -202,16 +247,20 @@ function Statement({ customerId }: { readonly customerId: string }) {
           )}
         </>
       ) : null}
+      {abilities.draftCustomerInvoice ? <InvoiceSection customerId={customerId} heading={title} /> : null}
       {earlier === undefined ? null : (
         <EarlierAttemptDialog
           earlier={{ type: 'payment', attempt: earlier }}
-          pending={record.pending}
-          failure={record.failure}
+          pending={record.busy || record.sendingFor(paymentScope)}
+          failure={record.failureFor(paymentScope)}
           onClose={close}
-          onRepeat={() => { void finish(record.repeat(paymentScope, earlier), paymentNotices); }}
+          returnFocus={() => (switched.current ? null : returnFocus())}
+          onRepeat={() => { void record.repeat(paymentScope, earlier); }}
           onNew={() => {
             record.clear();
             record.startNew(paymentScope);
+            openingForm();
+            switched.current = true;
             setEarlier(undefined);
             setPaying(true);
           }}
@@ -223,11 +272,12 @@ function Statement({ customerId }: { readonly customerId: string }) {
           heading={`${title} · ${t('rf.rental.dueShort', { amount: money(kept.due_paise) })}`}
           duePaise={kept.due_paise}
           netPaise={kept.net_paise}
-          pending={record.pending}
-          failure={record.failure}
-          gateReasonKey={reasonOf(recordGate)}
+          pending={record.pendingFor(paymentScope)}
+          failure={record.failureFor(paymentScope)}
+          gateReasonKey={reasonOf(recordGate) ?? record.waitingKeyFor(paymentScope)}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(payload) => { void finish(record.run(paymentScope, payload), paymentNotices); }}
+          returnFocus={returnFocus}
         />
       ) : null}
       {target !== undefined && kept !== undefined ? (
@@ -235,8 +285,9 @@ function Statement({ customerId }: { readonly customerId: string }) {
           target={target}
           customerId={customerId}
           customerNetPaise={kept.net_paise}
-          pending={reversing.pending}
-          failure={reversing.failure}
+          pending={reversing.pendingFor(reverseScope)}
+          failure={reversing.failureFor(reverseScope)}
+          waitingKey={reversing.waitingKeyFor(reverseScope)}
           offline={!connected}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(input) => { submitReversal(target, input); }}

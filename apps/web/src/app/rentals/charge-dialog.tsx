@@ -9,6 +9,7 @@ import type { Failure } from '../errors.ts';
 import { FieldBlock, FieldError, errorIdOf } from '../form-field.tsx';
 import { paiseToRupees, rupeesToPaise } from '../money.ts';
 import { useOrgDateText } from '../org-date.ts';
+import { focusOnClose } from '../return-focus.ts';
 import { DialogShell, TextField } from './deposit-dialogs.tsx';
 import { badges, unitOf, useMoneyText } from './money-text.ts';
 
@@ -50,10 +51,11 @@ interface ChargeDialogProps {
   readonly gateReasonKey: string | undefined;
   readonly onOpenChange: (open: boolean) => void;
   readonly onSubmit: (payload: ChargePropose) => void;
+  readonly returnFocus: () => HTMLElement | null;
 }
 
 // RF-S07, RF-021..025. The server derives the estimate and decides about approval again; what this form shows is a preview.
-export function ChargeDialog({ rental, heading, charges, pending, failure, gateReasonKey, onOpenChange, onSubmit }: ChargeDialogProps) {
+export function ChargeDialog({ rental, heading, charges, pending, failure, gateReasonKey, onOpenChange, onSubmit, returnFocus }: ChargeDialogProps) {
   const t = useT();
   const money = useMoneyText();
   const dateText = useOrgDateText();
@@ -126,6 +128,7 @@ export function ChargeDialog({ rental, heading, charges, pending, failure, gateR
       gateReasonKey={gateReasonKey}
       blocked={invalid || locked}
       onSubmit={submit}
+      onCloseAutoFocus={focusOnClose(returnFocus)}
     >
       {earlier === undefined ? null : (
         <p className="text-body">{t('rf.charge.earlier', { kind: earlier.kind, amount: money(earlier.amount_paise), date: dateText(earlier.effective_from) })}</p>

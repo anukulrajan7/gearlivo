@@ -151,6 +151,12 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
   const team = useQuery(memberListQuery(), selectTeam);
   const approve = useMoneyAction(commands.charge.approve);
   const reject = useMoneyAction(commands.charge.reject);
+  const approveScope = `charge.approve:${chargeId}`;
+  const rejectScope = `charge.reject:${chargeId}`;
+  const approving = approve.pendingFor(approveScope);
+  const rejectPending = reject.pendingFor(rejectScope);
+  const approveFailure = approve.failureFor(approveScope);
+  const rejectFailure = reject.failureFor(rejectScope);
   const gate = useOnlineGate(true);
   const [soloOpen, setSoloOpen] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -170,6 +176,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
     return (
       <div className="flex flex-col gap-4">
         <p role="status" className="text-body">{t('rf.offline.unavailable')}</p>
+        {connected ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}
         <div className="flex flex-wrap items-start gap-2">
           {abilities.approveChargePossible ? <DecisionButton label={t('rf.review.approve')} variant="default" reasonKey={needs} onClick={() => undefined} /> : null}
           {abilities.rejectAnyCharge || abilities.withdrawOwnCharge ? <DecisionButton label={t('rf.review.reject')} variant="outline" reasonKey={needs} onClick={() => undefined} /> : null}
@@ -205,7 +212,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
 
   async function sendApproval(approval: SoloApproval | undefined): Promise<void> {
     const payload = chargeApproveSchema.parse({ charge_id: chargeId, ...(approval === undefined ? {} : { soloApproval: approval }) });
-    const outcome = await approve.run(`charge.approve:${chargeId}`, payload);
+    const outcome = await approve.run(approveScope, payload);
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
       setSoloOpen(false);
@@ -220,7 +227,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
   }
 
   async function sendRejection(code: ChargeReject['reason_code']): Promise<void> {
-    const outcome = await reject.run(`charge.reject:${chargeId}`, chargeRejectSchema.parse({ charge_id: chargeId, reason_code: code }));
+    const outcome = await reject.run(rejectScope, chargeRejectSchema.parse({ charge_id: chargeId, reason_code: code }));
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
       setRejecting(false);
@@ -233,7 +240,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
     }
   }
 
-  const failure = approve.failure ?? reject.failure;
+  const failure = approveFailure ?? rejectFailure;
   const evaluation = charge.approval;
 
   return (
@@ -276,9 +283,9 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
         <div className="flex flex-wrap items-start gap-2">
           {mayApprove ? (
             <DecisionButton
-              label={approve.pending ? t('rf.review.approving') : t('rf.review.approve')}
+              label={approving ? t('rf.review.approving') : t('rf.review.approve')}
               variant="default"
-              pending={approve.pending}
+              pending={approving}
               reasonKey={approveReason}
               onClick={() => {
                 approve.clear();
@@ -292,7 +299,7 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
             <DecisionButton
               label={t(own ? 'rf.review.withdraw' : 'rf.review.reject')}
               variant="outline"
-              pending={reject.pending}
+              pending={rejectPending}
               reasonKey={reasonOf(gate)}
               onClick={() => {
                 approve.clear();
@@ -354,21 +361,21 @@ export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: C
             ) : null}
           </div>
         )}
-        {reject.failure === undefined ? null : (
+        {rejectFailure === undefined ? null : (
           <p role="alert" className="w-full text-caption text-danger-subtle-foreground">
-            {t(copyKeyOf(reject.failure))}
+            {t(copyKeyOf(rejectFailure))}
           </p>
         )}
         <ConfirmDangerous.Cancel />
-        <ConfirmDangerous.Confirm disabled={reject.pending}>{t(own ? 'rf.review.withdraw' : 'rf.review.reject')}</ConfirmDangerous.Confirm>
+        <ConfirmDangerous.Confirm disabled={rejectPending}>{t(own ? 'rf.review.withdraw' : 'rf.review.reject')}</ConfirmDangerous.Confirm>
       </ConfirmDangerous>
       <SoloApprovalDialog
         open={soloOpen}
         onOpenChange={setSoloOpen}
         title={t('rf.review.soloTitle')}
         body={t('rf.review.soloBody')}
-        pending={approve.pending}
-        failureKey={approve.failure === undefined ? undefined : copyKeyOf(approve.failure)}
+        pending={approving}
+        failureKey={approveFailure === undefined ? undefined : copyKeyOf(approveFailure)}
         onSubmit={(approval) => {
           void sendApproval(approval);
         }}

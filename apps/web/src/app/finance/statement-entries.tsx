@@ -15,13 +15,15 @@ interface StatementEntriesProps {
   readonly range: StatementRange;
   /** Changes after a payment or a reversal, so the entries are read again. */
   readonly version: number;
+  /** The server's name for the customer, which this device may not have synced yet. */
+  readonly onCustomerName: (name: string) => void;
   readonly reverseChargeGate: CommandGate | undefined;
   readonly reversePaymentGate: CommandGate | undefined;
   readonly onReverse: (target: ReverseTarget) => void;
 }
 
 // RF-039, RF-040: newest first with the running net the server counted; a reversed entry says so in words and its reversal has its own row.
-export function StatementEntries({ customerId, range, version, ...rows }: StatementEntriesProps) {
+export function StatementEntries({ customerId, range, version, onCustomerName, ...rows }: StatementEntriesProps) {
   const t = useT();
   const read = useCustomerStatement(customerId, range);
   const seen = useRef(version);
@@ -31,6 +33,10 @@ export function StatementEntries({ customerId, range, version, ...rows }: Statem
     seen.current = version;
     refresh();
   }, [version, refresh]);
+  const customerName = read.result?.kind === 'ok' ? read.result.data.customer_name : undefined;
+  useEffect(() => {
+    if (customerName !== undefined) onCustomerName(customerName);
+  }, [customerName, onCustomerName]);
 
   if (read.loading) return <LoadingSkeleton shape="row" count={3} />;
   if (read.result?.kind !== 'ok') return <ErrorState variant="inline" onRetry={read.refresh} />;
