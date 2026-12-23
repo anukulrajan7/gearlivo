@@ -42,6 +42,10 @@ screen  -> react hooks (useQuery / useCommand / useSyncStatus / useCan)
 
 `synced` is never set from the server answer alone. After a commit the command waits for a probe query (`SELECT 1 ... WHERE id = ?`, optionally `row_version >= ?`) to find its result row in the replica. A commit with no replicated row (for example `session.revoke`) is synced at once. The probe is stored with the queue row, so a restart resumes the wait. On a cold start the statuses and the unsynced count come from the local queue (CMD-041).
 
+## Request time limit
+
+A request with no full answer after 60 seconds is aborted and ends as `network-error`, so nothing is treated as refused. The uploader's batch has no limit. Details: [sdk-commands-and-sync.md](../../docs/explainers/sdk-commands-and-sync.md).
+
 ## Uploader retry table (CMD-018, CMD-020, CMD-024)
 
 | Answer | What the uploader does |
