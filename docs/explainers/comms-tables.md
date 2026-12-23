@@ -1,6 +1,6 @@
 # Comms tables: how they work
 
-- **Status:** Current (tables only; nothing writes to them yet)
+- **Status:** Current (tables and lookups only; nothing writes to them yet)
 - **Last updated:** 2026-12-23
 - **Owner area:** `packages/db` (schema `comms`)
 
@@ -38,11 +38,19 @@ This is the intended flow. Only the DB step exists now.
 4. **Worker, sender (part D):** finds due jobs, sets `app.org_id`, adds an attempt and its events, marks the job done.
 5. **API, webhook (part G):** finds the attempt for the provider's message ID, sets `app.org_id`, adds a delivery event.
 
-Steps 4 and 5 must find work before they know any organization. The lookups for that read across organizations, so they are a separate change that waits for its own architecture decision.
+Steps 4 and 5 must find work before they know any organization. They use a **definer function** (`SECURITY DEFINER`), which runs with its owner's rights. Each returns IDs only ([ADR-0022](../architecture/adr/0022-id-only-cross-organization-lookups.md)). Tests: `packages/db/test/comms-lookups.test.ts`.
+
+| Function | Returns |
+|---|---|
+| `comms.due_send_jobs(limit)` | `(org_id, notice_id)` of unfinished jobs that are due, priority first, then oldest first |
+| `comms.orgs_with_lines_out(limit, after)` | organization IDs that have a line `out`, paged |
+| `comms.attempt_by_provider_message(id)` | `(org_id, attempt_id)` |
 
 ## 4. Where the data lives
 
-Every table has the policy `tenant_isolation`: `org_id` must equal `app.org_id`. Migration: `0700_comms_tables.sql`.
+Every table has the policy `tenant_isolation`: `org_id` must equal `app.org_id`. Migrations: `0700_comms_tables.sql`, `0701_comms_definer_refs.sql`.
+
+`0701` also adds one read-only policy `TO migrator` on each table a lookup reads: `comms.send_job`, `comms.delivery_event` and **`rental.rental_line`**, which belongs to the rental module. Each opens only while its function runs. `app_user` gains no access to these tables.
 
 | Table | What it holds | `app_user` may | Append-only? |
 |---|---|---|---|
