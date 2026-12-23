@@ -12,7 +12,7 @@ This is part B of [the notifications plan](../plans/2026-12-22-notifications.md)
 
 ## 2. Requirement IDs
 
-All tests are in `packages/db/test/comms-tables.test.ts`.
+Tests are in `packages/db/test/comms-tables.test.ts`, `comms-lookups.test.ts` beside it, and `apps/api/test/comms-catalogue.test.ts`, which checks that the database lists match the code.
 
 | ID | What these tables do for it |
 |---|---|

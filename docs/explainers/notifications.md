@@ -1,10 +1,10 @@
 # Notifications: how it works
 
 - **Status:** Draft
-- **Last updated:** 2026-12-22
-- **Owner area:** `packages/contracts`, `packages/domain`
+- **Last updated:** 2026-12-23
+- **Owner area:** `packages/contracts`, `packages/domain`, `packages/db`
 
-**Only the rules exist so far** (part A of the [plan](../plans/2026-12-22-notifications.md)). There are no tables, no planner, no sender, no webhook and no screens, and nothing calls these rules yet. The emails that go out today still come from [notices](notices.md), unchanged.
+**Only the rules and the tables exist so far** (parts A and B of the [plan](../plans/2026-12-22-notifications.md)). There is no planner, sender, webhook or screen. Nothing calls these rules or writes to the tables yet. The emails that go out today still come from [notices](notices.md), unchanged.
 
 ## 1. What it does, in simple English
 
@@ -31,7 +31,7 @@ Planned flow: business event in the outbox, planner, notice, send job, attempt, 
 1. **Screen:** the customer form (`apps/web/src/app/customers/customer-form.tsx`) offers the opt-out types from the catalogue.
 2. **SDK:** n/a, unchanged.
 3. **API:** `customer.*` and `recipient.*` payload schemas refuse the four essential types with `VALIDATION_FAILED`.
-4. **DB:** n/a until part B.
+4. **DB:** the `comms` tables exist, but nothing writes to them until part D. See [comms-tables](comms-tables.md).
 5. **Outbox:** n/a until part D.
 
 | Rule | File |
@@ -41,7 +41,7 @@ Planned flow: business event in the outbox, planner, notice, send job, attempt, 
 
 ## 4. Where the data lives
 
-No new tables. Opt-outs are the existing `opted_out_notice_types` column on `customers.customer` and `customers.recipient`.
+Notices, attempts and the send queue will live in the `comms` schema ([comms-tables](comms-tables.md)). Until the planner is built, opt-outs are the existing `opted_out_notice_types` column on `customers.customer` and `customers.recipient`.
 
 A `link_issued` opt-out saved before this change stays in the row. `preferenceSuppression` ignores it, the form does not show it, and the next time a person saves preferences the list is written without it.
 
@@ -52,6 +52,7 @@ A `link_issued` opt-out saved before this change stays in the row. `preferenceSu
 | `VALIDATION_FAILED` when saving preferences | The list holds a type that cannot be opted out | `packages/contracts/src/notices.ts` | `request_id`, `org_id`, `command_id` |
 | No return reminder days at all | The working-day set passed in is empty (an org that saved no working hours) | `returnReminderOccurrences` | n/a until part F |
 | A send-by falls an hour before the end of the due day | The zone's clock skips midnight that night (for example `America/Santiago`) and the wrong one of two offset readings was taken | `orgInstantAt` in `packages/domain/src/notice-rules.ts` | n/a until part D |
+| A test in `comms-catalogue.test.ts` fails after adding a notice type or status | The code list changed but the database list did not | Add a migration that changes the CHECK constraint | n/a |
 | `sendByOf` returns `undefined` | The caller did not pass the fact the rule needs | `packages/domain/src/notice-rules.ts` | n/a until part D |
 
 ## 6. How to debug it locally

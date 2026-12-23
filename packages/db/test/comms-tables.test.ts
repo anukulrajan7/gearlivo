@@ -120,7 +120,7 @@ describe('comms tables: isolation and grants', () => {
     expect(await findRlsCatalogViolations(db.admin)).toEqual([]);
   });
 
-  it('NTF-041: two organizations never see or write each other, and an unset organization sees nothing', async () => {
+  it('NTF-041 NTF-019: two organizations never see or write each other, and an unset organization sees nothing', async () => {
     for (const [table, seed] of Object.entries(commsSeeds)) {
       for (const org of [orgA, orgB]) {
         const own = seed(org, 1);
@@ -157,7 +157,7 @@ describe('comms tables: isolation and grants', () => {
     }
   });
 
-  it('NTF-028: app_user holds exactly the planned grants, and nobody else holds any', async () => {
+  it('NTF-028 NTF-038: app_user holds exactly the planned grants and cannot write quiet_hours, and nobody else holds any', async () => {
     const tables = await db.admin.query<{ name: string; grantee: string; privilege: string }>(
       `SELECT table_schema || '.' || table_name AS name, grantee, privilege_type AS privilege
          FROM information_schema.role_table_grants
@@ -172,6 +172,11 @@ describe('comms tables: isolation and grants', () => {
       `SELECT table_schema || '.' || table_name AS name, column_name FROM information_schema.column_privileges
         WHERE table_schema = 'comms' AND grantee = 'app_user' AND privilege_type = 'UPDATE' ORDER BY 1, 2`,
     );
+    const insertable = await db.admin.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.column_privileges
+        WHERE table_schema = 'comms' AND table_name = 'org_sender' AND grantee = 'app_user' AND privilege_type = 'INSERT' ORDER BY 1`,
+    );
+    expect(insertable.rows.map((r) => r.column_name)).toEqual(['display_name', 'footer_line', 'org_id', 'reply_to', 'support_phone', 'updated_at']);
     const updatable: Record<string, string[]> = {};
     for (const row of columns.rows) (updatable[row.name] ??= []).push(row.column_name);
     expect(updatable).toEqual(updatableColumns);
@@ -196,7 +201,7 @@ describe('comms tables: isolation and grants', () => {
 describe('comms tables: unique keys and closed lists', () => {
   const refused = (seed: Seed, pattern: RegExp) => expect(insert(orgA, seed)).rejects.toThrow(pattern);
 
-  it('NTF-041: every unique key starts with org_id', async () => {
+  it('NTF-041: every unique key starts with org_id, and one exclusion constraint works across organizations on purpose', async () => {
     const { rows } = await db.admin.query<{ name: string; first: string }>(
       `SELECT i.indexrelid::regclass::text AS name, a.attname AS first
          FROM pg_index i
@@ -207,9 +212,11 @@ describe('comms tables: unique keys and closed lists', () => {
     );
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.filter((r) => r.first !== 'org_id')).toEqual([]);
+    const across = await db.admin.query(`SELECT conname AS name FROM pg_constraint WHERE connamespace = 'comms'::regnamespace AND contype = 'x'`);
+    expect(across.rows).toEqual([{ name: 'delivery_event_message_one_org' }]);
   });
 
-  it('NTF-002: a second notice for the same event and recipient kind, or the same dedupe key, is refused', async () => {
+  it('NTF-002 NTF-005: a second notice for the same event and recipient kind, or the same dedupe key, is refused', async () => {
     const event = randomUUID();
     await insert(orgA, noticeInsert(orgA, { event_id: event, dedupe_key: 'line-1:1' }));
     await refused(noticeInsert(orgA, { event_id: event }), /notice_org_id_event_id_recipient_kind_key/);
@@ -269,7 +276,22 @@ describe('comms tables: unique keys and closed lists', () => {
     await insert(orgA, event('provider_event_type, svix_id', `'email.something_new', 'svix-unknown'`));
   });
 
-  it('NTF-020: a job seals its secret and drops it when done, and preferences cover optional types only', async () => {
+  it('NTF-011 NTF-028: the locale and reason lists are exactly the planned ones', async () => {
+    const { rows } = await db.admin.query<{ name: string; def: string }>(
+      `SELECT conname AS name, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE connamespace = 'comms'::regnamespace AND conname IN ('delivery_attempt_locale_check', 'delivery_event_reason_check') ORDER BY 1`,
+    );
+    const literals = rows.map((r) => [...r.def.matchAll(/'([^']+)'::text/g)].map((m) => m[1]));
+    expect(literals).toEqual([
+      ['en-IN', 'hi-IN', 'te-IN', 'ta-IN', 'kn-IN', 'mr-IN', 'bn-IN'],
+      [
+        'suppressed',
+        ...['suppressed', 'no_verified_contact', 'recipient_inactive', 'opted_out', 'email_disabled', 'fact_changed', 'address_undeliverable'],
+        ...['bounced', 'failed', 'provider_unavailable', 'expired_unsent', 'invalid_recipient', 'provider_rejected', 'bounced', 'provider_suppressed'],
+      ],
+    ]);
+  });
+
+  it('NTF-020 NTF-033: a job seals its secret and drops it when done, and preferences cover optional types only', async () => {
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.send_job SET sealed_secret = 'https://example.test/l/token'`))).rejects.toThrow(/check constraint/);
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.send_job SET done_at = now(), sealed_secret = 'v1.a.b'`))).rejects.toThrow(/check constraint/);
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.send_job SET lane = 'bulk'`))).rejects.toThrow(/check constraint/);
@@ -288,6 +310,8 @@ describe('comms tables: unique keys and closed lists', () => {
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.org_sender SET display_name = ''`))).rejects.toThrow(/check constraint/);
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.org_sender SET display_name = repeat('a', 61)`))).rejects.toThrow(/check constraint/);
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.org_sender SET footer_line = repeat('a', 161)`))).rejects.toThrow(/check constraint/);
+    await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.org_sender SET footer_line = E'a\\nb'`))).rejects.toThrow(/check constraint/);
+    await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.org_sender SET support_phone = repeat('1', 41)`))).rejects.toThrow(/check constraint/);
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.org_sender SET reply_to = E'a@b.test\\nBcc: x@y.test'`))).rejects.toThrow(/check constraint/);
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.send_daily_count SET complaints = -1`))).rejects.toThrow(/check constraint/);
   });

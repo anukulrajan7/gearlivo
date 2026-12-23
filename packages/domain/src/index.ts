@@ -160,6 +160,7 @@ export {
   RETURN_OVERDUE_EVERY_WORKING_DAYS,
   RETURN_REMINDER_HOUR,
   deliveryStatusOf,
+  deliveryStatuses,
   isPastSendBy,
   nextDeliveryStatus,
   orgInstantAt,

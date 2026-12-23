@@ -69,10 +69,10 @@ CREATE TABLE comms.delivery_event (
   PRIMARY KEY (org_id, id),
   UNIQUE (org_id, svix_id),
   FOREIGN KEY (org_id, attempt_id) REFERENCES comms.delivery_attempt (org_id, id),
-  CONSTRAINT delivery_event_message_one_org EXCLUDE USING gist (provider_message_id WITH =, org_id WITH <>),
+  CONSTRAINT delivery_event_message_one_org EXCLUDE USING gist (provider_message_id WITH =, org_id WITH <>) WHERE (provider_message_id IS NOT NULL),
   CHECK (status IS NOT NULL OR provider_event_type IS NOT NULL),
   CHECK (svix_id IS NULL OR provider_event_type IS NOT NULL),
-  CHECK (CASE
+  CONSTRAINT delivery_event_reason_check CHECK (CASE
     WHEN reason IS NULL THEN status IS DISTINCT FROM 'suppressed'
     WHEN status = 'suppressed' THEN reason IN ('no_verified_contact', 'recipient_inactive', 'opted_out', 'email_disabled', 'fact_changed', 'address_undeliverable')
     WHEN status IN ('bounced', 'failed') THEN reason IN ('provider_unavailable', 'expired_unsent', 'invalid_recipient', 'provider_rejected', 'bounced', 'provider_suppressed')
@@ -102,8 +102,8 @@ CREATE TABLE comms.org_sender (
   org_id uuid NOT NULL PRIMARY KEY,
   display_name text NOT NULL CHECK (char_length(display_name) BETWEEN 1 AND 60 AND display_name !~ '[\r\n]'),
   reply_to text NOT NULL CHECK (reply_to <> '' AND reply_to !~ '[\r\n]'),
-  footer_line text CHECK (char_length(footer_line) <= 160),
-  support_phone text,
+  footer_line text CHECK (char_length(footer_line) <= 160 AND footer_line !~ '[\r\n]'),
+  support_phone text CHECK (char_length(support_phone) <= 40 AND support_phone !~ '[\r\n]'),
   quiet_hours jsonb,
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );

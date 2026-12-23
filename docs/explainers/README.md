@@ -12,6 +12,7 @@ One explainer per feature, each with the seven sections of [`_template.md`](_tem
 - [deposits](deposits.md): deposit record, release and the approved-deduction path
 - [notices](notices.md): three fixed receipt emails through the outbox
 - [notifications](notifications.md): the notice catalogue and pure rules (nothing sends through them yet)
+- [comms-tables](comms-tables.md): the tables behind notices, delivery attempts and the send queue, and the ID-only lookups
 - [contract-pdf](contract-pdf.md): the contract PDF rendered by the worker, with its terms version
 - [secure-links](secure-links.md): tokens, OTP step-up and the recipient link pages (handover_ack)
 - [customers](customers.md): customers, recipients, versioned contacts and email verification

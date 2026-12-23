@@ -21,14 +21,14 @@ Migrations use 0700 to 0739. Nothing in `comms` is published to PowerSync.
 | `comms.org_hold_event` | hold set or cleared | SELECT |
 | `comms.send_daily_count` | day, subdomain, counts | SELECT, INSERT, UPDATE, DELETE |
 
-SECURITY DEFINER lookups return IDs only: due send jobs, organizations with lines out, and provider message ID to attempt.
+SECURITY DEFINER lookups return IDs only, under ADR-0022 (accepted 2026-12-23): due send jobs, organizations with lines out, and provider message ID to attempt.
 
 ## 2. Parts, one PR each
 
 | Part | What | Requirements | After |
 |---|---|---|---|
 | A (built) | Notice catalogue in `packages/contracts`, pure rules in `packages/domain` | NTF-003, 024, 037, 057; pure half of 005, 011, 033 | none |
-| B | Tables, RLS, lookups | NTF-028, 041; storage for 038 | none |
+| B (built) | Tables, RLS, lookups | NTF-028, 041; storage for 038 | none |
 | C | `packages/email`: Resend adapter, versioned templates | NTF-004, 012, 014, 015, 016, 049 | A |
 | D | Planner and sender in the worker | NTF-001, 002, 006 to 010, 017, 018, 036, 038, 057 | A, B, C |
 | E | Codes, invites and links on the pipeline, sealed | NTF-019, 020 | D |

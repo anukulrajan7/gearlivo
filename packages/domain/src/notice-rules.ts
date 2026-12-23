@@ -10,6 +10,7 @@ const MS_PER_HOUR = 3_600_000;
 // NTF-024: a higher rank wins whatever order the events arrive in. bounced outranks failed only so that two terminal events still give one answer.
 const DELIVERY_RANK = { queued: 0, sent: 1, delivered: 2, suppressed: 3, failed: 4, bounced: 5 } as const;
 export type DeliveryStatus = keyof typeof DELIVERY_RANK;
+export const deliveryStatuses = Object.keys(DELIVERY_RANK) as readonly DeliveryStatus[];
 
 export function nextDeliveryStatus(current: DeliveryStatus, incoming: DeliveryStatus): DeliveryStatus {
   return DELIVERY_RANK[incoming] > DELIVERY_RANK[current] ? incoming : current;
