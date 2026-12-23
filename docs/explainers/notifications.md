@@ -4,7 +4,7 @@
 - **Last updated:** 2026-12-23
 - **Owner area:** `packages/contracts`, `packages/domain`, `packages/db`
 
-**Only the rules and the tables exist so far** (parts A and B of the [plan](../plans/2026-12-22-notifications.md)). The planner of part D is written but not connected ([worker](worker.md#10-notice-planner-built-not-connected-yet)), and there is no sender, webhook or screen. Nothing in the running system writes to the tables yet. The emails that go out today still come from [notices](notices.md), unchanged.
+**Nothing is connected yet.** The rules, the tables, the email package and, for part D of the [plan](../plans/2026-12-22-notifications.md), the planner ([worker section 10](worker.md#10-notice-planner-built-not-connected-yet)) and the sender ([worker section 11](worker.md#11-notice-sender-built-not-connected-yet)) exist, but the running worker calls neither. There is no webhook or screen, and nothing in the running system writes to the tables. The emails that go out today still come from [notices](notices.md), unchanged.
 
 ## 1. What it does, in simple English
 
@@ -31,17 +31,18 @@ Planned flow: business event in the outbox, planner, notice, send job, attempt, 
 1. **Screen:** the customer form (`apps/web/src/app/customers/customer-form.tsx`) offers the opt-out types from the catalogue.
 2. **SDK:** n/a, unchanged.
 3. **API:** `customer.*` and `recipient.*` payload schemas refuse the four essential types with `VALIDATION_FAILED`.
-4. **DB:** the `comms` tables exist, but nothing writes to them until part D. See [comms-tables](comms-tables.md).
-5. **Outbox:** n/a until part D.
+4. **DB:** the `comms` tables exist; only the unconnected planner and sender write to them. See [comms-tables](comms-tables.md).
+5. **Outbox:** n/a until the planner is connected.
 
 | Rule | File |
 |---|---|
 | Catalogues, v1 list, opt-out types, launch locales | `packages/contracts/src/notices.ts` |
 | Status rank, channel, locale, preferences, reminder days, send-by, backoff | `packages/domain/src/notice-rules.ts` |
+| The fact each type claims, what a retry may do | `packages/domain/src/notice-send-rules.ts` |
 
 ## 4. Where the data lives
 
-Notices, attempts and the send queue will live in the `comms` schema ([comms-tables](comms-tables.md)). Until the planner is built, opt-outs are the existing `opted_out_notice_types` column on `customers.customer` and `customers.recipient`.
+Notices, attempts and the send queue live in the `comms` schema ([comms-tables](comms-tables.md)), empty in the running system. Opt-outs are the existing `opted_out_notice_types` column on `customers.customer` and `customers.recipient`.
 
 A `link_issued` opt-out saved before this change stays in the row. `preferenceSuppression` ignores it, the form does not show it, and the next time a person saves preferences the list is written without it.
 

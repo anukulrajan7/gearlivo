@@ -95,7 +95,7 @@ Mail shows in the Mailpit inbox at `http://localhost:18025`. Example log line: `
 
 ## 10. Notice planner (built, not connected yet)
 
-**Nothing calls the planner.** `worker.ts` and the relay topics are unchanged, so the running worker sends exactly what it sent before. The sender (notifications part D) connects it.
+**Nothing calls the planner or the sender ([section 11](#11-notice-sender-built-not-connected-yet)).** `worker.ts` and the relay topics are unchanged, so the running worker sends exactly what it sent before. Connecting them is a separate task.
 
 `planNotice` in `apps/worker/src/notices/planner.ts` turns one outbox event into at most one `comms.notice` and its `comms.send_job`. Think of a clerk who fills in the envelope but does not post it: unlike a clerk, it looks up no address, because that is read on the day of posting.
 
@@ -115,3 +115,54 @@ The notice and the job are written in one transaction under `app.org_id`, and th
 | `NoticePayloadError` | An event writer changed its payload, or `contact.verify` changed the shape of its outbox key | the message names the topic and fields, never values |
 | `NoticeSourceError` | The event names a rental or contact version that this organization does not have | the message names the topic and what is missing |
 | `notice plan` with `reason: past_send_by` | The event is older than its send-by, for example reservations from before the first deployment | `orgId`, `outboxId`, `topic`, `noticeType` |
+
+## 11. Notice sender (built, not connected yet)
+
+**Nothing calls the sender.** No `EmailSender` is configured, no environment variable is read and no job loop runs it.
+
+`apps/worker/src/notices/sender.ts` takes one due `comms.send_job` and posts the envelope the planner filled in. Think of a clerk who checks on the day of posting that the letter is still true and the address still right, and writes both in a register. Unlike a paper register, a line is never corrected: the next stamp is added below.
+
+```ts
+await sendDueNotices(deps); // listDueSendJobs, then sendNotice for each, one at a time
+```
+
+One `sendNotice` call:
+
+1. **Claim** (transaction under `app.org_id`): lock the job (`FOR UPDATE SKIP LOCKED`), hide it for a 2 minute lease, run the checks, record the attempt and a `send.started` event, commit.
+2. **Send:** call the provider with the key `{notice_id}:{attempt_no}`. No transaction is open.
+3. **Record** (second transaction): add the outcome, then finish or reschedule the job.
+
+Checks, in order, on every try: send-by, the "Still true if" fact of Appendix A, recipient still active, verified address (the previous one from the outbox row for `contact_changed`), opt-out for optional types.
+
+| Result | Job | Attempt and events |
+|---|---|---|
+| `sent` | done, secret removed | `queued` (`send.started`), then `sent` with the provider message ID |
+| `suppressed` | done, secret removed | `suppressed` with the reason; an audit row `notice.suppressed` |
+| `failed` | done, secret removed | `failed` with `expired_unsent`, `provider_unavailable`, `provider_rejected` or `invalid_recipient` |
+| `retry` | `tries` counted, `next_try_at` moved | `queued` (`send.started`), then `queued` with `send.refused`, `send.unknown` or `send.setup` |
+| `blocked` (our setup) | `next_try_at` moved, at most to send-by | nothing added |
+| `waiting` (no stop link function) | unchanged, still due | nothing added |
+
+**At most once.** A timeout, a `5xx` or a dead worker leaves the outcome unknown: the provider may have the email. Only the same key with the same content is then safe, and only for 23 hours, because the provider forgets a key after 24. If the address or the content changed in between, or the time is up, the job ends `failed` (`provider_unavailable`) and nothing more is sent. After a clear refusal (`429`, quota, `401`, `403`) a change closes the attempt and opens the next number. The content is compared by a keyed hash stored in the `send.started` event, so no content is kept.
+
+**Retries** use `planSendRetry` with a 2 minute base: 5 retries span at least 31 and at most 62 minutes, never past send-by. `401` and `403` do not count towards the 5.
+
+Not sent yet: `member_invite`, `link_issued` and `action_status_changed` (no fact check, `no_fact_check`), codes to an address with no contact (`unsupported_recipient`), and `return_due_soon` (draft template).
+
+**Before connecting it:**
+
+- Pass `stopLink`. Without it optional notices stay due, sit at the front of the 500 job page until their send-by, and can crowd out newer jobs.
+- Call the loop from one scheduled job. Several workers are safe, but each pass sends one email at a time.
+- `sendNotice` throws `NoticeSendError` only when the database or the stop link function fails; the job is retried after its lease.
+- The interim `notice.*.email` topics still send. They must stop for a type before both paths run for it.
+- Keep the provider timeout (10 seconds) far below the lease.
+
+Tests: `apps/worker/test/notice-sender.test.ts` (NTF-002, 004, 006 to 020, 033, 035, 036, 038, 039, 041), `packages/domain/test/notice-send-rules.test.ts`.
+
+| Symptom | Likely cause | Log fields |
+|---|---|---|
+| `blocked` with `no_reply_to` | Neither the sender row nor the organization has a valid email | `orgId`, `noticeId`, `reason` |
+| `retry` with `setup_rejected` | Wrong API key or unverified sending domain | `status`, `code` |
+| `blocked` with `secret_unreadable` | `LINK_SEAL_KEY` differs from the one that sealed the job | `orgId`, `noticeId` |
+| `failed` with `provider_unavailable` after one try | The outcome was unknown and the address or sender details changed | `orgId`, `noticeId`; compare the attempt with the contact |
+| `notice send threw` | Database or stop link function error | `orgId`, `noticeId`, `failure` (error class only) |
