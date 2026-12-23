@@ -158,7 +158,7 @@ export function createUploader(deps: UploaderDeps): Uploader {
       if (token === undefined) return { kind: 'paused', reason: 'reauth' };
 
       setUploading(true);
-      const result = await deps.http.send({ method: 'POST', path, body: { commands: batch.map(envelopeFromQueue) }, bearer: token });
+      const result = await deps.http.send({ method: 'POST', path, body: { commands: batch.map(envelopeFromQueue) }, bearer: token, noTimeout: true });
       deps.onResponse?.(result);
 
       if (result.kind === 'response') {

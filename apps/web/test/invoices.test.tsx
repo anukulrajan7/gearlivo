@@ -570,7 +570,8 @@ describe('a create that is still pending (RF-044)', () => {
     const { world, release } = await closedWhileCreating();
     world.server.commandProblems['invoice.createDraft'] = { code: 'INVOICE_EMPTY', status: 409 };
     release();
-    expect(await screen.findByText('Pick at least one billed charge.')).toBeInTheDocument();
+    expect(await screen.findByText('The draft invoice was not created.')).toBeInTheDocument();
+    expect(screen.getByText('It had no billed charge.')).toBeInTheDocument();
     const dialog = await openDialog();
     expect(within(dialog).queryByRole('alert')).toBeNull();
   });
@@ -687,5 +688,28 @@ describe('a proposal left on a cancelled rental (RF-044)', () => {
     expect(row).toHaveTextContent('Rental cancelled: this proposal cannot be billed');
     expect(row).not.toHaveTextContent('Estimated');
     expect(dialog).not.toHaveTextContent(/estimated charge/);
+  });
+});
+
+describe('a late answer about a draft (RF-044)', () => {
+  it('RF-044 CMD-010: a refusal because an earlier attempt was sent never says the draft was not created', async () => {
+    const { world, release } = await closedWhileCreating();
+    world.server.commandProblems['invoice.createDraft'] = { code: 'IDEMPOTENCY_KEY_REUSED', status: 422 };
+    release();
+    expect(await screen.findByText('An earlier attempt was already sent and may have created a draft. Check the drafts before you create another.')).toBeInTheDocument();
+    expect(screen.queryByText(/Close this|was not created/)).toBeNull();
+  });
+
+  it('RF-043 RF-044: with no answer, the drafts are read again', async () => {
+    const { world, release } = await closedWhileCreating();
+    await screen.findByText('No drafts yet.');
+    const before = reads(world, customerDraftsPath);
+    world.server.commandNetworkFailures['invoice.createDraft'] = 1;
+    release();
+    expect(await screen.findByText('The last attempt got no answer. Check the drafts before you create another.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reads(world, customerDraftsPath)).toBeGreaterThan(before);
+    });
+    expect(screen.queryByText(/No answer from the server/)).toBeNull();
   });
 });

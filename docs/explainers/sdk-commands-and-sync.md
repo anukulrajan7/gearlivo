@@ -37,6 +37,8 @@ Screens never call `fetch` or SQL. They use hooks and selectors from `@gearlivo/
 1. **Screen:** calls `useCommand(type).submit(payload)` in `packages/sdk/src/react/hooks.ts`. One command in flight per hook; a second submit replaces the tracked `commandId` (the first still finishes).
 2. **SDK, command client:** `src/core/commands/client.ts`. `canSubmit` checks the registry in `packages/contracts` (CMD-005). The client makes the id (UUIDv7, `src/core/uuid7.ts`), builds the envelope (`envelope.ts`) and routes it: `POST /account/commands` for `org.create` and `member.acceptInvite`, else `POST /v1/commands/batch`.
 3. **Online-only path:** sent straight away. Outcomes: `committed`, `rejected`, `transient`, `network-error`, `reauth`, `update-required`, `needs-connection`.
+
+**Time limit (`src/core/http.ts`).** A request that has no full answer (headers and body) after 60 seconds is aborted and reported as `network-error`: not a refusal, so the caller keeps the `command_id`. It covers commands, reads, account reads and the session calls. The uploader's batch is the one exception (`noTimeout`): no screen waits for it, and a large batch on a slow network must not be cut off and sent again. Photo uploads, the public link client and the web adapter's sign-out do not use this transport. It uses `AbortController` with a timer because the package also runs in React Native.
 4. **Offline-capable path:** `adapter.enqueueCommand` first, then `uploader.kick()`. The uploader (`uploader.ts`) takes the oldest rows for one route (at most 100), sends them, then patches the queue.
 5. **API:** `apps/api` runs the pipeline for each command: authenticate, org check, idempotency, `can()`, validate, transaction, outbox, `command_log`. A rejected command is a per-item result inside a 200.
 6. **DB and outbox:** server side, not in this package.
@@ -85,6 +87,8 @@ The server tables and RLS are described in the API and sync explainers.
 | Row stays after it synced | `queue.remove` failed once; the row stays `committed` and the next drain settles it again | `settle` in `uploader.ts` | `command_id` |
 | Ages are wrong on web | `Date` header not readable cross-origin. The API now exposes `date` in CORS `exposeHeaders`; check `apps/api/src/pipeline/middleware.ts` | `clock-offset.ts` | n/a |
 | More badge label shows raw key | The tab renderer must pass `name`, `index`, `total` with the `count` the selector gives | `more-badge.selector.ts` | n/a |
+| A button stays busy and nothing happens | the request hung and the transport had no time limit (fixed: 60 seconds, then `network-error`) | `requestTimeoutMs` in `http.ts` | `command_id` |
+| A slow read shows "needs a connection" while online | the answer took more than 60 seconds | `http.ts`, API request logs | `request_id` |
 | Probe waits forever | The adapter schema has another table name than `replicaTables` | `probes.ts`, adapter schema | `table`, `id` |
 | A warehouse device shows no recipient or an empty price column | By design (CUR-029, GP-051): the warehouse streams carry no money or contact column, and recipients (name from `recipient.display_name`) only through its own assigned actions | `customers_warehouse`, `rentals_warehouse` in `sync-config.yaml` | `stream`, `role` |
 | A technician sees no asset after being assigned | Only INSPECT actions assigned to the signed-in user pull in the asset and model; REPAIR and other types do not | `actions_technician` | `stream`, `assignee_id` |
@@ -111,6 +115,7 @@ Copy keys: `packages/sdk/test/core/i18n-keys.test.ts` reads `packages/i18n/local
 | RFC 9562 (UUIDv7) | n/a | https://www.rfc-editor.org/rfc/rfc9562 | 48-bit millisecond timestamp, then random bits; ordering is by millisecond only, ids made in the same millisecond have no order |
 | RFC 9110 `Retry-After` | n/a | https://www.rfc-editor.org/rfc/rfc9110#field.retry-after | value is seconds or an HTTP-date |
 | MDN `Access-Control-Expose-Headers` | n/a | https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Expose-Headers | a browser reads a response header only if it is safelisted or listed; `Date` and `Retry-After` are not safelisted |
+| `AbortController` / fetch `signal` | React Native 0.89.0 | https://reactnative.dev/docs/network | **[read from the installed package, docs not fetched]** `Libraries/Core/setUpXHR.js` registers `AbortController` as a global, and its XHR-based `fetch` aborts the request on the signal |
 | Testing Library React | 16.3.3 | https://testing-library.com/docs/react-testing-library/intro/ | `renderHook` and `act` for the hook test **[unverified: API read from the package, not re-fetched]** |
 | jsdom (hook test only) | 31.2.0 | https://github.com/jsdom/jsdom | browser-like DOM for the one hook test file |
 | Vitest | 5.1.2 | https://vitest.dev/guide/environment | `// @vitest-environment jsdom` docblock sets the environment per file |

@@ -211,12 +211,15 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
       if (request.path === '/v1/commands/batch') {
         const type = (request.body as { commands: { type: string }[] }).commands[0]?.type ?? '';
         if (server.commandHangs.has(type)) return new Promise(() => undefined);
-        if (server.commandHold !== undefined) return server.commandHold.then(() => handle(server, request));
-        const left = server.commandNetworkFailures[type] ?? 0;
-        if (left > 0) {
+        // Read when the answer is due, so a held request can also end without one.
+        const answer = () => {
+          const left = server.commandNetworkFailures[type] ?? 0;
+          if (left === 0) return handle(server, request);
           server.commandNetworkFailures[type] = left - 1;
-          return Promise.resolve({ kind: 'network-error' } as const);
-        }
+          return { kind: 'network-error' } as const;
+        };
+        if (server.commandHold !== undefined) return server.commandHold.then(answer);
+        return Promise.resolve(answer());
       }
       if (server.unreachablePaths.has(request.path)) return Promise.resolve({ kind: 'network-error' } as const);
       return Promise.resolve(handle(server, request));

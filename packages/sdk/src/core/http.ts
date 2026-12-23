@@ -3,6 +3,8 @@ export interface HttpRequest {
   readonly path: string;
   readonly body?: unknown;
   readonly bearer?: string | undefined;
+  // Only the sync uploader sets this: nobody waits on a screen for it, and it retries under the same command ids.
+  readonly noTimeout?: boolean;
 }
 
 export interface HttpHeaders {
@@ -27,6 +29,9 @@ export interface FetchTransportOptions {
   readonly fetchFn: typeof fetch;
 }
 
+// Long enough for a slow mobile network. It ends as network-error, never as a refusal: the server may have carried the request out (CMD-010).
+export const requestTimeoutMs = 60_000;
+
 export function createFetchTransport(options: FetchTransportOptions): HttpTransport {
   const doFetch = options.fetchFn;
   return {
@@ -35,12 +40,16 @@ export function createFetchTransport(options: FetchTransportOptions): HttpTransp
       if (request.body !== undefined) headers['content-type'] = 'application/json';
       if (request.bearer) headers['authorization'] = `Bearer ${request.bearer}`;
       if (options.appVersion) headers['x-app-version'] = options.appVersion;
+      // Not AbortSignal.timeout: this package also runs in React Native, and a controller with a timer works on every engine.
+      const controller = request.noTimeout === true ? undefined : new AbortController();
+      const timer = controller === undefined ? undefined : setTimeout(() => { controller.abort(); }, requestTimeoutMs);
       try {
         const response = await doFetch(`${options.baseUrl}${request.path}`, {
           method: request.method,
           headers,
           ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
           ...(options.includeCredentials ? { credentials: 'include' as const } : {}),
+          ...(controller === undefined ? {} : { signal: controller.signal }),
         });
         const text = await response.text();
         let body: unknown;
@@ -57,6 +66,8 @@ export function createFetchTransport(options: FetchTransportOptions): HttpTransp
         };
       } catch {
         return { kind: 'network-error' };
+      } finally {
+        clearTimeout(timer);
       }
     },
   };
