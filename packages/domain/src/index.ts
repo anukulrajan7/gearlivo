@@ -172,6 +172,7 @@ export {
   sendByOf,
   weekdayOf,
 } from './notice-rules.ts';
+export { cleanNoticeText } from './notice-text.ts';
 export type {
   ChannelNotEnabled,
   DeliveryStatus,
