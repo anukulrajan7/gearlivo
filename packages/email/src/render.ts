@@ -9,7 +9,7 @@ import type { FieldKind, NoticeSender } from './fields.ts';
 import { LINK_MARK, renderHtml, renderText } from './layout.ts';
 import type { LayoutInput } from './layout.ts';
 import { layoutCopy, noticeTemplates } from './templates.ts';
-import type { NoticeLocale, NoticeTemplate, TemplateStore } from './templates.ts';
+import type { LayoutCopy, NoticeLocale, NoticeTemplate, TemplateStore } from './templates.ts';
 
 export interface RenderNoticeInput {
   readonly type: NoticeType;
@@ -20,6 +20,8 @@ export interface RenderNoticeInput {
   readonly sender: NoticeSender;
   readonly timeZone: string;
   readonly optOutUrl?: string | undefined;
+  /** Pass true only outside production: it lets link URLs point at http://localhost. */
+  readonly allowLocalhostLinks?: boolean | undefined;
 }
 
 export interface RenderedNotice {
@@ -78,7 +80,8 @@ function placeholderValues(
       link = String(raw);
       values[name] = LINK_MARK;
     } else if (kind === 'purposeCode' || kind === 'statusLabelCode') {
-      const label = template.labels?.[name]?.[String(raw)];
+      const labels = template.labels?.[name];
+      const label = labels !== undefined && Object.hasOwn(labels, String(raw)) ? labels[String(raw)] : undefined;
       if (label === undefined) return err({ code: 'INVALID_FIELDS', fields: [name] });
       values[name] = label;
     } else values[name] = raw;
@@ -86,10 +89,10 @@ function placeholderValues(
   return ok({ values, ...(link === undefined ? {} : { link }) });
 }
 
-export function renderFrom(store: TemplateStore, input: RenderNoticeInput): Result<RenderedNotice, RenderError> {
-  const { type, locale, timeZone, optOutUrl } = input;
+export function renderFrom(store: TemplateStore, input: RenderNoticeInput, layouts: LayoutCopy = layoutCopy): Result<RenderedNotice, RenderError> {
+  const { type, locale, timeZone, optOutUrl, allowLocalhostLinks = false } = input;
   const template = store[type]?.[locale];
-  const copy = layoutCopy[locale];
+  const copy = layouts[locale];
   if (!isOrgType(type) || template?.body === undefined || copy === undefined) {
     return template?.status === 'draft' ? err({ code: 'TEMPLATE_NOT_APPROVED', type, locale, version: template.version }) : err({ code: 'TEMPLATE_MISSING', type, locale });
   }
@@ -98,10 +101,10 @@ export function renderFrom(store: TemplateStore, input: RenderNoticeInput): Resu
   // NTF-035: an optional notice cannot leave without its stop link, and an essential one never offers it (NTF-033).
   if (orgNoticeCatalogue[type].optOut) {
     if (optOutUrl === undefined) return err({ code: 'OPT_OUT_URL_REQUIRED' });
-    if (!isAllowedLink(optOutUrl)) return err({ code: 'OPT_OUT_URL_INVALID' });
+    if (!isAllowedLink(optOutUrl, { allowLocalhost: allowLocalhostLinks })) return err({ code: 'OPT_OUT_URL_INVALID' });
   } else if (optOutUrl !== undefined) return err({ code: 'OPT_OUT_URL_NOT_ALLOWED' });
 
-  const fields = fieldSchemaOf(type).safeParse(input.fields);
+  const fields = fieldSchemaOf(type, { allowLocalhostLinks }).safeParse(input.fields);
   if (!fields.success) return err({ code: 'INVALID_FIELDS', fields: namesIn(fields.error.issues) });
   const sender = noticeSenderSchema.safeParse(input.sender);
   if (!sender.success) return err({ code: 'INVALID_SENDER', fields: namesIn(sender.error.issues) });

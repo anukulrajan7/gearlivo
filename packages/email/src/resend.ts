@@ -12,6 +12,8 @@ export interface ResendOptions {
 const SEND_URL = 'https://api.resend.com/emails';
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_IDEMPOTENCY_KEY = 256;
+// These are 429 too, with a retry-after that does not say when the quota comes back.
+const QUOTA_ERRORS: ReadonlySet<string> = new Set(['daily_quota_exceeded', 'monthly_quota_exceeded']);
 
 const acceptedSchema = z.object({ id: z.string().min(1).max(128) });
 // Only the error type is read. The message can repeat an address.
@@ -25,8 +27,9 @@ function isSendable(email: OutgoingEmail): boolean {
 }
 
 function retryAfterMs(headers: Headers): number | undefined {
-  const seconds = Number(headers.get('retry-after') ?? headers.get('ratelimit-reset') ?? Number.NaN);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+  // Whole or decimal seconds only. Empty, negative and date forms are no hint, never 0.
+  const seconds = [headers.get('retry-after'), headers.get('ratelimit-reset')].find((value) => value !== null && /^\d+(\.\d+)?$/.test(value));
+  return typeof seconds === 'string' ? Number(seconds) * 1000 : undefined;
 }
 
 async function resultOf(response: Response): Promise<SendResult> {
@@ -40,9 +43,11 @@ async function resultOf(response: Response): Promise<SendResult> {
   const parsed = errorSchema.safeParse(body);
   const detail = { status, ...(parsed.success ? { code: parsed.data.name } : {}) };
   if (status === 429) {
+    if (detail.code !== undefined && QUOTA_ERRORS.has(detail.code)) return { kind: 'retryable', reason: 'quota_exceeded', status, code: detail.code };
     const wait = retryAfterMs(response.headers);
     return { kind: 'retryable', reason: 'rate_limited', ...detail, ...(wait === undefined ? {} : { retryAfterMs: wait }) };
   }
+  if (status === 408) return { kind: 'retryable', reason: 'timeout', ...detail };
   if (status >= 500 || detail.code === 'concurrent_idempotent_requests') return { kind: 'retryable', reason: 'provider_error', ...detail };
   return { kind: 'permanent', reason: 'rejected', ...detail };
 }

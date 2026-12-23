@@ -58,6 +58,14 @@ D must ignore old `rental.reserved` rows past their send-by time, or the first d
 4. The first scan creates only occurrences still inside their send-by time.
 5. Customer notices are `en-IN` in v1, because the contact locale is v1.x.
 
+Rules for part D:
+
+- The stop-link URL is a secret like other link URLs (NTF-020). A retry must reuse the same URL, or the provider refuses it under the same key.
+- The sign-in code is in the subject, so subjects are never logged.
+- Cut the serial's last four from the normalised serial key.
+- The worker image must build `packages/tokens`.
+- For quota errors, use our own backoff, not the provider's wait.
+
 What the provider means for parts D and J (checked in its docs on 2026-12-23, links in [`email-templates.md`](../explainers/email-templates.md)):
 
 - It forgets an idempotency key after 24 hours. An attempt whose outcome is unknown must not be repeated after that, or the customer can get it twice.

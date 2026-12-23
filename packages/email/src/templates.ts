@@ -16,8 +16,10 @@ export interface NoticeTemplate {
 
 export type TemplateStore = Readonly<Partial<Record<NoticeType, Readonly<Partial<Record<NoticeLocale, NoticeTemplate>>>>>>;
 
+export type LayoutCopy = Readonly<Partial<Record<NoticeLocale, { readonly footer: string; readonly stop: string }>>>;
+
 /** NTF-015 and NTF-035: the lines the fixed layout adds. They are part of every template's pinned text. */
-export const layoutCopy: Readonly<Partial<Record<NoticeLocale, { readonly footer: string; readonly stop: string }>>> = {
+export const layoutCopy: LayoutCopy = {
   'en-IN': {
     footer: 'Sent for {org}. Replies go to {replyTo}. Gearlivo does not read replies.',
     stop: 'Stop this kind of notice',

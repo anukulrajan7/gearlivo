@@ -1,7 +1,7 @@
 export { fieldKinds, fieldSchemaOf, isAllowedLink, noticeFields, noticeSenderSchema, secretFieldsOf } from './fields.ts';
 export type { FieldKind, NoticeFields, NoticeSender } from './fields.ts';
 export { layoutCopy, noticeTemplates } from './templates.ts';
-export type { NoticeLocale, NoticeTemplate, TemplateStore } from './templates.ts';
+export type { LayoutCopy, NoticeLocale, NoticeTemplate, TemplateStore } from './templates.ts';
 export { renderNotice } from './render.ts';
 export type { RenderError, RenderNoticeInput, RenderedNotice } from './render.ts';
 export { checkTemplates, typesWithoutBaseTemplate } from './check.ts';

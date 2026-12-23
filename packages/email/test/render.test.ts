@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { escapeHtml } from '../src/layout.ts';
 import { renderFrom, renderNotice } from '../src/render.ts';
 import { layoutCopy, noticeTemplates } from '../src/templates.ts';
+import type { TemplateStore } from '../src/templates.ts';
+import type { RenderNoticeInput } from '../src/render.ts';
 import { emailColours } from '../src/theme.ts';
-import { everyTemplate, inputFor, optOutUrl, rendered, sender } from './helpers.ts';
+import { everyTemplate, inputFor, optOutUrl, rendered, sampleFields, sender } from './helpers.ts';
 
 const optional = orgNoticeTypes.filter((type) => orgNoticeCatalogue[type].optOut);
 const essential = orgNoticeTypes.filter((type) => !orgNoticeCatalogue[type].optOut);
@@ -25,7 +27,7 @@ function contrast(one: string, two: string): number {
 }
 
 describe('renderNotice', () => {
-  it('returns subject, html, text and the template used', () => {
+  it('NTF-012: returns subject, html, text and the template used', () => {
     const result = renderNotice(inputFor('rental_reserved'));
     expect(result).toMatchObject({
       ok: true,
@@ -77,8 +79,103 @@ describe('renderNotice', () => {
   });
 });
 
+describe('NTF-014: an instant follows the org time zone', () => {
+  const fields = { ...sampleFields.link_issued, expiry: '2026-11-05T20:00:00Z' };
+
+  it.each([
+    ['Asia/Kolkata', '6 Nov 2026, 1:30 am'],
+    ['America/Los_Angeles', '5 Nov 2026, 12:00 pm'],
+  ])('NTF-014: in %s it reads %s', (timeZone, shown) => {
+    expect(rendered('link_issued', { fields, timeZone }).text).toContain(`Open this link before ${shown}:`);
+  });
+});
+
+describe('NTF-014 / NTT-016: dates and plurals follow the locale', () => {
+  // Test-only words, marked so that nobody mistakes them for a translation.
+  const words = (subject: string, body: string) => ({ 'hi-IN': { version: 1, status: 'approved', subject, body } }) as const;
+  const store: TemplateStore = {
+    rental_reserved: words('XX-SUBJECT {ref}', 'XX-FROM {startDate} XX-TO {endDate} XX-COUNT {count, selectordinal, one {XX-ONE} two {XX-TWO} few {XX-FEW} other {XX-OTHER}}'),
+    link_issued: { 'hi-IN': { ...words('XX-SUBJECT {purposeTitle}', 'XX-BEFORE {expiry} {link}')['hi-IN'], labels: { purposeTitle: { handover_ack: 'XX-LABEL' } } } },
+  };
+  const layout = { 'hi-IN': { footer: 'XX-FOOTER {org} {replyTo}', stop: 'XX-STOP' } };
+
+  const textOf = (from: TemplateStore, type: 'rental_reserved' | 'link_issued', over: Partial<RenderNoticeInput> = {}): string => {
+    const result = renderFrom(from, inputFor(type, { locale: 'hi-IN', ...over }), layout);
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value.text;
+  };
+
+  it('NTT-016: a calendar date has the Hindi month name and Latin digits', () => {
+    const text = textOf(store, 'rental_reserved');
+    expect(text).toContain('XX-FROM 3 नव');
+    expect(text).toContain('XX-TO 10 नव');
+    expect(text).not.toMatch(/Nov|[०-९]/);
+  });
+
+  it('NTT-016: an instant has the Hindi month name and Latin digits', () => {
+    const text = textOf(store, 'link_issued');
+    expect(text).toContain('XX-BEFORE 5 नव');
+    expect(text).not.toMatch(/Nov|[०-९]/);
+  });
+
+  // Cardinal plurals are the same in Hindi and English for whole numbers from 1. Ordinal ones differ at 3.
+  it('NTF-014: a plural follows the locale', () => {
+    const fields = { ...sampleFields.rental_reserved, count: 3 };
+    expect(textOf(store, 'rental_reserved', { fields })).toContain('XX-COUNT XX-TWO');
+  });
+});
+
+describe('NTF-004: names that look like domains', () => {
+  const unlinked = (text: string): string => `<a style="color:inherit;text-decoration:none">${text}</a>`;
+  const named = () =>
+    rendered('handover_acknowledged', {
+      fields: { ...sampleFields.handover_acknowledged, recipientName: 'Acme.in', model: 'Book bit.ly' },
+      sender: { ...sender, displayName: 'Rentals.co.in', replyTo: 'first.last@acme.example', footerAddress: 'Acme.in House, M.G. Road, No.5' },
+    });
+
+  it('NTF-004: are wrapped in an anchor with no target, so mail apps leave them alone', () => {
+    const { html } = named();
+    for (const name of ['Acme.in', 'bit.ly', 'Rentals.co.in']) expect(html).toContain(unlinked(name));
+    expect(html).not.toContain(unlinked('M.G'));
+    expect(html).not.toContain(unlinked('No.5'));
+  });
+
+  it('NTF-004: the visible text, the subject and the plain text are unchanged, and an email address stays whole', () => {
+    const { html, text, subject } = named();
+    const visible = html.replace(/<style>[\s\S]*<\/style>/, '').replace(/<[^>]+>/g, '');
+    expect(visible).toContain('Acme.in confirmed receiving Book bit.ly (ends in 7F3K)');
+    expect(text).toContain('Acme.in confirmed receiving Book bit.ly (ends in 7F3K)');
+    expect(subject).not.toContain('<');
+    expect(html).toContain('Replies go to first.last@acme.example.');
+    expect(text).not.toContain('<a');
+  });
+
+  it('NTF-004: a link URL keeps its own anchor and nothing inside it', () => {
+    expect(rendered('link_issued').html).toContain('>https://app.example/l/secret-token?a=1&amp;b=2</a>');
+  });
+});
+
+describe('NTF-020: localhost links', () => {
+  const local = 'http://localhost:5173/l/x';
+  const fields = { ...sampleFields.link_issued, link: local };
+
+  it('NTF-020: are refused unless the caller says it is not production', () => {
+    expect(errorOf(renderFrom(everyTemplate, inputFor('link_issued', { fields })))).toEqual({ code: 'INVALID_FIELDS', fields: ['link'] });
+    expect(errorOf(renderFrom(everyTemplate, inputFor('rental_reserved', { optOutUrl: local })))).toEqual({ code: 'OPT_OUT_URL_INVALID' });
+    expect(rendered('link_issued', { fields, allowLocalhostLinks: true }).text).toContain(local);
+    expect(rendered('rental_reserved', { optOutUrl: local, allowLocalhostLinks: true }).text).toContain(local);
+  });
+});
+
+describe('NTF-004: a code with no label', () => {
+  it.each(['constructor', 'toString', '__proto__', 'unknown'])('NTF-004: %s is refused, not looked up on the prototype', (statusLabel) => {
+    const fields = { subjectLine: 'A-7', statusLabel };
+    expect(errorOf(renderFrom(everyTemplate, inputFor('action_status_changed', { fields })))).toEqual({ code: 'INVALID_FIELDS', fields: ['statusLabel'] });
+  });
+});
+
 describe('NTF-015 / NTT-017: fixed layout', () => {
-  it.each(orgNoticeTypes)('%s holds the org name, footer address, phone and reply line', (type) => {
+  it.each(orgNoticeTypes)('NTF-015: %s holds the org name, footer address, phone and reply line', (type) => {
     const { html, text } = rendered(type);
     for (const part of [html, text]) {
       expect(part).toContain('Acme Rentals');
@@ -88,13 +185,13 @@ describe('NTF-015 / NTT-017: fixed layout', () => {
     }
   });
 
-  it('never asks anyone to reply to this email', () => {
+  it('NTF-015: never asks anyone to reply to this email', () => {
     const copy = JSON.stringify([noticeTemplates, layoutCopy]);
     const output = orgNoticeTypes.map((type) => rendered(type).text).join('\n');
     expect(`${copy}\n${output}`).not.toMatch(/reply to this|respond to this|reply to gearlivo|just reply|hit reply/i);
   });
 
-  it('leaves out an address and phone the org has not set', () => {
+  it('NTF-015: leaves out an address and phone the org has not set', () => {
     const bare = rendered('otp', { sender: { displayName: 'Acme Rentals', replyTo: 'a@acme.example' } });
     expect(bare.html).not.toContain('undefined');
     expect(bare.text).not.toContain('undefined');
@@ -102,33 +199,33 @@ describe('NTF-015 / NTT-017: fixed layout', () => {
 });
 
 describe('NTF-035: stop link', () => {
-  it.each(optional)('optional %s shows it, and cannot be rendered without it', (type) => {
+  it.each(optional)('NTF-035: optional %s shows it, and cannot be rendered without it', (type) => {
     expect(rendered(type).html).toContain(`href="${optOutUrl}"`);
     expect(rendered(type).text).toContain(`Stop this kind of notice: ${optOutUrl}`);
     expect(errorOf(renderFrom(everyTemplate, inputFor(type, { optOutUrl: undefined })))).toEqual({ code: 'OPT_OUT_URL_REQUIRED' });
     expect(errorOf(renderFrom(everyTemplate, inputFor(type, { optOutUrl: 'http://app.example/stop' })))).toEqual({ code: 'OPT_OUT_URL_INVALID' });
   });
 
-  it.each(essential)('essential %s refuses one', (type: OrgNoticeType) => {
+  it.each(essential)('NTF-035: essential %s refuses one', (type: OrgNoticeType) => {
     expect(errorOf(renderFrom(everyTemplate, inputFor(type, { optOutUrl })))).toEqual({ code: 'OPT_OUT_URL_NOT_ALLOWED' });
     expect(rendered(type).text).not.toContain('Stop this kind of notice');
   });
 });
 
-describe('escaping', () => {
+describe('NTF-004: escaping', () => {
   const hostile = `<script>alert("x")</script><img src=x onerror=1> & 'O' {ref} $& $1`;
 
   it('NTF-004: a hostile name stays text in the HTML and is never read as a template', () => {
     const notice = rendered('handover_acknowledged', {
       fields: { ref: 'R-1', recipientName: hostile, model: hostile, serial4: '<b>', date: '2026-11-03' },
-      sender: { ...sender, displayName: '"><img src=x>', footerAddress: '<a href=x>', supportPhone: '<i>' },
+      sender: { ...sender, displayName: '"><img src=x>', footerAddress: '<a href=x> <i>' },
     });
     expect(notice.html).not.toMatch(/<script|<img|<a href=x|<i>|<b>/);
     expect(notice.html).toContain(escapeHtml(hostile));
     expect(notice.text).toContain(hostile);
   });
 
-  it('keeps a link with quotes and ampersands inside its attribute', () => {
+  it('NTF-020: keeps a link with quotes and ampersands inside its attribute', () => {
     const link = 'https://app.example/l/x?a="onmouseover=1&b=$&';
     const notice = rendered('link_issued', { fields: { purposeTitle: 'handover_ack', expiry: '2026-11-05T12:30:00Z', link } });
     expect(notice.html).toContain(`href="${escapeHtml(link)}"`);
@@ -136,12 +233,12 @@ describe('escaping', () => {
 });
 
 describe('NTF-049 / NTT-052: accessible in light and dark', () => {
-  it.each(['light', 'dark'] as const)('%s text and link colours reach 4.5:1 on the background', (mode) => {
+  it.each(['light', 'dark'] as const)('NTF-049: %s text and link colours reach 4.5:1 on the background', (mode) => {
     const colours = emailColours[mode];
     for (const text of [colours.foreground, colours.muted, colours.link]) expect(contrast(text, colours.background)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(orgNoticeTypes)('%s uses only the checked colours, at 16px or more, with no image, script or remote asset', (type) => {
+  it.each(orgNoticeTypes)('NTF-049: %s uses only the checked colours, at 16px or more, with no image, script or remote asset', (type) => {
     const { html, text } = rendered(type);
     const declared = new Set<string>([...Object.values(emailColours.light), ...Object.values(emailColours.dark)]);
     for (const colour of html.match(/#[0-9a-fA-F]{6}\b/g) ?? []) expect(declared).toContain(colour);
@@ -155,7 +252,7 @@ describe('NTF-049 / NTT-052: accessible in light and dark', () => {
     expect(text).not.toMatch(/<\/?[a-z]/i);
   });
 
-  it.each(orgNoticeTypes)('%s gives every action a visible text link, repeated in the plain text', (type) => {
+  it.each(orgNoticeTypes)('NTF-049: %s gives every action a visible text link, repeated in the plain text', (type) => {
     const { html, text } = rendered(type);
     for (const [, href = '', label = ''] of html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)) {
       expect(label.trim()).not.toBe('');

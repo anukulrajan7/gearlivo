@@ -69,29 +69,47 @@ describe('NTF-016 / NTT-018: the Resend request', () => {
     expect(Object.keys(email.headers)).toEqual(orgNoticeCatalogue[type].optOut ? ['List-Unsubscribe', 'List-Unsubscribe-Post'] : []);
   });
 
-  it('quotes a hostile display name so it cannot add an address or a header', () => {
-    const { from } = emailFor('otp', { sender: { ...sender, displayName: 'A" <x@evil.example>, \\B\r\nBcc: y@evil.example' } });
-    expect(from).toBe('"A\\" x@evil.example, \\\\BBcc: y@evil.example via Gearlivo" <no-reply@login-mail.example>');
+  it('NTF-016: quotes a hostile display name so it cannot add an address or a header', () => {
+    const { from } = emailFor('otp', { sender: { ...sender, displayName: 'A" <x@evil.example>, \\B' } });
+    expect(from).toBe('"A\\" x@evil.example, \\\\B via Gearlivo" <no-reply@login-mail.example>');
   });
 
   it.each([
     ['to', { to: 'a@customer.example\r\nBcc: x@evil.example' }],
     ['replyTo', { sender: { ...sender, replyTo: 'a@acme.example\n' } }],
     ['from', { addresses: { ...addresses, notice: 'not-an-address' } }],
+    ['displayName', { sender: { ...sender, displayName: 'A\r\nBcc: y@evil.example' } }],
+    ['displayName', { sender: { ...sender, displayName: 'Acme\u202e' } }],
+    ['footerAddress', { sender: { ...sender, footerAddress: 'www.evil.example' } }],
+    ['supportPhone', { sender: { ...sender, supportPhone: 'evil.example/pay' } }],
     ['noticeId', { noticeId: 'a\r\nb' }],
     ['attemptNo', { attemptNo: 0 }],
-  ] as const)('refuses a bad %s without repeating it', (field, over) => {
+  ] as const)('NTF-016: refuses a bad %s without repeating it', (field, over) => {
     expect(composeNoticeEmail(inputFor('rental_reserved', over))).toEqual({ ok: false, error: { code: 'INVALID_EMAIL_INPUT', field } });
   });
 
-  it.each(['subject', 'from', 'to', 'replyTo', 'idempotencyKey'] as const)('sends nothing when %s has a line break', async (field) => {
+  it.each(['subject', 'from', 'to', 'replyTo', 'idempotencyKey'] as const)('NTF-016: sends nothing when %s has a line break', async (field) => {
     const fake = fakeFetch(json(200, { id: 'msg-1' }));
     const result = await createResendSender({ apiKey: KEY, fetch: fake.fetch }).send({ ...emailFor('otp'), [field]: 'a\r\nBcc: x@evil.example' });
     expect(result).toEqual({ kind: 'permanent', reason: 'invalid_message' });
     expect(fake.calls).toEqual([]);
   });
 
-  it('sends nothing when a custom header has a line break', async () => {
+  it('NTF-016: takes an idempotency key of 256 characters and sends nothing for 257 or none', async () => {
+    const fake = fakeFetch(json(200, { id: 'msg-1' }));
+    const resend = createResendSender({ apiKey: KEY, fetch: fake.fetch });
+    await expect(resend.send({ ...emailFor('otp'), idempotencyKey: 'k'.repeat(256) })).resolves.toMatchObject({ kind: 'accepted' });
+    for (const idempotencyKey of ['k'.repeat(257), '']) await expect(resend.send({ ...emailFor('otp'), idempotencyKey })).resolves.toEqual({ kind: 'permanent', reason: 'invalid_message' });
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it('NTF-020: never follows a redirect, which would carry the key and the body elsewhere', async () => {
+    const fake = fakeFetch(json(200, { id: 'msg-1' }));
+    await createResendSender({ apiKey: KEY, fetch: fake.fetch }).send(emailFor('otp'));
+    expect(fake.calls[0]?.init.redirect).toBe('error');
+  });
+
+  it('NTF-016: sends nothing when a custom header has a line break', async () => {
     const fake = fakeFetch(json(200, { id: 'msg-1' }));
     await createResendSender({ apiKey: KEY, fetch: fake.fetch }).send({ ...emailFor('otp'), headers: { 'X-A': 'b\nc' } });
     expect(fake.calls).toEqual([]);
@@ -99,14 +117,20 @@ describe('NTF-016 / NTT-018: the Resend request', () => {
 });
 
 describe('NTF-017: typed results', () => {
-  it('accepted, with the provider message id', async () => {
+  it('NTF-017: accepted, with the provider message id', async () => {
     await expect(sendWith(json(200, { id: 'msg-1' }))).resolves.toEqual({ kind: 'accepted', providerMessageId: 'msg-1' });
   });
 
   it.each([
     ['429 with its wait', json(429, { name: 'rate_limit_exceeded' }, { 'retry-after': '2' }), { kind: 'retryable', reason: 'rate_limited', status: 429, code: 'rate_limit_exceeded', retryAfterMs: 2000 }],
     ['429 with only the reset header', json(429, {}, { 'ratelimit-reset': '1' }), { kind: 'retryable', reason: 'rate_limited', status: 429, retryAfterMs: 1000 }],
-    ['429 quota with no wait', json(429, { name: 'daily_quota_exceeded' }), { kind: 'retryable', reason: 'rate_limited', status: 429, code: 'daily_quota_exceeded' }],
+    ['429 daily quota, whose one-second hint is dropped', json(429, { name: 'daily_quota_exceeded' }, { 'retry-after': '1' }), { kind: 'retryable', reason: 'quota_exceeded', status: 429, code: 'daily_quota_exceeded' }],
+    ['429 monthly quota', json(429, { name: 'monthly_quota_exceeded' }, { 'ratelimit-reset': '1' }), { kind: 'retryable', reason: 'quota_exceeded', status: 429, code: 'monthly_quota_exceeded' }],
+    ['429 with an empty retry-after', json(429, {}, { 'retry-after': '' }), { kind: 'retryable', reason: 'rate_limited', status: 429 }],
+    ['429 with a date as retry-after', json(429, {}, { 'retry-after': 'Wed, 23 Dec 2026 10:00:00 GMT' }), { kind: 'retryable', reason: 'rate_limited', status: 429 }],
+    ['429 with a negative retry-after', json(429, {}, { 'retry-after': '-1' }), { kind: 'retryable', reason: 'rate_limited', status: 429 }],
+    ['429 with a zero retry-after', json(429, {}, { 'retry-after': '0' }), { kind: 'retryable', reason: 'rate_limited', status: 429, retryAfterMs: 0 }],
+    ['408', () => new Response('', { status: 408 }), { kind: 'retryable', reason: 'timeout', status: 408 }],
     ['500', json(500, { name: 'application_error' }), { kind: 'retryable', reason: 'provider_error', status: 500, code: 'application_error' }],
     ['503 with no JSON', () => new Response('<html>', { status: 503 }), { kind: 'retryable', reason: 'provider_error', status: 503 }],
     ['409 in progress', json(409, { name: 'concurrent_idempotent_requests' }), { kind: 'retryable', reason: 'provider_error', status: 409, code: 'concurrent_idempotent_requests' }],
@@ -114,15 +138,15 @@ describe('NTF-017: typed results', () => {
     ['401', json(401, { name: 'missing_api_key' }), { kind: 'permanent', reason: 'rejected', status: 401, code: 'missing_api_key' }],
     ['422', json(422, { name: 'missing_required_field' }), { kind: 'permanent', reason: 'rejected', status: 422, code: 'missing_required_field' }],
     ['200 with no id', json(200, {}), { kind: 'retryable', reason: 'provider_error', status: 200 }],
-  ])('%s', async (_label, answer, expected) => {
+  ])('NTF-017: %s', async (_label, answer, expected) => {
     await expect(sendWith(answer)).resolves.toEqual(expected);
   });
 
-  it('network error', async () => {
+  it('NTF-017: network error', async () => {
     await expect(sendWith(() => Promise.reject(new TypeError('fetch failed')))).resolves.toEqual({ kind: 'retryable', reason: 'network' });
   });
 
-  it('timeout, through the abort signal', async () => {
+  it('NTF-017: timeout, through the abort signal', async () => {
     const hang = (_url: string, init: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         const keepAlive = setTimeout(() => undefined, 1000);
