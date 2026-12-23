@@ -1,6 +1,6 @@
 # Comms tables: how they work
 
-- **Status:** Current (tables and lookups only; nothing writes to them yet)
+- **Status:** Current (tables only; nothing writes to them yet)
 - **Last updated:** 2026-12-23
 - **Owner area:** `packages/db` (schema `comms`)
 
@@ -17,14 +17,14 @@ All tests are in `packages/db/test/comms-tables.test.ts`.
 | ID | What these tables do for it |
 |---|---|
 | NTF-002 | One notice per organization, event and recipient kind |
-| NTF-005 | One return reminder per dedupe key; lists organizations that have lines out |
+| NTF-005 | One return reminder per dedupe key |
 | NTF-007 | A notice keeps a recipient reference, never an address; the address is on the attempt |
-| NTF-019 | The priority lane comes first among due jobs |
+| NTF-019 | A job has a lane, priority or normal |
 | NTF-020 | The job holds a secret only sealed, and not after it is done |
-| NTF-023 | One event per organization and `svix_id` (the webhook's own message ID); finds the attempt for a provider message ID |
+| NTF-023 | One event per organization and `svix_id` (the webhook's own message ID); a provider message ID belongs to one organization |
 | NTF-028 | `app_user` cannot update or delete notices, attempts or events; no open or click event can be stored |
 | NTF-033 | Only optional notice types can be opted out |
-| NTF-038 | `quiet_hours` exists and `app_user` may not update it |
+| NTF-038 | `quiet_hours` exists and `app_user` may not write it |
 | NTF-039 | Length and line-break limits on sender details |
 | NTF-041 | Forced row-level security (RLS) on every table; no sync to devices |
 
@@ -35,20 +35,14 @@ This is the intended flow. Only the DB step exists now.
 1. **Screen, SDK:** n/a, no screen or command in this part.
 2. **Outbox:** a business command writes its event, for example `rental.reserved` in `apps/api/src/modules/rentals/commands/reserve.ts`.
 3. **Worker, planner (part D):** turns the event into a `comms.notice` and a `comms.send_job`.
-4. **Worker, sender (part D):** calls `comms.due_send_jobs`, sets `app.org_id`, adds an attempt and its events, marks the job done.
-5. **API, webhook (part G):** calls `comms.attempt_by_provider_message`, sets `app.org_id`, adds a delivery event.
+4. **Worker, sender (part D):** finds due jobs, sets `app.org_id`, adds an attempt and its events, marks the job done.
+5. **API, webhook (part G):** finds the attempt for the provider's message ID, sets `app.org_id`, adds a delivery event.
 
-A **definer function** (`SECURITY DEFINER`) runs with its owner's rights. It is used here because the worker must find work before it knows any organization. Each returns IDs only.
-
-| Function | Returns |
-|---|---|
-| `comms.due_send_jobs(limit)` | `(org_id, notice_id)` of unfinished jobs that are due, priority first, then oldest first |
-| `comms.orgs_with_lines_out(limit, after)` | organization IDs that have a line `out`, paged |
-| `comms.attempt_by_provider_message(id)` | `(org_id, attempt_id)` |
+Steps 4 and 5 must find work before they know any organization. The lookups for that read across organizations, so they are a separate change that waits for its own architecture decision.
 
 ## 4. Where the data lives
 
-Every table has the policy `tenant_isolation`: `org_id` must equal `app.org_id`. Migrations: `0700_comms_tables.sql`, `0701_comms_definer_refs.sql`.
+Every table has the policy `tenant_isolation`: `org_id` must equal `app.org_id`. Migration: `0700_comms_tables.sql`.
 
 | Table | What it holds | `app_user` may | Append-only? |
 |---|---|---|---|
@@ -68,6 +62,7 @@ Every table has the policy `tenant_isolation`: `org_id` must equal `app.org_id`.
 | A query returns no rows in the worker | `app.org_id` was not set in the transaction | The caller; use `withOrgTx` | `org_id` |
 | Insert fails on `delivery_event_check1` | A `svix_id` was given without `provider_event_type`; only webhook events have a `svix_id` | The insert | `org_id` |
 | Insert fails on `notice_org_id_event_id_recipient_kind_key` or `notice_org_id_dedupe_key_key` | The event or reminder was already planned | The planner should treat it as done | `org_id`, `event_id` |
+| Insert fails on `delivery_event_message_one_org` | Another organization already has this provider message ID, so one of the two rows is wrong | The sender's insert | `org_id` |
 | A job is never picked up | `done_at` is set, or `next_try_at` is in the future | `comms.send_job` | `org_id`, `notice_id` |
 
 ## 6. How to debug it locally
@@ -82,7 +77,7 @@ As a superuser: `SELECT org_id, notice_id, lane, tries, next_try_at, done_at FRO
 
 ## 7. Official docs used
 
-No new library. The definer functions repeat the pattern already in `0103_outbox_relay_refs.sql` and `0590_evidence_expired_upload_refs.sql`.
+No new library. The exclusion constraint uses `btree_gist`, already installed by `0500_extension_btree_gist.sql`.
 
 ## 8. Follow-ups for later parts
 

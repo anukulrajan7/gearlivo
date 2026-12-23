@@ -6,7 +6,8 @@
 -- recorded on the attempt.
 -- type lists the organization notice types of Appendix A only. The platform types (NTF-051..053) and their table without org_id are not built here.
 -- A link_issued or otp secret is held sealed on the job and is gone once the job is done (NTF-020).
--- comms.org_sender.quiet_hours is reserved and unused (NTF-038): app_user may not update it.
+-- comms.org_sender.quiet_hours is reserved and unused (NTF-038): app_user may not write it, on insert or update.
+-- A provider message id belongs to one organization (needs btree_gist, 0500). A retried send may get the same id again, so it may repeat inside one.
 -- comms.org_hold_event is written by the operator path only (NTF-055), so app_user can only read it.
 
 CREATE SCHEMA comms AUTHORIZATION migrator;
@@ -68,6 +69,7 @@ CREATE TABLE comms.delivery_event (
   PRIMARY KEY (org_id, id),
   UNIQUE (org_id, svix_id),
   FOREIGN KEY (org_id, attempt_id) REFERENCES comms.delivery_attempt (org_id, id),
+  CONSTRAINT delivery_event_message_one_org EXCLUDE USING gist (provider_message_id WITH =, org_id WITH <>),
   CHECK (status IS NOT NULL OR provider_event_type IS NOT NULL),
   CHECK (svix_id IS NULL OR provider_event_type IS NOT NULL),
   CHECK (CASE
@@ -79,7 +81,6 @@ CREATE TABLE comms.delivery_event (
 );
 
 CREATE INDEX delivery_event_attempt_idx ON comms.delivery_event (org_id, attempt_id);
-CREATE INDEX delivery_event_provider_message_idx ON comms.delivery_event (provider_message_id) WHERE provider_message_id IS NOT NULL;
 
 CREATE TABLE comms.send_job (
   org_id uuid NOT NULL,
@@ -214,7 +215,8 @@ GRANT SELECT ON comms.org_hold_event TO app_user;
 GRANT SELECT, INSERT ON comms.send_job TO app_user;
 GRANT UPDATE (lane, tries, next_try_at, sealed_secret, done_at) ON comms.send_job TO app_user;
 
-GRANT SELECT, INSERT ON comms.org_sender TO app_user;
+GRANT SELECT ON comms.org_sender TO app_user;
+GRANT INSERT (org_id, display_name, reply_to, footer_line, support_phone, updated_at) ON comms.org_sender TO app_user;
 GRANT UPDATE (display_name, reply_to, footer_line, support_phone, updated_at) ON comms.org_sender TO app_user;
 
 GRANT SELECT, INSERT, DELETE ON comms.send_daily_count TO app_user;

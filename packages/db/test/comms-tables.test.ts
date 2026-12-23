@@ -6,8 +6,8 @@ import { inject, beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { findRlsCatalogViolations } from '../src/catalog.ts';
 import { createTestDatabase, seedTwoOrgs } from '../src/testing/index.ts';
 import type { TestDatabase } from '../src/testing/index.ts';
-import { actor, buildWorld, newLine, newUnit } from './slice2-support.ts';
-import type { Seed, World } from './slice2-support.ts';
+import { actor } from './slice2-support.ts';
+import type { Seed } from './slice2-support.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { orgA, orgB } = seedTwoOrgs();
@@ -17,7 +17,7 @@ const appGrants: Record<string, string[]> = {
   'comms.delivery_event': ['INSERT', 'SELECT'],
   'comms.notice': ['INSERT', 'SELECT'],
   'comms.org_hold_event': ['SELECT'],
-  'comms.org_sender': ['INSERT', 'SELECT'],
+  'comms.org_sender': ['SELECT'],
   'comms.preference_event': ['INSERT', 'SELECT'],
   'comms.send_daily_count': ['DELETE', 'INSERT', 'SELECT'],
   'comms.send_job': ['INSERT', 'SELECT'],
@@ -38,8 +38,6 @@ interface Ids {
 }
 
 let db: TestDatabase;
-let worldA: World;
-let worldB: World;
 const ids: Record<string, Ids> = {};
 
 const noticeInsert = (org: string, over: Partial<Record<string, unknown>> = {}): Seed => {
@@ -99,8 +97,6 @@ async function insert(org: string, seed: Seed): Promise<void> {
 
 beforeAll(async () => {
   db = await createTestDatabase(inject('adminUrl'), { appPassword: inject('appPassword') });
-  worldA = await buildWorld(db.admin, orgA);
-  worldB = await buildWorld(db.admin, orgB);
   for (const org of [orgA, orgB]) {
     const row: Ids = { notice: randomUUID(), attempt: randomUUID(), message: `msg-${org.slice(-2)}` };
     ids[org] = row;
@@ -180,6 +176,11 @@ describe('comms tables: isolation and grants', () => {
     for (const row of columns.rows) (updatable[row.name] ??= []).push(row.column_name);
     expect(updatable).toEqual(updatableColumns);
 
+    await expect(
+      insert(orgA, { sql: `INSERT INTO comms.org_sender (org_id, display_name, reply_to, quiet_hours) VALUES ($1, 'Acme', 'a@acme.test', '{}')`, values: [orgA] }),
+      'quiet_hours on insert',
+    ).rejects.toThrow(/permission denied/);
+
     for (const [table, column] of [
       ['comms.org_sender', 'quiet_hours'],
       ['comms.send_job', 'notice_id'],
@@ -228,6 +229,12 @@ describe('comms tables: unique keys and closed lists', () => {
     const count: Seed = { sql: `INSERT INTO comms.send_daily_count (org_id, day, subdomain) VALUES ($1, '2031-01-01', 'sign_in')`, values: [orgA] };
     await insert(orgA, count);
     await refused(count, /duplicate key/);
+  });
+
+  it('NTF-023: a provider message id belongs to one organization, and may repeat inside it', async () => {
+    const accepted = (org: string): Seed => ({ sql: `INSERT INTO comms.delivery_event (org_id, attempt_id, status, provider_message_id) VALUES ($1, $2, 'sent', $3)`, values: [org, ids[org]?.attempt, ids[orgB]?.message] });
+    await refused(accepted(orgA), /delivery_event_message_one_org/);
+    await insert(orgB, accepted(orgB));
   });
 
   it('NTF-041: an attempt, event or job cannot point at another organization row', async () => {
@@ -283,93 +290,6 @@ describe('comms tables: unique keys and closed lists', () => {
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.org_sender SET footer_line = repeat('a', 161)`))).rejects.toThrow(/check constraint/);
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.org_sender SET reply_to = E'a@b.test\\nBcc: x@y.test'`))).rejects.toThrow(/check constraint/);
     await expect(db.withOrg(orgA, (q) => q.query(`UPDATE comms.send_daily_count SET complaints = -1`))).rejects.toThrow(/check constraint/);
-  });
-});
-
-describe('comms lookups (SECURITY DEFINER, founder review item)', () => {
-  const jobs: Record<string, string> = {};
-
-  async function job(org: string, name: string, lane: string, nextTry: string, done: boolean): Promise<void> {
-    const notice = randomUUID();
-    jobs[name] = notice;
-    await insert(org, noticeInsert(org, { id: notice }));
-    await db.admin.query(`INSERT INTO comms.send_job (org_id, notice_id, lane, next_try_at, done_at) VALUES ($1, $2, $3, now() + $4::interval, CASE WHEN $5 THEN now() END)`, [
-      org,
-      notice,
-      lane,
-      nextTry,
-      done,
-    ]);
-  }
-
-  beforeAll(async () => {
-    await db.admin.query('DELETE FROM comms.send_job');
-    await job(orgA, 'a-due', 'normal', '-1 hour', false);
-    await job(orgB, 'b-code', 'priority', '-1 minute', false);
-    await job(orgA, 'a-later', 'normal', '1 day', false);
-    await job(orgB, 'b-done', 'normal', '-1 day', true);
-  });
-
-  it('NTF-019: due jobs of every organization come back with no organization set, priority lane first, and nothing but two ids', async () => {
-    const { rows, fields } = await db.app.query<{ ref_org_id: string; ref_id: string }>('SELECT * FROM comms.due_send_jobs(100)');
-    expect(fields.map((f) => f.name)).toEqual(['ref_org_id', 'ref_id']);
-    expect(rows).toEqual([
-      { ref_org_id: orgB, ref_id: jobs['b-code'] },
-      { ref_org_id: orgA, ref_id: jobs['a-due'] },
-    ]);
-  });
-
-  it('NTF-005: organizations with lines out come back as ids only, and can be paged', async () => {
-    const all = 'SELECT * FROM comms.orgs_with_lines_out(100)';
-    expect((await db.app.query(all)).rows).toEqual([]);
-
-    await db.admin.query(`UPDATE rental.rental_line SET status = 'out' WHERE id = $1`, [worldB.line]);
-    const second = await newLine(db.admin, worldB, await newUnit(db.admin, orgB, worldB.model), '2029-02-01', '2029-02-02');
-    await db.admin.query(`UPDATE rental.rental_line SET status = 'out' WHERE id = $1`, [second]);
-    const one = await db.app.query(all);
-    expect(one.fields.map((f) => f.name)).toEqual(['ref_org_id']);
-    expect(one.rows).toEqual([{ ref_org_id: orgB }]);
-
-    await db.admin.query(`UPDATE rental.rental_line SET status = 'out' WHERE id = $1`, [worldA.line]);
-    expect((await db.app.query('SELECT * FROM comms.orgs_with_lines_out(1)')).rows).toEqual([{ ref_org_id: orgA }]);
-    expect((await db.app.query('SELECT * FROM comms.orgs_with_lines_out(100, $1)', [orgA])).rows).toEqual([{ ref_org_id: orgB }]);
-  });
-
-  it('NTF-023: a provider message id resolves to its attempt, and an unknown one to nothing', async () => {
-    const { rows, fields } = await db.app.query('SELECT * FROM comms.attempt_by_provider_message($1)', [ids[orgB]?.message]);
-    expect(fields.map((f) => f.name)).toEqual(['ref_org_id', 'ref_id']);
-    expect(rows).toEqual([{ ref_org_id: orgB, ref_id: ids[orgB]?.attempt }]);
-    expect((await db.app.query(`SELECT * FROM comms.attempt_by_provider_message('msg-unknown')`)).rows).toEqual([]);
-    expect((await db.app.query(`SELECT * FROM comms.attempt_by_provider_message(NULL)`)).rows).toEqual([]);
-  });
-
-  it('NTF-041: the lookups do not widen app_user, even right after they ran in the same transaction', async () => {
-    await db.withOrg(orgA, async (q) => {
-      await q.query('SELECT * FROM comms.due_send_jobs(10)');
-      await q.query('SELECT * FROM comms.orgs_with_lines_out(10)');
-      await q.query('SELECT * FROM comms.attempt_by_provider_message($1)', [ids[orgB]?.message]);
-      for (const table of ['comms.send_job', 'comms.delivery_event', 'comms.delivery_attempt', 'rental.rental_line']) {
-        expect((await q.query(`SELECT 1 FROM ${table} WHERE org_id = $1`, [orgB])).rowCount, table).toBe(0);
-      }
-    });
-    for (const table of ['comms.send_job', 'comms.delivery_event', 'rental.rental_line']) {
-      expect((await db.app.query(`SELECT 1 FROM ${table}`)).rowCount, table).toBe(0);
-    }
-  });
-
-  it('NTF-041: owned by migrator, SECURITY DEFINER with a pinned search_path, and only app_user may execute them', async () => {
-    const { rows } = await db.admin.query<{ name: string; owner: string; secdef: boolean; config: string[]; public_can: boolean; app_can: boolean; repl_can: boolean }>(
-      `SELECT p.proname AS name, pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS secdef, p.proconfig AS config,
-              has_function_privilege('public', p.oid, 'EXECUTE') AS public_can,
-              has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_can,
-              has_function_privilege('powersync_repl', p.oid, 'EXECUTE') AS repl_can
-         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'comms' ORDER BY 1`,
-    );
-    expect(rows.map((r) => r.name)).toEqual(['attempt_by_provider_message', 'due_send_jobs', 'orgs_with_lines_out']);
-    for (const row of rows) {
-      expect(row, row.name).toMatchObject({ owner: 'migrator', secdef: true, public_can: false, app_can: true, repl_can: false });
-      expect(row.config, row.name).toEqual(expect.arrayContaining(['search_path=pg_catalog, pg_temp']));
-    }
   });
 });
 
