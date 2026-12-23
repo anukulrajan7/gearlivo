@@ -570,7 +570,8 @@ describe('a create that is still pending (RF-044)', () => {
     const { world, release } = await closedWhileCreating();
     world.server.commandProblems['invoice.createDraft'] = { code: 'INVOICE_EMPTY', status: 409 };
     release();
-    expect(await screen.findByText('Pick at least one billed charge.')).toBeInTheDocument();
+    expect(await screen.findByText('The draft invoice was not created.')).toBeInTheDocument();
+    expect(screen.getByText('It had no billed charge.')).toBeInTheDocument();
     const dialog = await openDialog();
     expect(within(dialog).queryByRole('alert')).toBeNull();
   });
@@ -687,5 +688,67 @@ describe('a proposal left on a cancelled rental (RF-044)', () => {
     expect(row).toHaveTextContent('Rental cancelled: this proposal cannot be billed');
     expect(row).not.toHaveTextContent('Estimated');
     expect(dialog).not.toHaveTextContent(/estimated charge/);
+  });
+});
+
+describe('a late answer about a draft (RF-044)', () => {
+  it('RF-044 CMD-010: a refusal because an earlier attempt was sent never says the draft was not created', async () => {
+    const { world, release } = await closedWhileCreating();
+    world.server.commandProblems['invoice.createDraft'] = { code: 'IDEMPOTENCY_KEY_REUSED', status: 422 };
+    release();
+    expect(await screen.findByText('An earlier attempt was already sent and may have created a draft. Check the drafts before you create another.')).toBeInTheDocument();
+    expect(screen.queryByText(/Close this|was not created/)).toBeNull();
+  });
+
+  it('RF-043 RF-044: with no answer, the drafts are read again', async () => {
+    const { world, release } = await closedWhileCreating();
+    await screen.findByText('No drafts yet.');
+    const before = reads(world, customerDraftsPath);
+    world.server.commandNetworkFailures['invoice.createDraft'] = 1;
+    release();
+    expect(await screen.findByText('The last attempt got no answer. Check the drafts before you create another.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reads(world, customerDraftsPath)).toBeGreaterThan(before);
+    });
+    expect(screen.queryByText(/No answer from the server/)).toBeNull();
+  });
+});
+
+describe('a draft sent again and refused as a whole request (RF-044, CMD-008, CMD-010)', () => {
+  const refused = 'This try was not accepted. The earlier attempt got no answer and may have created a draft. Check the drafts before you create another.';
+  const checkList = 'The last attempt got no answer. Check the drafts before you create another.';
+
+  async function unanswered() {
+    const world = await makeWorld();
+    world.server.commandNetworkFailures['invoice.createDraft'] = 1;
+    world.open(`/finance/customers/${acmeId}`);
+    const dialog = await openDialog();
+    await userEvent.click(await within(dialog).findByRole('checkbox'));
+    await userEvent.click(create(dialog));
+    await within(dialog).findByRole('alert');
+    world.server.commandRefusals['invoice.createDraft'] = 403;
+    return { world, dialog };
+  }
+
+  it('RF-044 CMD-010: the dialog asks to check the drafts, and the next send keeps the id', async () => {
+    const { world, dialog } = await unanswered();
+    await userEvent.click(create(dialog));
+    expect(await within(dialog).findByText(refused)).toBeInTheDocument();
+    delete world.server.commandRefusals['invoice.createDraft'];
+    await userEvent.click(create(dialog));
+    await waitFor(() => {
+      expect(sent(world, 'invoice.createDraft')).toHaveLength(3);
+    });
+    expect(new Set(sent(world, 'invoice.createDraft').map((command) => command.command_id)).size).toBe(1);
+  });
+
+  it('RF-044 CMD-010: after the dialog was closed, nothing says the draft was not created', async () => {
+    const { world, dialog } = await unanswered();
+    const release = hold(world);
+    await userEvent.click(create(dialog));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    release();
+    expect(await screen.findByText(checkList)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/was not created/);
   });
 });

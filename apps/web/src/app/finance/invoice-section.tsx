@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useOnlineGate } from '../use-command-gate.ts';
 import { failureOfMoney, useMoneyAction, useMoneyAnswer } from '../use-money-action.ts';
 import { CustomerInvoiceDialog, RentalInvoiceDialog } from './invoice-dialog.tsx';
-import { invoiceFailureKey } from './invoice-failure.ts';
+import { lateInvoiceReasonKey } from './invoice-failure.ts';
+import { mayBeRecorded } from './late-answer.ts';
 
 const listSize = 50;
 
@@ -36,7 +37,7 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
   const create = useMoneyAction(commands.invoice.createDraft);
   const gate = useOnlineGate(rentalScope === undefined ? abilities.draftCustomerInvoice : abilities.draftRentalInvoice);
   const [open, setOpen] = useState(false);
-  const [late, setLate] = useState<{ readonly key: string; readonly number: string } | undefined>(undefined);
+  const [late, setLate] = useState<{ readonly key: string; readonly number?: string; readonly reasonKey?: string } | undefined>(undefined);
   const rentalId = rentalScope?.rental.id;
   const read = useInvoices(rentalId === undefined ? { customerId, limit: listSize } : { rentalId, limit: listSize });
   const scope = `invoice.createDraft:${rentalId ?? customerId}`;
@@ -58,9 +59,9 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
     const leftOut = outcome.kind === 'committed' ? outcome.result?.['excluded_charge_ids'] : undefined;
     const refusal = failureOfMoney(outcome);
     if (outcome.kind === 'committed') setLate({ key: Array.isArray(leftOut) && leftOut.length > 0 ? 'rf.invoice.createdLeftOut' : 'rf.invoice.created', number: typeof number === 'string' ? number : '' });
-    else if (refusal !== undefined) setLate({ key: invoiceFailureKey(refusal), number: '' });
+    else if (refusal !== undefined) setLate(mayBeRecorded(refusal) ? { key: 'rf.invoice.late.earlierAttempt' } : { key: 'rf.invoice.late.notCreated', reasonKey: lateInvoiceReasonKey(refusal) });
     refresh();
-  });
+  }, refresh);
 
   if (read.result?.kind === 'forbidden') return null;
 
@@ -100,7 +101,17 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
           <DisabledReason.Text>{reasonKey === undefined ? '' : t(reasonKey)}</DisabledReason.Text>
         </DisabledReason>
       </div>
-      {late === undefined ? null : <p role="status" className="text-body">{t(late.key, { number: late.number })}</p>}
+      {late === undefined ? null : (
+        <p role="status" className="text-body">
+          {late.reasonKey === undefined ? (
+            t(late.key, { number: late.number ?? '' })
+          ) : (
+            <>
+              <span>{t(late.key)}</span> <span>{t(late.reasonKey)}</span>
+            </>
+          )}
+        </p>
+      )}
       {create.unansweredFor(scope) !== undefined && !creating && !open ? <p role="status" className="text-body">{t('rf.invoice.checkList')}</p> : null}
       {offline ? <p role="status" className="text-body">{t('rf.invoice.listOffline')}</p> : null}
       {offline && connected ? <ErrorState variant="inline" onRetry={read.refresh} /> : null}

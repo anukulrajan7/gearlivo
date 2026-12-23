@@ -554,3 +554,108 @@ describe('customer page', () => {
     expect(screen.queryByRole('link', { name: 'Statement' })).toBeNull();
   });
 });
+
+describe('a late answer on the statement (RF-052)', () => {
+  async function sentAndCancelled() {
+    const { world: made } = await openStatement();
+    await screen.findByRole('table', { name: 'Entries' });
+    const release = holdCommands(made);
+    const dialog = await submitPayment();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await screen.findByRole('table', { name: 'Entries' });
+    return { made, release };
+  }
+
+  it('RF-052: a refused payment is named with its amount and the reason', async () => {
+    const { made, release } = await sentAndCancelled();
+    made.server.commandProblems['payment.record'] = { code: 'OVERPAYMENT_NEEDS_CONFIRMATION', status: 409 };
+    release();
+    expect(await screen.findByText('The payment of ₹1,20,000.00 was not recorded.')).toBeInTheDocument();
+    expect(screen.getByText('It was more than was due, and keeping the extra as credit was not confirmed.')).toBeInTheDocument();
+  });
+
+  it('RF-043 RF-052: with no answer, the balance and the entries are read again', async () => {
+    const { made, release } = await sentAndCancelled();
+    const count = (path: string) => made.requests.filter((request) => request.path === path).length;
+    const balances = count(balancePath);
+    const statements = count(statementPath());
+    made.server.commandNetworkFailures['payment.record'] = 1;
+    release();
+    expect(await screen.findByText('The last attempt got no answer. Check the entries before you record it again.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(count(balancePath)).toBeGreaterThan(balances);
+      expect(count(statementPath())).toBeGreaterThan(statements);
+    });
+  });
+});
+
+describe('a reversal on the statement whose form was closed (RF-043 RF-052 RF-053)', () => {
+  const paymentRow = /^Reverse UPI 447112345678/;
+  const refused = 'The reversal of ₹2,40,000.00 was not recorded.';
+
+  async function openReversal() {
+    await userEvent.click(await screen.findByRole('button', { name: paymentRow }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reverse payment' });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Reason' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Bounced cheque' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Reverse' });
+    await waitFor(() => {
+      expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    return { dialog, confirm };
+  }
+
+  async function reversedAndCancelled() {
+    const { world: made } = await openStatement();
+    await screen.findByRole('table', { name: 'Entries' });
+    const release = holdCommands(made);
+    const { dialog, confirm } = await openReversal();
+    await userEvent.click(confirm);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+    await screen.findByRole('table', { name: 'Entries' });
+    return { made, release };
+  }
+
+  it('RF-053: a refusal names the amount and the reason', async () => {
+    const { made, release } = await reversedAndCancelled();
+    made.server.commandProblems['payment.reverse'] = { code: 'FORBIDDEN', status: 403 };
+    release();
+    expect(await screen.findByText(refused)).toBeInTheDocument();
+    expect(screen.getByText(made.i18n.t('cmd.error.forbidden'))).toBeInTheDocument();
+  });
+
+  it('RF-043 RF-053: with no answer the page says so and reads the entries again', async () => {
+    const { made, release } = await reversedAndCancelled();
+    const reads = () => made.requests.filter((request) => request.path === statementPath()).length;
+    const before = reads();
+    made.server.commandNetworkFailures['payment.reverse'] = 1;
+    release();
+    expect(await screen.findByText('The reversal of ₹2,40,000.00 got no answer. Check the entries before you record it again.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
+    expect(document.body).not.toHaveTextContent(/was not recorded/);
+  });
+
+  it('RF-053: a recorded one is said with its amount', async () => {
+    const { release } = await reversedAndCancelled();
+    release();
+    expect(await screen.findByText('The reversal of ₹2,40,000.00 was recorded.')).toBeInTheDocument();
+  });
+
+  it('RF-053: a refusal for an entry that is open again is shown once', async () => {
+    const { made, release } = await reversedAndCancelled();
+    await userEvent.click(await screen.findByRole('button', { name: paymentRow }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reverse payment' });
+    made.server.commandProblems['payment.reverse'] = { code: 'FORBIDDEN', status: 403 };
+    release();
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(made.i18n.t('cmd.error.forbidden'));
+    expect(screen.queryByText(refused)).toBeNull();
+  });
+});

@@ -53,6 +53,8 @@ export interface ServerState {
   minWebVersion: string;
   // --- counter (S2-T18) --- a rejection for one command type, with the extensions the screen reads (for example `blockers`).
   commandProblems: Record<string, { code: string; status: number; detail?: string; extensions?: Record<string, unknown> }>;
+  // A status that answers the whole request for a command type, as a proxy would.
+  commandRefusals: Record<string, number>;
   // CMD-010: how many sends of a command type get no answer at all (a dropped connection) before the server answers.
   commandNetworkFailures: Record<string, number>;
   // Command types whose sends never settle, like a request that hangs.
@@ -150,6 +152,8 @@ function handle(server: ServerState, request: HttpRequest): HttpResult {
     const body = request.body as { commands: { command_id: string; type: string; payload: { token?: string } }[] };
     const command = body.commands[0];
     if (command === undefined) return ok({}, 400);
+    const refusal = server.commandRefusals[command.type];
+    if (refusal !== undefined) return ok({}, refusal);
     const specific = server.commandProblems[command.type];
     if (specific !== undefined) {
       const problem = { ...(problemBody(specific.code, specific.status, specific.detail) as Record<string, unknown>), ...(specific.extensions === undefined ? {} : { extensions: specific.extensions }) };
@@ -198,6 +202,7 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
     commandResults: {},
     minWebVersion: options.minWebVersion ?? '0.0.0',
     commandProblems: {},
+    commandRefusals: {},
     commandNetworkFailures: {},
     commandHangs: new Set(),
     commandHold: undefined,
@@ -211,12 +216,15 @@ export async function createWorld(options: WorldOptions = {}): Promise<World> {
       if (request.path === '/v1/commands/batch') {
         const type = (request.body as { commands: { type: string }[] }).commands[0]?.type ?? '';
         if (server.commandHangs.has(type)) return new Promise(() => undefined);
-        if (server.commandHold !== undefined) return server.commandHold.then(() => handle(server, request));
-        const left = server.commandNetworkFailures[type] ?? 0;
-        if (left > 0) {
+        // Read when the answer is due, so a held request can also end without one.
+        const answer = () => {
+          const left = server.commandNetworkFailures[type] ?? 0;
+          if (left === 0) return handle(server, request);
           server.commandNetworkFailures[type] = left - 1;
-          return Promise.resolve({ kind: 'network-error' } as const);
-        }
+          return { kind: 'network-error' } as const;
+        };
+        if (server.commandHold !== undefined) return server.commandHold.then(answer);
+        return Promise.resolve(answer());
       }
       if (server.unreachablePaths.has(request.path)) return Promise.resolve({ kind: 'network-error' } as const);
       return Promise.resolve(handle(server, request));
