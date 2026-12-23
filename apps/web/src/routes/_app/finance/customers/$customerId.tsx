@@ -13,6 +13,7 @@ import { NotAvailable } from '../../../../app/not-available.tsx';
 import { addDays, isoDayIn } from '../../../../app/org-date.ts';
 import { PageHeader, useHomeCrumb } from '../../../../app/page-header.tsx';
 import { TextField } from '../../../../app/rentals/deposit-dialogs.tsx';
+import { EarlierAttemptDialog } from '../../../../app/rentals/earlier-attempt-dialog.tsx';
 import { useMoneyText } from '../../../../app/rentals/money-text.ts';
 import { PaymentDialog } from '../../../../app/rentals/payment-dialog.tsx';
 import { ReverseDialog } from '../../../../app/rentals/reverse-dialog.tsx';
@@ -20,6 +21,7 @@ import type { ReverseInput, ReverseTarget } from '../../../../app/rentals/revers
 import { useOnlineGate } from '../../../../app/use-command-gate.ts';
 import type { CommandGate } from '../../../../app/use-command-gate.ts';
 import { useMoneyAction } from '../../../../app/use-money-action.ts';
+import type { MoneyAttempt } from '../../../../app/use-money-action.ts';
 
 export const Route = createFileRoute('/_app/finance/customers/$customerId')({
   validateSearch: statementSearchSchema,
@@ -65,6 +67,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const reversePaymentGate = useOnlineGate(abilities.reversePayment);
   const reverseChargeGate = useOnlineGate(abilities.reverseCharge);
   const [paying, setPaying] = useState(false);
+  const [earlier, setEarlier] = useState<MoneyAttempt<PaymentRecord> | undefined>(undefined);
   const [target, setTarget] = useState<ReverseTarget | undefined>(undefined);
   const [notices, setNotices] = useState<readonly string[]>([]);
   const [version, setVersion] = useState(0);
@@ -84,7 +87,8 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const rangeError = isStatementRange(from, to) ? undefined : 'rf.statement.rangeInvalid';
   const offline = !connected || balance.result?.kind === 'offline';
   const failed = balance.result !== undefined && balance.result.kind !== 'ok' && balance.result.kind !== 'offline';
-  const paymentScope = `payment.record:customer:${customerId}`;
+  // Shared with the rental's money panel, so an unanswered payment entered there is asked about here too.
+  const paymentScope = `payment.record:${customerId}`;
   const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
 
   function setRange(change: { readonly from?: string; readonly to?: string }): void {
@@ -98,6 +102,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
 
   function close(): void {
     setPaying(false);
+    setEarlier(undefined);
     setTarget(undefined);
     reread();
   }
@@ -113,11 +118,21 @@ function Statement({ customerId }: { readonly customerId: string }) {
     if (outcome.kind === 'rejected') reread();
   }
 
-  function submitPayment(payload: PaymentRecord): void {
-    void finish(record.run(paymentScope, payload), (result) => {
-      const warnings = Array.isArray(result['warnings']) ? (result['warnings'] as unknown[]) : [];
-      return ['rf.payment.saved', ...warnings.map((warning) => `rf.payment.warning.${String(warning)}`)];
-    });
+  function paymentNotices(result: Readonly<Record<string, unknown>>): readonly string[] {
+    const warnings = Array.isArray(result['warnings']) ? (result['warnings'] as unknown[]) : [];
+    return ['rf.payment.saved', ...warnings.map((warning) => `rf.payment.warning.${String(warning)}`)];
+  }
+
+  function startPayment(): void {
+    const attempt = record.unansweredFor(paymentScope);
+    record.clear();
+    setNotices([]);
+    if (attempt === undefined) {
+      setPaying(true);
+      return;
+    }
+    reread();
+    setEarlier(attempt);
   }
 
   function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
@@ -132,7 +147,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
     void finish(reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done);
   }
 
-  const recordReason = reasonOf(recordGate) ?? (kept === undefined ? 'rf.offline.unavailable' : undefined);
+  const recordReason = reasonOf(recordGate) ?? (kept === undefined || failed ? 'rf.money.unread' : undefined);
   const title = name ?? t('rf.statement.title');
 
   return (
@@ -142,13 +157,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
         <div>
           <DisabledReason variant="inline" disabled={recordReason !== undefined}>
             <DisabledReason.Target>
-              <Button
-                onClick={() => {
-                  record.clear();
-                  setNotices([]);
-                  setPaying(true);
-                }}
-              >
+              <Button onClick={startPayment}>
                 {t('rf.payment.title')}
               </Button>
             </DisabledReason.Target>
@@ -156,7 +165,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
           </DisabledReason>
         </div>
       ) : null}
-      {record.hasUnanswered(paymentScope) && !paying ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
+      {record.unansweredFor(paymentScope) !== undefined && !paying && earlier === undefined ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
       {notices.length === 0 ? null : (
         <div role="status" className="flex flex-col gap-2">
           {notices.map((key) => (
@@ -193,6 +202,21 @@ function Statement({ customerId }: { readonly customerId: string }) {
           )}
         </>
       ) : null}
+      {earlier === undefined ? null : (
+        <EarlierAttemptDialog
+          earlier={{ type: 'payment', attempt: earlier }}
+          pending={record.pending}
+          failure={record.failure}
+          onClose={close}
+          onRepeat={() => { void finish(record.repeat(paymentScope, earlier), paymentNotices); }}
+          onNew={() => {
+            record.clear();
+            record.startNew(paymentScope);
+            setEarlier(undefined);
+            setPaying(true);
+          }}
+        />
+      )}
       {paying && kept !== undefined ? (
         <PaymentDialog
           customerId={customerId}
@@ -203,7 +227,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
           failure={record.failure}
           gateReasonKey={reasonOf(recordGate)}
           onOpenChange={(next) => { if (!next) close(); }}
-          onSubmit={submitPayment}
+          onSubmit={(payload) => { void finish(record.run(paymentScope, payload), paymentNotices); }}
         />
       ) : null}
       {target !== undefined && kept !== undefined ? (

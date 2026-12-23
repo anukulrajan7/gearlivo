@@ -5,7 +5,7 @@ import { usePendingCharges, useProposals, useSlice2Abilities, useSyncStatus } fr
 import { Button, EmptyState, LoadingSkeleton, MoneyAmount, ProposalCard, ErrorState, useT } from '@gearlivo/ui-web';
 import type { ProposalRejectReason } from '@gearlivo/ui-web';
 import { Link, createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { typeWord } from '../../../app/actions/labels.ts';
 import { ForbiddenError } from '../../../app/errors.ts';
 import { ChargeReviewSheet } from '../../../app/finance/charge-review-sheet.tsx';
@@ -91,8 +91,13 @@ function ApprovalsPage() {
   const chargeItems = charges.result?.kind === 'ok' ? charges.result.data.items : [];
   const [reviewing, setReviewing] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
-  const failed =
-    (proposals.deposits !== undefined && proposals.deposits.kind !== 'ok' && proposals.deposits.kind !== 'offline') || charges.result?.kind === 'unavailable';
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const online = useSyncStatus().input.connected;
+  const offline = !online || charges.result?.kind === 'offline' || proposals.deposits?.kind === 'offline';
+  const depositsFailed = proposals.deposits !== undefined && proposals.deposits.kind !== 'ok';
+  const chargesFailed = charges.result !== undefined && charges.result.kind !== 'ok' && charges.result.kind !== 'forbidden';
+  const failed = !offline && (depositsFailed || chargesFailed);
+  const count = proposals.items.length + chargeItems.length;
 
   function retry(): void {
     proposals.refresh();
@@ -101,22 +106,25 @@ function ApprovalsPage() {
   return (
     <>
       <PageHeader crumbs={[home, { label: t('sa.list.title'), to: '/actions' }, { label: t('sa.approvals.title') }]} title={t('sa.approvals.title')} />
-      {notice === undefined ? null : <p role="status" className="text-body">{t(notice)}</p>}
-      {charges.result?.kind === 'offline' ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+      {notice === undefined ? null : <p ref={noticeRef} role="status" tabIndex={-1} className="text-body">{t(notice)}</p>}
+      {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
       {proposals.loading || charges.loading ? (
         <LoadingSkeleton shape="card" count={2} />
-      ) : failed ? (
+      ) : null}
+      {failed ? (
         <ErrorState>
           <ErrorState.Body>{t('sa.approvals.unavailable')}</ErrorState.Body>
           <ErrorState.Action>
             <Button onClick={retry}>{t('shl.error.retry')}</Button>
           </ErrorState.Action>
         </ErrorState>
-      ) : proposals.items.length + chargeItems.length === 0 ? (
+      ) : null}
+      {!proposals.loading && !charges.loading && !failed && !offline && count === 0 ? (
         <EmptyState variant="all-clear">
           <EmptyState.Body>{t('sa.approvals.empty')}</EmptyState.Body>
         </EmptyState>
-      ) : (
+      ) : null}
+      {count === 0 ? null : (
         <section aria-labelledby="waiting-title" className="flex max-w-read flex-col gap-4">
           <h2 id="waiting-title" className="text-title-section">
             {t('sa.approvals.waiting')}
@@ -160,6 +168,8 @@ function ApprovalsPage() {
       {reviewing === undefined ? null : (
         <ChargeReviewSheet
           chargeId={reviewing}
+          noticeRef={noticeRef}
+          onLateDecision={charges.refresh}
           onClose={() => {
             setReviewing(undefined);
             charges.refresh();

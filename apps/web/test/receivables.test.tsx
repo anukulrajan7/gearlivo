@@ -324,6 +324,30 @@ describe('customer statement (RF-S04)', () => {
     expect(screen.getByText('Payment recorded')).toBeInTheDocument();
   });
 
+  it('RF-052: an unanswered payment is asked about before a new form opens, and is sent again as it was', async () => {
+    const { world: made } = await openStatement();
+    made.server.commandNetworkFailures['payment.record'] = 1;
+    const dialog = await openPayment();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'UPI reference' }), '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹1,20,000/ }));
+    await within(dialog).findByRole('alert');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    const button = screen.getByRole('button', { name: 'Record payment' });
+    await waitFor(() => {
+      expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    });
+    await userEvent.click(button);
+    const question = await screen.findByRole('dialog', { name: 'Was this already recorded?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Try the same one again' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    const attempts = sent(made, 'payment.record');
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]?.command_id).toBe(attempts[0]?.command_id);
+    expect(attempts[1]?.payload).toEqual(attempts[0]?.payload);
+  });
+
   it('RF-037 RF-053: reversing from the statement states the effect on the customer and sends the payment id', async () => {
     const { world: made } = await openStatement();
     await userEvent.click(await screen.findByRole('button', { name: /^Reverse UPI 447112345678/ }));

@@ -20,6 +20,7 @@ async function open(options: WorldOptions = {}, items: unknown[] = [{ adjustment
   const world = await createWorld(options);
   seedActions(world, proposed ? { proposed: [actionRow(actionId, 'DELIVER', 'proposed')] } : {});
   world.server.getBodies['/v1/deposits/pending-adjustments'] = { items };
+  world.server.getBodies['/v1/finance/charges/pending-approval'] = { items: [] };
   const view = world.open('/actions/approvals');
   await screen.findByRole('heading', { level: 1, name: 'Needs your approval' });
   return { world, view };

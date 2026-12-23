@@ -1,10 +1,10 @@
-import { countEmails, nextSignInEmail } from '../src/mailpit.ts';
+import { countSignInEmails, nextSignInEmail } from '../src/mailpit.ts';
 import { expect, test } from '../src/fixtures.ts';
 
 test('WST-074: the code cells appear on the same page with the email and Change; a wrong code is refused; the right code signs in', async ({ actor }) => {
   const { page, email } = await actor();
   await page.goto('/sign-in');
-  const seen = await countEmails(email);
+  const seen = await countSignInEmails(email);
   await page.getByRole('textbox', { name: /Work email/ }).fill(email);
   await page.getByRole('button', { name: 'Send code' }).click();
 
