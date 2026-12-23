@@ -20,6 +20,8 @@ export type SendResult =
       readonly code?: string;
       readonly retryAfterMs?: number;
     }
+  /** The daily or monthly send quota is used up. There is no wait to trust: the caller backs off on its own schedule. */
+  | { readonly kind: 'retryable'; readonly reason: 'quota_exceeded'; readonly status: number; readonly code: string }
   | { readonly kind: 'permanent'; readonly reason: 'rejected' | 'invalid_message'; readonly status?: number; readonly code?: string };
 
 export interface EmailSender {

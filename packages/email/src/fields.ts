@@ -3,34 +3,44 @@ import type { OrgNoticeType } from '@gearlivo/contracts';
 import { LINK_PURPOSES, isIsoDate } from '@gearlivo/domain';
 import { z } from 'zod';
 
-// Control characters and line separators would break a header; bidi controls can make a name read as something else.
-const UNSAFE = /[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u;
+// Control characters and line separators would break a header; bidi controls can make a name read as something else;
+// a lone surrogate is not text. ZWJ and ZWNJ are not refused: Indic scripts need them.
+const UNSAFE = /[\p{Cc}\p{Zl}\p{Zp}\p{Cs}\p{Bidi_Control}]/u;
+// At least one character that draws something. U+2800 is a blank Braille cell.
+const VISIBLE = /(?!\p{Default_Ignorable_Code_Point}|\u2800)[\p{L}\p{N}\p{P}\p{S}]/u;
 
-const oneLine = (max: number) =>
-  z
-    .string()
-    .max(max)
-    .refine((value) => value.trim() !== '' && !UNSAFE.test(value));
+// Lengths count code points, as char_length does in the database, not UTF-16 units.
+const oneLine = (max: number) => z.string().refine((value) => Array.from(value).length <= max && VISIBLE.test(value) && !UNSAFE.test(value));
 
-// NTF-020, plus http://localhost for development.
-export function isAllowedLink(value: string): boolean {
+// NTF-020. http://localhost is for development only, so the caller has to ask for it.
+export function isAllowedLink(value: string, { allowLocalhost = false } = {}): boolean {
   if (!/^https?:\/\//.test(value) || /\s/.test(value) || UNSAFE.test(value) || !URL.canParse(value)) return false;
   const url = new URL(value);
   if (url.username !== '' || url.password !== '') return false;
-  return url.protocol === 'https:' || url.hostname === 'localhost';
+  return url.protocol === 'https:' || (allowLocalhost && url.hostname === 'localhost');
 }
+
+const linkSchema = (allowLocalhost: boolean) =>
+  z
+    .string()
+    .max(2048)
+    .refine((value) => isAllowedLink(value, { allowLocalhost }));
 
 export const fieldKinds = {
   reference: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/),
   date: z.string().refine(isIsoDate),
   instant: z.iso.datetime({ offset: true }),
-  model: oneLine(120),
+  // make (60), a space and the model name (80).
+  model: oneLine(141),
   serial4: z.string().regex(/^[^\s\p{C}]{1,4}$/u),
   count: z.number().int().min(1),
   minutes: z.number().int().min(1).max(1440),
-  name: oneLine(120),
+  // customers.customer.legal_name and customers.recipient.display_name.
+  name: oneLine(200),
+  // identity.member.display_name has no limit in the database.
+  memberName: oneLine(Number.POSITIVE_INFINITY),
   code: z.string().regex(/^\d{4,10}$/),
-  link: z.string().max(2048).refine(isAllowedLink),
+  link: linkSchema(false),
   purposeCode: z.enum(LINK_PURPOSES),
   statusLabelCode: z.string().regex(/^[A-Za-z][A-Za-z0-9_.]{0,63}$/),
 };
@@ -47,7 +57,7 @@ export const noticeFields = {
   action_status_changed: { subjectLine: 'reference', statusLabel: 'statusLabelCode' },
   otp: { code: 'code', minutes: 'minutes' },
   contact_changed: { customerName: 'name', date: 'date' },
-  member_invite: { inviter: 'name' },
+  member_invite: { inviter: 'memberName' },
   link_issued: { purposeTitle: 'purposeCode', expiry: 'instant', link: 'link' },
 } as const satisfies Readonly<Record<OrgNoticeType, Readonly<Record<string, FieldKind>>>>;
 
@@ -64,17 +74,26 @@ export function secretFieldsOf(type: OrgNoticeType): readonly string[] {
     .map(([name]) => name);
 }
 
-export function fieldSchemaOf(type: OrgNoticeType) {
-  return z.strictObject(Object.fromEntries(Object.entries<FieldKind>(noticeFields[type]).map(([name, kind]) => [name, fieldKinds[kind]])));
+export function fieldSchemaOf(type: OrgNoticeType, { allowLocalhostLinks = false } = {}) {
+  const schemaOf = (kind: FieldKind) => (kind === 'link' ? linkSchema(allowLocalhostLinks) : fieldKinds[kind]);
+  return z.strictObject(Object.fromEntries(Object.entries<FieldKind>(noticeFields[type]).map(([name, kind]) => [name, schemaOf(kind)])));
 }
+
+// Schemes that run or open without `//`. A list, so that "Ph:040 2345" in an address stays allowed.
+const SCHEME = /:\/\/|(?<![\p{L}\p{N}])(?:https?|ftp|mailto|tel|sms|data|javascript|file|geo|callto|facetime|skype|whatsapp|intent|market|magnet|xmpp|urn):(?=\S)/iu;
+// A domain followed by a path. The last label is two letters or more, so "M.G. Road", "No.5/2" and "H.No.8-2/A" pass.
+const DOMAIN_WITH_PATH = /[\p{L}\p{N}-]\.(?:\p{L}{2,}|xn--[a-z0-9-]+)(?::\d+)?\//iu;
+const hasLink = (value: string): boolean => SCHEME.test(value) || /www\./i.test(value) || DOMAIN_WITH_PATH.test(value);
 
 // NTF-039. The lengths match comms.org_sender.
 export const noticeSenderSchema = z.strictObject({
   displayName: oneLine(60),
   replyTo: z.email(),
   footerAddress: oneLine(160)
-    .refine((value) => !/:\/\/|www\./i.test(value))
+    .refine((value) => !hasLink(value))
     .optional(),
-  supportPhone: oneLine(40).optional(),
+  supportPhone: oneLine(40)
+    .regex(/^(?=.*\d)[\d +().\/-]+$/)
+    .optional(),
 });
 export type NoticeSender = z.input<typeof noticeSenderSchema>;

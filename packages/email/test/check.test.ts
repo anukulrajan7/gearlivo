@@ -13,15 +13,34 @@ const known = [
 ];
 
 describe('NTF-012 / NTT-014: release check', () => {
-  it('lists exactly the known gaps', () => {
+  it('NTT-014: lists exactly the known gaps', () => {
     expect(checkTemplates().map((gap) => `${gap.type} ${gap.locale} ${gap.problem}`)).toEqual(known);
   });
 
-  it('passes only when every (type, locale) is approved', () => {
+  it('NTT-014: passes only when every (type, locale) is approved, has a body, layout lines and labels', () => {
     const template = { version: 1, status: 'approved', subject: 's', body: 'b' } as const;
-    const complete = Object.fromEntries([...orgNoticeTypes, ...platformNoticeTypes].map((type) => [type, { 'en-IN': template, 'hi-IN': template }])) as TemplateStore;
-    expect(checkTemplates(complete)).toEqual([]);
-    expect(checkTemplates({ ...complete, otp: { 'en-IN': { ...template, status: 'draft' }, 'hi-IN': template } })).toEqual([{ type: 'otp', locale: 'en-IN', problem: 'not_approved' }]);
+    const coded = { ...template, labels: { purposeTitle: { handover_ack: 'l' }, statusLabel: { sample: 'l' } } };
+    const complete = Object.fromEntries([...orgNoticeTypes, ...platformNoticeTypes].map((type) => [type, { 'en-IN': coded, 'hi-IN': coded }])) as TemplateStore;
+    const layout = { 'en-IN': { footer: 'f', stop: 's' }, 'hi-IN': { footer: 'f', stop: 's' } };
+    const gapsWith = (over: TemplateStore) => checkTemplates({ ...complete, ...over }, layout);
+    expect(gapsWith({})).toEqual([]);
+    expect(gapsWith({ otp: { 'en-IN': { ...template, status: 'draft' }, 'hi-IN': template } })).toEqual([{ type: 'otp', locale: 'en-IN', problem: 'not_approved' }]);
+    expect(gapsWith({ otp: { 'en-IN': { version: 1, status: 'approved', subject: 's' }, 'hi-IN': template } })).toEqual([{ type: 'otp', locale: 'en-IN', problem: 'not_approved' }]);
+  });
+
+  it.each([
+    ['link_issued', undefined],
+    ['link_issued', { purposeTitle: {} }],
+    ['action_status_changed', undefined],
+  ] as const)('NTF-012: names a code field of %s without labels', (type, labels) => {
+    const template = { version: 1, status: 'approved', subject: 's', body: 'b', ...(labels === undefined ? {} : { labels }) } as const;
+    expect(checkTemplates({ ...noticeTemplates, [type]: { 'en-IN': template } })).toContainEqual({ type, locale: 'en-IN', problem: 'missing_labels' });
+  });
+
+  it('NTF-012: names a locale that has approved templates and no layout lines', () => {
+    const template = { version: 1, status: 'approved', subject: 'XX', body: 'XX' } as const;
+    const store: TemplateStore = { ...noticeTemplates, otp: { ...noticeTemplates.otp, 'hi-IN': template } };
+    expect(checkTemplates(store).filter((gap) => gap.type === 'otp')).toEqual([{ type: 'otp', locale: 'hi-IN', problem: 'missing_layout' }]);
   });
 });
 
