@@ -1,0 +1,27 @@
+{
+  "name": "@gearlivo/email",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsx scripts/check-templates.ts base",
+    "check:release": "tsx scripts/check-templates.ts release",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@gearlivo/contracts": "workspace:*",
+    "@gearlivo/domain": "workspace:*",
+    "@gearlivo/i18n": "workspace:*",
+    "@gearlivo/tokens": "workspace:*",
+    "intl-messageformat": "12.2.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@gearlivo/config": "workspace:*"
+  }
+}
