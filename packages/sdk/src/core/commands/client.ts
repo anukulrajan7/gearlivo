@@ -20,7 +20,8 @@ export type SubmitOutcome =
   | { readonly kind: 'queued'; readonly commandId: string }
   // `result` is what the server returned for the command (for example the new asset_id); the screen still waits for the replica row (CMD-014).
   | { readonly kind: 'committed'; readonly commandId: string; readonly result?: Readonly<Record<string, unknown>> }
-  | { readonly kind: 'rejected'; readonly commandId: string; readonly problem: Problem }
+  // `wholeRequest`: the request was refused before any command in it was looked at (400, 403, 413, 422), so it says nothing about an earlier send under the same id.
+  | { readonly kind: 'rejected'; readonly commandId: string; readonly problem: Problem; readonly wholeRequest?: true }
   | { readonly kind: 'needs-connection' }
   | { readonly kind: 'not-signed-in' }
   | { readonly kind: 'unknown-type' }
@@ -135,7 +136,7 @@ export function createCommandClient(deps: CommandClientDeps): CommandClient {
           return { kind: 'update-required', commandId };
         }
         deps.statusBook.apply(commandId, { kind: 'rejected', problem: item.problem });
-        return { kind: 'rejected', commandId, problem: item.problem };
+        return { kind: 'rejected', commandId, problem: item.problem, ...(status === 200 ? {} : { wholeRequest: true as const }) };
       }
       deps.statusBook.apply(commandId, { kind: 'committed' });
       waitForRows(commandId, type, item.result);

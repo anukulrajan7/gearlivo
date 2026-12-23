@@ -59,7 +59,7 @@ The probe assumes the replica table names in `replicaTables` (`model`, `asset_un
 | 404, 405, 409 and any other status | unexpected | retry with backoff; after 3 tries pause with reason `unexpected-response` and set `uploadPaused` in the app flags. Rows are kept. No copy exists for this state yet, so the summary only exposes the boolean. |
 | rows of another user or org | held | never sent (CMD-020). They go out when the original user signs in. |
 
-The online client follows the same classes: transient and unexpected answers return `transient` (retry with the same `commandId`), reject-all answers return `rejected`.
+The online client follows the same classes: transient and unexpected answers return `transient` (retry with the same `commandId`), reject-all answers return `rejected` with `wholeRequest: true`. A `rejected` without it is one command refused inside a 200 answer. The difference matters for a repeated send: a whole-request refusal (a proxy can give one) never looked at the `command_id`, so it says nothing about an earlier send under it.
 
 ## 4. Where the data lives
 
