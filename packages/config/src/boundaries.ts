@@ -47,6 +47,13 @@ export const boundaryRules: IForbiddenRuleType[] = [
     to: { path: '^(packages|apps)/', pathNot: '^packages/i18n/' },
   },
   {
+    name: 'email-imports-contracts-domain-tokens-i18n-only',
+    severity: 'error',
+    comment: `Notifications plan part C: packages/email never imports db or sdk. Only eslint and vitest config files are exempt: they import @gearlivo/config.`,
+    from: { path: '^packages/email/', pathNot: toolingConfig },
+    to: { path: '^(packages|apps)/', pathNot: '^packages/(email|contracts|domain|tokens|i18n)/' },
+  },
+  {
     name: 'apps-never-db',
     severity: 'error',
     comment: `STD-TS-06, ${adr}: web, mobile and workbench never import packages/db. Data reaches them through the sdk.`,

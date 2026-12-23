@@ -43,6 +43,11 @@ describe('boundaries', () => {
     expect(violations).toContainEqual(expect.stringMatching(/^apps-never-import-each-other: .*imports-web\.ts -> apps\/web/));
   });
 
+  it('notifications plan part C: email importing db is caught', async () => {
+    const violations = await violationsFor(fixtureRoot, ['packages/email/src/imports-db.ts']);
+    expect(violations).toContainEqual(expect.stringMatching(/^email-imports-contracts-domain-tokens-i18n-only: .*imports-db\.ts -> packages\/db/));
+  });
+
   it('ADR-0003: a package importing an app is caught', async () => {
     const violations = await violationsFor(fixtureRoot, ['packages/db/src/imports-app.ts']);
     expect(violations).toContainEqual(expect.stringMatching(/^packages-never-import-apps: .*imports-app\.ts/));

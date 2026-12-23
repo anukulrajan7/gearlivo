@@ -561,6 +561,31 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
 
+  packages/email:
+    dependencies:
+      '@gearlivo/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@gearlivo/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@gearlivo/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      '@gearlivo/tokens':
+        specifier: workspace:*
+        version: link:../tokens
+      intl-messageformat:
+        specifier: 12.2.1
+        version: 12.2.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@gearlivo/config':
+        specifier: workspace:*
+        version: link:../config
+
   packages/i18n:
     dependencies:
       '@formatjs/icu-messageformat-parser':
