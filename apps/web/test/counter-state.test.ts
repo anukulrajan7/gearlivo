@@ -15,8 +15,8 @@ describe('counter line state (GP-080, EVD-031, CMD-010)', () => {
 
   it('CMD-010: a kept command id survives a failed scan and is dropped once the server answers or the scan is removed', () => {
     const key = commandKey.scan('SER-1', 'scan');
-    const kept = reduceLine(freshLine, { kind: 'idKept', key, attempt: { id: 'c1', occurredAt: '2026-12-18T10:00:00.000Z' } });
-    expect(reduceLine(kept, { kind: 'scanFailed' }).commandIds[key]?.id).toBe('c1');
+    const kept = reduceLine(freshLine, { kind: 'idKept', key, attempt: { commandId: 'c1', mayBeRecorded: true, occurredAt: '2026-12-18T10:00:00.000Z' } });
+    expect(reduceLine(kept, { kind: 'scanFailed' }).commandIds[key]?.commandId).toBe('c1');
     expect(reduceLine(kept, { kind: 'idSettled', key }).commandIds).toEqual({});
     expect(reduceLine(kept, { kind: 'removed' }).commandIds).toEqual({});
   });

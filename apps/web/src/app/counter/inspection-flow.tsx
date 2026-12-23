@@ -5,10 +5,14 @@ import { Button, DisabledReason, EvidenceGrid, InspectionChecklist, Label, Loadi
 import type { CheckResult, InspectionCheckKey, InspectionFindingType, InspectionGrade } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
+import { readSend } from '../command-attempt.ts';
+import type { Attempt } from '../command-attempt.ts';
 import { NotAvailable } from '../not-available.tsx';
 import { assetGroup } from '../state-groups.ts';
 import { PageHeader, useHomeCrumb } from '../page-header.tsx';
-import { online, problemText, retryOptions, textOf, toSent, useConnected } from './counter-common.tsx';
+import { problemText, retryOptions, sendAttempt, textOf, toSent, useConnected } from './counter-common.tsx';
+import type { Attempt as RecordAttempt } from './counter-state.ts';
+import { useRentalAction } from '../use-rental-action.ts';
 
 const unknownState = 'unknown';
 
@@ -43,6 +47,7 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
   const photos = useAssetEvidence(assetId, 'inspection');
   const uploader = useEvidenceUpload();
   const commands = useSlice2Commands();
+  const ready = useRentalAction(commands.inspection.markReady);
   const propose = useCommand('action.propose');
   const start = useCommand('action.start');
   const session = useSession();
@@ -57,7 +62,9 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
   const [blockers, setBlockers] = useState<readonly BlockerLine[]>([]);
   const [markError, setMarkError] = useState<string | undefined>(undefined);
   const [uploadError, setUploadError] = useState<string | undefined>(undefined);
-  const attempts = useRef<{ propose?: { readonly id: string; readonly dueAt: string }; proposed?: { readonly id: string; readonly version: number }; start?: { readonly id: string } }>({});
+  const attempts = useRef<{ propose?: (Attempt & { readonly dueAt: string }) | undefined; proposed?: { readonly id: string; readonly version: number }; start?: Attempt | undefined }>({});
+  // Apart from the others: the record is sent after they are cleared.
+  const recordAttempt = useRef<(RecordAttempt & { readonly key: string }) | undefined>(undefined);
 
   if (inspection.loading || asset.loading) return <LoadingSkeleton shape="line" count={4} />;
   const view = inspection.data;
@@ -76,10 +83,10 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
   const waitingForInspection = view.assetState === 'inspection';
 
   // SA-019, SA-070: an INSPECT that already exists (assigned or approved) is only started, with the row version the replica holds. Otherwise one is proposed, then started.
-  // CMD-010: an attempt that got no answer keeps its command_id (and the proposed payload), so the retry is the same request.
+  // CMD-010: an attempt without a final answer keeps its command_id (and the proposed payload), so the retry is the same request.
   async function startAction(id: string, version: number): Promise<string | undefined> {
     const prior = attempts.current.start;
-    const started = await start.submit({ action_id: id, expected_version: version }, retryOptions(prior?.id));
+    const { answer: started, attempt } = readSend(await start.submit({ action_id: id, expected_version: version }, retryOptions(prior?.commandId)), prior);
     if (started.kind === 'committed') {
       attempts.current = {};
       return id;
@@ -89,7 +96,8 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
       setFailure(problemText(t, started.problem));
       return undefined;
     }
-    if ('commandId' in started) attempts.current.start = { id: started.commandId };
+    attempts.current.start = attempt;
+    if (started.kind === 'refused-repeat') setFailure(t('gp.counter.refusedRepeat'));
     return undefined;
   }
 
@@ -103,14 +111,16 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
     if (attempts.current.proposed === undefined) {
       const prior = attempts.current.propose;
       const dueAt = prior?.dueAt ?? new Date(Date.now() + 3_600_000).toISOString();
-      const proposed = await propose.submit({ type: 'INSPECT', asset_id: assetId, reason_code: 'post_return', assignee_id: userId, due_at: dueAt }, retryOptions(prior?.id));
+      const sending = await propose.submit({ type: 'INSPECT', asset_id: assetId, reason_code: 'post_return', assignee_id: userId, due_at: dueAt }, retryOptions(prior?.commandId));
+      const { answer: proposed, attempt } = readSend(sending, prior);
       if (proposed.kind === 'rejected') {
         attempts.current = {};
         setFailure(problemText(t, proposed.problem));
         return undefined;
       }
       if (proposed.kind !== 'committed') {
-        if ('commandId' in proposed) attempts.current.propose = { id: proposed.commandId, dueAt };
+        attempts.current.propose = attempt === undefined ? undefined : { ...attempt, dueAt };
+        if (proposed.kind === 'refused-repeat') setFailure(t('gp.counter.refusedRepeat'));
         return undefined;
       }
       const id = textOf(proposed.result ?? {}, 'action_id');
@@ -132,28 +142,31 @@ export function InspectionFlow({ assetId, queue }: { readonly assetId: string; r
       setFailure((current) => current ?? t('gp.inspect.startFailed'));
       return;
     }
-    const sent = toSent(
-      await commands.inspection.record({
-        action_id: actionId,
-        checks: inspectionCheckKeys.map((key) => ({ key, result: results[key] ?? 'pass' })),
-        grade,
-        findings: failed.flatMap((key) => {
-          const type = findings[key];
-          return type === undefined ? [] : [{ check_key: key, type }];
-        }),
-        outcome: passed ? 'ready' : 'needs_repair',
-        occurred_at: new Date().toISOString(),
-      }, online),
-    );
+    const payload = {
+      action_id: actionId,
+      checks: inspectionCheckKeys.map((key) => ({ key, result: results[key] ?? 'pass' })),
+      grade,
+      findings: failed.flatMap((key) => {
+        const type = findings[key];
+        return type === undefined ? [] : [{ check_key: key, type }];
+      }),
+      outcome: passed ? ('ready' as const) : ('needs_repair' as const),
+    };
+    const key = JSON.stringify(payload);
+    const prior = recordAttempt.current?.key === key ? recordAttempt.current : undefined;
+    const { sent, attempt } = await sendAttempt(prior, new Date().toISOString(), (options, occurredAt) => commands.inspection.record({ ...payload, occurred_at: occurredAt }, options));
+    recordAttempt.current = attempt === undefined ? undefined : { ...attempt, key };
     setSaving(false);
     if (sent.kind === 'ok') setSaved(true);
+    else if (sent.kind === 'refused-repeat') setFailure(t('gp.counter.refusedRepeat'));
     else setFailure(sent.kind === 'rejected' ? problemText(t, sent.problem) : t('gp.counter.offline'));
   }
 
   async function markReady(): Promise<void> {
     setMarkError(undefined);
     setBlockers([]);
-    const sent = toSent(await commands.inspection.markReady({ asset_id: assetId }));
+    const sent = toSent(await ready.run({ asset_id: assetId }));
+    if (sent.kind === 'refused-repeat') setMarkError(t('cmd.error.refusedRepeat'));
     if (sent.kind === 'rejected') {
       const list = blockersOf(sent.problem);
       setBlockers(list);

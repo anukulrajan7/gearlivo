@@ -233,6 +233,8 @@
   "gp.inspect.pager": "Laptop {n} of {total}",
   "gp.inspect.next": "Next",
   "gp.counter.sendFailed": "Not sent. The connection dropped before the server answered. Try again; the same request is reused, so nothing is saved twice.",
+  "gp.counter.refusedRepeat": "This try was refused, but your earlier try may have been saved. Try again without changing anything: it will not be saved twice.",
+  "gp.counter.lineRefusedRepeat": "{unit} · This try was refused, but your earlier try may have been saved. Try again without changing anything: it will not be saved twice.",
   "gp.counter.retry": "Try again",
   "gp.counter.gridLabel": "Photo status for {unit}",
   "gp.counter.termsUnknown": "The terms version has not loaded yet.",

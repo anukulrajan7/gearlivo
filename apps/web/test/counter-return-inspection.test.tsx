@@ -260,3 +260,104 @@ describe('GP-S09 web inspection (GP-026, GP-027, GP-054, EVD-031 A3)', () => {
     expect(screen.getByLabelText('Choose photo files')).toBeInTheDocument();
   });
 });
+
+describe('counter return and inspection: a repeat refused as a whole request (GP-065, CMD-008, CMD-010)', () => {
+  const refused = 'This try was refused, but your earlier try may have been saved. Try again without changing anything: it will not be saved twice.';
+  const idsOf = (world: World, type: string) => sent(world, type).map((command) => command.command_id);
+  const oneId = (world: World, type: string, sends: number) => {
+    expect(idsOf(world, type)).toHaveLength(sends);
+    expect(new Set(idsOf(world, type)).size).toBe(1);
+    expect(new Set(sent(world, type).map((command) => JSON.stringify(command.payload))).size).toBe(1);
+  };
+
+  it('CMD-008 CMD-010: a return scan keeps its id through the refusal', async () => {
+    const { world } = await openReturn();
+    world.server.commandNetworkFailures['return.scanIn'] = 1;
+    const user = userEvent.setup();
+    const scan = async () => {
+      await user.type(screen.getByRole('textbox', { name: 'Serial' }), serials[0]);
+      await user.click(screen.getByRole('button', { name: 'Add' }));
+    };
+    await scan();
+    await screen.findByRole('alert');
+    world.server.commandRefusals['return.scanIn'] = 403;
+    await scan();
+    expect(await screen.findByText(refused)).toHaveAttribute('role', 'alert');
+    delete world.server.commandRefusals['return.scanIn'];
+    await scan();
+    await waitFor(() => { expect(screen.getByText('GL-000101').closest('li')).toHaveTextContent('Received'); });
+    oneId(world, 'return.scanIn', 3);
+  });
+
+  it('CMD-008 CMD-010: return accessories keep their id through the refusal', async () => {
+    const { world } = await openReturn();
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('textbox', { name: 'Serial' }), serials[0]);
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('radio', { name: 'Missing' }));
+    const receive = () => screen.getByRole('button', { name: 'Receive 1 laptop' });
+    world.server.commandNetworkFailures['return.recordAccessories'] = 1;
+    await user.click(receive());
+    await screen.findByRole('alert');
+    world.server.commandRefusals['return.recordAccessories'] = 403;
+    await user.click(receive());
+    expect(await screen.findByText(`GL-000101 · ${refused}`)).toHaveAttribute('role', 'alert');
+    delete world.server.commandRefusals['return.recordAccessories'];
+    await user.click(receive());
+    expect(await screen.findByText('1 of 2 received. 1 still out.')).toBeInTheDocument();
+    oneId(world, 'return.recordAccessories', 3);
+  });
+
+  async function fill(user: ReturnType<typeof userEvent.setup>) {
+    await fillPassing(user);
+    await user.click(screen.getByRole('radio', { name: 'Grade B: minor wear' }));
+  }
+
+  for (const [type, state, rowVersion] of [['action.start', 'assigned', 4], ['action.propose', 'completed', 9], ['inspection.record', 'executing', 3]] as const) {
+    it(`CMD-008 CMD-010: ${type} keeps its id through the refusal`, async () => {
+      const { world } = await openInspection({}, { state, row_version: rowVersion });
+      world.server.commandResults['action.propose'] = { action_id: 'a0000000-0000-4000-8000-000000000002', row_version: 1 };
+      world.server.commandNetworkFailures[type] = 1;
+      const user = userEvent.setup();
+      const save = () => user.click(screen.getByRole('button', { name: 'Save inspection' }));
+      await fill(user);
+      await save();
+      await screen.findByRole('alert');
+      world.server.commandRefusals[type] = 403;
+      await save();
+      expect(await screen.findByText(refused)).toHaveAttribute('role', 'alert');
+      Reflect.deleteProperty(world.server.commandRefusals, type);
+      await save();
+      expect(await screen.findByText('Inspection saved.')).toBeInTheDocument();
+      oneId(world, type, 3);
+    });
+  }
+
+  it('CMD-008 CMD-010: markReady keeps its id through the refusal', async () => {
+    const { world } = await openInspection();
+    const user = userEvent.setup();
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Save inspection' }));
+    await screen.findByText('Inspection saved.');
+    const mark = () => user.click(screen.getByRole('button', { name: 'Mark ready' }));
+    world.server.commandNetworkFailures['inspection.markReady'] = 1;
+    await mark();
+    await waitFor(() => { expect(sent(world, 'inspection.markReady')).toHaveLength(1); });
+    world.server.commandRefusals['inspection.markReady'] = 403;
+    await mark();
+    expect(await screen.findByText('This try was refused, but your earlier try may have gone through. Try again without changing anything, or check first and then start again.')).toHaveAttribute('role', 'alert');
+    delete world.server.commandRefusals['inspection.markReady'];
+    await mark();
+    await waitFor(() => { expect(screen.queryByText(/This try was refused/)).toBeNull(); });
+    oneId(world, 'inspection.markReady', 3);
+  });
+
+  it('CMD-008: a first inspection record refused as a whole request is a plain refusal', async () => {
+    const { world } = await openInspection();
+    world.server.commandRefusals['inspection.record'] = 403;
+    const user = userEvent.setup();
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Save inspection' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("You don't have permission to do this.");
+  });
+});

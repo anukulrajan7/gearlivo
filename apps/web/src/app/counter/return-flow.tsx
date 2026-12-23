@@ -1,12 +1,12 @@
 import { useAction, useActionAccessories, useRental, useSdk, useSlice2Commands } from '@gearlivo/sdk/react';
-import type { ActionLine, Slice2Outcome } from '@gearlivo/sdk';
+import type { ActionLine } from '@gearlivo/sdk';
 import { AccessoryChecklist, Button, DiscrepancyList, DisabledReason, LoadingSkeleton, ScanInput, useT } from '@gearlivo/ui-web';
 import type { ScanResult } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { NotAvailable } from '../not-available.tsx';
 import { PageHeader, useHomeCrumb } from '../page-header.tsx';
-import { UseMyPhone, problemText, retryOptions, toSent, useConnected } from './counter-common.tsx';
+import { UseMyPhone, problemText, sendAttempt, useConnected } from './counter-common.tsx';
 import type { Sent } from './counter-common.tsx';
 import { commandKey, serialKey } from './counter-state.ts';
 import type { Attempt } from './counter-state.ts';
@@ -48,17 +48,9 @@ export function ReturnFlow({ actionId }: { readonly actionId: string }) {
   const unitName = (line: ActionLine): string => line.businessId ?? line.rentalLineId;
   const offlineReason = connected ? undefined : t('gp.counter.offline');
 
-  // CMD-010, GP-065: a command that got no answer keeps its command_id and client time; the retry sends both again. A server answer clears them.
-  async function send(key: string, run: (options: ReturnType<typeof retryOptions>, occurredAt: string) => Promise<Slice2Outcome>): Promise<Sent> {
-    const prior = attempts[key];
-    const occurredAt = prior?.occurredAt ?? new Date(now()).toISOString();
-    const sent = toSent(await run(retryOptions(prior?.id), occurredAt));
-    if (sent.kind === 'failed' && sent.commandId !== undefined) {
-      const attempt = { id: sent.commandId, occurredAt };
-      setAttempts((all) => ({ ...all, [key]: attempt }));
-    } else if (sent.kind === 'ok' || sent.kind === 'rejected') {
-      setAttempts(({ [key]: _settled, ...rest }) => rest);
-    }
+  async function send(key: string, run: Parameters<typeof sendAttempt>[2]): Promise<Sent> {
+    const { sent, attempt } = await sendAttempt(attempts[key], new Date(now()).toISOString(), run);
+    setAttempts(({ [key]: _replaced, ...rest }) => (attempt === undefined ? rest : { ...rest, [key]: attempt }));
     return sent;
   }
 
@@ -97,6 +89,8 @@ export function ReturnFlow({ actionId }: { readonly actionId: string }) {
       else setRefusal(sent.problem);
     } else if (sent.kind === 'failed') {
       setNotice(t('gp.counter.sendFailed'));
+    } else if (sent.kind === 'refused-repeat') {
+      setNotice(t('gp.counter.refusedRepeat'));
     }
   }
 
@@ -120,9 +114,10 @@ export function ReturnFlow({ actionId }: { readonly actionId: string }) {
         continue;
       }
       allRecorded = false;
-      if (sent.kind === 'failed') {
+      if (sent.kind === 'failed' || sent.kind === 'refused-repeat') {
         stopped = true;
-        setRefusals((all) => ({ ...all, [line.rentalLineId]: `${t('gp.counter.receiveFailed', { unit: unitName(line) })} ${t('gp.counter.sendFailed')}` }));
+        const text = sent.kind === 'failed' ? `${t('gp.counter.receiveFailed', { unit: unitName(line) })} ${t('gp.counter.sendFailed')}` : t('gp.counter.lineRefusedRepeat', { unit: unitName(line) });
+        setRefusals((all) => ({ ...all, [line.rentalLineId]: text }));
       } else {
         const text = sent.kind === 'rejected' ? problemText(t, sent.problem) : t('gp.counter.offline');
         setRefusals((all) => ({ ...all, [line.rentalLineId]: t('gp.counter.lineFailed', { unit: unitName(line), reason: text }) }));

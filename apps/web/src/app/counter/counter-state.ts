@@ -1,4 +1,5 @@
 import type { Problem } from '@gearlivo/contracts';
+import type { Attempt as CommandAttempt } from '../command-attempt.ts';
 
 // GP-044, GP-078: what the counter screen knows about one line of a DELIVER. Nothing is queued on the web (GP-064), so every state here is a server answer, never a promise.
 export type ScanState =
@@ -13,6 +14,7 @@ export type AckState =
   | { readonly kind: 'saving' }
   | { readonly kind: 'done' }
   | { readonly kind: 'failed' }
+  | { readonly kind: 'refused-repeat' }
   | { readonly kind: 'rejected'; readonly problem: Problem };
 
 export type AccessoryAnswerValue = 'packed' | 'missing';
@@ -23,13 +25,12 @@ export interface LineProgress {
   readonly recorded: boolean;
   readonly waived: readonly string[];
   readonly ack: AckState;
-  // CMD-010, GP-065: the command_id of an attempt that got no answer, by command key. A retry of the same action sends it again; a server answer clears it.
+  // CMD-010, GP-065: the attempts without a final answer, by command key. A retry of the same action sends the same command_id again.
   readonly commandIds: Readonly<Record<string, Attempt>>;
 }
 
 // The same command_id must carry the same payload, so the first attempt's client time is kept with its id.
-export interface Attempt {
-  readonly id: string;
+export interface Attempt extends CommandAttempt {
   readonly occurredAt: string;
 }
 

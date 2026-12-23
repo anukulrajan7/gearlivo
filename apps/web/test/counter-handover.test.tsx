@@ -356,3 +356,63 @@ describe('GP-S12 counter handover, steps 2 and 3 (GP-013, GP-016, GP-073, EVD-03
     expect(await axeViolations(view.container)).toEqual([]);
   });
 });
+
+describe('counter handover: a repeat refused as a whole request (GP-065, CMD-008, CMD-010)', () => {
+  const refused = 'This try was refused, but your earlier try may have been saved. Try again without changing anything: it will not be saved twice.';
+  const idsOf = (world: World, type: string) => sent(world, type).map((command) => command.command_id);
+
+  it('CMD-008 CMD-010: a scan keeps its id and time through the refusal', async () => {
+    const { world } = await openHandover();
+    world.server.commandNetworkFailures['handover.scanOut'] = 1;
+    const user = userEvent.setup();
+    await scanFirst(user);
+    await screen.findByRole('alert');
+    world.server.commandRefusals['handover.scanOut'] = 403;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(refused)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(refused);
+    delete world.server.commandRefusals['handover.scanOut'];
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => { expect(screen.getByText('GL-000101').closest('li')).toHaveTextContent('Scanned'); });
+    expect(idsOf(world, 'handover.scanOut')).toHaveLength(3);
+    expect(new Set(idsOf(world, 'handover.scanOut')).size).toBe(1);
+    expect(new Set(sent(world, 'handover.scanOut').map((command) => JSON.stringify(command.payload))).size).toBe(1);
+  });
+
+  it('CMD-008: a first scan refused as a whole request is a plain refusal', async () => {
+    const { world } = await openHandover();
+    world.server.commandRefusals['handover.scanOut'] = 403;
+    const user = userEvent.setup();
+    await scanFirst(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent("You don't have permission to do this.");
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('CMD-008 CMD-010: an acknowledgement keeps its id through the refusal', async () => {
+    const lineRecipientEvidence = lineIds.flatMap((lineId, line) => [1, 2].map((n) => evidenceRow(`90000000-0000-4000-8000-0000000000${String(line)}${String(n)}`, lineId, 'stored')));
+    const { world } = await openHandover({}, { accessories: [], evidence: lineRecipientEvidence, rentalHasLineOut: false });
+    const user = userEvent.setup();
+    for (const serial of serials) {
+      await user.type(screen.getByRole('textbox', { name: 'Serial' }), serial);
+      await user.click(screen.getByRole('button', { name: 'Add' }));
+    }
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Next: photos and signature' })).not.toHaveAttribute('aria-disabled', 'true'); });
+    await user.click(screen.getByRole('button', { name: 'Next: photos and signature' }));
+    await user.click(screen.getByRole('radio', { name: /Type/ }));
+    await user.type(screen.getByRole('textbox', { name: /name/i }), 'Riya Sharma');
+    await user.click(screen.getByRole('checkbox'));
+    const complete = () => screen.getByRole('button', { name: /^Complete/ });
+    await waitFor(() => { expect(complete()).not.toHaveAttribute('aria-disabled', 'true'); });
+    world.server.commandNetworkFailures['handover.acknowledgeOnDevice'] = 1;
+    await user.click(complete());
+    await screen.findByRole('alert');
+    world.server.commandRefusals['handover.acknowledgeOnDevice'] = 403;
+    await user.click(complete());
+    expect(await screen.findByText(`GL-000101 · ${refused}`)).toHaveAttribute('role', 'alert');
+    delete world.server.commandRefusals['handover.acknowledgeOnDevice'];
+    await user.click(complete());
+    await waitFor(() => { expect(sent(world, 'handover.acknowledgeOnDevice')).toHaveLength(4); });
+    const [first, second, third] = idsOf(world, 'handover.acknowledgeOnDevice');
+    expect([second, third]).toEqual([first, first]);
+  });
+});
