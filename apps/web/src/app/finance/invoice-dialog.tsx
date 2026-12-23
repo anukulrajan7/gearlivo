@@ -139,7 +139,7 @@ function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, s
     if (reasonKey !== undefined || pending) return;
     const payload = { customer_id: customerId, ...(rentalId === undefined ? {} : { rental_id: rentalId }), charge_ids: chosen.map((choice) => choice.id) };
     const outcome = await action.run(scope, payload);
-    if (outcome?.kind === 'rejected') onStale();
+    if (outcome?.kind === 'rejected' || outcome?.kind === 'refused-repeat') onStale();
     // Closed before the answer: the section says it, and nothing here may move the page.
     if (outcome?.kind !== 'committed' || !mounted.current) return;
     const invoiceId = outcome.result?.['invoice_id'];

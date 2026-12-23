@@ -10,7 +10,7 @@ import { rentalLabel } from '../rentals/labels.ts';
 import { useOnlineGate } from '../use-command-gate.ts';
 import { useMoneyAction } from '../use-money-action.ts';
 import { DraftMarker } from './draft-marker.tsx';
-import { invoiceFailureKey } from './invoice-failure.ts';
+import { pdfFailureKey } from './invoice-failure.ts';
 import { useMoneyNotice } from './money-notice.ts';
 import { usePdfWait } from './use-pdf-wait.ts';
 
@@ -93,9 +93,9 @@ export function InvoiceView({ invoiceId }: { readonly invoiceId: string }) {
           </>
         ) : null}
       </div>
-      {renderFailure === undefined ? null : (
+      {renderFailure === undefined || ready ? null : (
         <p role="alert" className="text-caption text-danger-subtle-foreground">
-          {t(invoiceFailureKey(renderFailure))}
+          {t(pdfFailureKey(renderFailure))}
         </p>
       )}
       <p className="text-caption text-muted-foreground">{t('rf.invoice.language')}</p>
