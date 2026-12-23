@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { useCommand } from '@gearlivo/sdk/react';
 import type { CommandHandle } from '@gearlivo/sdk/react';
 import type { SubmitOutcome } from '@gearlivo/sdk';
+import { readSend } from './command-attempt.ts';
+import type { Attempt, RefusedRepeat } from './command-attempt.ts';
 import { failureOf } from './errors.ts';
 import type { Failure } from './errors.ts';
 
@@ -11,31 +13,30 @@ export interface Action {
   // CMD-006 and CMD-014: true from submit until the replica holds the result row, not only while the request is in flight.
   readonly saving: boolean;
   readonly failure: Failure | undefined;
-  run(payload: unknown): Promise<SubmitOutcome>;
+  run(payload: unknown): Promise<SubmitOutcome | RefusedRepeat>;
   clear(): void;
 }
 
-// STD-SDK-06 and CMD-010: one user action gets one command_id. A retry after a network error, a transient answer or a re-auth
-// sends the first id again, but only for the identical payload (the server rejects a reused id with another hash); an edited payload is a new action.
-// A committed or rejected command ends the action, so the next click is a new one.
+// STD-SDK-06 and CMD-010: one user action gets one command_id. A retry sends the first id again, but only for the identical payload
+// (the server rejects a reused id with another hash); an edited payload is a new action. `readSend` says when the action is over.
 export function useAction(type: string): Action {
   const handle = useCommand(type);
-  const retry = useRef<{ readonly commandId: string; readonly snapshot: string } | undefined>(undefined);
+  const retry = useRef<(Attempt & { readonly snapshot: string }) | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
 
-  async function run(payload: unknown): Promise<SubmitOutcome> {
+  async function run(payload: unknown): Promise<SubmitOutcome | RefusedRepeat> {
     setPending(true);
     setFailure(undefined);
     const snapshot = JSON.stringify(payload);
-    const reuse = retry.current?.snapshot === snapshot ? retry.current.commandId : undefined;
+    const prior = retry.current?.snapshot === snapshot ? retry.current : undefined;
     try {
-      const outcome = await handle.submit(payload, reuse === undefined ? undefined : { commandId: reuse });
-      const failed = failureOf(outcome);
-      const retryable = outcome.kind === 'network-error' || outcome.kind === 'transient' || outcome.kind === 'reauth';
-      retry.current = retryable ? { commandId: outcome.commandId, snapshot } : undefined;
-      setFailure(failed);
-      return outcome;
+      const outcome = await handle.submit(payload, prior === undefined ? undefined : { commandId: prior.commandId });
+      const { answer, attempt } = readSend(outcome, prior);
+      // Without an id nothing was sent, so what is kept stays, also when it is for another payload.
+      if ('commandId' in outcome) retry.current = attempt === undefined ? undefined : { ...attempt, snapshot };
+      setFailure(failureOf(answer));
+      return answer;
     } finally {
       setPending(false);
     }

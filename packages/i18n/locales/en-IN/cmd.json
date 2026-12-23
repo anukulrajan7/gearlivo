@@ -67,6 +67,7 @@
   "cmd.error.commandExpired": "This change was saved too long ago to be accepted.",
   "cmd.error.validationFailed": "Some details need fixing.",
   "cmd.error.idempotencyKeyReused": "This change was already sent with different details.",
+  "cmd.error.refusedRepeat": "This try was refused, but your earlier try may have gone through. Try again without changing anything, or check first and then start again.",
   "cmd.error.unsupportedVersion": "Update the app to send this change.",
   "cmd.error.rateLimited": "Too many requests. Trying again shortly.",
   "cmd.error.serialMismatch": "This isn't the expected unit. Scan again.",
