@@ -554,3 +554,40 @@ describe('customer page', () => {
     expect(screen.queryByRole('link', { name: 'Statement' })).toBeNull();
   });
 });
+
+describe('a late answer on the statement (RF-052)', () => {
+  async function sentAndCancelled() {
+    const { world: made } = await openStatement();
+    await screen.findByRole('table', { name: 'Entries' });
+    const release = holdCommands(made);
+    const dialog = await submitPayment();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await screen.findByRole('table', { name: 'Entries' });
+    return { made, release };
+  }
+
+  it('RF-052: a refused payment is named with its amount and the reason', async () => {
+    const { made, release } = await sentAndCancelled();
+    made.server.commandProblems['payment.record'] = { code: 'OVERPAYMENT_NEEDS_CONFIRMATION', status: 409 };
+    release();
+    expect(await screen.findByText('The payment of ₹1,20,000.00 was not recorded.')).toBeInTheDocument();
+    expect(screen.getByText('It was more than was due, and keeping the extra as credit was not confirmed.')).toBeInTheDocument();
+  });
+
+  it('RF-043 RF-052: with no answer, the balance and the entries are read again', async () => {
+    const { made, release } = await sentAndCancelled();
+    const count = (path: string) => made.requests.filter((request) => request.path === path).length;
+    const balances = count(balancePath);
+    const statements = count(statementPath());
+    made.server.commandNetworkFailures['payment.record'] = 1;
+    release();
+    expect(await screen.findByText('The last attempt got no answer. Check the entries before you record it again.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(count(balancePath)).toBeGreaterThan(balances);
+      expect(count(statementPath())).toBeGreaterThan(statements);
+    });
+  });
+});

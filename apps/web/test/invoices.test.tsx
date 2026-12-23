@@ -689,3 +689,27 @@ describe('a proposal left on a cancelled rental (RF-044)', () => {
     expect(dialog).not.toHaveTextContent(/estimated charge/);
   });
 });
+
+describe('a late answer about a draft (RF-044)', () => {
+  it('RF-044: a refusal says the draft was not created, in words that need no open dialog', async () => {
+    const { world, release } = await closedWhileCreating();
+    world.server.commandProblems['invoice.createDraft'] = { code: 'IDEMPOTENCY_KEY_REUSED', status: 422 };
+    release();
+    expect(await screen.findByText('The draft invoice was not created.')).toBeInTheDocument();
+    expect(screen.getByText('An earlier attempt was already sent. Check the drafts before you create another.')).toBeInTheDocument();
+    expect(screen.queryByText(/Close this/)).toBeNull();
+  });
+
+  it('RF-043 RF-044: with no answer, the drafts are read again', async () => {
+    const { world, release } = await closedWhileCreating();
+    await screen.findByText('No drafts yet.');
+    const before = reads(world, customerDraftsPath);
+    world.server.commandNetworkFailures['invoice.createDraft'] = 1;
+    release();
+    expect(await screen.findByText('The last attempt got no answer. Check the drafts before you create another.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reads(world, customerDraftsPath)).toBeGreaterThan(before);
+    });
+    expect(screen.queryByText(/No answer from the server/)).toBeNull();
+  });
+});

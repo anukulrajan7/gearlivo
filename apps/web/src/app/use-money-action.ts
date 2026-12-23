@@ -15,7 +15,7 @@ interface Session {
   /** How many sends are in flight per scope, from any page. */
   readonly sending: Map<string, number>;
   readonly answers: Map<string, Slice2Outcome>;
-  readonly waiting: Map<string, Set<(outcome: Slice2Outcome) => void>>;
+  readonly waiting: Map<string, Set<(outcome: Slice2Outcome, answered: boolean) => void>>;
   readonly watchers: Set<() => void>;
   version: number;
 }
@@ -49,19 +49,21 @@ function useSession(): Session {
   return session;
 }
 
-/** Calls `listener` when the attempt with this command_id is answered, whichever form or page sent it. */
-export function useMoneyAnswer(commandId: string | undefined, listener: (outcome: Slice2Outcome) => void): void {
+/** Calls `listener` when the attempt with this command_id is answered, whichever form or page sent it, or `unanswered` when a send ends without an answer. */
+export function useMoneyAnswer(commandId: string | undefined, listener: (outcome: Slice2Outcome) => void, unanswered: () => void): void {
   const session = useSession();
   const answered = useEffectEvent(listener);
+  const lost = useEffectEvent(unanswered);
   useEffect(() => {
     if (commandId === undefined) return undefined;
-    const waiter = (outcome: Slice2Outcome): void => {
-      answered(outcome);
+    const waiter = (outcome: Slice2Outcome, settled: boolean): void => {
+      if (settled) answered(outcome);
+      else lost();
     };
     const waiters = session.waiting.get(commandId) ?? new Set();
     session.waiting.set(commandId, waiters.add(waiter));
     const already = session.answers.get(commandId);
-    if (already !== undefined) queueMicrotask(() => { if (waiters.has(waiter)) waiter(already); });
+    if (already !== undefined) queueMicrotask(() => { if (waiters.has(waiter)) waiter(already, true); });
     return () => {
       waiters.delete(waiter);
     };
@@ -135,10 +137,8 @@ export function useMoneyAction<P>(command: Slice2Command<P>): MoneyAction<P> {
       if (outcome.kind === 'committed' || !settled) newEntry.current = undefined;
       const failure = failureOfMoney(outcome);
       setFailed(failure === undefined ? undefined : { scope, failure });
-      if (settled) {
-        session.answers.set(attempt.commandId, outcome);
-        for (const waiter of session.waiting.get(attempt.commandId) ?? []) waiter(outcome);
-      }
+      if (settled) session.answers.set(attempt.commandId, outcome);
+      for (const waiter of session.waiting.get(attempt.commandId) ?? []) waiter(outcome, settled);
       return outcome;
     } finally {
       inFlight.current = false;
