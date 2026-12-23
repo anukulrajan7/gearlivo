@@ -52,6 +52,16 @@ describe('evidence.expired_upload_refs (SECURITY DEFINER, founder review item)',
     expect(direct.rowCount).toBe(0);
   });
 
+  it('ADR-0022: app_user gains nothing by setting the scope itself, because the policy is for migrator only', async () => {
+    expect((await db.admin.query(`SELECT 1 FROM evidence.evidence_item WHERE org_id = $1`, [orgB])).rowCount, 'B has rows to leak').toBeGreaterThan(0);
+    await db.withOrg(orgA, async (q) => {
+      await q.query(`SELECT set_config('app.definer_scope', 'expired_upload_refs', true)`);
+      expect((await q.query(`SELECT 1 FROM evidence.evidence_item WHERE org_id = $1`, [orgB])).rowCount).toBe(0);
+    });
+    const { rows } = await db.admin.query(`SELECT roles::text[] AS roles, cmd FROM pg_policies WHERE policyname = 'definer_expired_upload_refs'`);
+    expect(rows).toEqual([{ roles: ['migrator'], cmd: 'SELECT' }]);
+  });
+
   it('STD-DB-10: owned by migrator, SECURITY DEFINER with a pinned search_path, PUBLIC cannot execute it', async () => {
     const { rows } = await db.admin.query<{ owner: string; secdef: boolean; config: string[] | null; public_can: boolean; app_can: boolean; repl_can: boolean }>(
       `SELECT pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS secdef, p.proconfig AS config,

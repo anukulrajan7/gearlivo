@@ -1,6 +1,6 @@
 -- phase: expand
 -- requirements: NTF-005, NTF-018, NTF-019, NTF-023, NTF-041, ADR-0010, ADR-0022
--- FOUNDER REVIEW REQUIRED (do not merge before ADR-0022 is Accepted): three SECURITY DEFINER functions that read across organizations.
+-- Allowed by ADR-0022 (founder, 2026-12-23): three SECURITY DEFINER functions that read across organizations.
 --   comms.due_send_jobs(p_limit): the sender has to find due jobs of every organization before it knows any organization id. Returns (org_id, notice_id)
 --   of unfinished jobs whose next_try_at has passed, priority lane first (NTF-019), then in creation order (NTF-018).
 --   comms.orgs_with_lines_out(p_limit, p_after): the return-reminder scan (NTF-005). Returns the ids of organizations that have a line 'out', in id order;
