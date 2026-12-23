@@ -20,7 +20,7 @@ import {
   useT,
 } from '@gearlivo/ui-web';
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useOrgDateText } from '../org-date.ts';
 import { rentalLabel } from '../rentals/labels.ts';
@@ -132,10 +132,12 @@ interface ChargeReviewProps {
   readonly heading: SectionHeading;
   /** Called once the server has committed the decision, with the copy key that says what happened and the rental it belongs to. */
   readonly onDecided: (noticeKey: string, rentalId: string) => void;
+  /** Called instead of `onDecided` when the answer arrives after this review was closed: the page may read again, but must not move or speak for another review. */
+  readonly onLateDecision?: () => void;
 }
 
 // RF-S08: what changed and who decides. The read is online only, every command is online only, and the server decides again on each one (RF-026, RF-027, RF-054).
-export function ChargeReview({ chargeId, heading, onDecided }: ChargeReviewProps) {
+export function ChargeReview({ chargeId, heading, onDecided, onLateDecision }: ChargeReviewProps) {
   const t = useT();
   const money = useMoneyText();
   const dateText = useOrgDateText();
@@ -154,6 +156,13 @@ export function ChargeReview({ chargeId, heading, onDecided }: ChargeReviewProps
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState<ChargeReject['reason_code'] | undefined>(undefined);
   const [reasonMissing, setReasonMissing] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const offline = !connected || read.result?.kind === 'offline';
   if (offline) {
@@ -185,14 +194,22 @@ export function ChargeReview({ chargeId, heading, onDecided }: ChargeReviewProps
   const mayReject = open && (own ? abilities.withdrawOwnCharge : abilities.rejectAnyCharge);
   const approveReason = cancelled ? 'rf.charge.cancelledProposal' : own && !charge.solo_eligible ? 'sa.approval.proposerReason' : reasonOf(gate);
 
+  function finish(noticeKey: string): void {
+    if (!mounted.current) {
+      onLateDecision?.();
+      return;
+    }
+    read.refresh();
+    onDecided(noticeKey, rentalId);
+  }
+
   async function sendApproval(approval: SoloApproval | undefined): Promise<void> {
     const payload = chargeApproveSchema.parse({ charge_id: chargeId, ...(approval === undefined ? {} : { soloApproval: approval }) });
     const outcome = await approve.run(`charge.approve:${chargeId}`, payload);
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
       setSoloOpen(false);
-      read.refresh();
-      onDecided('rf.charge.approved', rentalId);
+      finish('rf.charge.approved');
       return;
     }
     if (outcome.kind !== 'rejected') return;
@@ -207,8 +224,7 @@ export function ChargeReview({ chargeId, heading, onDecided }: ChargeReviewProps
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
       setRejecting(false);
-      read.refresh();
-      onDecided(own ? 'rf.review.withdrawn' : 'rf.review.rejected', rentalId);
+      finish(own ? 'rf.review.withdrawn' : 'rf.review.rejected');
       return;
     }
     if (outcome.kind === 'rejected') {

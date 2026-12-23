@@ -143,6 +143,11 @@ describe('charge review (RF-S08)', () => {
     expect(commands).toHaveLength(1);
     expect(commands[0]?.payload).toEqual({ charge_id: chargeId });
     expect(world.router?.state.location.href).toBe(`/rentals/${rentalId}`);
+    // Shown once: a reload or Back must not say it again.
+    await waitFor(() => {
+      expect(world.router?.history.location.state).not.toHaveProperty('moneyNotice');
+    });
+    expect(screen.getByText('Charge approved and billed')).toBeInTheDocument();
   });
 
   it('RF-026: a proposer who is not the only approver sees why Approve is off, and can withdraw', async () => {
@@ -354,5 +359,77 @@ describe('charge review entry points', () => {
     expect(await screen.findByText('Only you can approve this')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Review Damage/ }));
     expect(await screen.findByRole('dialog', { name: 'Review charge' })).toBeInTheDocument();
+  });
+
+  function hold(world: World): () => void {
+    let release: () => void = () => undefined;
+    world.server.commandHold = new Promise((resolve) => {
+      release = resolve;
+    });
+    return release;
+  }
+
+  it('RF-061: a slow approval that answers after its sheet was closed does not close the next review or claim it was approved', async () => {
+    const secondId = chargeId.replace(/1$/, '2');
+    const world = await setup();
+    world.server.getBodies[moneyPath] = { ...money, charges: [charge(), charge({ charge_id: secondId, kind: 'service', amount_paise: 100000 })], estimated: [...money.estimated, { source: 'proposed_charge', rental_id: rentalId, charge_id: secondId, kind: 'service', amount_paise: 100000 }] };
+    world.server.getBodies[chargePath.replace(chargeId, secondId)] = charge({ charge_id: secondId, kind: 'service', amount_paise: 100000 });
+    const release = hold(world);
+    world.open(`/rentals/${rentalId}`);
+    await userEvent.click(await screen.findByRole('button', { name: /^Review Damage/ }));
+    await userEvent.click(await approveButton());
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Review charge' })).getByRole('button', { name: 'Close' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Review Service/ }));
+    await approveButton();
+    const reads = world.requests.filter((request) => request.path === moneyPath).length;
+    release();
+    await waitFor(() => {
+      expect(world.requests.filter((request) => request.path === moneyPath).length).toBeGreaterThan(reads);
+    });
+    expect(screen.getByRole('dialog', { name: 'Review charge' })).toBeInTheDocument();
+    expect(screen.queryByText('Charge approved and billed')).toBeNull();
+  });
+
+  it('RF-061: a slow approval does not pull the user back from a page they have moved to', async () => {
+    const world = await setup();
+    const release = hold(world);
+    world.open(`/finance/charges/${chargeId}`);
+    await userEvent.click(await approveButton());
+    await userEvent.click(within(screen.getByRole('navigation', { name: /breadcrumb/i })).getByRole('link', { name: 'Rentals' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { level: 1, name: 'Review charge' })).toBeNull();
+    });
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('Charge approved and billed')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Money' })).toBeNull();
+  });
+
+  it('RF-061: after a decision in the sheet, focus goes to the notice that says what happened', async () => {
+    const world = await setup();
+    world.server.getBodies[moneyPath] = money;
+    world.open(`/rentals/${rentalId}`);
+    await userEvent.click(await screen.findByRole('button', { name: /^Review Damage/ }));
+    await userEvent.click(await approveButton());
+    const notice = await screen.findByText('Charge approved and billed');
+    await waitFor(() => {
+      expect(notice.closest('[role="status"]')).toHaveFocus();
+    });
+  });
+
+  it('RF-057 GP-079: deposit deductions stay open for a decision when the pending charges cannot be read', async () => {
+    const world = await setup();
+    world.server.getBodies['/v1/deposits/pending-adjustments'] = { items: [{ adjustment_id: findingId, rental_id: rentalId, since: '2026-12-15T09:00:00.000Z', solo_eligible: false, amount_paise: 50000 }] };
+    world.open('/actions/approvals');
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument();
+  });
+
+  it('RF-054: offline, the approvals page does not claim that nothing is waiting', async () => {
+    stubOnline(false);
+    const world = await setup(charge(), { connected: false });
+    world.open('/actions/approvals');
+    expect(await screen.findByText('Money figures need a connection.')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing is waiting for your approval.')).toBeNull();
   });
 });
