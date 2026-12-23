@@ -8,6 +8,7 @@ import { useOnlineGate } from '../use-command-gate.ts';
 import { failureOfMoney, useMoneyAction, useMoneyAnswer } from '../use-money-action.ts';
 import { CustomerInvoiceDialog, RentalInvoiceDialog } from './invoice-dialog.tsx';
 import { lateInvoiceReasonKey } from './invoice-failure.ts';
+import { mayBeRecorded } from './late-answer.ts';
 
 const listSize = 50;
 
@@ -58,7 +59,7 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
     const leftOut = outcome.kind === 'committed' ? outcome.result?.['excluded_charge_ids'] : undefined;
     const refusal = failureOfMoney(outcome);
     if (outcome.kind === 'committed') setLate({ key: Array.isArray(leftOut) && leftOut.length > 0 ? 'rf.invoice.createdLeftOut' : 'rf.invoice.created', number: typeof number === 'string' ? number : '' });
-    else if (refusal !== undefined) setLate({ key: 'rf.invoice.late.notCreated', reasonKey: lateInvoiceReasonKey(refusal) });
+    else if (refusal !== undefined) setLate(mayBeRecorded(refusal) ? { key: 'rf.invoice.late.earlierAttempt' } : { key: 'rf.invoice.late.notCreated', reasonKey: lateInvoiceReasonKey(refusal) });
     refresh();
   }, refresh);
 

@@ -842,7 +842,6 @@ const chargeRefused = 'The charge of ₹1,500.00 was not recorded.';
 describe('a refusal that arrives with no form open (RF-052)', () => {
   it.each([
     ['payment', 'OVERPAYMENT_NEEDS_CONFIRMATION', paymentRefused, 'It was more than was due, and keeping the extra as credit was not confirmed.'],
-    ['payment', 'IDEMPOTENCY_KEY_REUSED', paymentRefused, 'An earlier attempt was already sent. Check the entries before you record it again.'],
     ['payment', 'VALIDATION_FAILED', paymentRefused, 'Some details were not accepted.'],
     ['charge', 'CHARGE_LINK_REQUIRED', chargeRefused, 'It needs a confirmed finding or a discrepancy on this rental.'],
     ['charge', 'FORBIDDEN', chargeRefused, 'You don\u2019t have permission to do this.'],
@@ -854,6 +853,83 @@ describe('a refusal that arrives with no form open (RF-052)', () => {
     expect(await within(panel).findByText(entry)).toBeInTheDocument();
     expect(within(panel).getByText(reason.replace('\u2019', "'"))).toBeInTheDocument();
     expect(panel).not.toHaveTextContent(/Confirm to keep|Close this/);
+  });
+});
+
+describe('a refusal because an earlier attempt was already sent (RF-052, CMD-010)', () => {
+  it.each([
+    ['payment', 'payment.record'],
+    ['charge', 'charge.propose'],
+  ] as const)('RF-052 CMD-010: a %s is never called not recorded, because the earlier attempt may be', async (kind, command) => {
+    const { world, panel, release } = await heldPanel();
+    await sendAndCancel(panel, kind);
+    world.server.commandProblems[command] = { code: 'IDEMPOTENCY_KEY_REUSED', status: 409 };
+    release();
+    expect(await within(panel).findByText(`The last change to the ${kind} was not accepted. An earlier attempt was already sent and may be recorded. Check the entries before you record it again.`)).toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/was not recorded/);
+  });
+});
+
+describe('a refusal shown on another rental (RF-052)', () => {
+  it('RF-052: names the rental the payment was for', async () => {
+    const { world, view, panel: first } = await openMoney();
+    await within(first).findByRole('group', { name: /Billed/ });
+    world.server.commandNetworkFailures['payment.record'] = 1;
+    await sendAndCancel(first, 'payment');
+    view.unmount();
+    world.server.getBodies[moneyPath.replace(rentalId, otherRentalId)] = money();
+    world.open(`/rentals/${otherRentalId}`);
+    const panel = await screen.findByRole('region', { name: 'Money' });
+    await press(panel, 'Record payment');
+    world.server.commandProblems['payment.record'] = { code: 'OVERPAYMENT_NEEDS_CONFIRMATION', status: 409 };
+    await userEvent.click(within(await asked()).getByRole('button', { name: 'Try the same one again' }));
+    const name = `R-${rentalId.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+    expect(await within(panel).findByText(`${name}: the payment of ₹2,000.00 was not recorded.`)).toBeInTheDocument();
+  });
+});
+
+describe('a reversal whose form was closed (RF-043 RF-052 RF-053)', () => {
+  async function reversedAndCancelled() {
+    const opened = await heldPanel();
+    await userEvent.click(within(opened.panel).getByRole('button', { name: /Reverse Damage/ }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Reverse charge' });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Reason' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Charged in error' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reverse' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await within(opened.panel).findByRole('group', { name: /Billed/ });
+    return opened;
+  }
+
+  it('RF-053: a refusal names the reversal and the reason', async () => {
+    const { world, panel, release } = await reversedAndCancelled();
+    world.server.commandProblems['charge.reverse'] = { code: 'FORBIDDEN', status: 403 };
+    release();
+    expect(await within(panel).findByText(/^The reversal of ₹[\d,.]+ was not recorded\.$/)).toBeInTheDocument();
+    expect(within(panel).getByText(world.i18n.t('cmd.error.forbidden'))).toBeInTheDocument();
+  });
+
+  it('RF-043 RF-053: with no answer the page says so and reads the figures again', async () => {
+    const { world, panel, release } = await reversedAndCancelled();
+    const reads = () => world.requests.filter((request) => request.path === moneyPath).length;
+    const before = reads();
+    world.server.commandNetworkFailures['charge.reverse'] = 1;
+    release();
+    expect(await within(panel).findByText('The last reversal got no answer. Check the entries before you record it again.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
+    expect(panel).not.toHaveTextContent(/was not recorded/);
+  });
+});
+
+describe('two entries in the same state (RF-052)', () => {
+  it('RF-052: both being sent are named', async () => {
+    const { panel } = await heldPanel();
+    await sendAndCancel(panel, 'payment');
+    await sendAndCancel(panel, 'charge');
+    expect(within(panel).getByText('The payment is still being sent. Wait for its answer.')).toBeInTheDocument();
+    expect(within(panel).getByText('The charge is still being sent. Wait for its answer.')).toBeInTheDocument();
   });
 });
 

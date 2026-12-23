@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import { BalanceTiles } from '../../../../app/finance/balance-tiles.tsx';
 import { EntryNotices } from '../../../../app/finance/entry-notices.tsx';
 import { InvoiceSection } from '../../../../app/finance/invoice-section.tsx';
-import { refusedEntry } from '../../../../app/finance/late-answer.ts';
+import { lateReversal, refusedEntry } from '../../../../app/finance/late-answer.ts';
 import type { EntryType, Notice, Notices } from '../../../../app/finance/late-answer.ts';
 import { isStatementRange, statementSearchSchema } from '../../../../app/finance/search.ts';
 import { StatementEntries } from '../../../../app/finance/statement-entries.tsx';
@@ -76,7 +76,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const [notices, setNotices] = useState<Notices>({});
   const [version, setVersion] = useState(0);
   const [serverName, setServerName] = useState<string | undefined>(undefined);
-  // Counts the forms opened on this page: an answer acts only on the form that sent it.
+  // Counts the forms opened and closed on this page: an answer acts only on the form that sent it.
   const openedForm = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
   const saved = useRef(false);
@@ -144,13 +144,14 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const returnFocus = (): HTMLElement | null => (saved.current ? noticeRef.current : opener.current);
 
   function close(): void {
+    openedForm.current += 1;
     setPaying(false);
     setEarlier(undefined);
     setTarget(undefined);
     reread();
   }
 
-  async function finish(type: EntryType, sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[]): Promise<void> {
+  async function finish(type: EntryType, sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[], late?: (outcome: Slice2Outcome) => Notice): Promise<void> {
     const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
@@ -164,7 +165,9 @@ function Statement({ customerId }: { readonly customerId: string }) {
       close();
       return;
     }
-    if (outcome.kind === 'rejected') reread();
+    const closed = form !== openedForm.current;
+    if (closed && late !== undefined) say(type, [late(outcome)]);
+    if (closed || outcome.kind === 'rejected') reread();
   }
 
   function paymentNotices(result: Readonly<Record<string, unknown>>): readonly string[] {
@@ -189,13 +192,14 @@ function Statement({ customerId }: { readonly customerId: string }) {
   function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
     const note = input.note === undefined ? {} : { note: input.note };
     const done = (): readonly string[] => ['rf.reverse.saved'];
+    const late = (outcome: Slice2Outcome): Notice => lateReversal(money(chosen.amountPaise), outcome);
     if (chosen.type === 'payment') {
       const payload = paymentReverseSchema.parse({ payment_id: chosen.id, reason_code: input.reason, ...note });
-      void finish('reversal', reversePayment.run(`payment.reverse:${chosen.id}`, payload), done);
+      void finish('reversal', reversePayment.run(`payment.reverse:${chosen.id}`, payload), done, late);
       return;
     }
     const payload = chargeReverseSchema.parse({ charge_id: chosen.id, reason_code: input.reason, ...note });
-    void finish('reversal', reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done);
+    void finish('reversal', reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done, late);
   }
 
   const recordReason = reasonOf(recordGate) ?? (kept === undefined || failed ? 'rf.money.unread' : undefined);

@@ -11,8 +11,8 @@ export function invoiceFailureKey(failure: Failure): string {
   return draftKeys[failure.copyKey] ?? failure.copyKey;
 }
 
-// With the dialog closed there is nothing to close.
+// With the dialog closed there is nothing to close or pick.
 export function lateInvoiceReasonKey(failure: Failure): string {
-  if (failure.copyKey === 'rf.money.earlierAttempt') return 'rf.invoice.late.earlierAttempt';
+  if (failure.copyKey === 'rf.error.invoiceEmpty') return 'rf.invoice.late.empty';
   return lateReasonKey({ ...failure, copyKey: invoiceFailureKey(failure) });
 }

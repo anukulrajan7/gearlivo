@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { ChargeReviewSheet } from '../finance/charge-review-sheet.tsx';
 import { EntryNotices } from '../finance/entry-notices.tsx';
 import { InvoiceSection } from '../finance/invoice-section.tsx';
-import { refusedEntry } from '../finance/late-answer.ts';
+import { lateReversal, refusedEntry } from '../finance/late-answer.ts';
 import type { EntryType, Notice, Notices } from '../finance/late-answer.ts';
 import { useMoneyNotice } from '../finance/money-notice.ts';
 import { useOrgDateText } from '../org-date.ts';
@@ -217,7 +217,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const [notices, setNotices] = useState<Notices>(arrived === undefined ? {} : { charge: [arrived] });
   const [reviewing, setReviewing] = useState<string | undefined>(undefined);
   const noticeRef = useRef<HTMLDivElement>(null);
-  // Counts the forms opened on this panel: an answer acts only on the form that sent it.
+  // Counts the forms opened and closed on this panel: an answer acts only on the form that sent it.
   const openedForm = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
   const saved = useRef(false);
@@ -268,10 +268,10 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     { type: 'payment', action: record, scope: paymentScope },
     { type: 'charge', action: propose, scope: chargeScope },
   ] as const;
-  const sending = entries.find((entry) => entry.action.sendingFor(entry.scope))?.type;
-  const unanswered = entries.find((entry) => !entry.action.sendingFor(entry.scope) && entry.action.unansweredFor(entry.scope) !== undefined)?.type;
-  // When both lines show, each has to say which entry it means.
-  const both = sending !== undefined && unanswered !== undefined;
+  const waiting = entries.flatMap((entry) => {
+    if (entry.action.sendingFor(entry.scope)) return [{ type: entry.type, key: 'rf.money.stillSending' }];
+    return entry.action.unansweredFor(entry.scope) === undefined ? [] : [{ type: entry.type, key: 'rf.money.checkList' }];
+  });
 
   function say(type: EntryType, lines: readonly Notice[]): void {
     setNotices((current) => ({ ...current, [type]: lines }));
@@ -291,6 +291,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const returnFocus = (): HTMLElement | null => (saved.current ? noticeRef.current : opener.current);
 
   function close(): void {
+    openedForm.current += 1;
     setOpen(undefined);
     setEarlier(undefined);
     setTarget(undefined);
@@ -300,7 +301,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   function answered(sent: EarlierAttempt, outcome: Slice2Outcome): void {
     const refusal = failureOfMoney(outcome);
     if (outcome.kind === 'committed') say(sent.type, earlierNotices(sent, outcome.result ?? {}));
-    else say(sent.type, refusal === undefined ? [] : [refusedEntry(sent.type, money(sent.attempt.payload.amount_paise), refusal)]);
+    else say(sent.type, refusal === undefined ? [] : [refusedEntry(sent.type, money(sent.attempt.payload.amount_paise), refusal, elsewhereOf(sent))]);
     // The question is moot once its attempt is answered. A form opened since then stays.
     if (earlier?.attempt.commandId !== sent.attempt.commandId) {
       read.refresh();
@@ -310,7 +311,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     close();
   }
 
-  async function finish(type: EntryType, sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[]): Promise<void> {
+  async function finish(type: EntryType, sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[], late?: (outcome: Slice2Outcome) => Notice): Promise<void> {
     const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
@@ -324,7 +325,9 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       close();
       return;
     }
-    if (outcome.kind === 'rejected') read.refresh();
+    const closed = form !== openedForm.current;
+    if (closed && late !== undefined) say(type, [late(outcome)]);
+    if (closed || outcome.kind === 'rejected') read.refresh();
   }
 
   function paymentNotices(result: Readonly<Record<string, unknown>>): readonly string[] {
@@ -364,10 +367,16 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     setEarlier({ type: 'charge', attempt });
   }
 
+  // A payment is shared by all of the customer's rentals, so it may be for another one.
+  function elsewhereOf(sent: EarlierAttempt): string | undefined {
+    const rentalId = sent.attempt.payload.rental_id;
+    if (rentalId === rental.id) return undefined;
+    return rentalId === undefined ? t('rf.money.earlier.onAccount') : rentalLabel(rentalId);
+  }
+
   function earlierNotices(chosen: EarlierAttempt, result: Readonly<Record<string, unknown>>): readonly Notice[] {
     if (chosen.type === 'charge') return chargeNotices(result);
-    const savedOn = chosen.attempt.payload.rental_id;
-    const elsewhere = savedOn === rental.id ? undefined : savedOn === undefined ? t('rf.money.earlier.onAccount') : rentalLabel(savedOn);
+    const elsewhere = elsewhereOf(chosen);
     const [first = 'rf.payment.saved', ...warnings] = paymentNotices(result);
     return [elsewhere === undefined ? first : { key: 'rf.money.earlier.savedOn', values: { rental: elsewhere } }, ...warnings];
   }
@@ -395,13 +404,14 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   function submitReversal(chosen: ReverseTarget, input: ReverseInput): void {
     const note = input.note === undefined ? {} : { note: input.note };
     const done = (): readonly string[] => ['rf.reverse.saved'];
+    const late = (outcome: Slice2Outcome): Notice => lateReversal(money(chosen.amountPaise), outcome);
     if (chosen.type === 'payment') {
       const payload = paymentReverseSchema.parse({ payment_id: chosen.id, reason_code: input.reason, ...note });
-      void finish('reversal', reversePayment.run(`payment.reverse:${chosen.id}`, payload), done);
+      void finish('reversal', reversePayment.run(`payment.reverse:${chosen.id}`, payload), done, late);
       return;
     }
     const payload = chargeReverseSchema.parse({ charge_id: chosen.id, reason_code: input.reason, ...note });
-    void finish('reversal', reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done);
+    void finish('reversal', reverseCharge.run(`charge.reverse:${chosen.id}`, payload), done, late);
   }
 
   const reversing = target?.type === 'charge' ? reverseCharge : reversePayment;
@@ -452,8 +462,14 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
           />
         ) : null}
       </div>
-      {unanswered !== undefined && open === undefined && earlier === undefined ? <p role="status" className="text-body">{t(both ? 'rf.money.checkListFor' : 'rf.money.checkList', { type: unanswered })}</p> : null}
-      {sending !== undefined && open === undefined && earlier === undefined ? <p role="status" className="text-body">{t(both ? 'rf.money.stillSendingFor' : 'rf.money.stillSending', { type: sending })}</p> : null}
+      {open === undefined && earlier === undefined
+        ? waiting.map(({ type, key }) => (
+            // With two lines, each has to say which entry it means.
+            <p key={type} role="status" className="text-body">
+              {t(waiting.length > 1 ? `${key}For` : key, { type })}
+            </p>
+          ))
+        : null}
       <EntryNotices notices={notices} ref={noticeRef} />
       {abilities.draftRentalInvoice && rental.customerId !== null ? (
         <InvoiceSection customerId={rental.customerId} heading={heading} rentalScope={{ rental, money: kept, onStale: read.refresh, retries }} />
