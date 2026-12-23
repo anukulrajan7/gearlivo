@@ -32,12 +32,12 @@ function reasonOf(gate: CommandGate): string | undefined {
   return gate.reason === 'needs-connection' ? 'common.offline.needsConnection' : gate.reasonKey;
 }
 
-function ActionButton({ label, reasonKey, onClick }: { readonly label: string; readonly reasonKey: string | undefined; readonly onClick: () => void }) {
+function ActionButton({ label, reasonKey, onClick }: { readonly label: string; readonly reasonKey: string | undefined; readonly onClick: (button: HTMLElement) => void }) {
   const t = useT();
   return (
     <DisabledReason variant="inline" disabled={reasonKey !== undefined}>
       <DisabledReason.Target>
-        <Button variant="outline" onClick={onClick}>
+        <Button variant="outline" onClick={(event) => { onClick(event.currentTarget); }}>
           {label}
         </Button>
       </DisabledReason.Target>
@@ -215,6 +215,10 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const [notices, setNotices] = useState<readonly Notice[]>(arrived === undefined ? [] : [arrived]);
   const [reviewing, setReviewing] = useState<string | undefined>(undefined);
   const noticeRef = useRef<HTMLDivElement>(null);
+  // Counts the forms opened on this panel: an answer acts only on the form that sent it.
+  const openedForm = useRef(0);
+  const opener = useRef<HTMLElement | null>(null);
+  const saved = useRef(false);
 
   const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
   // An open form keeps the last figures it had when the connection drops; the panel itself shows none.
@@ -245,6 +249,11 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const notChargeable = chargeableStatuses.includes(rental.status) ? undefined : 'rf.charge.notAllowed';
   const unanswered = record.unansweredFor(paymentScope) !== undefined || propose.unansweredFor(chargeScope) !== undefined;
 
+  function openingForm(): void {
+    openedForm.current += 1;
+    saved.current = false;
+  }
+
   function close(): void {
     setOpen(undefined);
     setEarlier(undefined);
@@ -253,10 +262,16 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   }
 
   async function finish(sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly Notice[]): Promise<void> {
+    const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
       setNotices(noticesOf(outcome.result ?? {}));
+      if (form !== openedForm.current) {
+        read.refresh();
+        return;
+      }
+      saved.current = true;
       close();
       return;
     }
@@ -272,7 +287,9 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
     return [result['state'] === 'posted' ? 'rf.charge.billed' : 'rf.charge.proposed'];
   }
 
-  function startPayment(): void {
+  function startPayment(button: HTMLElement): void {
+    openingForm();
+    opener.current = button;
     const attempt = record.unansweredFor(paymentScope);
     record.clear();
     setNotices([]);
@@ -285,6 +302,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   }
 
   function startCharge(): void {
+    openingForm();
     const attempt = propose.unansweredFor(chargeScope);
     propose.clear();
     setNotices([]);
@@ -315,6 +333,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       propose.clear();
       propose.startNew(chargeScope);
     }
+    openingForm();
     setEarlier(undefined);
     setOpen(type);
   }
@@ -348,6 +367,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
           reverseChargeGate={abilities.reverseCharge ? reverseChargeGate : undefined}
           reversePaymentGate={abilities.reversePayment ? reversePaymentGate : undefined}
           onReverse={(chosen) => {
+            openingForm();
             reverseCharge.clear();
             reversePayment.clear();
             setNotices([]);
@@ -423,6 +443,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
           gateReasonKey={reasonOf(recordGate)}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(payload) => { void finish(record.run(paymentScope, payload), paymentNotices); }}
+          returnFocus={() => (saved.current ? noticeRef.current : opener.current)}
         />
       ) : null}
       {open === 'charge' && kept !== undefined ? (

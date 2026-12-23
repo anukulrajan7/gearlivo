@@ -30,14 +30,15 @@ interface ShellProps {
   readonly gateReasonKey: string | undefined;
   /** The form cannot be sent yet; the fields say why, so no extra line is shown. */
   readonly blocked?: boolean;
+  readonly onCloseAutoFocus?: (event: Event) => void;
   readonly children: ReactNode;
 }
 
-export function DialogShell({ open, onOpenChange, title, description, pending, failure, submitLabel, onSubmit, gateReasonKey, blocked = false, children }: ShellProps) {
+export function DialogShell({ open, onOpenChange, title, description, pending, failure, submitLabel, onSubmit, gateReasonKey, blocked = false, onCloseAutoFocus, children }: ShellProps) {
   const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-screen overflow-y-auto">
+      <DialogContent className="max-h-screen overflow-y-auto" {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

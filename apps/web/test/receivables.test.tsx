@@ -105,12 +105,17 @@ function sent(made: World, type: string): Sent[] {
     .filter((command) => command.type === type);
 }
 
-async function openPayment() {
-  const button = await screen.findByRole('button', { name: 'Record payment' });
-  await waitFor(() => {
+// Queried again on each try: the button is a new element once it stops being disabled.
+async function recordButton(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const button = screen.getByRole('button', { name: 'Record payment' });
     expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    return button;
   });
-  await userEvent.click(button);
+}
+
+async function openPayment() {
+  await userEvent.click(await recordButton());
   return screen.findByRole('dialog', { name: 'Record payment' });
 }
 
@@ -364,6 +369,176 @@ describe('customer statement (RF-S04)', () => {
       expect(screen.queryByRole('alertdialog')).toBeNull();
     });
     expect(sent(made, 'payment.reverse')[0]?.payload).toEqual({ payment_id: paymentEntryId, reason_code: 'bounced_cheque' });
+  });
+});
+
+const moneyPath = `/v1/rentals/${rentalId}/money`;
+const rentalRow = { id: rentalId, status: 'active', rate_basis: 'daily', start_on: '2026-12-10', end_on: '2026-12-14', customer_id: acmeId, row_version: 1, created_at: '2026-12-10T09:00:00.000Z', updated_at: '2026-12-10T09:00:00.000Z', customer_name: 'Acme Infra Pvt Ltd', line_count: 0 };
+const rentalMoney = { rental_id: rentalId, billed_paise: 300000, collected_paise: 100000, net_paise: 200000, due_paise: 200000, credit_paise: 0, includes_tax: false, estimated_paise: 0, deposit_held_paise: 0, charges: [], payments: [], estimated: [] };
+
+function seedRental(made: World): void {
+  made.adapter.onQuery(/FROM rental r LEFT JOIN customer c/, () => [rentalRow]);
+  made.server.getBodies[moneyPath] = rentalMoney;
+}
+
+// The rental handlers come first: the first match wins, and the customer seed answers the same query with no rows.
+async function rentalAndStatement(): Promise<World> {
+  const made = await createWorld();
+  seedRental(made);
+  seedCustomers(made);
+  made.server.getBodies[balancePath] = balance;
+  made.server.getBodies[statementPath()] = statement();
+  return made;
+}
+
+async function payWithoutAnswer(made: World) {
+  made.server.commandNetworkFailures['payment.record'] = 1;
+  const dialog = await openPayment();
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'UPI reference' }), '412345678901');
+  await userEvent.click(within(dialog).getByRole('button', { name: /^Record ₹/ }));
+  await within(dialog).findByRole('alert');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+}
+
+async function repeatEarlier(made: World) {
+  await userEvent.click(await recordButton());
+  const question = await screen.findByRole('dialog', { name: 'Was this already recorded?' });
+  await userEvent.click(within(question).getByRole('button', { name: 'Try the same one again' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  const attempts = sent(made, 'payment.record');
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]?.command_id).toBe(attempts[0]?.command_id);
+}
+
+function holdCommands(made: World): () => void {
+  let release = (): void => undefined;
+  made.server.commandHold = new Promise((resolve) => {
+    release = resolve;
+  });
+  return () => {
+    release();
+  };
+}
+
+async function submitPayment() {
+  const dialog = await openPayment();
+  await userEvent.type(within(dialog).getByRole('textbox', { name: 'UPI reference' }), '412345678901');
+  await userEvent.click(within(dialog).getByRole('button', { name: /^Record ₹/ }));
+  return dialog;
+}
+
+// Without it the drafts list fails too, with a retry of its own.
+const draftsPath = `/v1/finance/invoices?customer_id=${acmeId}&limit=50`;
+
+describe('statement money actions', () => {
+  it('RF-052: a payment left unanswered on a rental is asked about on the customer statement, under the same id', async () => {
+    const made = await rentalAndStatement();
+    const view = made.open(`/rentals/${rentalId}`);
+    await screen.findByRole('region', { name: 'Money' });
+    await payWithoutAnswer(made);
+    view.unmount();
+    made.open(`/finance/customers/${acmeId}`);
+    await repeatEarlier(made);
+  });
+
+  it('RF-052: a payment left unanswered on the statement is asked about on the rental, under the same id', async () => {
+    const made = await rentalAndStatement();
+    const view = made.open(`/finance/customers/${acmeId}`);
+    await payWithoutAnswer(made);
+    view.unmount();
+    made.open(`/rentals/${rentalId}`);
+    await screen.findByRole('region', { name: 'Money' });
+    await repeatEarlier(made);
+  });
+
+  it('RF-039: after a payment the entries are read again', async () => {
+    const { world: made } = await openStatement();
+    const table = await screen.findByRole('table', { name: 'Entries' });
+    expect(table).not.toHaveTextContent('555000111');
+    made.server.getBodies[statementPath()] = statement({ entries: [entry({ ...paid, entry_id: '80000000-0000-4000-8000-0000000000a9', reference: '555000111', effect_paise: -100 }), ...entries] });
+    await submitPayment();
+    expect(await screen.findByText('555000111')).toBeInTheDocument();
+  });
+
+  it('RF-052 RF-053: a late payment answer does not close the reversal opened after it', async () => {
+    const { world: made } = await openStatement();
+    await screen.findByRole('table', { name: 'Entries' });
+    const release = holdCommands(made);
+    const dialog = await submitPayment();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Reverse UPI 447112345678/ }));
+    await screen.findByRole('alertdialog', { name: 'Reverse payment' });
+    const reads = made.requests.filter((request) => request.path === balancePath).length;
+    release();
+    expect(await screen.findByText('Payment recorded')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: 'Reverse payment' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(made.requests.filter((request) => request.path === balancePath).length).toBeGreaterThan(reads);
+    });
+  });
+
+  it('RF-S05: closing the payment form returns the focus to Record payment', async () => {
+    await openStatement();
+    const dialog = await openPayment();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Record payment' })).toHaveFocus();
+    });
+  });
+
+  it('RF-S05: after a saved payment the focus is on the message', async () => {
+    await openStatement();
+    await submitPayment();
+    await waitFor(() => {
+      expect(screen.getByText('Payment recorded').closest('[role="status"]')).toHaveFocus();
+    });
+  });
+
+  it('RF-043: a customer this device has not synced shows the server figures and name, not "not found"', async () => {
+    const made = await createWorld();
+    made.server.getBodies[balancePath] = balance;
+    made.server.getBodies[statementPath()] = statement();
+    made.open(`/finance/customers/${acmeId}`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Acme Infra Pvt Ltd' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /^Due/ })).toBeInTheDocument();
+  });
+
+  it.each(['unavailable', 'offline'] as const)('RF-043: an unsynced customer with an %s balance read is not "not found"', async (kind) => {
+    const made = await createWorld();
+    made.server.getBodies[draftsPath] = { items: [] };
+    if (kind === 'offline') made.server.unreachablePaths.add(balancePath);
+    else made.server.getBodies[balancePath] = {};
+    made.open(`/finance/customers/${acmeId}`);
+    expect(await screen.findByRole('button', { name: /try again|retry/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Statement' })).toBeInTheDocument();
+  });
+
+  it('RF-043: when only the server cannot be reached, the statement offers a retry', async () => {
+    const made = await world();
+    made.server.getBodies[draftsPath] = { items: [] };
+    made.server.getBodies[balancePath] = balance;
+    made.server.getBodies[statementPath()] = statement();
+    made.server.unreachablePaths.add(balancePath);
+    made.open(`/finance/customers/${acmeId}`);
+    const retry = await screen.findByRole('button', { name: /try again|retry/i });
+    expect(screen.getByText('Money figures need a connection.')).toBeInTheDocument();
+    made.server.unreachablePaths.clear();
+    await userEvent.click(retry);
+    expect(await screen.findByRole('table', { name: 'Entries' })).toBeInTheDocument();
+  });
+
+  it('RF-043: when only the server cannot be reached, receivables offers a retry', async () => {
+    const made = await world();
+    seedReceivables(made);
+    made.server.unreachablePaths.add(listPath());
+    made.open('/finance');
+    const retry = await screen.findByRole('button', { name: /try again|retry/i });
+    expect(screen.getByText('Money figures need a connection.')).toBeInTheDocument();
+    made.server.unreachablePaths.clear();
+    await userEvent.click(retry);
+    expect(await screen.findByRole('link', { name: 'Acme Infra Pvt Ltd' })).toBeInTheDocument();
   });
 });
 

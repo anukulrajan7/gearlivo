@@ -4,7 +4,7 @@ import type { Slice2Outcome } from '@gearlivo/sdk';
 import { useCustomer, useCustomerBalance, useMoneyAbilities, useMoneyCommands, useSdk, useSyncStatus } from '@gearlivo/sdk/react';
 import { Button, DisabledReason, ErrorState, LoadingSkeleton, useT, useUi } from '@gearlivo/ui-web';
 import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BalanceTiles } from '../../../../app/finance/balance-tiles.tsx';
 import { InvoiceSection } from '../../../../app/finance/invoice-section.tsx';
 import { isStatementRange, statementSearchSchema } from '../../../../app/finance/search.ts';
@@ -72,6 +72,12 @@ function Statement({ customerId }: { readonly customerId: string }) {
   const [target, setTarget] = useState<ReverseTarget | undefined>(undefined);
   const [notices, setNotices] = useState<readonly string[]>([]);
   const [version, setVersion] = useState(0);
+  const [serverName, setServerName] = useState<string | undefined>(undefined);
+  // Counts the forms opened on this page: an answer acts only on the form that sent it.
+  const openedForm = useRef(0);
+  const opener = useRef<HTMLElement | null>(null);
+  const saved = useRef(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
 
   const fresh = balance.result?.kind === 'ok' ? balance.result.data : undefined;
   // An open form keeps the last figures it had when the connection drops; the page itself shows none.
@@ -79,9 +85,11 @@ function Statement({ customerId }: { readonly customerId: string }) {
   if (fresh !== undefined && fresh !== kept) setKept(fresh);
 
   if (balance.result?.kind === 'forbidden') return <NotAvailable variant="403" />;
-  if (balance.result?.kind === 'missing' || (!customer.loading && customer.data === undefined)) return <NotAvailable variant="404" />;
+  // RF-043: the figures come from the server, so a customer this device has not synced yet is not "not found".
+  const unsynced = !customer.loading && customer.data === undefined;
+  if (balance.result?.kind === 'missing' || (unsynced && balance.result?.kind === 'unauthenticated')) return <NotAvailable variant="404" />;
 
-  const name = customer.data?.legalName;
+  const name = customer.data?.legalName ?? serverName;
   const today = isoDayIn(now(), orgTimeZone);
   const from = search.from ?? addDays(today, 1 - defaultRangeDays);
   const to = search.to ?? today;
@@ -101,6 +109,11 @@ function Statement({ customerId }: { readonly customerId: string }) {
     setVersion((value) => value + 1);
   }
 
+  function openingForm(): void {
+    openedForm.current += 1;
+    saved.current = false;
+  }
+
   function close(): void {
     setPaying(false);
     setEarlier(undefined);
@@ -109,10 +122,16 @@ function Statement({ customerId }: { readonly customerId: string }) {
   }
 
   async function finish(sent: Promise<Slice2Outcome | undefined>, noticesOf: (result: Readonly<Record<string, unknown>>) => readonly string[]): Promise<void> {
+    const form = openedForm.current;
     const outcome = await sent;
     if (outcome === undefined) return;
     if (outcome.kind === 'committed') {
       setNotices(noticesOf(outcome.result ?? {}));
+      if (form !== openedForm.current) {
+        reread();
+        return;
+      }
+      saved.current = true;
       close();
       return;
     }
@@ -124,7 +143,9 @@ function Statement({ customerId }: { readonly customerId: string }) {
     return ['rf.payment.saved', ...warnings.map((warning) => `rf.payment.warning.${String(warning)}`)];
   }
 
-  function startPayment(): void {
+  function startPayment(button: HTMLElement): void {
+    openingForm();
+    opener.current = button;
     const attempt = record.unansweredFor(paymentScope);
     record.clear();
     setNotices([]);
@@ -158,7 +179,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
         <div>
           <DisabledReason variant="inline" disabled={recordReason !== undefined}>
             <DisabledReason.Target>
-              <Button onClick={startPayment}>
+              <Button onClick={(event) => { startPayment(event.currentTarget); }}>
                 {t('rf.payment.title')}
               </Button>
             </DisabledReason.Target>
@@ -168,7 +189,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
       ) : null}
       {record.unansweredFor(paymentScope) !== undefined && !paying && earlier === undefined ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
       {notices.length === 0 ? null : (
-        <div role="status" className="flex flex-col gap-2">
+        <div ref={noticeRef} role="status" tabIndex={-1} className="flex flex-col gap-2">
           {notices.map((key) => (
             <p key={key} className="text-body">
               {t(key)}
@@ -177,6 +198,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
         </div>
       )}
       {offline ? <p role="status" className="text-body">{t('rf.offline.unavailable')}</p> : null}
+      {offline && connected ? <ErrorState variant="inline" onRetry={reread} /> : null}
       {!offline && balance.loading ? <LoadingSkeleton shape="line" count={3} /> : null}
       {!offline && failed ? <ErrorState variant="inline" onRetry={reread} /> : null}
       {!offline && fresh !== undefined ? (
@@ -191,9 +213,11 @@ function Statement({ customerId }: { readonly customerId: string }) {
               customerId={customerId}
               range={{ from, to }}
               version={version}
+              onCustomerName={setServerName}
               reverseChargeGate={abilities.reverseCharge ? reverseChargeGate : undefined}
               reversePaymentGate={abilities.reversePayment ? reversePaymentGate : undefined}
               onReverse={(chosen) => {
+                openingForm();
                 reverseCharge.clear();
                 reversePayment.clear();
                 setNotices([]);
@@ -214,6 +238,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
           onNew={() => {
             record.clear();
             record.startNew(paymentScope);
+            openingForm();
             setEarlier(undefined);
             setPaying(true);
           }}
@@ -230,6 +255,7 @@ function Statement({ customerId }: { readonly customerId: string }) {
           gateReasonKey={reasonOf(recordGate)}
           onOpenChange={(next) => { if (!next) close(); }}
           onSubmit={(payload) => { void finish(record.run(paymentScope, payload), paymentNotices); }}
+          returnFocus={() => (saved.current ? noticeRef.current : opener.current)}
         />
       ) : null}
       {target !== undefined && kept !== undefined ? (

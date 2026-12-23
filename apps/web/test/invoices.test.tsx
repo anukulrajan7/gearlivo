@@ -523,3 +523,32 @@ describe('draft invoice page (RF-S10)', () => {
     expect(await screen.findByRole('table', { name: 'Lines' })).toBeInTheDocument();
   });
 });
+
+describe('a late draft answer (RF-044)', () => {
+  it('RF-044: a draft answered after its dialog was closed does not close a later one or move the page', async () => {
+    const made = await createWorld();
+    seedCustomers(made);
+    made.server.getBodies[balancePath] = balance;
+    made.server.getBodies[statementPath] = statement(ledger);
+    made.server.getBodies[wholeLedgerPath] = statement(ledger);
+    made.server.getBodies[customerDraftsPath] = { items: [] };
+    made.server.commandResults['invoice.createDraft'] = { invoice_id: invoiceId, number: 'INV-0042', excluded_charge_ids: [] };
+    let release = (): void => undefined;
+    made.server.commandHold = new Promise((resolve) => {
+      release = resolve;
+    });
+    made.open(`/finance/customers/${acmeId}`);
+    const button = await screen.findByRole('button', { name: 'New draft invoice' });
+    await userEvent.click(button);
+    const first = await screen.findByRole('dialog', { name: 'New draft invoice' });
+    await userEvent.click(await within(first).findByRole('checkbox'));
+    await userEvent.click(within(first).getByRole('button', { name: 'Create draft' }));
+    await userEvent.click(within(first).getByRole('button', { name: 'Close' }));
+    await userEvent.click(button);
+    await screen.findByRole('dialog', { name: 'New draft invoice' });
+    release();
+    expect(await screen.findByText('Draft INV-0042 created')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'New draft invoice' })).toBeInTheDocument();
+    expect(made.router?.state.location.pathname).toBe(`/finance/customers/${acmeId}`);
+  });
+});

@@ -417,6 +417,45 @@ describe('record payment (RF-S05)', () => {
   });
 });
 
+describe('late answers and focus on the rental (RF-052)', () => {
+  it('RF-052: a late payment answer does not close the charge form opened after it', async () => {
+    const { world, panel } = await openMoney();
+    await within(panel).findByRole('group', { name: /Billed/ });
+    let release = (): void => undefined;
+    world.server.commandHold = new Promise((resolve) => {
+      release = resolve;
+    });
+    const dialog = await openPayment(panel);
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(panel).getByRole('button', { name: 'Propose charge' }));
+    await screen.findByRole('dialog', { name: 'Propose a charge' });
+    release();
+    expect(await screen.findByText('Payment recorded')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Propose a charge' })).toBeInTheDocument();
+  });
+
+  it('RF-S05: closing the payment form returns the focus to Record payment', async () => {
+    const { panel } = await openMoney();
+    const dialog = await openPayment(panel);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(within(panel).getByRole('button', { name: 'Record payment' })).toHaveFocus();
+    });
+  });
+
+  it('RF-S05: after a saved payment the focus is on the message', async () => {
+    const { panel } = await openMoney();
+    const dialog = await openPayment(panel);
+    await typeReference(dialog, '412345678901');
+    await userEvent.click(within(dialog).getByRole('button', { name: /Record ₹2,000/ }));
+    await waitFor(() => {
+      expect(within(panel).getByText('Payment recorded').closest('[role="status"]')).toHaveFocus();
+    });
+  });
+});
+
 describe('reverse entry (RF-S06)', () => {
   it('RF-053 RFT-061: the consequence is stated, and nothing is sent before a reason is picked', async () => {
     const { world, panel } = await openMoney();

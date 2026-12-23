@@ -4,7 +4,7 @@ import type { RentalDetail } from '@gearlivo/sdk';
 import { useCustomerStatement } from '@gearlivo/sdk/react';
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DisabledReason, ErrorState, Label, LoadingSkeleton, MoneyAmount, StateBadge, useT } from '@gearlivo/ui-web';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOrgDateText } from '../org-date.ts';
 import { rentalLabel } from '../rentals/labels.ts';
 import { badges, unitById } from '../rentals/money-text.ts';
@@ -42,6 +42,8 @@ interface DialogProps {
   readonly action: MoneyAction<InvoiceCreateDraft>;
   readonly gateReasonKey: string | undefined;
   readonly onClose: () => void;
+  /** The draft was made after this dialog was closed: the page may say so and read again, but must not move or close another dialog. */
+  readonly onLate: (noticeKey: string, number: string) => void;
 }
 
 export function CustomerInvoiceDialog(props: DialogProps) {
@@ -95,11 +97,18 @@ export function RentalInvoiceDialog({ rental, money, onStale, ...props }: Dialog
 }
 
 // RF-044, RF-S10 step 1: only billed charges can be ticked; the draft itself is made by the server.
-function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, source, onStale, onClose }: DialogProps & { readonly rentalId?: string; readonly source: Source; readonly onStale: () => void }) {
+function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, source, onStale, onClose, onLate }: DialogProps & { readonly rentalId?: string; readonly source: Source; readonly onStale: () => void }) {
   const t = useT();
   const dateText = useOrgDateText();
   const navigate = useNavigate();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const choices = source.kind === 'ready' ? source.choices : [];
   const excluded = source.kind === 'ready' ? source.excluded : [];
@@ -129,9 +138,14 @@ function Picker({ customerId, rentalId, heading, scope, action, gateReasonKey, s
     if (outcome?.kind !== 'committed') return;
     const invoiceId = outcome.result?.['invoice_id'];
     const leftOut = outcome.result?.['excluded_charge_ids'];
+    const moneyNotice = Array.isArray(leftOut) && leftOut.length > 0 ? 'rf.invoice.createdLeftOut' : 'rf.invoice.created';
+    if (!mounted.current) {
+      const number = outcome.result?.['number'];
+      onLate(moneyNotice, typeof number === 'string' ? number : '');
+      return;
+    }
     onClose();
     if (typeof invoiceId !== 'string') return;
-    const moneyNotice = Array.isArray(leftOut) && leftOut.length > 0 ? 'rf.invoice.createdLeftOut' : 'rf.invoice.created';
     await navigate({ to: '/finance/invoices/$invoiceId', params: { invoiceId }, state: { moneyNotice } });
   }
 

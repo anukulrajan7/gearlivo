@@ -33,6 +33,7 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
   const create = useMoneyAction(commands.invoice.createDraft);
   const gate = useOnlineGate(rentalScope === undefined ? abilities.draftCustomerInvoice : abilities.draftRentalInvoice);
   const [open, setOpen] = useState(false);
+  const [late, setLate] = useState<{ readonly key: string; readonly number: string } | undefined>(undefined);
   const rentalId = rentalScope?.rental.id;
   const read = useInvoices(rentalId === undefined ? { customerId, limit: listSize } : { rentalId, limit: listSize });
 
@@ -51,7 +52,12 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
     read.refresh();
   }
 
-  const dialog = { customerId, heading, scope, action: create, gateReasonKey, onClose: close };
+  function sayLate(key: string, number: string): void {
+    setLate({ key, number });
+    read.refresh();
+  }
+
+  const dialog = { customerId, heading, scope, action: create, gateReasonKey, onClose: close, onLate: sayLate };
 
   return (
     <div className="flex flex-col gap-2" data-invoice-drafts="">
@@ -65,6 +71,7 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
               variant="outline"
               onClick={() => {
                 create.clear();
+                setLate(undefined);
                 setOpen(true);
               }}
             >
@@ -74,6 +81,7 @@ export function InvoiceSection({ customerId, heading, rentalScope }: InvoiceSect
           <DisabledReason.Text>{reasonKey === undefined ? '' : t(reasonKey)}</DisabledReason.Text>
         </DisabledReason>
       </div>
+      {late === undefined ? null : <p role="status" className="text-body">{t(late.key, { number: late.number })}</p>}
       {create.unansweredFor(scope) !== undefined && !open ? <p role="status" className="text-body">{t('rf.invoice.checkList')}</p> : null}
       {offline ? <p role="status" className="text-body">{t('rf.invoice.listOffline')}</p> : null}
       {!offline && read.loading ? <LoadingSkeleton shape="line" count={2} /> : null}
