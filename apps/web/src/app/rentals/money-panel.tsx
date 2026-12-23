@@ -214,6 +214,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
   const arrived = useMoneyNotice();
   const [notices, setNotices] = useState<readonly Notice[]>(arrived === undefined ? [] : [arrived]);
   const [reviewing, setReviewing] = useState<string | undefined>(undefined);
+  const noticeRef = useRef<HTMLDivElement>(null);
 
   const fresh = read.result?.kind === 'ok' ? read.result.data : undefined;
   // An open form keeps the last figures it had when the connection drops; the panel itself shows none.
@@ -376,7 +377,7 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       </div>
       {unanswered && open === undefined && earlier === undefined ? <p role="status" className="text-body">{t('rf.money.checkList')}</p> : null}
       {notices.length === 0 ? null : (
-        <div role="status" className="flex flex-col gap-2">
+        <div ref={noticeRef} role="status" tabIndex={-1} className="flex flex-col gap-2">
           {notices.map((notice) => (
             <p key={typeof notice === 'string' ? notice : notice.key} className="text-body">
               {typeof notice === 'string' ? t(notice) : t(notice.key, { rental: notice.rental })}
@@ -390,6 +391,8 @@ export function MoneyPanel({ rental }: { readonly rental: RentalDetail }) {
       {reviewing === undefined ? null : (
         <ChargeReviewSheet
           chargeId={reviewing}
+          noticeRef={noticeRef}
+          onLateDecision={read.refresh}
           onClose={() => {
             setReviewing(undefined);
             read.refresh();
