@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '../src/fixtures.ts';
 import { reserveRental } from '../src/rental-setup.ts';
 
-test('RF-S10, RF-044, RF-046, RF-047, RF-048, RF-055: draft an invoice from the rental, create its PDF and download it', async ({ workspace }) => {
+test('RF-S10, RF-044, RF-047, RF-048, RF-055: draft an invoice from the rental, create its PDF and download it', async ({ workspace }) => {
   test.setTimeout(420_000);
   const space = await workspace();
   const { page } = space.owner;
@@ -34,11 +34,18 @@ test('RF-S10, RF-044, RF-046, RF-047, RF-048, RF-055: draft an invoice from the 
   await expect(main).toContainText('Total (no tax)');
   await expect(page.getByRole('row', { name: /Service/ })).toContainText('1,500');
 
+  const number = (await page.getByRole('heading', { level: 1 }).textContent()) ?? '';
+  expect(number).toMatch(/^[A-Z]+-\d+$/);
+
   // The worker renders the PDF with a real browser and stores it.
   await page.getByRole('button', { name: 'Create PDF' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'PDF ready' })).toBeVisible({ timeout: 120_000 });
   const saved = page.waitForEvent('download', { timeout: 30_000 });
+  const appUrl = page.url();
   await page.getByRole('button', { name: 'Download' }).click();
-  const bytes = await readFile(await (await saved).path());
+  const file = await saved;
+  expect(file.suggestedFilename()).toContain(number);
+  expect(page.url()).toBe(appUrl);
+  const bytes = await readFile(await file.path());
   expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
 });
